@@ -17,6 +17,7 @@ Panel {
             const r = Motor.resultados[i];
             if (!r) return;
             if (r.cuenta) Motor.pedir("copiar", { texto: r.cuenta.replace(/\u202F/g, "") });
+            else if (r.comando) Motor.pedir("lanzar", { comando: r.comando });
             else Motor.pedir("abrir", { id: r.id });
             Motor.panel = "";
         }
@@ -39,7 +40,7 @@ Panel {
                 onAccepted: raiz.usar(raiz.elegido)
                 Keys.onDownPressed: raiz.elegido = Math.min(raiz.elegido + 1, Motor.resultados.length - 1)
                 Keys.onUpPressed: raiz.elegido = Math.max(raiz.elegido - 1, 0)
-                Text { visible: !entrada.text; text: "Abrir, calcular o convertir…"; color: Tema.tenue; font: entrada.font }
+                Letra { visible: !entrada.text; text: "Programas, archivos, cuentas…"; color: Tema.tenue; tamano: 18 }
             }
         }
         Repeater {
@@ -58,7 +59,7 @@ Panel {
                     Text { width: parent.width; elide: Text.ElideRight; text: fila.modelData.nombre; color: fila.modelData.cuenta ? Tema.segundo : Tema.texto; font { family: Tema.letra; pixelSize: fila.modelData.cuenta ? 19 : 15; weight: Font.Medium } }
                     Text { width: parent.width; elide: Text.ElideRight; visible: text; text: fila.modelData.detalle; color: Tema.tenue; font { family: Tema.letra; pixelSize: 12 } }
                 }
-                MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPositionChanged: raiz.elegido = fila.index; onClicked: raiz.usar(fila.index) }
+                MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton; onPositionChanged: raiz.elegido = fila.index; onClicked: e => { if (e.button === Qt.RightButton && fila.modelData.archivo) Motor.correr(["xdg-open", fila.modelData.archivo.replace(/\/[^/]*$/, "")]); else raiz.usar(fila.index); } }
             }
         }
     }

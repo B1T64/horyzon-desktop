@@ -62,6 +62,9 @@ bool Estado::leer(const json &ev) {
     } else if (t == "WorkspaceActiveWindowChanged") { if (auto i = escritorios.find(d.at("workspace_id")); i != escritorios.end()) i->second.ventana = numero(d, "active_window_id"); return false; }
     else if (t == "WorkspaceUrgencyChanged") { if (auto i = escritorios.find(d.at("id")); i != escritorios.end()) i->second.urgente = d.at("urgent"); }
     else if (t == "OverviewOpenedOrClosed") vista = d.at("is_open");
+    else if (t == "CastsChanged") { capturas.clear(); for (const auto &c : d.at("casts")) capturas[c.at("stream_id")] = c.value("is_active", false); }
+    else if (t == "CastStartedOrChanged") capturas[d.at("cast").at("stream_id")] = d.at("cast").value("is_active", false);
+    else if (t == "CastStopped") capturas.erase(d.at("stream_id").get<Id>());
     else return false;
     return true;
 }
@@ -97,7 +100,7 @@ json Estado::resumen() const {
     for (const auto *e : orden)
         es.push_back({{"id", e->id}, {"nombre", e->nombre}, {"salida", e->salida}, {"activo", e->activo}, {"foco", e->foco}, {"urgente", e->urgente}, {"ventanas", cuantas[e->id]}});
     const auto *f = ventanaEnfocada();
-    return {{"tipo", "estado"}, {"ventanas", vs}, {"escritorios", es}, {"vista", vista}, {"tapaDock", tapaDock()}, {"completa", pantallaCompleta()},
+    return {{"tipo", "estado"}, {"ventanas", vs}, {"escritorios", es}, {"vista", vista}, {"tapaDock", tapaDock()}, {"completa", pantallaCompleta()}, {"miran", std::ranges::any_of(capturas, [](const auto &c) { return c.second; })},
         {"foco", f && !escondida(*f) ? json(f->id) : json()}};
 }
 

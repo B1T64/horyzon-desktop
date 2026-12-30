@@ -14,8 +14,21 @@
 | ↑ | Dock que se corre | Idea de Dash to Dock, `intellihide.js` (GPL-2.0+) | Se calcula una vez por cada cambio, al instante; el original espera hasta 100 ms entre revisiones |
 | ↑ | Historial de copiado | Idea de Dux, `watch.go` (MIT) | Duerme hasta que se copia algo; el original se despierta 10 veces por segundo |
 | ↑ | Modo juego | Idea de end-4 (GPL-3.0) | Automático; el original es un botón |
+| ↑ | Bloqueo de pantalla | Idea de Dux (MIT) y Caelestia (GPL-3.0) | Si la interfaz se cae, la pantalla sigue tapada y vuelve bloqueada |
+| ↑ | Permiso de administrador | Idea de GNOME Shell (GPL-2.0+), Dux y end-4 | Usa el agente de Quickshell |
+| ↑ | Panel de control | Idea de GNOME, y de las extensiones Sound Device Chooser, Removable Drive Menu y Caffeine | Todo en un panel; no molestar y no apagar son automáticos al jugar |
+| ↑ | Texto y color desde la pantalla | Idea de PowerToys/end-4; Tesseract (Apache-2.0) hace la lectura | Se carga solo al usarlo |
+| ↑ | Imágenes en el copiado | Idea de Clipboard Indicator (GNOME) | Quedan en memoria, nunca en el disco; 12 como máximo |
+| ↑ | Luz nocturna | Idea de GNOME y wlsunset (MIT). Protocolo wlr-gamma-control; fórmula de Tanner Helland | En el motor, sin otro programa |
+| ↑ | Efecto "Brasas" | Idea de Burn My Windows (GPL-3.0) | Escrito de cero para niri |
+| ↑ | Efecto "Lámpara" al cerrar | Idea de Magic Lamp (KWin) y Compiz alike magic lamp | Cuenta propia. Es al cerrar: niri no minimiza |
+| ↑ | Clima y calendario | Idea de OpenWeather (GNOME) | Datos de Open-Meteo, sin cuenta. No se conecta hasta elegir ciudad |
+| ↑ | Grabar, notas, cuenta regresiva, indicador de micrófono y pantalla compartida | Idea de los complementos de Noctalia y Dux | wf-recorder (MIT) graba |
+| ↑ | Proyectos de VS Code y archivos en el buscador | Idea de los complementos de Noctalia y de KRunner | Se recorre la carpeta al buscar y se olvida a los 5 minutos; no hay un indexador corriendo |
+| ↑ | Fijar y ordenar el dock, tamaño, siempre visible | Idea de Dash to Dock (GPL-2.0+) | |
+| ↑ | Funcionar con Hyprland | Su canal de avisos (BSD-3) | Un traductor: el resto del motor no sabe cuál está abajo |
 | ▣ | Ventanas gelatinosas | KWin (GPL-2.0+); Hyprland, `WobbleTransformer` (BSD-3) | Va adentro del motor de ventanas y niri no acepta complementos. Haría falta modificar niri |
-| ▣ | Lámpara mágica al minimizar | KWin (GPL-2.0+) | Igual. Además niri no minimiza |
+| ▣ | Lámpara mágica al minimizar | KWin (GPL-2.0+) | Igual. Además niri no minimiza; se hizo una parecida al cerrar |
 | ▣ | Escritorio oculto original | Hyprland (BSD-3) | Usa el interior de Hyprland; reemplazado por el cajón |
 | ▣ | Vista de actividades | GNOME Shell (GPL-2.0+) | Depende de Mutter; niri ya trae la suya |
 

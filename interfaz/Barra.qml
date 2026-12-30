@@ -25,11 +25,9 @@ PanelWindow {
     SystemClock { id: reloj; precision: SystemClock.Minutes }
     IdleInhibitor { window: barra; enabled: Motor.cafe || Motor.juego }
 
-    component Letra: Text {
-        color: Tema.texto
-        font { family: Tema.letra; pixelSize: 13; weight: Font.Medium }
-        anchors.verticalCenter: parent?.verticalCenter
-    }
+    // Un programa que recibe sonido: el micrófono, o lo que se escucha.
+    readonly property var escuchan: Pipewire.nodes.values.filter(n => n.audio && n.isStream && !n.isSink)
+    component Dato: Letra { anchors.verticalCenter: parent?.verticalCenter }
 
     Vidrio {
         id: fondo
@@ -57,7 +55,7 @@ PanelWindow {
                     MouseArea { anchors { fill: parent; margins: -6 } cursorShape: Qt.PointingHandCursor; onClicked: Motor.pedir("escritorio", { id: parent.modelData.id }) }
                 }
             }
-            Letra {
+            Dato {
                 leftPadding: 8
                 width: Math.min(implicitWidth, 420)
                 elide: Text.ElideRight
@@ -72,7 +70,9 @@ PanelWindow {
             onTocado: Motor.alternarPanel("avisos")
             Row {
                 spacing: 8
-                Letra { text: reloj.date.toLocaleString(Qt.locale("es_AR"), "ddd d MMM  HH:mm") }
+                Dato { text: reloj.date.toLocaleString(Qt.locale("es_AR"), "ddd d MMM  HH:mm") }
+                Simbolo { visible: Clima.ahora !== null; nombre: (Clima.ahora?.icono ?? "weather-clear") + "-symbolic"; tinta: Tema.tenue }
+                Dato { visible: Clima.ahora !== null; text: (Clima.ahora?.t ?? 0) + "°"; color: Tema.tenue }
                 Rectangle { visible: Avisos.lista.length > 0; width: 7; height: 7; radius: 4; color: Tema.segundo; anchors.verticalCenter: parent.verticalCenter }
             }
         }
@@ -86,7 +86,7 @@ PanelWindow {
                 Row {
                     spacing: 6
                     Simbolo { nombre: "audio-x-generic-symbolic"; tinta: Tema.segundo }
-                    Letra { width: Math.min(implicitWidth, 160); elide: Text.ElideRight; text: barra.musica?.trackTitle ?? "" }
+                    Dato { width: Math.min(implicitWidth, 160); elide: Text.ElideRight; text: barra.musica?.trackTitle ?? "" }
                 }
             }
             Repeater {
@@ -118,25 +118,30 @@ PanelWindow {
                 Row {
                     spacing: 10
                     readonly property var s: Motor.sistema
-                    Letra { text: Math.round((parent.s.cpu ?? 0) * 100) + "%" }
-                    Letra { text: (parent.s.memoriaGB ?? 0).toFixed(1).replace(".", ",") + " GB"; color: (parent.s.memoria ?? 0) > 0.85 ? Tema.alerta : Tema.texto }
-                    Letra { text: Math.round(Math.max(parent.s.temp ?? 0, parent.s.tempPlaca ?? 0)) + "°"; color: Math.max(parent.s.temp ?? 0, parent.s.tempPlaca ?? 0) > 80 ? Tema.alerta : Tema.segundo }
+                    Dato { text: Math.round((parent.s.cpu ?? 0) * 100) + "%" }
+                    Dato { text: (parent.s.memoriaGB ?? 0).toFixed(1).replace(".", ",") + " GB"; color: (parent.s.memoria ?? 0) > 0.85 ? Tema.alerta : Tema.texto }
+                    Dato { text: Math.round(Math.max(parent.s.temp ?? 0, parent.s.tempPlaca ?? 0)) + "°"; color: Math.max(parent.s.temp ?? 0, parent.s.tempPlaca ?? 0) > 80 ? Tema.alerta : Tema.segundo }
                 }
             }
             Boton {
-                onTocado: b => { if (barra.parlante?.audio) barra.parlante.audio.muted = !barra.parlante.audio.muted; }
+                onTocado: b => { if (b === Qt.LeftButton) Motor.alternarPanel("control"); else if (barra.parlante?.audio) barra.parlante.audio.muted = !barra.parlante.audio.muted; }
                 onRueda: p => { if (barra.parlante?.audio) barra.parlante.audio.volume = Math.max(0, Math.min(1, barra.parlante.audio.volume + p * 0.05)); }
                 Row {
                     spacing: 5
                     readonly property real v: barra.parlante?.audio?.volume ?? 0
                     readonly property bool mudo: barra.parlante?.audio?.muted ?? true
                     Simbolo { nombre: "audio-volume-" + (parent.mudo ? "muted" : parent.v < 0.34 ? "low" : parent.v < 0.67 ? "medium" : "high") + "-symbolic" }
-                    Letra { visible: !parent.mudo; text: Math.round(parent.v * 100) }
+                    Dato { visible: !parent.mudo; text: Math.round(parent.v * 100) }
                 }
             }
-            Boton { activo: Motor.cafe; onTocado: Motor.cafe = !Motor.cafe; Simbolo { nombre: "preferences-desktop-screensaver-symbolic"; tinta: Motor.cafe ? Tema.acento : Tema.texto } }
+            Boton { visible: Grabadora.grabando; activo: true; fondoActivo: Qt.alpha(Tema.alerta, 0.3); onTocado: Grabadora.alternar(); Row { spacing: 6; Simbolo { nombre: "media-record-symbolic"; tinta: Tema.alerta } Dato { text: Grabadora.texto } } }
+            Boton { visible: Cuenta.falta > 0; onTocado: Motor.alternarPanel("avisos"); Row { spacing: 6; Simbolo { nombre: "alarm-symbolic"; tinta: Tema.segundo } Dato { text: Cuenta.texto } } }
+            Boton { visible: barra.escuchan.length > 0; onTocado: Motor.alternarPanel("control"); Simbolo { nombre: "audio-input-microphone-symbolic"; tinta: Tema.alerta } }
+            Boton { visible: Motor.miran && !Grabadora.grabando; Simbolo { nombre: "screen-shared-symbolic"; tinta: Tema.alerta } }
+            Boton { visible: Motor.cafe; onTocado: Motor.cafe = false; Simbolo { nombre: "preferences-desktop-screensaver-symbolic"; tinta: Tema.acento } }
             Boton { activo: Motor.panel === "copiado"; onTocado: Motor.alternarPanel("copiado"); Simbolo { nombre: "edit-paste-symbolic" } }
             Boton { activo: Motor.panel === "buscador"; onTocado: Motor.alternarPanel("buscador"); Simbolo { nombre: "system-search-symbolic" } }
+            Boton { activo: Motor.panel === "control"; onTocado: Motor.alternarPanel("control"); Simbolo { nombre: "preferences-system-symbolic" } }
             Boton { activo: Motor.panel === "sesion"; onTocado: Motor.alternarPanel("sesion"); Simbolo { nombre: "system-shutdown-symbolic" } }
         }
     }

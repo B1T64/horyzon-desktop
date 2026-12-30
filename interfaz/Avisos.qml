@@ -12,9 +12,15 @@ Singleton {
     readonly property var lista: servidor.trackedNotifications.values.slice().reverse()
     function sacar(n: var): void { emergentes = emergentes.filter(x => x !== n); }
     function usar(n: var): void {
+        if (n.alTocar) { n.alTocar(); sacar(n); return; }
         const a = n.actions.find(x => x.identifier === "default");
         if (a) a.invoke(); else n.dismiss();
         sacar(n);
+    }
+    // Cartelito propio: no pasa por el sistema de avisos ni queda guardado.
+    function nota(titulo: string, texto: string, icono: string, largo: bool, alTocar: var): void {
+        const n = { summary: titulo, body: texto, appIcon: icono, desktopEntry: "", image: "", actions: [], urgency: 1, expireTimeout: largo ? 20000 : 4500, dismiss: () => sacar(n), alTocar };
+        emergentes = [n, ...emergentes].slice(0, 4);
     }
     function vaciar(): void { emergentes = []; for (const n of servidor.trackedNotifications.values.slice()) n.dismiss(); }
     NotificationServer {

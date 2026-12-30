@@ -1,20 +1,26 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
 # Prueba el escritorio dentro de un sway invisible. No usa la pantalla, el sonido, el mouse ni el teclado de nadie.
-cd /home/b1t64/Claude/tero; T=$PWD/.trabajo/prueba/$(basename "$1" .sh); mkdir -p "$T"; rm -f "$T"/*.png
+cd "$(dirname "$(readlink -f "$0")")/.." || exit 1; T=$PWD/.trabajo/prueba/$(basename "$1" .sh); mkdir -p "$T"; rm -f "$T"/*.png
 # Bus propio y vacío: no arranca servicios ni toca los de la sesión real.
 if [ -z "$TERO_BUS" ]; then
-  export R=/run/user/1000/pr-t$$ TERO_BUS=1; mkdir -m700 "$R" || exit 1
+  export R=/run/user/$(id -u)/t$(($$ % 1000)) TERO_BUS=1; mkdir -m700 "$R" || exit 1
   printf '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd"><busconfig><type>session</type><listen>unix:dir=%s</listen><policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>' "$R" > "$T/bus.conf"
   XDG_RUNTIME_DIR=$R exec dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"
 fi
-export XDG_RUNTIME_DIR=$R WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDER_DRM_DEVICE=/dev/dri/renderD129 XDG_CURRENT_DESKTOP=niri GSETTINGS_BACKEND=memory XDG_STATE_HOME=$T/estado XDG_CACHE_HOME=$T/cache PULSE_SERVER=none
-unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET NIRI_SOCKET
-sed -e '/spawn-at-startup.*iniciar/d' niri/tero.kdl > "$T/niri.kdl"
+export XDG_RUNTIME_DIR=$R WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDER_DRM_DEVICE=/dev/dri/renderD129 XDG_CURRENT_DESKTOP=niri GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_HOME=$T/config TERO_VIDEOS=$T/videos TERO_PAM=$T/pam XDG_STATE_HOME=$T/estado XDG_CACHE_HOME=$T/cache PULSE_SERVER=none
+unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
+rm -rf "$T/config" "$T/datos/tero" "$T/videos"; mkdir -p "$T/config/tero" "$T/pam" "$T/videos"
+# Contraseña de mentira: "prueba". Nunca se toca la cuenta real.
+printf '#!/bin/sh\nread -r c || [ -n "$c" ]; [ "$c" = prueba ]\n' > "$T/pam/ver.sh"; chmod +x "$T/pam/ver.sh"
+printf 'auth required pam_exec.so quiet expose_authtok %s/ver.sh\n' "$T/pam" > "$T/pam/tero"
+sed -e '/spawn-at-startup/d' -e "s|~/.config/tero|$T/config/tero|; s|~/.local/bin/tero|$PWD/.trabajo/${OBRA:-obra}/tero|" niri/tero.kdl > "$T/niri.kdl"
 python3 - "$T" <<'P'
 import json,sys
-a=json.load(open('datos/ajustes.json'))
+a=json.load(open('datos/ajustes.json')); a.update(json.load(open('.trabajo/ajustes-usuario.json')))
 for g in a['cajon']:
     g['comando']=['foot','-a',g['apps'][0],'-T',g['titulo'],'sleep','90']
+a['fondo']='/usr/share/backgrounds/mizuno-as-Big_Dipper.jpg'
 json.dump(a,open(sys.argv[1]+'/ajustes.json','w'))
 P
 # Programas de mentira: tapan a los reales con el mismo nombre e ícono, pero abren una terminal vacía.
@@ -26,19 +32,32 @@ printf 'output HEADLESS-1 resolution 1920x1080\ndefault_border none\nseat seat0 
 sway --unsupported-gpu -c "$T/sway.conf" > "$T/sway.log" 2>&1 & SW=$!
 for i in $(seq 40); do H=$(ls "$R" | grep -m1 -E '^wayland-[0-9]+$'); [ -n "$H" ] && break; sleep .1; done
 export SWAYSOCK=$(ls "$R"/sway-ipc*.sock | head -1)
-WAYLAND_DISPLAY=$H niri -c "$T/niri.kdl" > "$T/niri.log" 2>&1 & NI=$!
-for i in $(seq 60); do N=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | head -1); [ -n "$N" ] && break; sleep .1; done
-export NIRI_SOCKET=$(ls "$R"/niri.*.sock | head -1) WAYLAND_DISPLAY=$N
-export PATH=$PWD/bin:$PWD/.trabajo/obra:$PATH TERO_MOTOR=$PWD/.trabajo/${OBRA:-obra}/tero ASAN_OPTIONS=detect_leaks=0
-foto() { WAYLAND_DISPLAY=$H grim "$T/$1.png"; }
+if grep -q '^# motor: hyprland' "$1"; then
+  sed -e '/^source\|^exec-once/d' -e "s|~/.local/bin/tero|$PWD/.trabajo/${OBRA:-obra}/tero|" hyprland/tero.conf > "$T/hypr.conf"; printf 'monitor = ,1920x1080,0x0,1\nanimations {\n enabled = false\n}\n' >> "$T/hypr.conf"
+  # Hyprland necesita un protocolo más nuevo que el de sway: va como ventana adentro de otro niri.
+  printf 'prefer-no-csd\nhotkey-overlay { skip-at-startup; }\nlayout { gaps 0; focus-ring { off; }; }\nwindow-rule { open-fullscreen true; }\n' > "$T/afuera.kdl"
+  WAYLAND_DISPLAY=$H niri -c "$T/afuera.kdl" > "$T/afuera.log" 2>&1 & AF=$!
+  for i in $(seq 60); do M=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | head -1); [ -n "$M" ] && break; sleep .1; done; sleep .5
+  WAYLAND_DISPLAY=$M Hyprland -c "$T/hypr.conf" > "$T/niri.log" 2>&1 & NI=$!; sleep 1.5
+elif grep -q '^# instalado' "$1"; then
+  # Tal cual quedó instalado: la configuración y los enlaces de verdad, sin nada de la prueba.
+  INST=1; env -u TERO_AJUSTES -u TERO_PAM -u XDG_DATA_HOME -u TERO_BUS XDG_CONFIG_HOME="$HOME/.config" WAYLAND_DISPLAY=$H niri > "$T/interfaz.log" 2>&1 & NI=$!; INST=1
+else
+  WAYLAND_DISPLAY=$H niri -c "$T/niri.kdl" > "$T/niri.log" 2>&1 & NI=$!
+fi
+for i in $(seq 60); do N=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | grep -vx "${M:-nada}" | head -1); [ -n "$N" ] && break; sleep .1; done
+export WAYLAND_DISPLAY=$N HYPRLAND_INSTANCE_SIGNATURE=$(ls "$R/hypr" 2>/dev/null | head -1); [ -z "$HYPRLAND_INSTANCE_SIGNATURE" ] && export NIRI_SOCKET=$(ls "$R"/niri.*.sock | head -1)
+export PATH=$PWD/.trabajo/${OBRA:-obra}:$PWD/.trabajo/obra:$PATH TERO_MOTOR=$PWD/.trabajo/${OBRA:-obra}/tero ASAN_OPTIONS=detect_leaks=0
+foto() { WAYLAND_DISPLAY=$([ -n "$AF" ] && echo "$N" || echo "$H") timeout 3 grim "$T/$1.png"; }
 clic() { simulador mouse $1 $2 ${3:-izq}; }
 mover() { simulador mouse $1 $2; }
 avisar() { gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify "$1" 0 "$2" "$3" "$4" "${5:-[]}" '{}' 6000 >/dev/null; }
 ventana() { foot -a "$1" -T "$2" sleep 90 >/dev/null 2>&1 & }
-./iniciar > "$T/interfaz.log" 2>&1 & QS=$!
-for i in $(seq 60); do [ -S "$R/tero-$N.sock" ] && break; sleep .1; done; sleep 1.5
+eval "$(sed -n 's/^# antes: //p' "$1")"
+[ -z "$INST" ] && { ./iniciar > "$T/interfaz.log" 2>&1 & INI=$!; }
+for i in $(seq 60); do [ -S "$R/tero-$N.sock" ] && break; sleep .1; done; sleep 1.5; interfaz() { pgrep -P $INI -x quickshell; }; QS=$(interfaz)
 . "$1"
-echo "== vivos: niri $(kill -0 $NI 2>/dev/null && echo si || echo NO), interfaz $(kill -0 $QS 2>/dev/null && echo si || echo NO)"
-kill $QS $NI 2>/dev/null; sleep .4; kill $SW 2>/dev/null; sleep .3; kill $(jobs -p) 2>/dev/null
+echo "== vivos: motor de ventanas $(kill -0 $NI 2>/dev/null && echo si || echo NO), interfaz $({ [ -n "$INST" ] && [ -S "$R/tero-$N.sock" ] || kill -0 $(interfaz) 2>/dev/null; } && echo si || echo NO)"
+[ -n "$INI" ] && kill $INI 2>/dev/null; sleep .3; kill $NI 2>/dev/null; sleep .4; [ -n "$AF" ] && pkill -9 -f "Hyprland -c $T/hypr.conf"; [ -n "$AF" ] && kill $AF 2>/dev/null; kill $SW 2>/dev/null; sleep .3; kill $(jobs -p) 2>/dev/null
 echo "== avisos de la interfaz"; grep -vE 'INFO|DEBUG' "$T/interfaz.log" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-230 | sort | uniq -c | sort -rn | head -25
 rm -rf "$R"

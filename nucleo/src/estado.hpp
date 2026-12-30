@@ -40,6 +40,7 @@ public:
     double altoDock = 76, anchoDock = 700;
     double anchoPantalla = 1920, altoPantalla = 1080;
     bool vista = false;
+    std::map<Id, bool> capturas; // programas que están viendo la pantalla ahora
     std::map<Id, Ventana> ventanas;
     std::map<Id, Escritorio> escritorios;
 };

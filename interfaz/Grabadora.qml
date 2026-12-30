@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Graba la pantalla con wf-recorder, con el sonido de lo que se escucha (no el micrófono).
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Pipewire
+
+Singleton {
+    id: raiz
+    property bool existe: false
+    readonly property bool grabando: proceso.running
+    property int segundos: 0
+    readonly property string texto: Math.floor(segundos / 60) + ":" + String(segundos % 60).padStart(2, "0")
+    property string archivo: ""
+    function alternar(): void {
+        if (grabando) { proceso.signal(15); return; } // cierra bien el archivo
+        if (!existe) { Avisos.nota("Falta wf-recorder", "sudo apt install wf-recorder", "dialog-warning", false); return; }
+        segundos = 0;
+        const sonido = Pipewire.defaultAudioSink?.name ?? "";
+        const carpeta = Quickshell.env("TERO_VIDEOS") ?? "";
+        proceso.command = [Quickshell.shellPath("grabar.sh"), carpeta, sonido];
+        proceso.running = true;
+    }
+    Process {
+        id: proceso
+        stdout: SplitParser { onRead: l => raiz.archivo = l }
+        onExited: codigo => {
+            if (raiz.segundos < 1 && codigo !== 0) Avisos.nota("No se pudo grabar", "wf-recorder terminó con error " + codigo, "dialog-error", false);
+            else Avisos.nota("Video guardado", raiz.archivo.replace(Quickshell.env("HOME"), "~"), "video-x-generic", false, () => Quickshell.execDetached(["xdg-open", raiz.archivo]));
+        }
+    }
+    Timer { interval: 1000; repeat: true; running: raiz.grabando; onTriggered: raiz.segundos++ }
+    Process { running: true; command: ["sh", "-c", "command -v wf-recorder"]; onExited: c => raiz.existe = c === 0 }
+}

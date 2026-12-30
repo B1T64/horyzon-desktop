@@ -11,10 +11,11 @@ Panel {
         padding: 6
         Repeater {
             model: [
-                { t: "Suspender", i: "weather-clear-night-symbolic", c: ["systemctl", "suspend"] },
-                { t: "Cerrar sesión", i: "system-log-out-symbolic", c: ["niri", "msg", "action", "quit", "--skip-confirmation"] },
-                { t: "Reiniciar", i: "system-reboot-symbolic", c: ["systemctl", "reboot"] },
-                { t: "Apagar", i: "system-shutdown-symbolic", c: ["systemctl", "poweroff"] }
+                { t: "Bloquear", i: "system-lock-screen-symbolic", ya: true, f: () => { Motor.bloqueado = true; } },
+                { t: "Suspender", i: "weather-clear-night-symbolic", f: () => Motor.suspender() },
+                { t: "Cerrar sesión", i: "system-log-out-symbolic", f: () => Motor.pedir("salir") },
+                { t: "Reiniciar", i: "system-reboot-symbolic", f: () => Quickshell.execDetached(["systemctl", "reboot"]) },
+                { t: "Apagar", i: "system-shutdown-symbolic", f: () => Quickshell.execDetached(["systemctl", "poweroff"]) }
             ]
             Boton {
                 id: opcion
@@ -26,7 +27,7 @@ Panel {
                 radius: 10
                 activo: seguro
                 fondoActivo: Qt.alpha(Tema.alerta, 0.3)
-                onTocado: { if (!seguro) { seguro = true; return; } Motor.panel = ""; Quickshell.execDetached(modelData.c); }
+                onTocado: { if (!seguro && !modelData.ya) { seguro = true; return; } Motor.panel = ""; modelData.f(); }
                 Row {
                     spacing: 12
                     width: 180

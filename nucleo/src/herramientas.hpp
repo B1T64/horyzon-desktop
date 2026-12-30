@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Órdenes que esperan a que elijas algo con el mouse. Corren aparte: el escritorio no se entera ni se traba.
+#pragma once
+#include <functional>
+#include <nlohmann/json.hpp>
+#include <string>
+
+namespace tero {
+using Mandar = std::function<bool(const nlohmann::json &)>; // le habla al escritorio que está corriendo
+std::string leerTexto(const std::string &imagen, std::string &error); // con Tesseract, en español e inglés
+int textoDePantalla(const Mandar &mandar);
+int colorDePantalla(const Mandar &mandar);
+}

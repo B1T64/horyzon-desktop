@@ -1,6 +1,5 @@
 {
-  "fijadas": ["brave-browser", "org.gnome.Nautilus", "com.anthropic.Claude", "org.gnome.Ptyxis", "steam", "org.vinegarhq.Sober",
-              "tuxblox-roblox-studio", "com.modrinth.ModrinthApp", "com.pokemmo.PokeMMO", "snap-store_snap-store"],
+  "fijadas": ["org.gnome.Nautilus", "org.gnome.Ptyxis", "steam", "org.vinegarhq.Sober", "com.modrinth.ModrinthApp"],
   "cajon": [
     { "nombre": "discord", "titulo": "Discord", "apps": ["com.discordapp.Discord", "discord"], "alto": 0.8 },
     { "nombre": "musica", "titulo": "Música", "apps": ["spotify", "Spotify"], "alto": 0.8 },
@@ -8,6 +7,14 @@
   ],
   "juegos": ["steam_app_", "Minecraft", "com.pokemmo", "org.vinegarhq.Sober"],
   "noSonJuegos": ["robloxstudiobeta", "tuxblox"],
+  "fondo": "",
+  "efecto": "",
+  "dockSiempre": false,
+  "dockIcono": 42,
+  "bloquearMinutos": 5,
+  "noche": { "modo": "no", "kelvin": 4000, "desde": 20, "hasta": 7 },
+  "buscarArchivos": true,
+  "buscadorWeb": "https://duckduckgo.com/?q=",
   "tema": {
     "fondo": "#1b1830", "superficie": "#2a2545", "texto": "#eeeaff", "tenue": "#a49dc4", "acento": "#b48cff", "segundo": "#5fd7c4", "alerta": "#ff7b9c",
     "letra": "Ubuntu Sans", "radio": 16

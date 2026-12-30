@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Ajustes: los de fábrica (datos/ajustes.json) y encima los del usuario (~/.config/tero/ajustes.json). Solo se escriben los segundos.
+#pragma once
+#include <filesystem>
+#include <nlohmann/json.hpp>
+
+namespace tero {
+class Ajustes {
+public:
+    Ajustes(nlohmann::json fabrica, std::filesystem::path propio);
+    const nlohmann::json &todos() const { return todos_; }
+    bool cambiar(const nlohmann::json &parche); // null = volver a lo de fábrica; false si no se pudo guardar
+    // Lo que tiene que saber niri (color del borde, efecto al abrir y cerrar). Solo escribe si cambió.
+    bool escribirNiri(const std::filesystem::path &destino, const std::filesystem::path &efectos) const;
+private:
+    nlohmann::json fabrica_, propios_ = nlohmann::json::object(), todos_;
+    std::filesystem::path ruta_;
+};
+bool guardarArchivo(const std::filesystem::path &ruta, const std::string &texto); // entero o nada
+}

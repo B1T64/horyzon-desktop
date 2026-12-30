@@ -2,17 +2,13 @@
 // niri con el escritorio tero. El primer espacio de trabajo es el cajón oculto: por eso Mod+1 va al 2.
 input {
     keyboard {
-        xkb { layout "latam"; }
         numlock
     }
     focus-follows-mouse max-scroll-amount="0%"
 }
-output "HDMI-A-3" { mode "1920x1080@74.973"; }
-debug { render-drm-device "/dev/dri/by-path/pci-0000:10:00.0-render"; }
-cursor { xcursor-theme "Bibata-Modern-Ice"; xcursor-size 24; }
 prefer-no-csd
 screenshot-path "~/Imágenes/Captura %Y-%m-%d %H-%M-%S.png"
-hotkey-overlay { skip-at-startup; }
+hotkey-overlay { skip-at-startup; hide-not-bound; }
 layout {
     gaps 12
     default-column-width { proportion 0.5; }
@@ -34,35 +30,43 @@ workspace "cajon"
 // La interfaz pide el desenfoque solo detrás de sus paneles; las ventanas quedan nítidas.
 layer-rule { match namespace="^tero-"; background-effect { xray false; noise 0.03; }; }
 window-rule { geometry-corner-radius 12; clip-to-geometry true; }
-spawn-at-startup "swaybg" "-m" "fill" "-i" "/usr/share/backgrounds/mizuno-as-Big_Dipper.jpg"
-spawn-at-startup "/home/b1t64/Claude/tero/iniciar"
+spawn-at-startup "~/.local/bin/tero-escritorio"
+// Cambiador de ventanas con vista previa (Alt+Tab).
+recent-windows { open-delay-ms 90; highlight { active-color "#b48cff"; corner-radius 14; }; }
 binds {
-    Mod { release { toggle-overview; }; }
-    Mod+Space { spawn "/home/b1t64/Claude/tero/bin/tero" "mostrar" "buscador"; }
-    Mod+Return { spawn "ptyxis" "--new-window"; }
-    Mod+E { spawn "nautilus" "--new-window"; }
-    Mod+B { spawn "brave-browser" "--ozone-platform=x11"; }
-    Mod+C { spawn "/home/b1t64/Claude/tero/bin/tero" "mostrar" "copiado"; }
-    Mod+N { spawn "/home/b1t64/Claude/tero/bin/tero" "mostrar" "avisos"; }
-    Mod+D { spawn "/home/b1t64/Claude/tero/bin/tero" "cajon" "discord"; }
-    Mod+M { spawn "/home/b1t64/Claude/tero/bin/tero" "cajon" "musica"; }
-    Mod+T { spawn "/home/b1t64/Claude/tero/bin/tero" "cajon" "terminal"; }
-    Mod+G { spawn "/home/b1t64/Claude/tero/bin/tero" "guardar"; }
-    Mod+Escape { spawn "/home/b1t64/Claude/tero/bin/tero" "mostrar" "sesion"; }
-    Mod+Q repeat=false { close-window; }
+    Mod hotkey-overlay-title="Ver todas las ventanas" { release { toggle-overview; }; }
+    Mod+Space hotkey-overlay-title="Buscar" { spawn "~/.local/bin/tero" "mostrar" "buscador"; }
+    Mod+Return hotkey-overlay-title="Terminal" { spawn "ptyxis" "--new-window"; }
+    Mod+E hotkey-overlay-title="Archivos" { spawn "nautilus" "--new-window"; }
+    Mod+B hotkey-overlay-title="Navegador" { spawn-sh "gtk-launch $(xdg-settings get default-web-browser)"; }
+    Mod+C hotkey-overlay-title="Lo copiado" { spawn "~/.local/bin/tero" "mostrar" "copiado"; }
+    Mod+N hotkey-overlay-title="Avisos y calendario" { spawn "~/.local/bin/tero" "mostrar" "avisos"; }
+    Mod+D hotkey-overlay-title="Discord" { spawn "~/.local/bin/tero" "cajon" "discord"; }
+    Mod+M hotkey-overlay-title="Música" { spawn "~/.local/bin/tero" "cajon" "musica"; }
+    Mod+T hotkey-overlay-title="Terminal que baja" { spawn "~/.local/bin/tero" "cajon" "terminal"; }
+    Mod+G hotkey-overlay-title="Guardar o traer la ventana" { spawn "~/.local/bin/tero" "guardar"; }
+    Mod+Escape hotkey-overlay-title="Apagar o salir" { spawn "~/.local/bin/tero" "mostrar" "sesion"; }
+    Mod+A hotkey-overlay-title="Panel de control" { spawn "~/.local/bin/tero" "mostrar" "control"; }
+    Mod+L hotkey-overlay-title="Bloquear" { spawn "~/.local/bin/tero" "mostrar" "bloqueo"; }
+    Mod+W hotkey-overlay-title="Notas" { spawn "~/.local/bin/tero" "mostrar" "notas"; }
+    Mod+F1 hotkey-overlay-title="Esta lista" { show-hotkey-overlay; }
+    Mod+Shift+T hotkey-overlay-title="Copiar texto de la pantalla" { spawn "~/.local/bin/tero" "texto"; }
+    Mod+Shift+C hotkey-overlay-title="Copiar un color" { spawn "~/.local/bin/tero" "color"; }
+    Mod+Shift+R hotkey-overlay-title="Grabar la pantalla" { spawn "~/.local/bin/tero" "mostrar" "grabar"; }
+    Mod+Q repeat=false hotkey-overlay-title="Cerrar" { close-window; }
     Alt+F4 repeat=false { close-window; }
-    Mod+Left  { focus-column-left; }
-    Mod+Right { focus-column-right; }
+    Mod+Left  hotkey-overlay-title="Ventana de la izquierda" { focus-column-left; }
+    Mod+Right hotkey-overlay-title="Ventana de la derecha" { focus-column-right; }
     Mod+Up    { focus-window-or-workspace-up; }
     Mod+Down  { focus-window-or-workspace-down; }
-    Mod+Shift+Left  { move-column-left; }
-    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Left  hotkey-overlay-title="Mover a la izquierda" { move-column-left; }
+    Mod+Shift+Right hotkey-overlay-title="Mover a la derecha" { move-column-right; }
     Mod+Shift+Up    { move-window-up-or-to-workspace-up; }
     Mod+Shift+Down  { move-window-down-or-to-workspace-down; }
-    Mod+F { maximize-column; }
-    Mod+Shift+F { fullscreen-window; }
-    Mod+V { toggle-window-floating; }
-    Mod+R { switch-preset-column-width; }
+    Mod+F hotkey-overlay-title="Agrandar" { maximize-column; }
+    Mod+Shift+F hotkey-overlay-title="Pantalla completa" { fullscreen-window; }
+    Mod+V hotkey-overlay-title="Soltar la ventana" { toggle-window-floating; }
+    Mod+R hotkey-overlay-title="Cambiar el ancho" { switch-preset-column-width; }
     Mod+1 { focus-workspace 2; }
     Mod+2 { focus-workspace 3; }
     Mod+3 { focus-workspace 4; }
@@ -71,11 +75,18 @@ binds {
     Mod+Shift+2 { move-column-to-workspace 3; }
     Mod+Shift+3 { move-column-to-workspace 4; }
     Mod+Shift+4 { move-column-to-workspace 5; }
-    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
-    Mod+WheelScrollUp   cooldown-ms=150 { focus-workspace-up; }
-    Print { screenshot; }
+    Mod+WheelScrollDown cooldown-ms=150 hotkey-overlay-title="Espacio siguiente" { focus-workspace-down; }
+    Mod+WheelScrollUp   cooldown-ms=150 hotkey-overlay-title="Espacio anterior" { focus-workspace-up; }
+    Print hotkey-overlay-title="Captura" { screenshot; }
     XF86AudioRaiseVolume { spawn "wpctl" "set-volume" "-l" "1" "@DEFAULT_AUDIO_SINK@" "5%+"; }
     XF86AudioLowerVolume { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMicMute { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
+    XF86AudioPlay { spawn "~/.local/bin/tero" "mostrar" "musica" "pausa"; }
+    XF86AudioNext { spawn "~/.local/bin/tero" "mostrar" "musica" "siguiente"; }
+    XF86AudioPrev { spawn "~/.local/bin/tero" "mostrar" "musica" "anterior"; }
     XF86AudioMute { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
-    Ctrl+Alt+Delete { quit skip-confirmation=true; }
+    Ctrl+Alt+Delete hotkey-overlay-title="Salir" { quit; }
 }
+// Lo que se elige en Ajustes, y lo de cada PC (pantalla, teclado, cursor). Van al final para que ganen.
+include optional=true "~/.config/tero/niri.kdl"
+include optional=true "~/.config/tero/pc.kdl"

@@ -14,12 +14,14 @@
 #include <wayland-client.h>
 
 namespace tero {
-bool Historial::agregar(std::string t) {
-    if (t.empty() || t.size() > largoMaximo || t.find_first_not_of(" \t\r\n") == std::string::npos) return false;
+bool Historial::agregar(std::string t, std::string tipo) {
+    if (t.empty() || t.size() > (tipo.empty() ? largoMaximo : largoImagen) || (tipo.empty() && t.find_first_not_of(" \t\r\n") == std::string::npos)) return false;
     if (!copias_.empty() && copias_.front().texto == t) return false;
     bool fija = false;
     if (auto i = std::ranges::find(copias_, t, &Copia::texto); i != copias_.end()) { fija = i->fija; copias_.erase(i); }
-    copias_.push_front({siguiente_++, std::move(t), fija});
+    copias_.push_front({siguiente_++, std::move(t), fija, std::move(tipo)});
+    size_t imagenes = std::ranges::count_if(copias_, [](const Copia &c) { return !c.tipo.empty(); });
+    for (size_t i = copias_.size(); imagenes > maximoImagenes && i-- > 1;) if (!copias_[i].tipo.empty() && !copias_[i].fija) { copias_.erase(copias_.begin() + i); --imagenes; }
     for (size_t i = copias_.size(); copias_.size() > maximo && i-- > 1;) if (!copias_[i].fija) copias_.erase(copias_.begin() + i);
     return true;
 }
@@ -33,6 +35,10 @@ std::string tipoDeTexto(const std::vector<std::string> &t) {
     for (const char *p : {"text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"}) if (std::ranges::find(t, p) != t.end()) return p;
     return "";
 }
+std::string tipoDeImagen(const std::vector<std::string> &t) {
+    for (const char *p : {"image/png", "image/webp", "image/jpeg"}) if (std::ranges::find(t, p) != t.end()) return p;
+    return "";
+}
 
 struct Copiado::Dentro {
     std::function<void()> aviso;
@@ -42,13 +48,17 @@ struct Copiado::Dentro {
     ext_data_control_manager_v1 *gestor = nullptr;
     ext_data_control_device_v1 *aparato = nullptr;
     std::map<ext_data_control_offer_v1 *, std::vector<std::string>> ofertas;
-    std::map<int, std::string> tuberias;
+    struct Lectura { std::string datos, tipo; };
+    std::map<int, Lectura> tuberias;
+    const bool *sinImagen;
     std::string propio;
     ext_data_control_source_v1 *fuente = nullptr;
 
     void recibir(ext_data_control_offer_v1 *o) {
         const auto tipos = ofertas[o];
-        const std::string tipo = tipoDeTexto(tipos);
+        std::string tipo = tipoDeTexto(tipos);
+        const std::string imagen = tipo.empty() && !*sinImagen ? tipoDeImagen(tipos) : "";
+        if (tipo.empty()) tipo = imagen;
         if (tipo.empty() || esSecreto(tipos)) return;
         int p[2];
         if (pipe2(p, O_CLOEXEC | O_NONBLOCK) < 0) return;
@@ -58,13 +68,14 @@ struct Copiado::Dentro {
         close(p[1]);
         for (auto &[fd, t] : tuberias) close(fd); // solo importa la última copia
         tuberias.clear();
-        tuberias[p[0]];
+        tuberias[p[0]].tipo = imagen;
     }
 };
 
 Copiado::Copiado(std::function<void()> alCambiar) : d_(std::make_unique<Dentro>()) {
     d_->aviso = std::move(alCambiar);
     d_->historial = &historial;
+    d_->sinImagen = &sinImagen;
     d_->pantalla = wl_display_connect(nullptr);
     if (!d_->pantalla) return;
     static const wl_registry_listener reg{
@@ -103,17 +114,18 @@ void Copiado::leer(int fd) {
     char b[16384];
     for (;;) {
         const ssize_t n = read(fd, b, sizeof b);
-        if (n > 0) { i->second.append(b, n); if (i->second.size() <= historial.largoMaximo) continue; i->second.clear(); }
+        auto &l = i->second;
+        if (n > 0) { l.datos.append(b, n); if (l.datos.size() <= (l.tipo.empty() ? historial.largoMaximo : historial.largoImagen)) continue; l.datos.clear(); }
         else if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
-        std::string t = std::move(i->second);
+        auto t = std::move(l);
         d_->tuberias.erase(i);
         close(fd);
-        if (historial.agregar(std::move(t))) d_->aviso();
+        if (historial.agregar(std::move(t.datos), std::move(t.tipo))) d_->aviso();
         return;
     }
 }
 
-void Copiado::poner(const std::string &t) {
+void Copiado::poner(const std::string &t, const std::string &tipo) {
     if (!activo()) return;
     static const ext_data_control_source_v1_listener f{
         [](void *u, ext_data_control_source_v1 *, const char *, int32_t fd) {
@@ -129,11 +141,12 @@ void Copiado::poner(const std::string &t) {
         [](void *u, ext_data_control_source_v1 *s) { auto &d = *static_cast<Dentro *>(u); ext_data_control_source_v1_destroy(s); if (d.fuente == s) d.fuente = nullptr; }};
     auto *nueva = ext_data_control_manager_v1_create_data_source(d_->gestor);
     ext_data_control_source_v1_add_listener(nueva, &f, d_.get());
-    for (const char *m : {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"}) ext_data_control_source_v1_offer(nueva, m);
+    if (!tipo.empty()) ext_data_control_source_v1_offer(nueva, tipo.c_str());
+    else for (const char *m : {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"}) ext_data_control_source_v1_offer(nueva, m);
     d_->propio = t;
     d_->fuente = nueva;
     ext_data_control_device_v1_set_selection(d_->aparato, nueva);
     wl_display_flush(d_->pantalla);
-    if (historial.agregar(t)) d_->aviso();
+    if (historial.agregar(t, tipo)) d_->aviso();
 }
 }

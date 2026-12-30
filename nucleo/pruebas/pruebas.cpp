@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "ajustes.hpp"
 #include "aplicaciones.hpp"
+#include "archivos.hpp"
 #include "cajon.hpp"
 #include "calculo.hpp"
+#include "compositor.hpp"
 #include "copiado.hpp"
+#include "luz.hpp"
 #include "resorte.hpp"
 #include "texto.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -39,6 +43,7 @@ TEST_CASE("buscador: orden que uno espera") {
     CHECK(p("roblox stu", ficha("Roblox Studio")) > 0);
     CHECK(p("roblox xyz", ficha("Roblox Studio")) == 0); // todas las palabras
     CHECK(p("zz", ficha("Discord")) == 0);
+    CHECK(p("gato", ficha("Calculator", "Navegador web")) == 0);
     CHECK(p("navegador", ficha("Brave", "Navegador web")) > 0);
     CHECK(p("di", ficha("Discord", "", "", 1)) > p("di", ficha("Discos", "", "", 0)));
     CHECK(p("steam", ficha("Steam")) > p("steam", ficha("Steam Link", "", "", 1))); // el nombre exacto gana al uso
@@ -48,7 +53,7 @@ TEST_CASE("buscador: el comparador rápido da lo mismo que el lento") {
     CHECK(rc::check("una edición como máximo", [] {
         const auto letra = rc::gen::elementOf(std::string("abcd "));
         const auto t = *rc::gen::container<std::string>(letra);
-        const auto q = *rc::gen::suchThat(rc::gen::container<std::string>(rc::gen::elementOf(std::string("abcd"))), [](const std::string &s) { return s.size() >= 4 && s.size() < 40; });
+        const auto q = *rc::gen::suchThat(rc::gen::container<std::string>(rc::gen::elementOf(std::string("abcd"))), [](const std::string &s) { return s.size() >= 5 && s.size() < 40; });
         RC_ASSERT((Consulta(q).puntaje(ficha(t)) > 0) == (referencia(t, q) <= 1 && !t.empty()));
     }));
     CHECK(rc::check("no se rompe con cualquier texto", [](const std::string &a, const std::string &b) { RC_ASSERT(Consulta(a).puntaje(ficha(b, a, b)) >= 0); }));
@@ -184,4 +189,98 @@ TEST_CASE("copiado: sin repetidos, con tope, y sin contraseñas") {
     h.vaciar(); CHECK(h.todas().size() == 1);
     CHECK(esSecreto({"text/plain", "x-kde-passwordManagerHint"})); CHECK_FALSE(esSecreto({"text/plain"}));
     CHECK(tipoDeTexto({"image/png"}).empty());
+}
+
+TEST_CASE("copiado: imágenes con su propio tope") {
+    Historial h; h.maximoImagenes = 2; h.largoImagen = 10;
+    h.agregar("texto");
+    for (const char *t : {"img1", "img2", "img3"}) CHECK(h.agregar(t, "image/png"));
+    CHECK(h.todas().size() == 3); CHECK(h.todas().back().texto == "texto"); CHECK(h.todas()[1].texto == "img2");
+    CHECK_FALSE(h.agregar("mucho más larga que diez", "image/png"));
+    CHECK(tipoDeImagen({"text/html", "image/jpeg", "image/png"}) == "image/png");
+}
+
+struct Carpeta { // vacía y propia de la prueba
+    std::filesystem::path r = std::filesystem::temp_directory_path() / ("tero-prueba-" + std::to_string(getpid()));
+    Carpeta() { std::filesystem::create_directories(r); }
+    ~Carpeta() { std::filesystem::remove_all(r); }
+    void escribir(const std::string &n, const std::string &t) const { std::filesystem::create_directories((r / n).parent_path()); std::ofstream(r / n) << t; }
+    std::string leer(const std::string &n) const { std::ifstream f(r / n); return {std::istreambuf_iterator<char>(f), {}}; }
+};
+
+TEST_CASE("ajustes: los de fábrica no se tocan y uno roto no se pierde") {
+    Carpeta c;
+    const json fabrica{{"tema", {{"acento", "#111111"}, {"radio", 16}}}, {"fijadas", {"a"}}};
+    {
+        Ajustes a(fabrica, c.r / "x/ajustes.json");
+        CHECK(a.cambiar({{"tema", {{"acento", "#222222"}}}}));
+        CHECK(a.todos()["tema"]["acento"] == "#222222"); CHECK(a.todos()["tema"]["radio"] == 16);
+    }
+    CHECK(json::parse(c.leer("x/ajustes.json")) == json{{"tema", {{"acento", "#222222"}}}}); // solo lo cambiado
+    Ajustes b(fabrica, c.r / "x/ajustes.json");
+    CHECK(b.todos()["tema"]["acento"] == "#222222");
+    b.cambiar({{"tema", nullptr}});
+    CHECK(b.todos() == fabrica);
+    c.escribir("roto.json", "{ esto no es json");
+    Ajustes d(fabrica, c.r / "roto.json");
+    CHECK(d.todos() == fabrica); CHECK(c.leer("roto.json.roto") == "{ esto no es json");
+    // Un color raro no puede meter líneas en la configuración de niri.
+    c.escribir("efectos/brasas.kdl", "");
+    d.cambiar({{"efecto", "brasas"}, {"tema", {{"acento", "#fff\" } spawn-at-startup \"x"}}}});
+    CHECK(d.escribirNiri(c.r / "niri.kdl", c.r / "efectos"));
+    CHECK(c.leer("niri.kdl").find("spawn") == std::string::npos); CHECK(c.leer("niri.kdl").find("brasas.kdl") != std::string::npos);
+    d.cambiar({{"efecto", "../otro"}}); d.escribirNiri(c.r / "niri.kdl", c.r / "efectos");
+    CHECK(c.leer("niri.kdl").find("include") == std::string::npos);
+}
+
+TEST_CASE("archivos: encuentra lo propio y saltea lo generado y lo oculto") {
+    Carpeta c;
+    for (const char *n : {"Documentos/Apunte de Física.pdf", "proy/src/main.cpp", "proy/node_modules/x/main.js", "proy/build/main.o", ".oculto/main.txt"}) c.escribir(n, "x");
+    auto l = recorrer(c.r, 1000, 7);
+    std::vector<std::string> n; for (auto &a : l) if (!a.esCarpeta) n.push_back(a.nombre);
+    std::ranges::sort(n);
+    CHECK(n == std::vector<std::string>{"Apunte de Física.pdf", "main.cpp"});
+    CHECK(recorrer(c.r, 2, 7).size() == 2);
+    c.escribir("vs/1/workspace.json", "{\"folder\":\"file://" + (c.r / "proy").string() + "\"}");
+    c.escribir("vs/2/workspace.json", "{\"folder\":\"vscode-remote://x/y\"}");
+    auto p = proyectosDeCode(c.r / "vs");
+    REQUIRE(p.size() == 1); CHECK(p[0].nombre == "proy");
+    Archivos a(c.r); a.refrescar();
+    for (int i = 0; i < 100 && !a.cuantos(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    auto r = a.buscar(Consulta("fisica"), 5);
+    REQUIRE(r.size() == 1); CHECK(r[0].ruta().ends_with("Documentos/Apunte de Física.pdf"));
+    a.soltar(); CHECK(a.cuantos() == 0);
+}
+
+TEST_CASE("luz nocturna: nunca inventa luz y baja el azul") {
+    CHECK(blanco(6500) == std::array<double, 3>{1, 1, 1});
+    double azul = 1;
+    for (int k = 6400; k >= 1500; k -= 100) {
+        const auto c = blanco(k);
+        for (double x : c) { CHECK(x >= 0); CHECK(x <= 1); }
+        CHECK(c[2] <= azul); CHECK(c[0] >= c[1]); CHECK(c[1] >= c[2]);
+        azul = c[2];
+    }
+    CHECK(blanco(6400)[2] > .97); // sin salto al empezar
+}
+
+TEST_CASE("Hyprland: se ve igual que niri y las órdenes se traducen") {
+    const json monitores = json::parse(R"([{"id":0,"name":"DP-1","x":100,"y":0,"width":1920,"height":1080,"scale":1.0,"focused":true,"reserved":[0,46,0,0],"activeWorkspace":{"id":2,"name":"2"}}])");
+    const json escritorios = json::parse(R"([{"id":2,"name":"2","monitor":"DP-1"},{"id":1,"name":"1","monitor":"DP-1"},{"id":-98,"name":"special:cajon","monitor":"DP-1"}])");
+    const json ventanas = json::parse(R"([{"address":"0x5a","mapped":true,"at":[150,96],"size":[800,600],"workspace":{"id":2,"name":"2"},"floating":true,"monitor":0,"class":"foot","title":"uno"},
+        {"address":"0x5b","mapped":true,"at":[0,0],"size":[10,10],"workspace":{"id":-98,"name":"special:cajon"},"floating":true,"monitor":0,"class":"discord","title":"dos"}])");
+    Estado e;
+    for (const auto &x : hyprland::eventos(ventanas, escritorios, monitores, {{"address", "0x5a"}})) CHECK(e.leer(x));
+    CHECK(e.enfocado()->id == 2); CHECK(e.ventanaEnfocada()->titulo == "uno");
+    CHECK(e.ventanas.at(0x5a).x == 50); CHECK(e.ventanas.at(0x5a).y == 50);
+    CHECK(e.escondida(e.ventanas.at(0x5b))); CHECK(e.resumen()["escritorios"].size() == 2);
+    hyprland::Traductor t; t.x = 100; t.y = 46;
+    using V = std::vector<std::string>;
+    CHECK(t.ordenes(ordenes::enfocar(0x5a)) == V{"dispatch focuswindow address:0x5a"});
+    CHECK(t.ordenes(ordenes::mover(0x5a, hyprland::idCajon, false)) == V{"dispatch movetoworkspacesilent special:cajon,address:0x5a"});
+    CHECK(t.ordenes(ordenes::mover(0x5a, 2, true)) == V{"dispatch movetoworkspace 2,address:0x5a"});
+    CHECK(t.ordenes(ordenes::posicion(0x5a, 10, -20)) == V{"dispatch movewindowpixel exact 110 26,address:0x5a"});
+    const auto tam = ordenes::tamano(0x5a, 640, 480);
+    CHECK(t.ordenes(tam[0]).empty()); CHECK(t.ordenes(tam[1]) == V{"dispatch resizewindowpixel exact 640 480,address:0x5a"});
+    CHECK(t.ordenes(ordenes::lanzar({"foot", "-T", "it's; rm"})) == V{"dispatch exec 'foot' '-T' 'it'\\''s; rm'"});
 }

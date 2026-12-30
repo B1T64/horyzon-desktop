@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Pantalla de bloqueo. IDEA de Dux y Caelestia (ext-session-lock): si la interfaz se cae, niri deja la pantalla tapada, y "iniciar" la vuelve a levantar bloqueada.
+import QtQuick
+import Qt5Compat.GraphicalEffects
+import Quickshell
+import Quickshell.Services.Pam
+import Quickshell.Wayland
+import qs.componentes
+
+Scope {
+    id: raiz
+    property string clave: ""
+    property string mensaje: ""
+    property int temblor: 0
+    readonly property string pamPropio: Quickshell.env("TERO_PAM") ?? "" // solo para las pruebas
+    readonly property int minutos: Motor.ajustes.bloquearMinutos ?? 5
+
+    function probar(): void { if (!pam.active && clave) { mensaje = ""; pam.start(); } }
+
+    PamContext {
+        id: pam
+        config: raiz.pamPropio ? "tero" : "login"
+        configDirectory: raiz.pamPropio || "/etc/pam.d"
+        onPamMessage: if (!responseRequired && message) raiz.mensaje = message
+        onResponseRequiredChanged: if (responseRequired) { respond(raiz.clave); raiz.clave = ""; }
+        onCompleted: r => {
+            raiz.clave = "";
+            if (r === PamResult.Success) { raiz.mensaje = ""; Motor.bloqueado = false; return; }
+            raiz.mensaje = r === PamResult.MaxTries ? "Demasiados intentos. Esperá un momento." : "No es esa. Probá de nuevo.";
+            raiz.temblor++;
+        }
+        onError: e => { raiz.clave = ""; raiz.mensaje = "No se pudo comprobar: " + PamError.toString(e); }
+    }
+    IdleMonitor { enabled: raiz.minutos > 0 && !Motor.bloqueado; timeout: raiz.minutos * 60; respectInhibitors: true; onIsIdleChanged: if (isIdle) Motor.bloqueado = true }
+    IdleMonitor { enabled: Motor.bloqueado; timeout: 60; respectInhibitors: false; onIsIdleChanged: if (isIdle) Motor.pedir("apagarPantallas") }
+    SystemClock { id: reloj; precision: SystemClock.Minutes }
+
+    WlSessionLock {
+        locked: Motor.bloqueado
+        onSecureChanged: if (secure && Motor.alBloquear) { Quickshell.execDetached(Motor.alBloquear); Motor.alBloquear = null; }
+        WlSessionLockSurface {
+            color: Tema.fondo
+            Image { id: foto; anchors.fill: parent; source: Tema.fondoPantalla; fillMode: Image.PreserveAspectCrop; sourceSize { width: 960; height: 540 } visible: false }
+            FastBlur { anchors.fill: foto; source: foto; radius: 48; visible: foto.status === Image.Ready }
+            Rectangle { anchors.fill: parent; color: Qt.alpha(Tema.fondo, 0.5) }
+            Column {
+                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: parent.height * 0.17 }
+                Letra { anchors.horizontalCenter: parent.horizontalCenter; text: reloj.date.toLocaleString(Qt.locale("es_AR"), "HH:mm"); tamano: 118; fuerte: true }
+                Letra { anchors.horizontalCenter: parent.horizontalCenter; text: reloj.date.toLocaleString(Qt.locale("es_AR"), "dddd d 'de' MMMM"); tamano: 22; color: Tema.tenue }
+            }
+            Column {
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: parent.height * 0.2 }
+                spacing: 12
+                Letra { anchors.horizontalCenter: parent.horizontalCenter; text: Quickshell.env("USER") ?? ""; tamano: 17; fuerte: true }
+                Campo {
+                    id: campo
+                    width: 320
+                    implicitHeight: 46
+                    modo: TextInput.Password
+                    vacio: pam.active ? "Comprobando…" : "Contraseña"
+                    texto: raiz.clave
+                    onTextoChanged: raiz.clave = texto
+                    onAceptado: raiz.probar()
+                    Component.onCompleted: entrada.forceActiveFocus()
+                    Connections {
+                        target: raiz
+                        function onClaveChanged(): void { if (campo.texto !== raiz.clave) campo.texto = raiz.clave; }
+                        function onTemblorChanged(): void { sacudir.restart(); }
+                    }
+                    transform: Translate { id: corrido }
+                    SequentialAnimation {
+                        id: sacudir
+                        loops: 3
+                        NumberAnimation { target: corrido; property: "x"; to: 9; duration: 45 }
+                        NumberAnimation { target: corrido; property: "x"; to: -9; duration: 70 }
+                        NumberAnimation { target: corrido; property: "x"; to: 0; duration: 45 }
+                    }
+                }
+                Letra { anchors.horizontalCenter: parent.horizontalCenter; text: raiz.mensaje || " "; color: Tema.alerta }
+            }
+            Letra { visible: Avisos.lista.length > 0; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 40 } text: Avisos.lista.length === 1 ? "1 aviso sin ver" : Avisos.lista.length + " avisos sin ver"; color: Tema.tenue }
+        }
+    }
+}

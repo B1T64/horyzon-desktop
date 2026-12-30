@@ -9,7 +9,7 @@ PanelWindow {
     id: dock
     required property var modelData
     screen: modelData
-    readonly property bool visto: !Motor.tapaDock || Motor.vista || retenido
+    readonly property bool visto: Motor.ajustes.dockSiempre || !Motor.tapaDock || Motor.vista || retenido
     // Se queda un ratito después de irse el mouse, para poder cruzar desde el borde.
     readonly property bool llamado: borde.hovered || zona.hovered || opciones.visible
     property bool retenido: false
@@ -29,18 +29,28 @@ PanelWindow {
     anchors.bottom: true
     exclusionMode: ExclusionMode.Ignore
     implicitWidth: Math.max(fondo.width + 40, 300)
-    implicitHeight: 118
+    implicitHeight: icono + 76
     color: "transparent"
     WlrLayershell.namespace: "tero-dock"
     WlrLayershell.layer: WlrLayer.Top
     mask: Region { item: fondo }
     BackgroundEffect.blurRegion: Region { item: dock.visto ? fondo : null; radius: Tema.radio + 4 }
 
+    readonly property int icono: Motor.ajustes.dockIcono ?? 42
+    function fijar(id: string): void {
+        const f = Motor.ajustes.fijadas ?? [];
+        Motor.ajustar({ fijadas: f.includes(id) ? f.filter(x => x !== id) : [...f, id] });
+    }
+    function encajonar(a: var): void {
+        const c = Motor.ajustes.cajon ?? [];
+        const ya = c.some(g => g.apps.includes(a.id));
+        Motor.ajustar({ cajon: ya ? c.filter(g => !g.apps.includes(a.id)) : [...c, { nombre: a.id, titulo: a.nombre, apps: [a.id, ...a.ventanas.map(v => v.app).filter(x => x !== a.id)], alto: 0.8 }] });
+    }
     function avisarTamano(): void { Motor.pedir("dock", { ancho: fondo.width, alto: fondo.height + 10 }); }
     Component.onCompleted: avisarTamano()
 
-    function tocar(e: var, boton: int): void {
-        if (boton === Qt.RightButton) { opciones.abrir(e); return; }
+    function tocar(e: var, boton: int, centro: real): void {
+        if (boton === Qt.RightButton) { opciones.abrir(e, centro); return; }
         if (boton === Qt.MiddleButton || !e.ventanas.length) { Motor.pedir("abrir", { id: e.id }); return; }
         // Si ya está adelante, pasa a la siguiente ventana de la misma aplicación.
         const i = e.ventanas.findIndex(v => v.foco);
@@ -63,7 +73,7 @@ PanelWindow {
         HoverHandler { id: zona }
         radius: Tema.radio + 4
         width: fila.width + 20
-        height: 66
+        height: dock.icono + 24
         onWidthChanged: dock.avisarTamano()
         anchors.horizontalCenter: parent.horizontalCenter
         y: dock.visto ? dock.height - height - 10 : dock.height + 6
@@ -78,12 +88,12 @@ PanelWindow {
                     id: item
                     required property var modelData
                     readonly property bool foco: modelData.ventanas.some(v => v.foco)
-                    width: 52
-                    height: 54
+                    width: dock.icono + 10
+                    height: dock.icono + 12
                     Rectangle { anchors { fill: parent; bottomMargin: 2 } radius: 13; color: item.foco ? Qt.alpha(Tema.acento, 0.22) : raton.containsMouse ? Qt.alpha(Tema.texto, 0.08) : "transparent" }
                     Icono {
                         nombre: item.modelData.icono
-                        implicitSize: 42
+                        implicitSize: dock.icono
                         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 4 }
                         scale: raton.pressed ? 0.9 : raton.containsMouse ? 1.1 : 1
                         Behavior on scale { Mover { tipo: "abrir" } }
@@ -102,7 +112,7 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-                        onClicked: e => dock.tocar(item.modelData, e.button)
+                        onClicked: e => dock.tocar(item.modelData, e.button, item.mapToItem(null, item.width / 2, 0).x)
                     }
                     Vidrio {
                         visible: raton.containsMouse && !opciones.visible
@@ -120,8 +130,9 @@ PanelWindow {
     PopupWindow {
         id: opciones
         property var app: null
-        function abrir(e: var): void { app = e; visible = true; }
-        anchor { window: dock; rect.x: dock.width / 2 - width / 2; rect.y: dock.height - 84 - height }
+        property real centro: 0
+        function abrir(e: var, x: real): void { visible = false; centro = x; app = e; visible = true; }
+        anchor { window: dock; rect.x: Math.max(0, Math.min(dock.width - opciones.width, opciones.centro - opciones.width / 2)); rect.y: dock.height - dock.icono - 42 - height }
         implicitWidth: 260
         implicitHeight: columna.height + 12
         color: "transparent"
@@ -137,7 +148,9 @@ PanelWindow {
                 Repeater {
                     model: opciones.app ? [
                         ...opciones.app.ventanas.map(v => ({ t: v.titulo, f: () => Motor.pedir("enfocar", { id: v.id }) })),
-                        ...(opciones.app.id ? [{ t: "Ventana nueva", f: () => Motor.pedir("abrir", { id: opciones.app.id }) }] : []),
+                        ...(opciones.app.id ? [{ t: "Ventana nueva", f: () => Motor.pedir("abrir", { id: opciones.app.id }) },
+                            { t: (Motor.ajustes.fijadas ?? []).includes(opciones.app.id) ? "Quitar del dock" : "Fijar en el dock", f: () => dock.fijar(opciones.app.id) },
+                            { t: (Motor.ajustes.cajon ?? []).some(g => g.apps.includes(opciones.app.id)) ? "Sacar del cajón" : "Poner en el cajón", f: () => dock.encajonar(opciones.app) }] : []),
                         ...(opciones.app.ventanas.length ? [{ t: opciones.app.ventanas.length > 1 ? "Cerrar todas" : "Cerrar", f: () => opciones.app.ventanas.forEach(v => Motor.pedir("cerrar", { id: v.id })) }] : [])
                     ] : []
                     Boton {

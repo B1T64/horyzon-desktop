@@ -33,6 +33,11 @@ add_custom_command(OUTPUT ${GEN}/ext-data-control.h ${GEN}/ext-data-control.c
   COMMAND ${WL_ESCANER} client-header ${XML} ${GEN}/ext-data-control.h
   COMMAND ${WL_ESCANER} private-code ${XML} ${GEN}/ext-data-control.c DEPENDS ${XML})
 
+set(XMLL ${CMAKE_CURRENT_SOURCE_DIR}/protocolos/wlr-gamma-control-unstable-v1.xml)
+add_custom_command(OUTPUT ${GEN}/wlr-gamma-control.h ${GEN}/wlr-gamma-control.c
+  COMMAND ${WL_ESCANER} client-header ${XMLL} ${GEN}/wlr-gamma-control.h
+  COMMAND ${WL_ESCANER} private-code ${XMLL} ${GEN}/wlr-gamma-control.c DEPENDS ${XMLL})
+
 add_compile_options(-Wall -Wextra)
 if(TERO_SANITIZAR)
   add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -40,9 +45,12 @@ if(TERO_SANITIZAR)
 endif()
 
 add_library(nucleo STATIC src/busqueda.cpp src/calculo.cpp src/aplicaciones.cpp src/estado.cpp src/cajon.cpp
-  src/copiado.cpp src/sistema.cpp ${GEN}/ext-data-control.c)
+  src/copiado.cpp src/sistema.cpp src/compositor.cpp src/ajustes.cpp src/archivos.cpp src/herramientas.cpp src/luz.cpp
+  ${GEN}/ext-data-control.c ${GEN}/ext-data-control.h ${GEN}/wlr-gamma-control.c ${GEN}/wlr-gamma-control.h)
 target_include_directories(nucleo PUBLIC src PRIVATE ${GEN} ${WL_INC})
 target_link_libraries(nucleo PUBLIC nlohmann_json::nlohmann_json PRIVATE ${WL_LIB} ${CMAKE_DL_LIBS})
+find_package(Threads REQUIRED)
+target_link_libraries(nucleo PUBLIC Threads::Threads)
 add_executable(tero src/main.cpp)
 target_link_libraries(tero PRIVATE nucleo)
 

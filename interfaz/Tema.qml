@@ -14,6 +14,7 @@ Singleton {
     readonly property color alerta: _t.alerta ?? "#ff7b9c"
     readonly property string letra: _t.letra ?? "Ubuntu Sans"
     readonly property int radio: _t.radio ?? 16
+    readonly property string fondoPantalla: Motor.ajustes.fondo ? "file://" + Motor.ajustes.fondo : ""
     readonly property color vidrio: Qt.alpha(fondo, 0.78)
     readonly property color borde: Qt.alpha(texto, 0.09)
 }

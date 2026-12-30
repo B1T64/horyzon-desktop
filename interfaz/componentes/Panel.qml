@@ -11,8 +11,10 @@ LazyLoader {
     property int ancho: 640
     property int lado: Qt.AlignHCenter // o Qt.AlignRight
     property int arriba: 52
+    property bool abierto: Motor.panel === nombre
+    property var alCerrar: () => { Motor.panel = ""; }
     default property Component contenido
-    active: Motor.panel === nombre
+    active: abierto
 
     PanelWindow {
         id: ventana
@@ -24,7 +26,7 @@ LazyLoader {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         BackgroundEffect.blurRegion: Region { item: caja; radius: Tema.radio }
 
-        MouseArea { anchors.fill: parent; onClicked: Motor.panel = "" }
+        MouseArea { anchors.fill: parent; onClicked: cargador.alCerrar() }
         Vidrio {
             id: caja
             width: cargador.ancho
@@ -33,7 +35,7 @@ LazyLoader {
             x: cargador.lado === Qt.AlignRight ? ventana.width - width - 12 : (ventana.width - width) / 2
             clip: true
             focus: true
-            Keys.onEscapePressed: Motor.panel = ""
+            Keys.onEscapePressed: cargador.alCerrar()
             MouseArea { anchors.fill: parent }
             Loader { id: adentro; anchors { left: parent.left; right: parent.right } height: parent.height; sourceComponent: cargador.contenido; focus: true }
             NumberAnimation on opacity { from: 0; to: 1; duration: 90 }

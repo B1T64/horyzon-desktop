@@ -1,11 +1,30 @@
 #!/usr/bin/env bash
-# Arranca el escritorio (barra, dock, buscador, avisos) dentro de niri.
+# SPDX-License-Identifier: GPL-3.0-only
+# Arranca el escritorio (barra, dock, buscador, avisos) dentro de niri o Hyprland. Si la interfaz se cae, la levanta de nuevo.
 aca=$(dirname "$(readlink -f "$0")")
-export PATH="$aca/bin:$PATH"
+export TERO_CARPETA=$aca PATH="${TERO_MOTOR:+$(dirname "$TERO_MOTOR"):}$aca/bin:$PATH"
+# Lo que no esté instalado en el sistema se usa de la copia local, si está.
+extra=$aca/.trabajo/extra/usr
+[ -d "$extra/bin" ] && PATH="$PATH:$extra/bin"
+datos=share/tesseract-ocr/5/tessdata
+[ -e "/usr/$datos/spa.traineddata" ] || { [ -e "$extra/$datos/spa.traineddata" ] && export TESSDATA_PREFIX="$extra/$datos"; }
 if ! command -v quickshell >/dev/null; then
-  raiz=$aca/.trabajo/quickshell/usr # copia local hasta que se instale en el sistema
+  raiz=$aca/.trabajo/quickshell/usr
   export LD_LIBRARY_PATH="$raiz/lib/x86_64-linux-gnu" PATH="$raiz/bin:$PATH"
 fi
-# Programas con arreglos para esta placa (Brave por XWayland) antes que los del sistema.
+# Programas con arreglos propios antes que los del sistema.
 export XDG_DATA_DIRS="$aca/datos/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-exec quickshell -p "$aca/interfaz"
+marca=$XDG_RUNTIME_DIR/tero-bloqueado-$WAYLAND_DISPLAY; rm -f "$marca"
+trap 'kill $p 2>/dev/null; exit 0' TERM INT
+caidas=0
+while [ $caidas -lt 6 ]; do
+  empezo=$SECONDS
+  # Con "&", bash hace que se ignore Ctrl+C, y lo heredarían los programas que abre la barra. Se devuelve a lo normal.
+  TERO_BLOQUEADO=$([ -e "$marca" ] && echo 1) env --default-signal=INT,QUIT quickshell -p "${TERO_INTERFAZ:-$aca/interfaz}" & p=$!
+  wait $p; c=$?
+  g=$XDG_RUNTIME_DIR/tero-grabando-$WAYLAND_DISPLAY; [ -e "$g" ] && kill "$(cat "$g")" 2>/dev/null
+  [ $c = 0 ] && exit 0
+  echo "tero: la interfaz se cerró con código $c; la levanto de nuevo" >&2
+  [ $((SECONDS - empezo)) -gt 60 ] && caidas=0
+  caidas=$((caidas + 1)); sleep .5
+done

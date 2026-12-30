@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// IDEA de "Magic Lamp" (KWin y Compiz alike magic lamp effect). La cuenta es propia: el original vive adentro de KWin.
+// La ventana se angosta como un embudo y baja hacia el dock.
+animations {
+    window-close {
+        duration-ms 320
+        curve "linear"
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                float t = niri_clamped_progress * niri_clamped_progress;
+                float cae = 1.0 + 0.55 * t;                       // el pie baja
+                float techo = 0.9 * t;                             // el borde de arriba lo sigue
+                float y = (coords_geo.y - techo * cae) / (cae * (1.0 - techo));
+                if (y < 0.0 || y > 1.0) return vec4(0.0);
+                float hondo = clamp(coords_geo.y / cae, 0.0, 1.0);
+                float ancho = mix(1.0, 0.12, smoothstep(0.0, 1.0, hondo) * min(1.0, t * 2.0));
+                float x = (coords_geo.x - 0.5) / ancho + 0.5;
+                if (x < 0.0 || x > 1.0) return vec4(0.0);
+                return texture2D(niri_tex, (niri_geo_to_tex * vec3(x, y, 1.0)).st) * (1.0 - t * t);
+            }
+        "
+    }
+}

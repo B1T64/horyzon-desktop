@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// IDEA de "Fire" y "TV Glitch" de Burn My Windows (GPL-3.0, Simon Schneegans). Escrito de cero para niri.
+// La ventana se deshace en puntos con el borde encendido. Al abrirse, al revés.
+animations {
+    window-close {
+        duration-ms 420
+        curve "linear"
+        custom-shader r"
+            float azar(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + niri_random_seed * 43.0) * 43758.5453); }
+            float ruido(vec2 p) {
+                vec2 i = floor(p), f = fract(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(azar(i), azar(i + vec2(1.0, 0.0)), f.x), mix(azar(i + vec2(0.0, 1.0)), azar(i + vec2(1.0, 1.0)), f.x), f.y);
+            }
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) return vec4(0.0);
+                vec2 px = coords_geo.xy * size_geo.xy;
+                float n = 0.6 * ruido(px / 46.0) + 0.3 * ruido(px / 17.0) + 0.1 * ruido(px / 5.0);
+                float umbral = niri_clamped_progress * 1.5 - 0.25 * coords_geo.y;
+                float vive = smoothstep(umbral - 0.01, umbral + 0.01, n);
+                float borde = (1.0 - smoothstep(0.0, 0.09, n - umbral)) * vive * step(0.01, niri_clamped_progress);
+                vec4 color = texture2D(niri_tex, (niri_geo_to_tex * coords_geo).st) * vive;
+                vec3 brasa = mix(vec3(1.0, 0.45, 0.2), vec3(1.0, 0.85, 0.5), borde);
+                return vec4(mix(color.rgb, brasa * color.a, borde), color.a);
+            }
+        "
+    }
+}

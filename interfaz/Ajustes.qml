@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.componentes
+
+Panel {
+    nombre: "ajustes"
+    ancho: 720
+    arriba: 70
+    Flickable {
+        implicitHeight: todo.implicitHeight
+        contentHeight: todo.implicitHeight
+        clip: true
+        Column {
+            id: todo
+            readonly property var a: Motor.ajustes
+            readonly property real util: 672
+            property bool delFondo: false
+            padding: 24
+            spacing: 18
+
+            function elegirCiudad(c: var): void { ciudad.texto = ""; Clima.encontradas = []; Motor.ajustar({ clima: { nombre: c.nombre, lat: c.lat, lon: c.lon } }); }
+
+            component Renglon: Item {
+                property string texto
+                property string detalle
+                default property alias contenido: derecha.data
+                width: todo.util
+                height: Math.max(derecha.childrenRect.height, rotulos.height)
+                Column {
+                    id: rotulos
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: todo.util - derecha.width - 16
+                    Letra { text: parent.parent.texto; tamano: 14 }
+                    Letra { visible: text; width: parent.width; text: parent.parent.detalle; tamano: 12; color: Tema.tenue }
+                }
+                Item { id: derecha; anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: childrenRect.width; height: childrenRect.height }
+            }
+            component Titulo: Letra { tamano: 12; fuerte: true; color: Tema.acento; topPadding: 4 }
+
+            Letra { text: "Ajustes"; tamano: 20; fuerte: true }
+
+            Titulo { text: "FONDO" }
+            ListView {
+                id: fondos
+                width: todo.util
+                height: 104
+                orientation: ListView.Horizontal
+                spacing: 10
+                clip: true
+                Process {
+                    running: true
+                    command: ["sh", "-c", 'find /usr/share/backgrounds /usr/share/wallpapers "$(xdg-user-dir PICTURES)/Fondos" -maxdepth 3 -type f \\( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \\) 2>/dev/null | sort']
+                    stdout: StdioCollector { onStreamFinished: { fondos.model = text.trim().split("\n").filter(x => x); fondos.positionViewAtIndex(Math.max(0, fondos.model.indexOf(todo.a.fondo)), ListView.Center); } }
+                }
+                WheelHandler { onWheel: e => { fondos.contentX = Math.max(0, Math.min(fondos.contentWidth - fondos.width, fondos.contentX - e.angleDelta.y)); } }
+                delegate: Rectangle {
+                    id: muestra
+                    required property string modelData
+                    readonly property bool puesto: todo.a.fondo === modelData
+                    width: 170; height: 100; radius: 10
+                    color: Tema.superficie
+                    border { width: puesto ? 3 : 0; color: Tema.acento }
+                    Image { anchors { fill: parent; margins: 5 } source: "file://" + muestra.modelData; asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize { width: 200; height: 112 } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Motor.ajustar({ fondo: muestra.modelData }); if (todo.delFondo) paleta.pendiente = true; } }
+                }
+            }
+            Letra { text: "Para sumar los tuyos, ponelos en Imágenes/Fondos."; tamano: 12; color: Tema.tenue }
+
+            Titulo { text: "COLORES" }
+            Renglon {
+                texto: "Color principal"
+                detalle: "Cambia la barra, los paneles y el borde de las ventanas"
+                Row {
+                    spacing: 8
+                    Repeater {
+                        model: [["#b48cff", "#5fd7c4"], ["#6fb7ff", "#7de3a1"], ["#5fd7c4", "#b48cff"], ["#8fd66a", "#f2cf63"], ["#ffb35c", "#ff7b9c"], ["#ff8fb8", "#8fc7ff"]]
+                        Rectangle {
+                            required property var modelData
+                            readonly property bool puesto: String(Tema.acento) === modelData[0] && String(Tema.segundo) === modelData[1]
+                            width: 32; height: 32; radius: 16
+                            border { width: puesto ? 3 : 0; color: Tema.texto }
+                            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0.35; color: modelData[0] } GradientStop { position: 1; color: modelData[1] } }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Motor.ajustar({ tema: { acento: parent.modelData[0], segundo: parent.modelData[1], fondo: null, superficie: null } }) }
+                        }
+                    }
+                }
+            }
+            Renglon {
+                texto: "Sacar los colores del fondo"
+                detalle: "Elige dos colores de la imagen, con el contraste cuidado"
+                Boton { implicitHeight: 34; activo: true; onTocado: { todo.delFondo = true; paleta.aplicar(); } Letra { text: "Usar los del fondo" } }
+            }
+            // IDEA de Dux, Caelestia y end-4, que tiñen todo según el fondo.
+            ColorQuantizer {
+                id: paleta
+                property bool pendiente: false
+                source: Tema.fondoPantalla
+                depth: 4
+                rescaleSize: 64
+                onColorsChanged: if (pendiente) { pendiente = false; aplicar(); }
+                function aplicar(): void {
+                    const vivos = [...colors].filter(c => c.hslLightness > 0.12 && c.hslLightness < 0.92).sort((x, y) => y.hslSaturation * (1 - Math.abs(y.hslLightness - 0.55)) - x.hslSaturation * (1 - Math.abs(x.hslLightness - 0.55)));
+                    if (!vivos.length) return;
+                    const h = Math.max(0, vivos[0].hslHue), s = Math.max(0.65, Math.min(0.95, vivos[0].hslSaturation));
+                    const lejos = x => { const d = Math.abs(x.hslHue - h); return Math.min(d, 1 - d); };
+                    const otro = vivos.find(c => lejos(c) > 0.12);
+                    const h2 = otro ? otro.hslHue : (h + 0.42) % 1;
+                    Motor.ajustar({ tema: { acento: String(Qt.hsla(h, s, 0.76, 1)), segundo: String(Qt.hsla(h2, Math.max(0.55, s * 0.8), 0.72, 1)), fondo: String(Qt.hsla(h, 0.3, 0.13, 1)), superficie: String(Qt.hsla(h, 0.28, 0.21, 1)) } });
+                }
+            }
+            Renglon {
+                texto: "Efecto al abrir y cerrar ventanas"
+                Opciones { lista: [{ t: "Suave", v: "" }, { t: "Brasas", v: "brasas" }, { t: "Lámpara", v: "lampara" }]; valor: todo.a.efecto ?? ""; onElegido: v => Motor.ajustar({ efecto: v }) }
+            }
+
+            Titulo { text: "DOCK" }
+            Renglon {
+                texto: "Cuándo se ve"
+                Opciones { lista: [{ t: "Se corre si molesta", v: false }, { t: "Siempre", v: true }]; valor: todo.a.dockSiempre ?? false; onElegido: v => Motor.ajustar({ dockSiempre: v }) }
+            }
+            Renglon {
+                texto: "Tamaño"
+                detalle: "Clic derecho en un ícono del dock para fijarlo o ponerlo en el cajón"
+                Opciones { lista: [{ t: "Chico", v: 34 }, { t: "Mediano", v: 42 }, { t: "Grande", v: 52 }]; valor: todo.a.dockIcono ?? 42; onElegido: v => Motor.ajustar({ dockIcono: v }) }
+            }
+
+            Titulo { text: "PANTALLA" }
+            Renglon {
+                texto: "Bloquear si no la usás"
+                detalle: "Mientras jugás no se bloquea"
+                Opciones { lista: [{ t: "Nunca", v: 0 }, { t: "5 min", v: 5 }, { t: "10", v: 10 }, { t: "30", v: 30 }]; valor: todo.a.bloquearMinutos ?? 5; onElegido: v => Motor.ajustar({ bloquearMinutos: v }) }
+            }
+            Renglon {
+                texto: "Luz nocturna"
+                detalle: Noche.sirve ? "Menos azul para la vista" : "Esta pantalla no deja cambiarla"
+                Opciones { lista: [{ t: "No", v: "no" }, { t: "De 20 a 7 h", v: "horario" }, { t: "Siempre", v: "si" }]; valor: Noche.modo; onElegido: v => Motor.ajustar({ noche: { modo: v } }) }
+            }
+            Renglon {
+                visible: Noche.modo !== "no"
+                texto: "Qué tan cálida"
+                Deslizador { width: 260; valor: (6000 - Noche.calida) / 4000; onCambiado: v => { tibio.k = Math.round((6000 - v * 4000) / 100) * 100; tibio.restart(); valor = v; } Timer { id: tibio; property int k; interval: 120; onTriggered: Motor.ajustar({ noche: { kelvin: k } }) } }
+            }
+
+            Titulo { text: "CLIMA Y BUSCADOR" }
+            Renglon {
+                texto: "Ciudad"
+                detalle: Clima.error || (Clima.lugar ? Clima.lugar.nombre + (Clima.ahora ? " · " + Clima.ahora.t + "°" : "") : "Sin ciudad no se conecta a nada")
+                Row {
+                    spacing: 8
+                    Campo { id: ciudad; width: 230; implicitHeight: 34; vacio: "Escribí y dale Enter"; onAceptado: Clima.buscar(texto) }
+                    Boton { visible: Clima.lugar !== null; implicitHeight: 34; onTocado: { Motor.ajustar({ clima: null }); Clima.encontradas = []; } Letra { text: "Quitar"; color: Tema.tenue } }
+                }
+            }
+            Column {
+                visible: Clima.encontradas.length > 0
+                Repeater {
+                    model: Clima.encontradas
+                    Boton { required property var modelData; implicitHeight: 32; onTocado: { todo.elegirCiudad(modelData); } Letra { text: parent.parent.modelData.nombre + ", " + parent.parent.modelData.detalle } }
+                }
+            }
+            Renglon {
+                texto: "Buscar también en mis archivos"
+                Opciones { lista: [{ t: "Sí", v: true }, { t: "No", v: false }]; valor: todo.a.buscarArchivos ?? true; onElegido: v => Motor.ajustar({ buscarArchivos: v }) }
+            }
+        }
+    }
+}

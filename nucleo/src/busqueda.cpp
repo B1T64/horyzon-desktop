@@ -72,8 +72,8 @@ double Consulta::campo(const Palabra &p, const Texto &x) {
         if (mejor) return mejor + 40. * double(p.t.size()) / double(x.t.size());
         if (p.t.size() >= 2 && x.iniciales.find(p.t) != std::string::npos) return x.iniciales.starts_with(p.t) ? 700. : 550.;
     }
-    // Con una sola edición puede faltar a lo sumo una letra distinta.
-    if (p.t.size() >= 4 && std::popcount(faltan) <= 1 && parecido(p.mascara, int(p.t.size()), x.t))
+    // Con menos de cinco letras casi todo se parece a algo ("gato" y "calculator"). Con una sola edición puede faltar a lo sumo una letra distinta.
+    if (p.t.size() >= 5 && std::popcount(faltan) <= 1 && parecido(p.mascara, int(p.t.size()), x.t))
         return 300. + 40. * double(p.t.size()) / double(std::max(p.t.size(), x.t.size()));
     return 0;
 }

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Mouse y portapapeles de mentira para las pruebas en la pantalla invisible.
-//   simulador mouse X Y [izq|der|med]     simulador copiar TEXTO [secreto]
+//   simulador mouse X Y [izq|der|med]     simulador copiar TEXTO [secreto]     simulador arrastrar X1 Y1 X2 Y2     simulador imagen ARCHIVO.png     simulador tipos | pegar (qué ofrece lo copiado, o el texto)
 #include "ext-data-control.h"
 #include "virtual-pointer.h"
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <thread>
 #include <unistd.h>
@@ -13,7 +15,7 @@
 using namespace std::chrono_literals;
 static wl_seat *asiento; static zwlr_virtual_pointer_manager_v1 *punteros; static ext_data_control_manager_v1 *copias; static std::string texto; static bool fin;
 int main(int n, char **v) {
-    if (n < 3) return 2;
+    if (n < 2) return 2;
     wl_display *d = wl_display_connect(nullptr);
     if (!d) return 1;
     static const wl_registry_listener reg{[](void *, wl_registry *r, uint32_t id, const char *i, uint32_t) {
@@ -30,12 +32,45 @@ int main(int n, char **v) {
         if (n >= 5) for (int e = 1; e >= 0; --e) { zwlr_virtual_pointer_v1_button(p, 2, v[4][0] == 'd' ? 0x111 : v[4][0] == 'm' ? 0x112 : 0x110, e); zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(40ms); }
         return 0;
     }
-    if (std::string(v[1]) == "copiar" && copias) {
+    if ((std::string(v[1]) == "tipos" || std::string(v[1]) == "pegar") && copias) {
+        static ext_data_control_offer_v1 *actual = nullptr;
+        static const ext_data_control_offer_v1_listener o{[](void *, ext_data_control_offer_v1 *, const char *t) { texto += std::string(t) + " "; }};
+        static const ext_data_control_device_v1_listener l{[](void *, ext_data_control_device_v1 *, ext_data_control_offer_v1 *x) { texto.clear(); ext_data_control_offer_v1_add_listener(x, &o, nullptr); },
+            [](void *, ext_data_control_device_v1 *, ext_data_control_offer_v1 *x) { actual = x; }, [](void *, ext_data_control_device_v1 *) {}, [](void *, ext_data_control_device_v1 *, ext_data_control_offer_v1 *) {}};
+        ext_data_control_device_v1_add_listener(ext_data_control_manager_v1_get_data_device(copias, asiento), &l, nullptr);
+        wl_display_roundtrip(d); wl_display_roundtrip(d);
+        if (v[1][0] == 'p' && actual) {
+            int p[2];
+            if (pipe(p)) return 1;
+            ext_data_control_offer_v1_receive(actual, "text/plain;charset=utf-8", p[1]);
+            wl_display_flush(d);
+            close(p[1]);
+            texto.clear();
+            char b[4096];
+            for (ssize_t k; (k = read(p[0], b, sizeof b)) > 0;) texto.append(b, k);
+        }
+        std::puts(texto.c_str());
+        return 0;
+    }
+    if (std::string(v[1]) == "arrastrar" && n >= 6 && punteros) {
+        auto *p = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(punteros, asiento);
+        const double a[4] = {std::atof(v[2]), std::atof(v[3]), std::atof(v[4]), std::atof(v[5])};
+        const auto listo = [&] { zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(30ms); };
+        for (int k = 0; k <= 10; ++k) {
+            zwlr_virtual_pointer_v1_motion_absolute(p, k, uint32_t(a[0] + (a[2] - a[0]) * k / 10), uint32_t(a[1] + (a[3] - a[1]) * k / 10), 1920, 1080); listo();
+            if (!k) { zwlr_virtual_pointer_v1_button(p, 1, 0x110, 1); listo(); }
+        }
+        zwlr_virtual_pointer_v1_button(p, 12, 0x110, 0); listo();
+        return 0;
+    }
+    const bool imagen = std::string(v[1]) == "imagen";
+    if (n >= 3 && (imagen || std::string(v[1]) == "copiar") && copias) {
         texto = v[2];
+        if (imagen) { std::ifstream f(v[2], std::ios::binary); texto.assign(std::istreambuf_iterator<char>(f), {}); }
         auto *s = ext_data_control_manager_v1_create_data_source(copias);
-        static const ext_data_control_source_v1_listener l{[](void *, ext_data_control_source_v1 *, const char *, int32_t fd) { if (write(fd, texto.data(), texto.size()) < 0) std::perror("write"); close(fd); }, [](void *, ext_data_control_source_v1 *) { fin = true; }};
+        static const ext_data_control_source_v1_listener l{[](void *, ext_data_control_source_v1 *, const char *, int32_t fd) { for (size_t k = 0; k < texto.size();) { const ssize_t w = write(fd, texto.data() + k, texto.size() - k); if (w <= 0) break; k += w; } close(fd); }, [](void *, ext_data_control_source_v1 *) { fin = true; }};
         ext_data_control_source_v1_add_listener(s, &l, nullptr);
-        ext_data_control_source_v1_offer(s, "text/plain;charset=utf-8");
+        ext_data_control_source_v1_offer(s, imagen ? "image/png" : "text/plain;charset=utf-8");
         if (n >= 4) ext_data_control_source_v1_offer(s, "x-kde-passwordManagerHint");
         ext_data_control_device_v1_set_selection(ext_data_control_manager_v1_get_data_device(copias, asiento), s);
         while (!fin && wl_display_dispatch(d) >= 0) {}
