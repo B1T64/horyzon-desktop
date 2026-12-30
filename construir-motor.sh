@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Compila niri (GPL-3.0) y xwayland-satellite (MPL-2.0) con los arreglos de parches/. Dice LISTO o ERROR.
+# No instala nada en el sistema: baja el compilador y las bibliotecas de Ubuntu a .trabajo/rust y deja los programas en bin/.
+# Sin esto tero anda igual con los del sistema, pero las ventanas X11 no se arrastran y arrastrar de costado desliza el escritorio.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+trap '[ $? = 0 ] && echo LISTO || echo ERROR' EXIT
+r=$PWD/.trabajo/rust; export TMPDIR=$PWD/.trabajo/tmp; mkdir -p "$r/deb" "$r/raiz" "$TMPDIR" bin
+paquetes="cargo rustc libclang-dev libxcb-cursor-dev libudev-dev libgbm-dev libxkbcommon-dev libegl-dev libwayland-dev libinput-dev libdbus-1-dev libsystemd-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev libdisplay-info-dev"
+u=$r/raiz/usr; l=$u/lib/x86_64-linux-gnu
+if [ "$(cat "$r/paquetes" 2>/dev/null)" != "$paquetes" ]; then
+  for p in $(apt-get install -s $paquetes | awk '/^Inst/{print $2}'); do
+    ls "$r/deb/${p}_"*.deb >/dev/null 2>&1 || (cd "$r/deb"; apt-get download -q "$p")
+  done
+  for d in "$r"/deb/*.deb; do dpkg -x "$d" "$r/raiz"; done
+  # Los .so sueltos de los paquetes -dev apuntan a bibliotecas que ya tiene el sistema.
+  find "$l" -maxdepth 1 -xtype l -name '*.so' | while read -r e; do [ -e "/usr/lib/x86_64-linux-gnu/$(readlink "$e")" ] && ln -sfn "/usr/lib/x86_64-linux-gnu/$(readlink "$e")" "$e"; done
+  rm -f "$l"/libxcb-cursor.a
+  sed -i "s|=/usr|=$u|" "$l"/pkgconfig/*.pc "$u"/share/pkgconfig/*.pc
+  echo "$paquetes" > "$r/paquetes"
+fi
+export PATH=$u/bin:$PATH CARGO_HOME=$r/cargo LD_LIBRARY_PATH=$l${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} RUSTFLAGS="-L $l"
+export PKG_CONFIG_PATH=$l/pkgconfig:$u/share/pkgconfig PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1
+export BINDGEN_EXTRA_CLANG_ARGS="-I$u/include -I$u/include/x86_64-linux-gnu -I$(echo "$u"/lib/llvm-*/lib/clang/*/include)"
+export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_DEBUG=false
+compilar() { # nombre versión dirección
+  local f=$PWD/.trabajo/fuentes/$1
+  [ -d "$f" ] || git clone -q --branch "$2" --depth 1 "$3" "$f"
+  git -C "$f" checkout -q -f "$2"
+  git -C "$f" apply "$PWD/parches/$1.patch"
+  systemd-run --user --scope -q -p MemoryMax=3500M -p MemorySwapMax=0 nice -n 15 cargo build --release --locked -j"${TAREAS:-4}" --manifest-path "$f/Cargo.toml" --bin "$1"
+  install -m755 "$f/target/release/$1" "bin/$1.nuevo" && mv "bin/$1.nuevo" "bin/$1"
+}
+[ "${1:-}" = niri ] || compilar xwayland-satellite v0.8.3 https://github.com/Supreeeme/xwayland-satellite.git
+[ "${1:-}" = x11 ] || compilar niri v26.12 https://github.com/YaLTeR/niri.git

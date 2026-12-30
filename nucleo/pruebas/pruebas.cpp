@@ -184,6 +184,59 @@ TEST_CASE("cajón: abre, muestra, esconde y no se lleva ventanas ajenas") {
     CHECK(hechos == std::vector<std::string>{"Spawn"});
 }
 
+TEST_CASE("cajón: el escritorio oculto nace, se saltea y desaparece") {
+    Estado e;
+    std::vector<std::pair<std::string, json>> h;
+    Cajon c(e, [&](const json &o) { h.emplace_back(o["Action"].begin().key(), o["Action"].begin().value()); });
+    const auto espacios = [&](json l) { e.leer({{"WorkspacesChanged", {{"workspaces", l}}}}); };
+    const auto abierta = [&](json v) { e.leer({{"WindowOpenedOrChanged", {{"window", v}}}}); };
+    espacios({escritorio(2, 1, nullptr, true), escritorio(3, 2, nullptr, false)});
+    e.leer({{"WindowsChanged", {{"windows", {ventana(10, "a", 2, true), ventana(11, "b", 2)}}}}});
+    c.ordenar();
+    CHECK(h.empty());
+    c.minimizar(); // le pone nombre al último, que está vacío
+    REQUIRE(h.size() == 2);
+    CHECK(h[0].first == "SetWorkspaceName"); CHECK(h[0].second["workspace"]["Id"] == 3);
+    CHECK(h[1].second == json{{"window_id", 10}, {"reference", {{"Name", "cajon"}}}, {"focus", false}});
+    h.clear();
+    espacios({escritorio(2, 1, nullptr, true), escritorio(3, 2, "cajon", false), escritorio(4, 3, nullptr, false)});
+    c.ordenar();
+    CHECK(h.empty()); // vacío, pero la ventana está en camino
+    abierta(ventana(10, "a", 3));
+    c.ordenar();
+    CHECK(h.empty()); CHECK_FALSE(c.deGaveta(10));
+    SECTION("con la rueda o Súper+2 se saltea, para los dos lados") {
+        e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}});
+        c.ordenar();
+        REQUIRE(h.size() == 1); CHECK(h[0].first == "FocusWorkspace"); CHECK(h[0].second["reference"]["Id"] == 4);
+        e.leer({{"WorkspaceActivated", {{"id", 4}, {"focused", true}}}}); c.ordenar();
+        e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}}); c.ordenar();
+        CHECK(h.back().second["reference"]["Id"] == 2);
+    }
+    SECTION("elegido en la vista pasa a ser uno más") {
+        e.vista = true;
+        e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}}); c.ordenar();
+        CHECK(h.empty());
+        e.vista = false; c.ordenar();
+        REQUIRE(h.size() == 1); CHECK(h[0].first == "UnsetWorkspaceName");
+    }
+    SECTION("una ventana llevada abajo sigue de largo; soltada ahí en la vista, se guarda") {
+        abierta(ventana(11, "b", 3)); c.ordenar();
+        REQUIRE(h.size() == 1); CHECK(h[0].first == "MoveWindowToWorkspace"); CHECK(h[0].second["window_id"] == 11); CHECK(h[0].second["reference"]["Id"] == 2);
+        h.clear(); e.vista = true; c.ordenar(); e.vista = false; c.ordenar();
+        CHECK(h.empty());
+    }
+    SECTION("siempre último, y se va al vaciarse") {
+        espacios({escritorio(2, 1, nullptr, true), escritorio(3, 2, "cajon", false), escritorio(4, 3, nullptr, false), escritorio(5, 4, nullptr, false)});
+        c.ordenar();
+        REQUIRE(h.size() == 1); CHECK(h[0].first == "MoveWorkspaceToIndex"); CHECK(h[0].second["index"] == 3);
+        c.traer(10);
+        CHECK(h.back().first == "FocusWindow"); CHECK(h[h.size() - 2].second["reference"]["Id"] == 2); // acomodada, sin flotar
+        abierta(ventana(10, "a", 2)); c.ordenar();
+        CHECK(h.back().first == "UnsetWorkspaceName");
+    }
+}
+
 TEST_CASE("copiado: sin repetidos, con tope, y sin contraseñas") {
     Historial h; h.maximo = 3;
     CHECK(h.agregar("a")); CHECK_FALSE(h.agregar("a")); CHECK_FALSE(h.agregar("  \n"));

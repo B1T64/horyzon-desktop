@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# niri abre esto cuando un programa X11 lo necesita. Usa el traductor arreglado y, si no está compilado, el del sistema.
+aca=$(dirname "$(dirname "$(readlink -f "$0")")")
+export XWLS_MINIMIZE_COMMAND="${XWLS_MINIMIZE_COMMAND:-\"\$HOME/.local/bin/tero\" minimizar}"
+[ -x "$aca/bin/xwayland-satellite" ] && exec "$aca/bin/xwayland-satellite" "$@"
+exec xwayland-satellite "$@"

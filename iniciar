@@ -16,6 +16,7 @@ fi
 export XDG_DATA_DIRS="$aca/datos/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 marca=$XDG_RUNTIME_DIR/tero-bloqueado-$WAYLAND_DISPLAY; rm -f "$marca"
 trap 'kill $p 2>/dev/null; exit 0' TERM INT
+rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/tero/niri-arrancando" # niri arrancó bien (parches/niri-tero)
 caidas=0
 while [ $caidas -lt 6 ]; do
   empezo=$SECONDS

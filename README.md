@@ -12,6 +12,7 @@ Nombre provisorio.
 - `nucleo/`: motor en **C++23**. Escucha a niri o Hyprland, busca, calcula, guarda lo copiado y maneja el cajón. Duerme hasta que pasa algo.
 - `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia.
 - `niri/tero.kdl` y `hyprland/tero.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/tero/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
+- `parches/`: arreglos a niri y al traductor de programas X11, que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
 - `COPIADO.md`: qué salió de dónde. `referencias/`: código que no se pudo juntar.
 
 ## Uso
@@ -20,7 +21,7 @@ Nombre provisorio.
 |---|---|---|
 | Lupa | Súper+Espacio | Abrir, calcular, convertir |
 | Íconos de Discord, Spotify y Terminal | Súper+D, M, T | Bajan y se esconden |
-| | Súper+G | Guarda o devuelve la ventana actual |
+| Botón minimizar | Súper+G | Guarda la ventana; vuelve desde el dock |
 | Portapapeles | Súper+C | Lo último copiado |
 | Reloj | Súper+N | Avisos, calendario, clima y cuenta regresiva |
 | Engranaje | Súper+A | Panel de control: red, bluetooth, sonido por programa, música, USB, luz nocturna, no molestar, energía |
@@ -52,7 +53,13 @@ Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas
 - El JavaScript de Qt no anda bien con `a?.(b)` ni tiene `Object.fromEntries` ni `flatMap`.
 - Un `Region` que se achica y vuelve a crecer puede quedar chico: por eso el borde que llama al dock es otra ventana.
 - La regla `blur true` de niri desenfoca la superficie entera; la zona la tiene que pedir la interfaz.
-- El primer espacio de niri es el cajón, así que Súper+1 apunta al 2. En la vista general se ve como un espacio más arriba.
+- El cajón de ventanas escondidas era un espacio fijo de niri, el primero: en la vista parecía un escritorio vacío que te echaba al entrar. Ahora nace al guardar algo, va último, se saltea con la rueda y los atajos, y se va al vaciarse. Si se lo elige en la vista, pasa a ser un escritorio común.
+- Chromium (Brave, Discord) pide mover su ventana con "botón 0" y xwayland-satellite lo descartaba: la barra no arrastraba. Tampoco pasaba agrandar ni minimizar. Se arregla en `parches/xwayland-satellite.patch`.
+- En niri, arrastrar una ventana de costado por su barra desliza el escritorio entero y esconde las demás. No hay opción para apagarlo: `parches/niri.patch`.
+- Brave va por X11 a propósito: en modo nativo hay un cuelgue de niri conocido con esta placa y driver.
+- El foco cambia con clic. Que siga al mouse, como en Hyprland, confunde cuando hay ventanas encimadas.
+- El primer movimiento de un mouse virtual recién conectado a sway se pierde, y `wtype` por afuera no manda Súper: las dos cosas daban fallas falsas. Ver `pruebas/comun.sh`.
+- Las pruebas con órdenes (`niri msg`) daban bien y en la sesión real no se podía arrastrar nada: `vista`, `guardar` y `brave` usan mouse y teclado, y un Brave de verdad.
 - Un programa lanzado con `&` desde un script ignora Ctrl+C (INT), y lo heredan sus hijos: el grabador no cerraba el archivo. Se arregla con `env --default-signal=INT`.
 - Para grabar en esta PC solo sirven `h264_nvenc` y `libx264`; por VAAPI la AMD se cuelga y la Nvidia falla. `grabar.sh` prueba en orden y descarta lo que no arranca en 3 segundos.
 - Hyprland 0.53 no entra en sway (pide un protocolo más nuevo) ni crea su canal de avisos si la ruta es larga. Se prueba adentro de otro niri.

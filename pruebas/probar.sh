@@ -14,7 +14,8 @@ rm -rf "$T/config" "$T/datos/tero" "$T/videos"; mkdir -p "$T/config/tero" "$T/pa
 # Contraseña de mentira: "prueba". Nunca se toca la cuenta real.
 printf '#!/bin/sh\nread -r c || [ -n "$c" ]; [ "$c" = prueba ]\n' > "$T/pam/ver.sh"; chmod +x "$T/pam/ver.sh"
 printf 'auth required pam_exec.so quiet expose_authtok %s/ver.sh\n' "$T/pam" > "$T/pam/tero"
-sed -e '/spawn-at-startup/d' -e "s|~/.config/tero|$T/config/tero|; s|~/.local/bin/tero|$PWD/.trabajo/${OBRA:-obra}/tero|" niri/tero.kdl > "$T/niri.kdl"
+SAT=$(sed -n 's/^# satelite: //p' "$1"); export XWLS_MINIMIZE_COMMAND="$PWD/.trabajo/${OBRA:-obra}/tero minimizar"
+sed -e '/spawn-at-startup/d' -e "s|~/.local/bin/tero-x11|${SAT:-$PWD/parches/satelite}|" -e "s|~/.config/tero|$T/config/tero|; s|~/.local/bin/tero|$PWD/.trabajo/${OBRA:-obra}/tero|" "${KDL:-niri/tero.kdl}" > "$T/niri.kdl"
 python3 - "$T" <<'P'
 import json,sys
 a=json.load(open('datos/ajustes.json')); a.update(json.load(open('.trabajo/ajustes-usuario.json')))
@@ -41,9 +42,9 @@ if grep -q '^# motor: hyprland' "$1"; then
   WAYLAND_DISPLAY=$M Hyprland -c "$T/hypr.conf" > "$T/niri.log" 2>&1 & NI=$!; sleep 1.5
 elif grep -q '^# instalado' "$1"; then
   # Tal cual quedó instalado: la configuración y los enlaces de verdad, sin nada de la prueba.
-  INST=1; env -u TERO_AJUSTES -u TERO_PAM -u XDG_DATA_HOME -u TERO_BUS XDG_CONFIG_HOME="$HOME/.config" WAYLAND_DISPLAY=$H niri > "$T/interfaz.log" 2>&1 & NI=$!; INST=1
+  INST=1; env -u TERO_AJUSTES -u TERO_PAM -u XDG_DATA_HOME -u TERO_BUS XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME=$T/estado WAYLAND_DISPLAY=$H parches/niri-tero > "$T/interfaz.log" 2>&1 & NI=$!; INST=1
 else
-  WAYLAND_DISPLAY=$H niri -c "$T/niri.kdl" > "$T/niri.log" 2>&1 & NI=$!
+  WAYLAND_DISPLAY=$H "${NIRI:-$([ -x bin/niri ] && echo bin/niri || echo niri)}" -c "$T/niri.kdl" > "$T/niri.log" 2>&1 & NI=$!
 fi
 for i in $(seq 60); do N=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | grep -vx "${M:-nada}" | head -1); [ -n "$N" ] && break; sleep .1; done
 export WAYLAND_DISPLAY=$N HYPRLAND_INSTANCE_SIGNATURE=$(ls "$R/hypr" 2>/dev/null | head -1); [ -z "$HYPRLAND_INSTANCE_SIGNATURE" ] && export NIRI_SOCKET=$(ls "$R"/niri.*.sock | head -1)
@@ -53,6 +54,7 @@ foto() { WAYLAND_DISPLAY=$([ -n "$AF" ] && echo "$N" || echo "$H") timeout 3 gri
 clic() { simulador mouse $1 $2 ${3:-izq}; }
 mover() { simulador mouse $1 $2; }
 avisar() { gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify "$1" 0 "$2" "$3" "$4" "${5:-[]}" '{}' 6000 >/dev/null; }
+a_la_vista() { niri msg -j windows | python3 -c "import json,sys,subprocess as s; g=[w['id'] for w in json.loads(s.check_output(['niri','msg','-j','workspaces'])) if w['name']]; print(sum(w['workspace_id'] not in g for w in json.load(sys.stdin)))"; }
 ventana() { foot -a "$1" -T "$2" sleep 90 >/dev/null 2>&1 & }
 eval "$(sed -n 's/^# antes: //p' "$1")"
 [ -z "$INST" ] && { ./iniciar > "$T/interfaz.log" 2>&1 & INI=$!; }

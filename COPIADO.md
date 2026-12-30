@@ -39,8 +39,10 @@
 | ↑ | Reabrir al entrar | Idea de nirinit, niri-session-manager y KDE | No guarda lo que queda a medio cerrar al apagar |
 | ↑ | Funcionar con Hyprland | Su canal de avisos (BSD-3) | Un traductor: el resto del motor no sabe cuál está abajo |
 | ▣ | Ventanas gelatinosas | KWin (GPL-2.0+); Hyprland, `WobbleTransformer` (BSD-3) | Va adentro del motor de ventanas y niri no acepta complementos. Haría falta modificar niri |
-| ▣ | Lámpara mágica al minimizar | KWin (GPL-2.0+) | Igual. Además niri no minimiza; se hizo una parecida al cerrar |
+| ▣ | Lámpara mágica al minimizar | KWin (GPL-2.0+) | Igual. Se hizo una parecida al cerrar |
 | ▣ | Escritorio oculto original | Hyprland (BSD-3) | Usa el interior de Hyprland; reemplazado por el cajón |
 | ▣ | Vista de actividades | GNOME Shell (GPL-2.0+) | Depende de Mutter; niri ya trae la suya |
 
 `referencias/` conserva cada licencia y no se compila. El conjunto es GPL-3.0-only porque el comparador de KDE solo permite la versión 3.
+
+`parches/` cambia una línea de niri (GPL-3.0-or-later) y agrega arrastrar, agrandar y minimizar a xwayland-satellite (MPL-2.0). `construir-motor.sh` baja el código original y le aplica los parches; en el repo van solo los parches.

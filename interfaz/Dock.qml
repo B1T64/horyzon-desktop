@@ -18,7 +18,7 @@ PanelWindow {
     readonly property var lista: {
         const r = (Motor.ajustes.fijadas ?? []).filter(i => Motor.fichas[i]).map(i => ({ clave: i, id: i, icono: Motor.fichas[i].icono, nombre: Motor.fichas[i].nombre, ventanas: [] }));
         for (const v of Motor.ventanas) {
-            if (v.escondida) continue;
+            if (v.escondida && v.deGaveta !== false) continue; // las minimizadas siguen en el dock
             const clave = v.aplicacion || v.app;
             let e = r.find(x => x.clave === clave);
             if (!e) r.push(e = { clave, id: v.aplicacion, icono: v.icono, nombre: v.titulo, ventanas: [], suelta: true });

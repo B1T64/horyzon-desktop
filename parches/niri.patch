@@ -1,0 +1,15 @@
+diff --git a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
+index d553e3b..e579396 100644
+--- a/src/handlers/xdg_shell.rs
++++ b/src/handlers/xdg_shell.rs
+@@ -158,7 +158,9 @@ impl XdgShellHandler for State {
+ 
+         match &start_data {
+             AnyStartData::Pointer(_) => {
+-                if let Some(grab) = MoveGrab::new(self, start_data, window.clone(), true, None) {
++                // tero: dragging a titlebar sideways with the mouse moves the window, like in any
++                // other desktop, instead of scrolling the view and hiding the other windows.
++                if let Some(grab) = MoveGrab::new(self, start_data, window.clone(), false, None) {
+                     pointer.set_grab(self, grab, serial, Focus::Clear);
+                 }
+             }

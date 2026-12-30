@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// niri con el escritorio tero. El primer espacio de trabajo es el cajón oculto: por eso Mod+1 va al 2.
+// niri con el escritorio tero. El cajón de ventanas escondidas lo crea el motor (nucleo/src/cajon.cpp) solo mientras guarda algo.
 input {
     keyboard {
         numlock
     }
-    focus-follows-mouse max-scroll-amount="0%"
 }
 prefer-no-csd
 screenshot-path "~/Imágenes/Captura %Y-%m-%d %H-%M-%S.png"
@@ -26,7 +25,6 @@ animations {
     horizontal-view-movement { spring damping-ratio=0.85 stiffness=700 epsilon=0.0001; }
     window-open { spring damping-ratio=0.75 stiffness=600 epsilon=0.0001; }
 }
-workspace "cajon"
 // La interfaz pide el desenfoque solo detrás de sus paneles; las ventanas quedan nítidas.
 layer-rule { match namespace="^tero-"; background-effect { xray false; noise 0.03; }; }
 window-rule { geometry-corner-radius 12; clip-to-geometry true; }
@@ -40,6 +38,8 @@ window-rule {
     default-floating-position x=16 y=16 relative-to="bottom-right"
 }
 spawn-at-startup "~/.local/bin/tero-escritorio"
+// El traductor de programas X11 (Brave, Steam), con el arrastre y los botones de la ventana arreglados: parches/.
+xwayland-satellite { path "~/.local/bin/tero-x11"; }
 // Cambiador de ventanas con vista previa (Alt+Tab).
 recent-windows { open-delay-ms 90; highlight { active-color "#b48cff"; corner-radius 14; }; }
 binds {
@@ -82,14 +82,14 @@ binds {
     Mod+X hotkey-overlay-title="Qué gasta la PC" { spawn "~/.local/bin/tero" "mostrar" "sistema"; }
     Mod+P hotkey-overlay-title="Lo que suena" { spawn "~/.local/bin/tero" "mostrar" "musica"; }
     Mod+R hotkey-overlay-title="Cambiar el ancho" { switch-preset-column-width; }
-    Mod+1 { focus-workspace 2; }
-    Mod+2 { focus-workspace 3; }
-    Mod+3 { focus-workspace 4; }
-    Mod+4 { focus-workspace 5; }
-    Mod+Shift+1 { move-column-to-workspace 2; }
-    Mod+Shift+2 { move-column-to-workspace 3; }
-    Mod+Shift+3 { move-column-to-workspace 4; }
-    Mod+Shift+4 { move-column-to-workspace 5; }
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
     Mod+WheelScrollDown cooldown-ms=150 hotkey-overlay-title="Espacio siguiente" { focus-workspace-down; }
     Mod+WheelScrollUp   cooldown-ms=150 hotkey-overlay-title="Espacio anterior" { focus-workspace-up; }
     Print hotkey-overlay-title="Captura" { screenshot; }

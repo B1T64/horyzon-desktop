@@ -2,6 +2,7 @@
 #pragma once
 #include "estado.hpp"
 #include <chrono>
+#include <set>
 
 namespace tero {
 struct Gaveta {
@@ -21,24 +22,30 @@ public:
     std::vector<Gaveta> gavetas;
     double arriba = 56; // espacio de la barra
     void alternar(const std::string &nombre);
-    void traer(Id v) { mostrar(v, .62, .7); }
+    void traer(Id v);                // la que se guardó acomodada vuelve acomodada; la flotante, flotando
     void guardarEnfocada();          // manda la ventana actual al cajón, o devuelve la última guardada
+    void minimizar();                // guarda la ventana actual; vuelve desde el dock
     void alAbrir(const Ventana &v);  // una ventana nueva puede ser la que se estaba esperando
-    void alActivarCajon();           // el escritorio oculto nunca se muestra solo
+    void ordenar();                  // el escritorio oculto existe solo mientras guarda algo, y va último
     std::optional<Reloj::time_point> pendiente() const;
     void tic(Reloj::time_point ahora);
     json resumen() const;
+    bool deGaveta(Id v) const;
 
 private:
     const Ventana *ventanaDe(const Gaveta &g) const;
     bool visible(const Ventana &v) const;
     void mostrar(Id v, double ancho, double alto);
     void esconder(Id v);
+    void guardar(Id v);
     Estado &estado_;
     Enviar enviar_;
     std::string esperando_;
     Reloj::time_point esperandoHasta_{};
     std::optional<Id> saliendo_, suelta_;
+    std::set<Id> llegan_, guardadas_; // las que mandé y todavía no llegaron; las que están bien ahí
+    bool empezo_ = false, aProposito_ = false;
+    int desde_ = 0; // último escritorio normal en el que estuvo
     Reloj::time_point sale_{};
 };
 }

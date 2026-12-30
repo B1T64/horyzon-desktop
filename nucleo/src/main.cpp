@@ -165,7 +165,7 @@ private:
             }
             pegadas_.revisar();
             if (conocidas_ && ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
-            if (const auto *f = estado_.enfocado(); f && f->nombre == Estado::cajon && !estado_.vista) cajon_.alActivarCajon();
+            if (conocidas_) cajon_.ordenar();
         } catch (const json::exception &x) { std::fprintf(stderr, "tero: evento que no entiendo: %s\n", x.what()); }
     }
 
@@ -187,6 +187,7 @@ private:
                 v["icono"] = a ? a->icono : v["app"].get<std::string>();
                 v["aplicacion"] = a ? a->id : "";
                 v["pegada"] = pegadas_.tiene(v["id"]);
+                if (v["escondida"]) v["deGaveta"] = cajon_.deGaveta(v["id"]);
                 if (v["titulo"] == "") v["titulo"] = a ? a->nombre : v["app"].get<std::string>();
             }
             e["cajon"] = cajon_.resumen();
@@ -267,6 +268,7 @@ private:
             else if (h == "vista") ordenar(ordenes::accion("ToggleOverview"));
             else if (h == "cajon") cajon_.alternar(p.at("dato"));
             else if (h == "guardar") cajon_.guardarEnfocada();
+            else if (h == "minimizar") cajon_.minimizar(); // lo pide parches/satelite cuando un programa aprieta su botón
             else if (h == "captura") ordenar(ordenes::accion("Screenshot", {{"show_pointer", false}, {"send_notification", false}, {"path", json()}}));
             else if (h == "dock") { estado_.anchoDock = p.at("ancho"); estado_.altoDock = p.at("alto"); cambio_ = true; }
             else if (h == "medir") { if (!sistema_) sistema_ = std::make_unique<Sistema>(); json r = sistema_->medir();
