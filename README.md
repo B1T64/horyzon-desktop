@@ -21,6 +21,12 @@ Nombre provisorio.
 |---|---|---|
 | Lupa | Súper+Espacio | Abrir, calcular, convertir |
 | Íconos de Discord, Spotify y Terminal | Súper+D, M, T | Bajan y se esconden |
+| Botones al lado de los grupos | | Minimizar, agrandar y cerrar la ventana actual |
+| Título de la ventana | Súper+O (cuadros) | Acomodar: ancho, plantillas para todas, que flote, llevarla a otro grupo. La rueda pasa de ventana; clic del medio la cierra |
+| Íconos de cada grupo | Súper+1 a 4 | Clic va a la ventana; arrastrar el ícono la lleva a otro grupo; la rueda cambia de grupo |
+| Acomodar → Ordenar todo | Súper+Shift+O | Un grupo por tipo: programar, internet, multimedia, juegos. Se puede deshacer |
+| Clic derecho en el fondo | | Volver a abrir lo cerrado, acomodar, otro fondo, terminal, archivos, captura, ajustes |
+| Volver a abrir | Súper+Z | El último programa que cerraste |
 | Botón minimizar | Súper+G | Guarda la ventana; vuelve desde el dock |
 | Portapapeles | Súper+C | Lo último copiado |
 | Reloj | Súper+N | Avisos, calendario, clima y cuenta regresiva |
@@ -57,6 +63,10 @@ Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas
 - Chromium (Brave, Discord) pide mover su ventana con "botón 0" y xwayland-satellite lo descartaba: la barra no arrastraba. Tampoco pasaba agrandar ni minimizar. Se arregla en `parches/xwayland-satellite.patch`.
 - En niri, arrastrar una ventana de costado por su barra desliza el escritorio entero y esconde las demás. No hay opción para apagarlo: `parches/niri.patch`.
 - Brave va por X11 a propósito: en modo nativo hay un cuelgue de niri conocido con esta placa y driver.
+- Al ordenar por tipo, los eventos de niri llegan después de mandar todo: el escritorio vacío donde va cada grupo se pregunta en el momento (`Grupos::vacio`).
+- Un panel con teclado le saca el foco a la ventana: la barra recuerda la última usada en `Motor.actual`.
+- El menú del fondo va en una capa de arriba: un `PopupWindow` del fondo quedaría debajo de las ventanas.
+- El reloj del fondo es una ventana chica aparte; con las rayas adentro del fondo se redibujaba la pantalla entera.
 - El foco cambia con clic. Que siga al mouse, como en Hyprland, confunde cuando hay ventanas encimadas.
 - El primer movimiento de un mouse virtual recién conectado a sway se pierde, y `wtype` por afuera no manda Súper: las dos cosas daban fallas falsas. Ver `pruebas/comun.sh`.
 - Las pruebas con órdenes (`niri msg`) daban bien y en la sesión real no se podía arrastrar nada: `vista`, `guardar` y `brave` usan mouse y teclado, y un Brave de verdad.
@@ -79,6 +89,7 @@ Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas
 | Quieto | 0 ms | 10 ms | 10 ms |
 | Panel abierto | 0 ms | 10 ms | 0 ms |
 | Con música y rayas | 50 ms | 310 ms | 330 ms |
+| Con música y el reloj a la vista (8 s) | 30 ms | 400 ms | 440 ms |
 | Juego en pantalla completa | 0 ms | 0 ms | 10 ms |
 | Memoria | 18 MB | 162 MB | 129 MB |
 
@@ -90,4 +101,4 @@ Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando 
 - Con Hyprland se comprobó el cajón y las ventanas, pero no cómo se ve.
 - Instalar en el sistema Quickshell, wf-recorder y el español de Tesseract; hoy se usan copias en `.trabajo/`, que no van en el repo.
 - No se agregó, a propósito: GSConnect (necesita emparejar un celular), íconos en el escritorio y selector de emojis (ensucian), traductor (manda lo que leés afuera), congelar juegos (los de internet te echan), agrandar el puntero al sacudir el mouse (niri no avisa dónde está), aviso de actualizaciones.
-- En Hyprland no hay vistas previas ni video que te sigue solo; Súper+S fija la ventana.
+- En Hyprland no hay plantillas ni ordenar por tipo (sí los botones de la ventana), ni vistas previas ni video que te sigue solo; Súper+S fija la ventana.

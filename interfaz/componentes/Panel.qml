@@ -9,7 +9,7 @@ LazyLoader {
     id: cargador
     required property string nombre
     property int ancho: 640
-    property int lado: Qt.AlignHCenter // o Qt.AlignRight
+    property int lado: Qt.AlignHCenter // o Qt.AlignRight, o Qt.AlignLeft
     property int arriba: 52
     property bool abierto: Motor.panel === nombre
     property var alCerrar: () => { Motor.panel = ""; }
@@ -32,7 +32,7 @@ LazyLoader {
             width: cargador.ancho
             height: Math.min(adentro.implicitHeight, ventana.height - y - 60)
             y: cargador.arriba
-            x: cargador.lado === Qt.AlignRight ? ventana.width - width - 12 : (ventana.width - width) / 2
+            x: cargador.lado === Qt.AlignRight ? ventana.width - width - 12 : cargador.lado === Qt.AlignLeft ? 12 : (ventana.width - width) / 2
             clip: true
             focus: true
             Keys.onEscapePressed: cargador.alCerrar()

@@ -24,7 +24,7 @@ public:
     void alternar(const std::string &nombre);
     void traer(Id v);                // la que se guardó acomodada vuelve acomodada; la flotante, flotando
     void guardarEnfocada();          // manda la ventana actual al cajón, o devuelve la última guardada
-    void minimizar();                // guarda la ventana actual; vuelve desde el dock
+    void minimizar(Id v = 0);        // guarda esa ventana, o la actual; vuelve desde el dock
     void alAbrir(const Ventana &v);  // una ventana nueva puede ser la que se estaba esperando
     void ordenar();                  // el escritorio oculto existe solo mientras guarda algo, y va último
     std::optional<Reloj::time_point> pendiente() const;

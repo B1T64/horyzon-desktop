@@ -26,6 +26,15 @@ PanelWindow {
 
     // Un programa que recibe sonido: el micrófono, o lo que se escucha.
     readonly property var escuchan: Pipewire.nodes.values.filter(n => n.audio && n.isStream && !n.isSink && n.name !== "tero-rayas")
+    readonly property var actual: Motor.ventanas.find(v => v.id === Motor.actual) ?? null
+    property var llevada: null // la ventana que se arrastra de un grupo a otro
+    property var encima: null
+    property real dedo: 0
+    function grupoEn(x: real): var {
+        let mejor = null, d = 30;
+        for (let i = 0; i < grupos.count; ++i) { const g = grupos.itemAt(i); if (!g) continue; const p = g.mapToItem(null, 0, 0).x, l = Math.max(p - x, x - p - g.width, 0); if (l < d) { d = l; mejor = g; } }
+        return mejor;
+    }
     component Dato: Letra { anchors.verticalCenter: parent?.verticalCenter }
 
     Vidrio {
@@ -42,28 +51,49 @@ PanelWindow {
                 Simbolo { nombre: "view-grid-symbolic" }
             }
             Repeater {
+                id: grupos
                 model: ScriptModel { values: Motor.escritorios.filter(e => e.salida === barra.screen.name); objectProp: "id" }
-                Rectangle {
+                Grupo {
                     required property var modelData
                     anchors.verticalCenter: parent.verticalCenter
-                    width: modelData.activo ? 30 : 12
-                    height: 12
-                    radius: 6
-                    color: modelData.urgente ? Tema.alerta : modelData.activo ? Tema.acento : modelData.ventanas ? Tema.tenue : Qt.alpha(Tema.tenue, 0.35)
-                    Behavior on width { Mover {} }
-                    MouseArea { anchors { fill: parent; margins: -6 } cursorShape: Qt.PointingHandCursor; onClicked: Motor.pedir("escritorio", { id: parent.modelData.id }) }
+                    grupo: modelData
+                    destino: barra.encima === this
+                    onLleva: (v, x) => { barra.llevada = v; barra.dedo = x; barra.encima = barra.grupoEn(x); }
+                    onSuelta: (v, x) => {
+                        const g = v ? barra.grupoEn(x) : null;
+                        barra.llevada = null; barra.encima = null;
+                        if (g && g.grupo.id !== v.escritorio) Motor.pedir("llevar", { id: v.id, escritorio: g.grupo.id });
+                    }
                 }
             }
-            Dato {
-                leftPadding: 8
-                width: Math.min(implicitWidth, 420)
-                elide: Text.ElideRight
-                color: Tema.tenue
-                text: Motor.ventanas.find(v => v.id === Motor.foco)?.titulo ?? ""
+            // Los botones de la ventana: en este escritorio las ventanas no tienen barra propia. IDEA de Unite (GNOME) y Unity.
+            Row {
+                id: botones
+                visible: barra.actual !== null
+                spacing: 0
+                Boton { onTocado: Motor.pedir("minimizar", { id: barra.actual.id }); Simbolo { nombre: "window-minimize-symbolic"; implicitSize: 15 } }
+                Boton { onTocado: Motor.pedir("agrandar", { id: barra.actual.id }); Simbolo { nombre: "window-maximize-symbolic"; implicitSize: 15 } }
+                Boton { fondoActivo: Qt.alpha(Tema.alerta, 0.5); activo: encima; onTocado: Motor.pedir("cerrar", { id: barra.actual.id }); Simbolo { nombre: "window-close-symbolic"; implicitSize: 15 } }
+            }
+            Boton {
+                readonly property real lugar: medio.x - botones.x - botones.width - 50
+                visible: barra.actual !== null && lugar > 40
+                activo: Motor.panel === "acomodar"
+                onTocado: b => { if (b === Qt.MiddleButton) Motor.pedir("cerrar", { id: barra.actual.id }); else Motor.alternarPanel("acomodar"); }
+                onRueda: p => Motor.pedir("andar", { dato: p > 0 ? "izquierda" : "derecha" })
+                Letra {
+                    id: titulo
+                    width: Math.min(implicitWidth, 420, parent.parent.lugar)
+                    elide: Text.ElideRight
+                    color: Tema.tenue
+                    text: barra.actual?.titulo ?? ""
+                }
             }
         }
+        Icono { visible: barra.llevada !== null; z: 2; nombre: barra.llevada?.icono ?? ""; implicitSize: 26; x: barra.dedo - 13; anchors.verticalCenter: parent.verticalCenter }
 
         Boton {
+            id: medio
             anchors.centerIn: parent
             activo: Motor.panel === "avisos"
             onTocado: Motor.alternarPanel("avisos")

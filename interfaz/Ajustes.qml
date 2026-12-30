@@ -70,6 +70,12 @@ Panel {
                 Opciones { lista: [{ t: "No", v: 0 }, { t: "Cada hora", v: 60 }, { t: "Cada día", v: 1440 }]; valor: todo.a.fondoCada ?? 0; onElegido: v => Motor.ajustar({ fondoCada: v, fondoUltimo: Date.now() }) }
             }
 
+            Renglon {
+                texto: "Reloj en el fondo"
+                detalle: "Con la fecha, y las rayas del sonido cuando suena algo"
+                Opciones { lista: [{ t: "Sí", v: true }, { t: "No", v: false }]; valor: todo.a.relojFondo ?? true; onElegido: v => Motor.ajustar({ relojFondo: v }) }
+            }
+
             Titulo { text: "COLORES" }
             Renglon {
                 texto: "Color principal"

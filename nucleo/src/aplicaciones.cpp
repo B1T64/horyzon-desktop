@@ -119,7 +119,7 @@ void Aplicaciones::leer(const fs::path &archivo, const std::string &id) {
         else if (k == "Keywords") claves = v; else if (k == "Keywords" + es) clavesEs = v;
         else if (k == "Exec") exec = v; else if (k == "Icon") a.icono = v;
         else if (k == "StartupWMClass") a.clase = v; else if (k == "Terminal") a.terminal = booleano(v);
-        else if (k == "Categories") a.juego = (";" + v).find(";Game;") != std::string::npos;
+        else if (k == "Categories") { a.tipo = tipoDe(v); a.juego = a.tipo == "Juegos"; }
         else if (k == "Type") tipo = v == "Application";
         else if (k == "NoDisplay" || k == "Hidden") mostrar = mostrar && !booleano(v);
         else if (k == "OnlyShowIn") mostrar = mostrar && (";" + v + ";").find(";GNOME;") != std::string::npos;
@@ -135,6 +135,16 @@ void Aplicaciones::leer(const fs::path &archivo, const std::string &id) {
     a.ficha.claves = Texto(clavesEs + ";" + claves + (nombreEn != a.nombre ? ";" + nombreEn : ""));
     a.ficha.id = Texto(id);
     apps_.push_back(std::move(a));
+}
+
+std::string tipoDe(const std::string &categorias) {
+    const std::string c = ";" + categorias + ";";
+    const auto hay = [&](std::initializer_list<const char *> l) { return std::ranges::any_of(l, [&](const char *x) { return c.contains(";" + std::string(x) + ";"); }); };
+    if (hay({"Game"})) return "Juegos";
+    if (hay({"Development", "IDE", "TerminalEmulator"})) return "Programar";
+    if (hay({"AudioVideo", "Audio", "Video", "Graphics", "Player"})) return "Multimedia";
+    if (hay({"Network", "WebBrowser", "InstantMessaging", "Chat", "Email"}) && !hay({"System", "Settings"})) return "Internet";
+    return "Varios";
 }
 
 void Aplicaciones::pesar() {

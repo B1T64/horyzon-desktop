@@ -92,7 +92,7 @@ json Estado::resumen() const {
     for (const auto &[k, v] : ventanas) {
         ++cuantas[v.escritorio];
         vs.push_back({{"id", v.id}, {"app", v.app}, {"titulo", v.titulo}, {"escritorio", v.escritorio}, {"foco", v.foco}, {"urgente", v.urgente},
-            {"flotante", v.flotante}, {"escondida", escondida(v)}});
+            {"flotante", v.flotante}, {"escondida", escondida(v)}, {"orden", v.columna * 100 + v.fila}});
     }
     std::vector<const Escritorio *> orden;
     for (const auto &[k, e] : escritorios) if (e.nombre != cajon) orden.push_back(&e);

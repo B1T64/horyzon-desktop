@@ -13,6 +13,10 @@ Singleton {
     property var escritorios: []
     property var cajon: []
     property var foco: null
+    property var actual: null // la última ventana usada del grupo en pantalla: sigue siendo esa aunque un panel tenga el teclado
+    property string cerrada: "" // lo último que se cerró
+    property var menu: null   // ver Menu.qml
+    readonly property bool niri: ajustes.motor === "niri"
     property bool vista: false
     property bool tapaDock: false
     property bool juego: false
@@ -38,7 +42,7 @@ Singleton {
     property bool bloqueado: Quickshell.env("TERO_BLOQUEADO") === "1"
     property var alBloquear: null // comando para cuando ya está tapada: suspender
     readonly property string marca: Quickshell.env("XDG_RUNTIME_DIR") + "/tero-bloqueado-" + Quickshell.env("WAYLAND_DISPLAY")
-    onBloqueadoChanged: { panel = ""; Quickshell.execDetached(bloqueado ? ["touch", marca] : ["rm", "-f", marca]); }
+    onBloqueadoChanged: { panel = ""; menu = null; Quickshell.execDetached(bloqueado ? ["touch", marca] : ["rm", "-f", marca]); }
     signal empezo
 
     function ajustar(parche: var): void { pedir("ajustar", { parche }); }
@@ -66,6 +70,9 @@ Singleton {
             break;
         case "estado":
             ventanas = m.ventanas; escritorios = m.escritorios; cajon = m.cajon; foco = m.foco;
+            cerrada = m.cerrada;
+            if (foco !== null) actual = foco;
+            else if (!ventanas.some(v => v.id === actual && !v.escondida && escritorios.some(e => e.id === v.escritorio && e.activo))) actual = null;
             vista = m.vista; tapaDock = m.tapaDock; completa = m.completa; juego = m.juego; miran = m.miran;
             break;
         case "resultados": resultados = m.lista; break;
@@ -89,6 +96,10 @@ Singleton {
             break;
         }
         case "nota": Avisos.nota(m.titulo, m.texto, m.icono, false); break;
+        case "ordenado":
+            if (m.movidas) Avisos.nota("Todo en su grupo", m.movidas === 1 ? "Moví una ventana" : "Moví " + m.movidas + " ventanas", "view-grid-symbolic", true, null, [{ identifier: "deshacer", text: "Dejar como estaba", invoke: () => pedir("deshacer") }]);
+            else Avisos.nota("Ya estaba ordenado", "", "view-grid-symbolic", false);
+            break;
         case "sinLuz": Noche.sirve = false; break;
         case "mostrar": {
             const [que, ...texto] = m.que.split(" ");

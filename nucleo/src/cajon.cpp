@@ -91,7 +91,10 @@ void Cajon::guardarEnfocada() {
     }
 }
 
-void Cajon::minimizar() { if (const auto *v = estado_.ventanaEnfocada(); v && !estado_.escondida(*v)) guardar(v->id); }
+void Cajon::minimizar(Id id) {
+    const auto i = estado_.ventanas.find(id);
+    if (const auto *v = i != estado_.ventanas.end() ? &i->second : id ? nullptr : estado_.ventanaEnfocada(); v && !estado_.escondida(*v)) guardar(v->id);
+}
 
 void Cajon::alAbrir(const Ventana &v) {
     if (esperando_.empty()) return;

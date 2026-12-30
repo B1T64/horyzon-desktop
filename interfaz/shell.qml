@@ -5,6 +5,7 @@ import Quickshell
 
 ShellRoot {
     Variants { model: Quickshell.screens; Fondo {} }
+    Variants { model: Quickshell.screens; RelojFondo {} }
     Variants { model: Quickshell.screens; Barra {} }
     Variants { model: Quickshell.screens; Dock {} }
     Variants { model: Motor.imagenes; Fijada {} }
@@ -19,6 +20,8 @@ ShellRoot {
     Musica {}
     Monitor {}
     Marcar {}
+    Acomodar {}
+    Menu {}
     Sesion {}
     Indicador {}
     Permiso {}

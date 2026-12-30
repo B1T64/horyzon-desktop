@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// IDEA de Tiling Shell (GNOME), los mosaicos de KWin y las plantillas de Windows 11; ordenar por tipo, de Auto Move Windows.
+#include "grupos.hpp"
+#include <algorithm>
+#include <cmath>
+#include <ranges>
+#include <utility>
+
+namespace tero {
+std::vector<int> Grupos::columnas(const std::string &forma, int n) {
+    if (n <= 0) return {};
+    if (forma == "pestanas") return {n};
+    if (forma == "principal") return n == 1 ? std::vector{1} : std::vector{1, n - 1};
+    if (forma != "grilla") return std::vector<int>(n, 1);
+    const int c = int(std::ceil(std::sqrt(n)));
+    std::vector<int> r(c, n / c);
+    for (int i = 0; i < n % c; ++i) ++r[c - 1 - i]; // las columnas con menos, y más grandes, a la izquierda
+    return r;
+}
+
+bool Grupos::acomodar(const std::string &forma, Id principal) {
+    const auto *e = estado_.enfocado();
+    if (!e) return false;
+    std::vector<const Ventana *> vs;
+    for (const auto &[k, v] : estado_.ventanas) if (v.escritorio == e->id && !v.flotante) vs.push_back(&v);
+    if (vs.empty()) return false;
+    std::ranges::sort(vs, {}, [](const Ventana *v) { return std::pair(v->columna, v->fila); });
+    if (std::ranges::none_of(vs, [&](auto *v) { return v->id == principal; })) principal = vs[0]->id;
+    const auto con = [&](const char *que, Id id) { pedir_(ordenes::accion(que, {{"id", id}})); };
+    for (const auto *v : vs) con("UnsetWindowMaximizedToEdges", v->id);
+    // Primero cada una en su columna: de abajo hacia arriba, así quedan en el mismo orden.
+    for (const auto *v : vs | std::views::reverse) if (v->fila > 1) con("ConsumeOrExpelWindowRight", v->id);
+    if (forma == "principal") {
+        con("FocusWindow", principal);
+        pedir_(ordenes::accion("MoveColumnToFirst"));
+        std::ranges::stable_partition(vs, [&](auto *v) { return v->id == principal; });
+    }
+    const auto cs = columnas(forma, int(vs.size()));
+    size_t i = 0;
+    for (size_t c = 0; c < cs.size(); ++c) {
+        const Id primera = vs[i]->id;
+        for (int f = 1; f < cs[c]; ++f) con("ConsumeOrExpelWindowLeft", vs[i + f]->id);
+        i += cs[c];
+        const double ancho = forma == "principal" && cs.size() > 1 ? (c ? 40 : 60) : std::max(20., 100. / double(cs.size()));
+        pedir_(ordenes::accion("SetWindowWidth", {{"id", primera}, {"change", {{"SetProportion", ancho}}}}));
+        con("FocusWindow", primera);
+        pedir_(ordenes::accion("SetColumnDisplay", {{"display", forma == "pestanas" ? "Tabbed" : "Normal"}}));
+    }
+    for (const auto *v : vs) con("ResetWindowHeight", v->id);
+    con("FocusWindow", vs[0]->id); // la vista arranca en la primera: así entran todas
+    con("FocusWindow", principal);
+    return true;
+}
+
+std::optional<Id> Grupos::vacio() {
+    const auto *f = estado_.enfocado();
+    const json r = pedir_("Workspaces"); // se pregunta: los eventos de lo recién ordenado todavía no llegaron
+    if (!f || !r.is_object() || !r.contains("Ok") || !r["Ok"].is_object() || !r["Ok"].contains("Workspaces")) return std::nullopt;
+    std::optional<Id> id;
+    int ultimo = 0;
+    for (const auto &e : r["Ok"]["Workspaces"])
+        if (e.at("output") == f->salida && e.at("idx").get<int>() > ultimo) { ultimo = e.at("idx"); id = e.at("id").get<Id>(); }
+    return id;
+}
+
+void Grupos::llevar(Id v, std::optional<Id> e) {
+    if (!estado_.ventanas.contains(v)) return;
+    if (!e) e = vacio();
+    if (e && estado_.ventanas.at(v).escritorio != *e) pedir_(ordenes::mover(v, *e, false));
+}
+
+Grupos::Lista Grupos::comoEstan(const std::set<Id> &quietas) const {
+    const auto *f = estado_.enfocado();
+    std::map<int, std::vector<const Ventana *>> por;
+    for (const auto &[k, v] : estado_.ventanas) {
+        const auto e = estado_.escritorios.find(v.escritorio);
+        if (f && e != estado_.escritorios.end() && e->second.salida == f->salida && e->second.nombre != Estado::cajon && !quietas.contains(k)) por[e->second.indice].push_back(&v);
+    }
+    Lista l;
+    for (auto &[i, vs] : por) {
+        std::ranges::sort(vs, {}, [](const Ventana *v) { return std::tuple(v->columna, v->fila, v->id); });
+        auto &g = l.emplace_back();
+        for (const auto *v : vs) g.push_back(v->id);
+    }
+    return l;
+}
+
+int Grupos::repartir(const Lista &l) {
+    // A cada grupo le toca el escritorio donde ya tiene más ventanas; si no queda ninguno, uno nuevo.
+    std::set<Id> tomados;
+    std::vector<std::optional<Id>> casa(l.size());
+    for (size_t i = 0; i < l.size(); ++i) {
+        std::map<Id, int> votos;
+        for (const Id v : l[i]) if (const Id e = estado_.ventanas.at(v).escritorio; !tomados.contains(e)) ++votos[e];
+        if (const auto m = std::ranges::max_element(votos, {}, [](const auto &x) { return x.second; }); m != votos.end()) tomados.insert(*(casa[i] = m->first));
+    }
+    const auto *foco = estado_.ventanaEnfocada();
+    int movidas = 0;
+    for (size_t i = 0; i < l.size(); ++i) {
+        if (!casa[i]) casa[i] = vacio();
+        if (!casa[i]) return movidas;
+        for (const Id v : l[i]) if (estado_.ventanas.at(v).escritorio != *casa[i]) { pedir_(ordenes::mover(v, *casa[i], false)); ++movidas; }
+    }
+    for (size_t i = 0; i < l.size(); ++i) pedir_(ordenes::accion("MoveWorkspaceToIndex", {{"index", i + 1}, {"reference", {{"Id", *casa[i]}}}}));
+    if (foco) pedir_(ordenes::enfocar(foco->id));
+    return movidas;
+}
+
+int Grupos::porTipo(const std::vector<std::string> &orden, const std::function<std::string(const Ventana &)> &tipo, const std::set<Id> &quietas) {
+    const Lista ahora = comoEstan(quietas);
+    Lista l(orden.size());
+    for (const auto &g : ahora) for (const Id v : g) {
+        const auto i = std::ranges::find(orden, tipo(estado_.ventanas.at(v)));
+        l[i == orden.end() ? orden.size() - 1 : size_t(i - orden.begin())].push_back(v);
+    }
+    std::erase_if(l, [](const auto &g) { return g.empty(); });
+    const int n = repartir(l);
+    if (n) antes_ = ahora;
+    return n;
+}
+
+bool Grupos::deshacer() {
+    Lista l = std::exchange(antes_, {});
+    for (auto &g : l) std::erase_if(g, [&](Id v) { return !estado_.ventanas.contains(v) || estado_.escondida(estado_.ventanas.at(v)); });
+    std::erase_if(l, [](const auto &g) { return g.empty(); });
+    return !l.empty() && (repartir(l), true);
+}
+}

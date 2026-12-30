@@ -13,6 +13,7 @@
   "fondoCada": 0,
   "coloresDelFondo": false,
   "rayas": true,
+  "relojFondo": true,
   "efecto": "",
   "dockSiempre": false,
   "dockIcono": 42,

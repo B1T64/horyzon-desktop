@@ -33,4 +33,18 @@ PanelWindow {
     }
     Capa { id: a; opacity: raiz.turno ? 0 : 1 }
     Capa { id: b; opacity: raiz.turno ? 1 : 0 }
+    // IDEA del clic derecho en el escritorio de KDE.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: e => { Motor.panel = ""; Motor.menu = { pantalla: raiz.screen, x: e.x, y: e.y, lista: [
+            ...(Motor.cerrada ? [{ t: "Volver a abrir " + Motor.cerrada, i: "edit-undo-symbolic", f: () => Motor.pedir("reabrir") }] : []),
+            { t: "Acomodar ventanas", i: "view-dual-symbolic", f: () => { Motor.panel = "acomodar"; } },
+            ...(Motor.niri ? [{ t: "Ordenar todo por tipo", i: "view-grid-symbolic", f: () => Motor.pedir("ordenar") }] : []),
+            { t: "Otro fondo", i: "preferences-desktop-wallpaper-symbolic", f: () => Fondos.otro() },
+            { t: "Terminal", i: "utilities-terminal-symbolic", f: () => Motor.pedir("abrir", { id: "org.gnome.Ptyxis" }) },
+            { t: "Archivos", i: "folder-symbolic", f: () => Motor.pedir("abrir", { id: "org.gnome.Nautilus" }) },
+            { t: "Captura", i: "camera-photo-symbolic", f: () => Motor.pedir("captura") },
+            { t: "Ajustes", i: "preferences-system-symbolic", f: () => { Motor.panel = "ajustes"; } }] }; }
+    }
 }

@@ -51,7 +51,7 @@ endif()
 
 add_library(nucleo STATIC src/busqueda.cpp src/calculo.cpp src/aplicaciones.cpp src/estado.cpp src/cajon.cpp
   src/copiado.cpp src/sistema.cpp src/compositor.cpp src/ajustes.cpp src/archivos.cpp src/herramientas.cpp src/luz.cpp
-  src/sonido.cpp src/miniaturas.cpp src/acompanar.cpp ${GENERADOS})
+  src/sonido.cpp src/miniaturas.cpp src/acompanar.cpp src/grupos.cpp ${GENERADOS})
 target_include_directories(nucleo PUBLIC src PRIVATE ${GEN} ${WL_INC})
 target_link_libraries(nucleo PUBLIC nlohmann_json::nlohmann_json PRIVATE ${WL_LIB} ${CMAKE_DL_LIBS})
 find_package(Threads REQUIRED)

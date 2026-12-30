@@ -128,6 +128,9 @@ std::vector<std::string> Traductor::ordenes(const json &o) {
     if (a == "FocusWindow") return {"dispatch focuswindow " + v()};
     if (a == "CloseWindow") return {"dispatch closewindow " + v()};
     if (a == "MoveWindowToFloating") return {"dispatch setfloating " + v()};
+    if (a == "ToggleWindowFloating") return {"dispatch togglefloating " + v()};
+    if (a == "MaximizeWindowToEdges") return {"dispatch focuswindow " + v(), "dispatch fullscreen 1"};
+    if (a == "FullscreenWindow") return {"dispatch focuswindow " + v(), "dispatch fullscreen 0"};
     if (a == "MoveWindowToWorkspace") return {std::string("dispatch movetoworkspace") + (d.at("focus") ? " " : "silent ") + lugarDe(d.at("reference")) + "," + v("window_id")};
     if (a == "SetWindowWidth") { ancho[d.at("id")] = d.at("change").at("SetFixed"); return {}; }
     if (a == "SetWindowHeight") return {"dispatch resizewindowpixel exact " + std::to_string(ancho[d.at("id")]) + " " + std::to_string(d.at("change").at("SetFixed").get<int>()) + "," + v()};

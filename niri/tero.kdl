@@ -81,6 +81,9 @@ binds {
     Mod+J hotkey-overlay-title="Juntas: en pestañas o a la vista" { toggle-column-tabbed-display; }
     Mod+X hotkey-overlay-title="Qué gasta la PC" { spawn "~/.local/bin/tero" "mostrar" "sistema"; }
     Mod+P hotkey-overlay-title="Lo que suena" { spawn "~/.local/bin/tero" "mostrar" "musica"; }
+    Mod+O hotkey-overlay-title="Acomodar en cuadros" { spawn "~/.local/bin/tero" "acomodar" "grilla"; }
+    Mod+Shift+O hotkey-overlay-title="Ordenar todo por tipo" { spawn "~/.local/bin/tero" "ordenar"; }
+    Mod+Z hotkey-overlay-title="Volver a abrir lo que cerraste" { spawn "~/.local/bin/tero" "reabrir"; }
     Mod+R hotkey-overlay-title="Cambiar el ancho" { switch-preset-column-width; }
     Mod+1 { focus-workspace 1; }
     Mod+2 { focus-workspace 2; }

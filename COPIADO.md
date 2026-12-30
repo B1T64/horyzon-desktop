@@ -4,7 +4,7 @@
 
 | | Parte | De dónde | Qué se hizo |
 |---|---|---|---|
-| ★ | Ventanas en fila que no se achican, vista general, espacios automáticos, desenfoque | niri (GPL-3.0) | Se usa niri entero como motor, sin tocarlo |
+| ★ | Ventanas en fila que no se achican, vista general, espacios automáticos, desenfoque | niri (GPL-3.0) | Se usa niri entero como motor, con un arreglo de una línea (`parches/`) |
 | ★ | Resorte de las animaciones | niri, `src/animation/spring.rs` (deriva de libadwaita, LGPL-2.1+, y RBBAnimation, MIT) | Es la solución exacta de la ecuación. Pasado de Rust a C++ en `nucleo/src/resorte.hpp`. Agregado: se convierte en curva para que la interfaz se mueva igual que las ventanas |
 | ★ | No guardar contraseñas en el copiado | Klipper (KDE, GPL-2.0+) y Dux (MIT) | Misma regla: `x-kde-passwordManagerHint` |
 | ↑ | Comparador del buscador | KRunner, `bitap.h` (LGPL-3.0) | 5,6 veces más rápido (3,5 µs contra 19,5 µs por letra, 75 programas). Tabla de 2 KB en vez de 512 KB. Suma: ignora acentos, iniciales, pesa el uso. A simple vista no se nota: los dos son instantáneos |
@@ -29,6 +29,11 @@
 | ↑ | Rayas del sonido | Idea de cava (MIT), y de las barras de Tide Island, Dux y Caelestia | Análisis propio en C++. Solo escucha si suena algo, y no redibuja si no cambia |
 | ↑ | Panel de música | Idea de Media Controls (GNOME), Dux y Caelestia; letras de lrclib.net | La letra no se busca hasta que la pedís |
 | ↑ | Vista previa en el dock | Idea de Dash to Panel (GPL-2.0+) y Windows | Las saca el motor en memoria y se borran al cerrar |
+| ↑ | Botones de la ventana en la barra | Idea de Unite (GNOME) y Unity | Propio. Sobre la última ventana usada |
+| ↑ | Íconos de cada grupo en la barra | Idea de Space Bar (GNOME) y Caelestia | Propio. Además se arrastran de un grupo a otro |
+| ↑ | Plantillas para acomodar | Idea de Tiling Shell (GNOME), KWin y Windows 11 | Propio, con órdenes de niri: `nucleo/src/grupos.cpp` |
+| ↑ | Ordenar por tipo | Idea de Auto Move Windows (GNOME) | Propio. Usa las categorías de cada programa y se deshace |
+| ↑ | Clic derecho en el fondo y reloj en el fondo | Idea de KDE, Caelestia y end-4 | Propio |
 | ↑ | Globito de avisos, rueda y forzar cierre en el dock | Idea de Dash to Dock (GPL-2.0+) y Force Quit | |
 | ↑ | Monitor | Idea de Astra Monitor, TopHat, Vitals, NetSpeed y Plasma | Junta los procesos de cada programa. Cerrar pide confirmar y no deja tocar lo que sostiene el escritorio |
 | ↑ | Ventana que te sigue | Idea de niri-float-sticky y niri-pip | |

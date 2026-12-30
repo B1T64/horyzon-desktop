@@ -9,11 +9,14 @@
 namespace tero {
 struct Aplicacion {
     std::string id, nombre, detalle, icono, clase; // clase: StartupWMClass
+    std::string tipo = "Varios";                   // para ordenar las ventanas por grupos
     std::vector<std::string> comando;
     bool terminal = false, juego = false;
     Ficha ficha;
 };
 
+inline const std::vector<std::string> tipos{"Programar", "Internet", "Multimedia", "Juegos", "Varios"};
+std::string tipoDe(const std::string &categorias);
 std::vector<std::string> separarExec(const std::string &exec, const std::string &nombre, const std::string &icono);
 
 class Aplicaciones {

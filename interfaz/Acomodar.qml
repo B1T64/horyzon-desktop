@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Todo lo que se puede hacer con la ventana y con su grupo, con el mouse. IDEA del menú de la barra de título de KDE,
+// de Tiling Shell (GNOME) y de las plantillas de Windows 11.
+import QtQuick
+import qs.componentes
+
+Panel {
+    nombre: "acomodar"
+    ancho: 420
+    lado: Qt.AlignLeft
+    Column {
+        id: todo
+        readonly property var v: Motor.ventanas.find(x => x.id === Motor.actual) ?? null
+        readonly property real util: 380
+        readonly property var grupos: Motor.escritorios.filter(e => e.salida === Motor.escritorios.find(x => x.foco)?.salida)
+        readonly property int cuantas: Motor.ventanas.filter(x => !x.flotante && x.escritorio === grupos.find(g => g.foco)?.id).length
+        function hacer(que: string, datos: var): void { const id = v?.id; Motor.panel = ""; Motor.pedir(que, Object.assign({ id }, datos ?? {})); }
+        padding: 20
+        spacing: 14
+        component Titulo: Letra { tamano: 12; fuerte: true; color: Tema.acento }
+
+        Row {
+            visible: todo.v !== null
+            spacing: 10
+            Icono { nombre: todo.v?.icono ?? ""; implicitSize: 24 }
+            Letra { width: todo.util - 34; anchors.verticalCenter: parent.verticalCenter; text: todo.v?.titulo ?? ""; tamano: 15; fuerte: true }
+        }
+        Row {
+            visible: todo.v !== null && Motor.niri
+            spacing: 8
+            Repeater {
+                model: [{ t: "Un tercio", a: 33.3333 }, { t: "Mitad", a: 50 }, { t: "Dos tercios", a: 66.6667 }, { t: "Entera", a: 100 }]
+                Plano { required property var modelData; width: (todo.util - 24) / 4; rotulo: modelData.t; partes: [[0, 0, modelData.a / 100, 1], ...(modelData.a < 100 ? [[modelData.a / 100, 0, 1 - modelData.a / 100, 1]] : [])]; onTocado: todo.hacer("ancho", { dato: modelData.a }) }
+            }
+        }
+        Flow {
+            visible: todo.v !== null
+            width: todo.util
+            spacing: 6
+            Repeater {
+                model: [
+                    { t: todo.v?.flotante ? "Que no flote" : "Que flote", f: () => todo.hacer("flotar") },
+                    { t: todo.v?.pegada ? "Que no me siga" : "Que me siga", f: () => todo.hacer("seguir") },
+                    { t: "Pantalla completa", f: () => todo.hacer("completa") }]
+                Boton { required property var modelData; height: 32; color: Qt.alpha(Tema.superficie, encima ? 1 : 0.7); onTocado: modelData.f(); Letra { text: parent.parent.modelData.t } }
+            }
+        }
+        Titulo { visible: todo.v !== null; text: "LLEVARLA A" }
+        Flow {
+            visible: todo.v !== null
+            width: todo.util
+            spacing: 6
+            Repeater {
+                model: todo.grupos
+                Boton {
+                    id: grupo
+                    required property var modelData
+                    required property int index
+                    readonly property bool ultimo: index === todo.grupos.length - 1 && !modelData.ventanas
+                    height: 32
+                    activo: modelData.id === todo.v?.escritorio
+                    color: activo ? fondoActivo : Qt.alpha(Tema.superficie, encima ? 1 : 0.7)
+                    onTocado: todo.hacer("llevar", { escritorio: modelData.id })
+                    Letra { text: grupo.ultimo ? "Grupo nuevo" : (grupo.index + 1) + (grupo.modelData.tipo ? " · " + grupo.modelData.tipo : "") }
+                }
+            }
+        }
+        Rectangle { width: todo.util; height: 1; color: Tema.borde }
+        Titulo { visible: Motor.niri; text: "LAS VENTANAS DE ESTE GRUPO" }
+        Row {
+            visible: Motor.niri
+            enabled: todo.cuantas > 0
+            opacity: enabled ? 1 : 0.4
+            spacing: 8
+            Repeater {
+                model: [
+                    { t: "Al lado", d: "lado", p: [[0, 0, 1 / 3, 1], [1 / 3, 0, 1 / 3, 1], [2 / 3, 0, 1 / 3, 1]] },
+                    { t: "Cuadros", d: "grilla", p: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]] },
+                    { t: "Una grande", d: "principal", p: [[0, 0, .6, 1], [.6, 0, .4, .5], [.6, .5, .4, .5]] },
+                    { t: "Pestañas", d: "pestanas", p: [[0, .22, 1, .78], [0, 0, .3, .18], [.3, 0, .3, .18], [.6, 0, .3, .18]] }]
+                Plano { required property var modelData; width: (todo.util - 24) / 4; rotulo: modelData.t; partes: modelData.p; onTocado: todo.hacer("acomodar", { dato: modelData.d }) }
+            }
+        }
+        Boton {
+            visible: Motor.niri
+            width: todo.util; height: 40; radius: 12
+            color: Qt.alpha(Tema.acento, encima ? 0.4 : 0.22)
+            onTocado: { Motor.panel = ""; Motor.pedir("ordenar"); }
+            Row { height: 20; spacing: 10; Simbolo { nombre: "view-grid-symbolic" } Letra { text: "Ordenar todo: juegos, internet, programar…"; anchors.verticalCenter: parent.verticalCenter } }
+        }
+    }
+}

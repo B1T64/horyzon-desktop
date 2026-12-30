@@ -9,6 +9,7 @@
 #include "calculo.hpp"
 #include "compositor.hpp"
 #include "copiado.hpp"
+#include "grupos.hpp"
 #include "luz.hpp"
 #include "resorte.hpp"
 #include "texto.hpp"
@@ -450,4 +451,74 @@ TEST_CASE("programas: junta procesos y solo cierra el que corresponde") {
     int e = 0;
     waitpid(h, &e, 0);
     CHECK(WTERMSIG(e) == SIGTERM);
+}
+
+TEST_CASE("grupos: cada plantilla usa todas las ventanas") {
+    CHECK(Grupos::columnas("grilla", 3) == std::vector{1, 2});
+    CHECK(Grupos::columnas("grilla", 4) == std::vector{2, 2});
+    CHECK(Grupos::columnas("grilla", 5) == std::vector{1, 2, 2});
+    CHECK(Grupos::columnas("principal", 4) == std::vector{1, 3});
+    CHECK(Grupos::columnas("lado", 3) == std::vector{1, 1, 1});
+    CHECK(Grupos::columnas("pestanas", 3) == std::vector{3});
+    CHECK(Grupos::columnas("grilla", 0).empty());
+    rc::check("suman n, y ninguna columna queda vacía", [] {
+        const int n = *rc::gen::inRange(1, 40);
+        const std::string f = *rc::gen::element<std::string>("lado", "grilla", "principal", "pestanas");
+        int suma = 0;
+        for (const int c : Grupos::columnas(f, n)) { RC_ASSERT(c > 0); suma += c; }
+        RC_ASSERT(suma == n);
+    });
+}
+
+TEST_CASE("grupos: ordenar por tipo no pierde ventanas y se deshace") {
+    CHECK(tipoDe("Network;FileTransfer;Game;") == "Juegos");
+    CHECK(tipoDe("GNOME;GTK;System;TerminalEmulator;") == "Programar");
+    CHECK(tipoDe("Network;WebBrowser;") == "Internet");
+    CHECK(tipoDe("System;Utility;PackageManager;Network;Settings;") == "Varios");
+    CHECK(tipoDe("Audio;Music;Player;AudioVideo;") == "Multimedia");
+    CHECK(tipoDe("") == "Varios");
+    rc::check("un niri de mentira", [] {
+        Estado e;
+        const int n = *rc::gen::inRange(1, 4), cuantas = *rc::gen::inRange(1, 12);
+        for (int i = 1; i <= n + 1; ++i) e.escritorios[i] = {Id(i), i, "", "A", i == 1, i == 1}; // el último, vacío
+        std::map<Id, std::string> tipo;
+        for (int i = 0; i < cuantas; ++i) {
+            const Id id = 100 + i;
+            e.ventanas[id] = {.id = id, .escritorio = Id(*rc::gen::inRange(1, n + 1)), .columna = i + 1, .fila = 1};
+            tipo[id] = *rc::gen::element<std::string>("a", "b", "c", "raro");
+        }
+        Id nuevo = 50;
+        // Como niri: siempre hay uno vacío al final y los demás vacíos se van.
+        const auto acomodarse = [&] {
+            std::vector<Escritorio> l;
+            for (auto &[k, x] : e.escritorios) if (x.foco || std::ranges::any_of(e.ventanas, [&](auto &v) { return v.second.escritorio == k; })) l.push_back(x);
+            std::ranges::sort(l, {}, &Escritorio::indice);
+            const auto vacio = std::ranges::max_element(e.escritorios, {}, [](auto &x) { return x.second.indice; })->second;
+            const bool usado = std::ranges::any_of(l, [&](auto &x) { return x.id == vacio.id; });
+            l.push_back(usado ? Escritorio{++nuevo, 0, "", "A"} : vacio);
+            e.escritorios.clear();
+            for (size_t i = 0; i < l.size(); ++i) { l[i].indice = int(i) + 1; e.escritorios[l[i].id] = l[i]; }
+        };
+        acomodarse();
+        // El motor lee el estado de antes mientras ordena, porque los eventos llegan después: por eso va una copia.
+        Estado viejo = e;
+        Grupos g(viejo, [&](const json &o) -> json {
+            if (o == "Workspaces") { json l = json::array(); for (auto &[k, x] : e.escritorios) l.push_back({{"id", k}, {"idx", x.indice}, {"output", "A"}}); return {{"Ok", {{"Workspaces", l}}}}; }
+            const auto &a = o["Action"].begin();
+            if (a.key() == "MoveWindowToWorkspace") {
+                const Id d = a.value()["reference"]["Id"];
+                RC_ASSERT(e.escritorios.contains(d)); // nunca a uno que ya no está
+                e.ventanas.at(a.value()["window_id"]).escritorio = d;
+                acomodarse();
+            }
+            return {{"Ok", "Handled"}};
+        });
+        const auto grupos = [&](const Estado &s) { std::map<Id, std::set<Id>> m; for (auto &[k, v] : s.ventanas) m[v.escritorio].insert(k); std::set<std::set<Id>> r; for (auto &[k, x] : m) r.insert(x); return r; };
+        const auto antes = grupos(e);
+        const int movidas = g.porTipo({"a", "b", "c", "otros"}, [&](const Ventana &v) { return tipo[v.id]; }, {});
+        for (auto &[k, v] : e.ventanas) for (auto &[k2, v2] : e.ventanas) RC_ASSERT((v.escritorio == v2.escritorio) == (tipo[k] == tipo[k2]));
+        viejo = e;
+        if (movidas) { RC_ASSERT(g.deshacer()); RC_ASSERT(grupos(e) == antes); }
+        RC_ASSERT(!g.deshacer());
+    });
 }

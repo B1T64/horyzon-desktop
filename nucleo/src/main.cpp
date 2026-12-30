@@ -9,6 +9,7 @@
 #include "calculo.hpp"
 #include "compositor.hpp"
 #include "copiado.hpp"
+#include "grupos.hpp"
 #include "herramientas.hpp"
 #include "luz.hpp"
 #include "miniaturas.hpp"
@@ -34,7 +35,7 @@ public:
     Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
         : config_(entorno("XDG_CONFIG_HOME", entorno("HOME") + "/.config") + "/tero"), ajustes_(std::move(fabrica), config_ / "ajustes.json"), ventanas_(std::move(ventanas)), archivos_(entorno("HOME")),
           apps_(Aplicaciones::carpetasDelSistema(), fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/uso", entorno("LANG", "es").substr(0, 2)),
-          cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
+          cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
         apps_.importarGnome(fs::path(entorno("HOME")) / ".local/share/gnome-shell/application_state");
         aplicarAjustes();
         copias_ = fs::path(entorno("XDG_RUNTIME_DIR", "/tmp")) / ("tero-copias-" + entorno("WAYLAND_DISPLAY", "0"));
@@ -149,6 +150,9 @@ private:
             // Hyprland manda siempre la lista entera; la primera vez no hay ventanas nuevas.
             std::set<Id> antes;
             for (const auto &[k, v] : estado_.ventanas) antes.insert(k);
+            if (t == "WindowClosed")
+                if (const auto i = estado_.ventanas.find(e.begin().value().at("id")); i != estado_.ventanas.end())
+                    if (const auto *a = apps_.porVentana(i->second.app)) { cerradas_.push_back(a->id); if (cerradas_.size() > 10) cerradas_.erase(cerradas_.begin()); }
             if (!estado_.leer(e)) return;
             cambio_ = true;
             if (t == "WorkspacesChanged") pantalla();
@@ -169,13 +173,17 @@ private:
         } catch (const json::exception &x) { std::fprintf(stderr, "tero: evento que no entiendo: %s\n", x.what()); }
     }
 
-    bool juego() const {
-        const auto *v = estado_.ventanaEnfocada();
-        if (!v || !estado_.pantallaCompleta()) return false;
-        const auto tiene = [&](const char *k) { for (const std::string x : ajustes_.todos().value(k, json::array())) if (v->app.starts_with(x)) return true; return false; };
+    bool esJuego(const Ventana &v) const {
+        const auto tiene = [&](const char *k) { for (const std::string x : ajustes_.todos().value(k, json::array())) if (v.app.starts_with(x)) return true; return false; };
         if (tiene("noSonJuegos")) return false;
-        const auto *a = apps_.porVentana(v->app);
+        const auto *a = apps_.porVentana(v.app);
         return (a && a->juego) || tiene("juegos");
+    }
+    bool juego() const { const auto *v = estado_.ventanaEnfocada(); return v && estado_.pantallaCompleta() && esJuego(*v); }
+    std::string tipo(const Ventana &v) const {
+        if (esJuego(v)) return "Juegos";
+        const auto *a = apps_.porVentana(v.app);
+        return !a ? "Varios" : a->juego ? "Programar" : a->tipo; // los que "no son juegos" son para hacerlos
     }
 
     void avisar() {
@@ -190,6 +198,13 @@ private:
                 if (v["escondida"]) v["deGaveta"] = cajon_.deGaveta(v["id"]);
                 if (v["titulo"] == "") v["titulo"] = a ? a->nombre : v["app"].get<std::string>();
             }
+            for (auto &x : e["escritorios"]) { // si todo lo del grupo es de un tipo, ese es su nombre
+                std::set<std::string> ts;
+                for (const auto &[k, v] : estado_.ventanas) if (v.escritorio == x["id"].get<Id>() && !pegadas_.tiene(k)) ts.insert(tipo(v));
+                x["tipo"] = ts.size() == 1 ? *ts.begin() : "";
+            }
+            const auto *cerrada = cerradas_.empty() ? nullptr : apps_.porId(cerradas_.back());
+            e["cerrada"] = cerrada ? cerrada->nombre : "";
             e["cajon"] = cajon_.resumen();
             e["juego"] = juego();
             if (e != ultimo_) decir(ultimo_ = std::move(e));
@@ -268,7 +283,25 @@ private:
             else if (h == "vista") ordenar(ordenes::accion("ToggleOverview"));
             else if (h == "cajon") cajon_.alternar(p.at("dato"));
             else if (h == "guardar") cajon_.guardarEnfocada();
-            else if (h == "minimizar") cajon_.minimizar(); // lo pide parches/satelite cuando un programa aprieta su botón
+            else if (h == "acomodar") { const auto *f = estado_.enfocado(); grupos_.acomodar(p.at("dato"), p.value("id", f ? f->ventana.value_or(0) : Id{})); }
+            else if (h == "ancho") { ordenar(ordenes::accion("UnsetWindowMaximizedToEdges", {{"id", p.at("id")}})); ordenar(ordenes::accion("SetWindowWidth", {{"id", p.at("id")}, {"change", {{"SetProportion", p.at("dato").get<double>()}}}})); }
+            else if (h == "agrandar") ordenar(ordenes::accion("MaximizeWindowToEdges", {{"id", p.at("id")}}));
+            else if (h == "flotar") ordenar(ordenes::accion("ToggleWindowFloating", {{"id", p.at("id")}}));
+            else if (h == "completa") ordenar(ordenes::accion("FullscreenWindow", {{"id", p.at("id")}}));
+            else if (h == "llevar") grupos_.llevar(p.at("id"), p.contains("escritorio") ? std::optional(p["escritorio"].get<Id>()) : std::nullopt);
+            else if (h == "ordenar") {
+                auto quietas = pegadas_.todas();
+                for (const auto &[k, v] : estado_.ventanas) if (cajon_.deGaveta(k)) quietas.insert(k);
+                decir({{"tipo", "ordenado"}, {"movidas", grupos_.porTipo(tipos, [this](const Ventana &v) { return tipo(v); }, quietas)}});
+            }
+            else if (h == "deshacer") grupos_.deshacer();
+            else if (h == "reabrir") {
+                if (cerradas_.empty()) return;
+                const auto *a = apps_.porId(cerradas_.back());
+                cerradas_.pop_back(); cambio_ = true;
+                if (a) lanzar(*a);
+            }
+            else if (h == "minimizar") cajon_.minimizar(p.value("id", Id{})); // lo pide parches/satelite cuando un programa aprieta su botón
             else if (h == "captura") ordenar(ordenes::accion("Screenshot", {{"show_pointer", false}, {"send_notification", false}, {"path", json()}}));
             else if (h == "dock") { estado_.anchoDock = p.at("ancho"); estado_.altoDock = p.at("alto"); cambio_ = true; }
             else if (h == "medir") { if (!sistema_) sistema_ = std::make_unique<Sistema>(); json r = sistema_->medir();
@@ -294,7 +327,7 @@ private:
                 if (b.starts_with("\x89PNG")) copiado_.poner(std::move(b), "image/png");
             }
             else if (h == "andar") {
-                static const std::map<std::string, const char *> cual{{"izquierda", "FocusColumnLeft"}, {"derecha", "FocusColumnRight"}, {"arriba", "FocusWindowOrWorkspaceUp"}, {"abajo", "FocusWindowOrWorkspaceDown"}};
+                static const std::map<std::string, const char *> cual{{"izquierda", "FocusColumnLeft"}, {"derecha", "FocusColumnRight"}, {"arriba", "FocusWindowOrWorkspaceUp"}, {"abajo", "FocusWindowOrWorkspaceDown"}, {"grupoAnterior", "FocusWorkspaceUp"}, {"grupoSiguiente", "FocusWorkspaceDown"}};
                 if (const auto i = cual.find(p.at("dato")); i != cual.end()) ordenar(ordenes::accion(i->second));
             }
             else if (h == "copiar") copiado_.poner(p.at("texto"));
@@ -326,6 +359,8 @@ private:
     Aplicaciones apps_;
     Cajon cajon_;
     Pegadas pegadas_;
+    Grupos grupos_;
+    std::vector<std::string> cerradas_; // programas que cerraste, el último al final
     Reabrir reabrir_;
     std::unique_ptr<Oido> oido_;
     std::unique_ptr<Retratista> retratista_;
@@ -352,7 +387,7 @@ int main(int n, char **v) {
         std::fprintf(t.empty() ? stderr : stdout, "%s\n", t.empty() ? error.c_str() : t.c_str());
         return t.empty();
     }
-    if (n < 2) { std::puts("tero motor <ajustes.json> | leer <imagen>\ntero texto | color\ntero cajon <nombre> | guardar | seguir | captura | mostrar <buscador|copiado|avisos|control|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
+    if (n < 2) { std::puts("tero motor <ajustes.json> | leer <imagen>\ntero texto | color\ntero cajon <nombre> | guardar | minimizar | seguir | captura | acomodar <lado|grilla|principal|pestanas> | ordenar | deshacer | reabrir | mostrar <buscador|copiado|avisos|control|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
     const int s = conectar(rutaPropia());
     if (s < 0) { std::fputs("tero: el escritorio no está corriendo\n", stderr); return 1; }
     const Mandar mandar = [s](const json &j) { return escribir(s, j.dump(-1, ' ', false, json::error_handler_t::replace) + "\n"); };

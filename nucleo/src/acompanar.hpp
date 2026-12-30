@@ -14,6 +14,7 @@ public:
     Pegadas(const Estado &e, Enviar enviar) : estado_(e), enviar_(std::move(enviar)) {}
     std::vector<std::string> titulos; // en minúsculas
     bool alternar(Id v);              // true = quedó pegada
+    const std::set<Id> &todas() const { return ids_; }
     bool tiene(Id v) const { return ids_.contains(v); }
     void revisar();                   // después de cada novedad del motor de ventanas
 private:
