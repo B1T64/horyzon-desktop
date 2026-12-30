@@ -11,7 +11,7 @@
 | ↑ | Orden por uso | Caelestia, `appdb.cpp` (GPL-3.0); Dux, `Scorer.js` (MIT) | Lo viejo pesa la mitad cada 14 días. Sin base de datos |
 | ↑ | Cuentas y conversiones | Idea de KRunner | Motor propio y chico. Sabe menos que el de KDE: no hace monedas ni ecuaciones |
 | ↑ | Cajón oculto | Idea de Hyprland, `SpecialWorkspace.cpp` (BSD-3) | Rehecho para niri, que no lo tiene. Además abre el programa si está cerrado y le da tamaño y lugar |
-| ↑ | Dock que se corre | Idea de Dash to Dock, `intellihide.js` (GPL-2.0+) | Se calcula solo cuando algo cambia, no cada 100 ms |
+| ↑ | Dock que se corre | Idea de Dash to Dock, `intellihide.js` (GPL-2.0+) | Se calcula una vez por cada cambio, al instante; el original espera hasta 100 ms entre revisiones |
 | ↑ | Historial de copiado | Idea de Dux, `watch.go` (MIT) | Duerme hasta que se copia algo; el original se despierta 10 veces por segundo |
 | ↑ | Modo juego | Idea de end-4 (GPL-3.0) | Automático; el original es un botón |
 | ▣ | Ventanas gelatinosas | KWin (GPL-2.0+); Hyprland, `WobbleTransformer` (BSD-3) | Va adentro del motor de ventanas y niri no acepta complementos. Haría falta modificar niri |

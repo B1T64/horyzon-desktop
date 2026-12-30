@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Protocolo: niri-ipc (GPL-3.0). IDEA de esconder el dock si algo lo tapa: dash-to-dock, intellihide.js (GPL-2.0-or-later).
-// MEJORADO: no revisa cada 100 ms ni con cada movimiento; se calcula una vez por tanda de eventos.
+// MEJORADO: se calcula una vez por tanda de eventos, sin la espera de 100 ms del original.
 #include "estado.hpp"
 #include <algorithm>
 #include <cmath>
