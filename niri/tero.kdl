@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// niri con el escritorio tero. El primer espacio de trabajo es el cajón oculto: por eso Mod+1 va al 2.
+input {
+    keyboard {
+        xkb { layout "latam"; }
+        numlock
+    }
+    focus-follows-mouse max-scroll-amount="0%"
+}
+output "HDMI-A-3" { mode "1920x1080@74.973"; }
+debug { render-drm-device "/dev/dri/by-path/pci-0000:10:00.0-render"; }
+cursor { xcursor-theme "Bibata-Modern-Ice"; xcursor-size 24; }
+prefer-no-csd
+screenshot-path "~/Imágenes/Captura %Y-%m-%d %H-%M-%S.png"
+hotkey-overlay { skip-at-startup; }
+layout {
+    gaps 12
+    default-column-width { proportion 0.5; }
+    preset-column-widths { proportion 0.33333; proportion 0.5; proportion 0.66667; }
+    focus-ring {
+        width 3
+        active-gradient from="#b48cff" to="#5fd7c4" angle=45
+        inactive-color "#3a3650"
+    }
+    shadow { on; softness 30; spread 4; offset x=0 y=6; color "#0008"; }
+}
+animations {
+    workspace-switch { spring damping-ratio=0.85 stiffness=700 epsilon=0.0001; }
+    window-movement { spring damping-ratio=0.8 stiffness=700 epsilon=0.0001; }
+    horizontal-view-movement { spring damping-ratio=0.85 stiffness=700 epsilon=0.0001; }
+    window-open { spring damping-ratio=0.75 stiffness=600 epsilon=0.0001; }
+}
+workspace "cajon"
+// La interfaz pide el desenfoque solo detrás de sus paneles; las ventanas quedan nítidas.
+layer-rule { match namespace="^tero-"; background-effect { xray false; noise 0.03; }; }
+window-rule { geometry-corner-radius 12; clip-to-geometry true; }
+spawn-at-startup "swaybg" "-m" "fill" "-i" "/usr/share/backgrounds/mizuno-as-Big_Dipper.jpg"
+spawn-at-startup "/home/b1t64/Claude/tero/iniciar"
+binds {
+    Mod { release { toggle-overview; }; }
+    Mod+Space { spawn "/home/b1t64/Claude/tero/bin/tero" "mostrar" "buscador"; }
+    Mod+Return { spawn "ptyxis" "--new-window"; }
+    Mod+E { spawn "nautilus" "--new-window"; }
+    Mod+B { spawn "brave-browser" "--ozone-platform=x11"; }
+    Mod+C { spawn "/home/b1t64/Claude/tero/bin/tero" "mostrar" "copiado"; }
+    Mod+N { spawn "/home/b1t64/Claude/tero/bin/tero" "mostrar" "avisos"; }
+    Mod+D { spawn "/home/b1t64/Claude/tero/bin/tero" "cajon" "discord"; }
+    Mod+M { spawn "/home/b1t64/Claude/tero/bin/tero" "cajon" "musica"; }
+    Mod+T { spawn "/home/b1t64/Claude/tero/bin/tero" "cajon" "terminal"; }
+    Mod+G { spawn "/home/b1t64/Claude/tero/bin/tero" "guardar"; }
+    Mod+Escape { spawn "/home/b1t64/Claude/tero/bin/tero" "mostrar" "sesion"; }
+    Mod+Q repeat=false { close-window; }
+    Alt+F4 repeat=false { close-window; }
+    Mod+Left  { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up    { focus-window-or-workspace-up; }
+    Mod+Down  { focus-window-or-workspace-down; }
+    Mod+Shift+Left  { move-column-left; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up    { move-window-up-or-to-workspace-up; }
+    Mod+Shift+Down  { move-window-down-or-to-workspace-down; }
+    Mod+F { maximize-column; }
+    Mod+Shift+F { fullscreen-window; }
+    Mod+V { toggle-window-floating; }
+    Mod+R { switch-preset-column-width; }
+    Mod+1 { focus-workspace 2; }
+    Mod+2 { focus-workspace 3; }
+    Mod+3 { focus-workspace 4; }
+    Mod+4 { focus-workspace 5; }
+    Mod+Shift+1 { move-column-to-workspace 2; }
+    Mod+Shift+2 { move-column-to-workspace 3; }
+    Mod+Shift+3 { move-column-to-workspace 4; }
+    Mod+Shift+4 { move-column-to-workspace 5; }
+    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp   cooldown-ms=150 { focus-workspace-up; }
+    Print { screenshot; }
+    XF86AudioRaiseVolume { spawn "wpctl" "set-volume" "-l" "1" "@DEFAULT_AUDIO_SINK@" "5%+"; }
+    XF86AudioLowerVolume { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMute { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    Ctrl+Alt+Delete { quit skip-confirmation=true; }
+}

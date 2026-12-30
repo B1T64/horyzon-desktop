@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "aplicaciones.hpp"
+#include "cajon.hpp"
+#include "calculo.hpp"
+#include "copiado.hpp"
+#include "resorte.hpp"
+#include "texto.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/catch_approx.hpp>
+#include <fstream>
+#include <rapidcheck.h>
+#include <thread>
+#include <unistd.h>
+using namespace tero;
+using Catch::Approx;
+
+static Ficha ficha(std::string n, std::string g = "", std::string k = "", double uso = 0) { return {Texto(n), Texto(g), Texto(k), Texto(""), uso}; }
+static double p(const char *q, const Ficha &f) { return Consulta(q).puntaje(f); }
+
+// Distancia de referencia (lenta y obvia) entre el patrón y el mejor pedazo del texto.
+static int referencia(const std::string &t, const std::string &q) {
+    std::vector<std::vector<int>> d(q.size() + 1, std::vector<int>(t.size() + 1, 0));
+    for (size_t i = 1; i <= q.size(); ++i) {
+        d[i][0] = i;
+        for (size_t j = 1; j <= t.size(); ++j) {
+            d[i][j] = std::min({d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (q[i - 1] != t[j - 1])});
+            if (i > 1 && j > 1 && q[i - 1] == t[j - 2] && q[i - 2] == t[j - 1]) d[i][j] = std::min(d[i][j], d[i - 2][j - 2] + 1);
+        }
+    }
+    return *std::ranges::min_element(d.back());
+}
+
+TEST_CASE("buscador: orden que uno espera") {
+    CHECK(p("disc", ficha("Discord")) > p("disc", ficha("Uso de discos")));
+    CHECK(p("configuracion", ficha("Configuración")) > 0);
+    CHECK(p("dicsord", ficha("Discord")) > 0);   // letras dadas vuelta
+    CHECK(p("discrd", ficha("Discord")) > 0);    // falta una
+    CHECK(p("vsc", ficha("Visual Studio Code")) > 0);
+    CHECK(p("roblox stu", ficha("Roblox Studio")) > 0);
+    CHECK(p("roblox xyz", ficha("Roblox Studio")) == 0); // todas las palabras
+    CHECK(p("zz", ficha("Discord")) == 0);
+    CHECK(p("navegador", ficha("Brave", "Navegador web")) > 0);
+    CHECK(p("di", ficha("Discord", "", "", 1)) > p("di", ficha("Discos", "", "", 0)));
+    CHECK(p("steam", ficha("Steam")) > p("steam", ficha("Steam Link", "", "", 1))); // el nombre exacto gana al uso
+}
+
+TEST_CASE("buscador: el comparador rápido da lo mismo que el lento") {
+    CHECK(rc::check("una edición como máximo", [] {
+        const auto letra = rc::gen::elementOf(std::string("abcd "));
+        const auto t = *rc::gen::container<std::string>(letra);
+        const auto q = *rc::gen::suchThat(rc::gen::container<std::string>(rc::gen::elementOf(std::string("abcd"))), [](const std::string &s) { return s.size() >= 4 && s.size() < 40; });
+        RC_ASSERT((Consulta(q).puntaje(ficha(t)) > 0) == (referencia(t, q) <= 1 && !t.empty()));
+    }));
+    CHECK(rc::check("no se rompe con cualquier texto", [](const std::string &a, const std::string &b) { RC_ASSERT(Consulta(a).puntaje(ficha(b, a, b)) >= 0); }));
+}
+
+TEST_CASE("cuentas") {
+    const auto c = [](const char *t) { const auto r = calcular(t); return r ? r->resultado : "-"; };
+    CHECK(c("2+2") == "4"); CHECK(c("2+3*4") == "14"); CHECK(c("-2^2") == "-4"); CHECK(c("2^3^2") == "512");
+    CHECK(c("0,1+0,2") == "0,3"); CHECK(c("3x4") == "12"); CHECK(c("3 x (2+1)") == "9"); CHECK(c("0xff") == "255"); CHECK(c("0xff+1") == "256");
+    CHECK(c("15% de 200") == "30"); CHECK(c("200+10%") == "220"); CHECK(c("200-10%") == "180"); CHECK(c("2(3+4)") == "14");
+    CHECK(c("raiz(16)") == "4"); CHECK(c("sen(30)") == "0,5"); CHECK(c("5!") == "120"); CHECK(c("=7*6=") == "42"); CHECK(c("1.234,5+1") == "1235,5");
+    CHECK(c("10 km a millas") == "6,21371192237 millas"); CHECK(c("100 f a c") == "37,7777777778 °C"); CHECK(c("1 gib en mib") == "1024 MiB");
+    CHECK(c("90 min en horas") == "1,5 h"); CHECK(c("100 studs a metros") == "28 m"); CHECK(c("10000*10") == "100\u202F000");
+    for (const char *n : {"2048", "7zip", "discord", "1/0", "3d", "", "-", "((", "10 km a kg", "raiz", "2+", "abs"}) CHECK(c(n) == "-");
+    CHECK(rc::check("nunca se cae", [] { calcular(*rc::gen::container<std::string>(rc::gen::elementOf(std::string("0123456789+-*/()%!^., xeabdkmsqrtpi")))); }));
+    CHECK(rc::check("suma y resta", [](int a, int b) { const auto r = calcular(std::to_string(a) + "+(" + std::to_string(b) + ")"); RC_ASSERT(r.has_value()); }));
+    calcular(std::string(299, '('));
+    calcular(std::string(299, '-'));
+}
+
+TEST_CASE("resorte: la curva de la interfaz sigue al resorte de niri") {
+    for (double prop : {.75, .8, .85, 1.}) for (double rig : {600., 700.}) {
+        const auto r = Resorte::de(prop, rig);
+        CHECK(r.en(0) == Approx(0).margin(1e-9));
+        CHECK(r.en(r.duracion()) == Approx(1).margin(.01));
+        const auto c = r.curva();
+        REQUIRE(c.size() % 6 == 0);
+        CHECK(c.size() / 6 <= 10); // límite de Qt
+        CHECK(c[c.size() - 2] == 1.); CHECK(c.back() == 1.);
+        double x0 = 0, y0 = 0, peor = 0;
+        for (size_t i = 0; i < c.size(); i += 6) {
+            for (double t = .1; t < 1; t += .1) {
+                const double u = 1 - t, y = u * u * u * y0 + 3 * u * u * t * c[i + 1] + 3 * u * t * t * c[i + 3] + t * t * t * c[i + 5];
+                peor = std::max(peor, std::abs(y - r.en((x0 + t * (c[i + 4] - x0)) * r.duracion())));
+            }
+            x0 = c[i + 4]; y0 = c[i + 5];
+        }
+        CHECK(peor < .01); // menos de 1 % del recorrido
+    }
+}
+
+TEST_CASE("Exec de los .desktop") {
+    CHECK(separarExec("/usr/bin/flatpak run --file-forwarding org.x -- @@u %u @@", "X", "") == std::vector<std::string>{"/usr/bin/flatpak", "run", "--file-forwarding", "org.x", "--"});
+    CHECK(separarExec("\"/a b/c\" --n %c 100%%", "Mi App", "") == std::vector<std::string>{"/a b/c", "--n", "Mi App", "100%"});
+}
+
+TEST_CASE("aplicaciones: lee, tapa, esconde y recuerda el uso") {
+    namespace fs = std::filesystem;
+    const fs::path d = fs::current_path() / ("prueba-" + std::to_string(getpid()));
+    fs::create_directories(d / "a"); fs::create_directories(d / "b");
+    const auto crear = [&](const char *r, const char *t) { std::ofstream(d / r) << "[Desktop Entry]\nType=Application\n" << t; };
+    crear("a/uno.desktop", "Name=Uno mio\nExec=uno\n");
+    crear("b/uno.desktop", "Name=Uno viejo\nExec=uno\n");
+    crear("b/dos.desktop", "Name=Two\nName[es]=Dos\nExec=dos %U\nStartupWMClass=DosVentana\nCategories=Game;\n[Desktop Action x]\nName=Otra\nExec=no\n");
+    crear("b/tres.desktop", "Name=Tres\nExec=tres\nNoDisplay=true\n");
+    {
+        Aplicaciones a({d / "a", d / "b"}, d / "uso", "es");
+        REQUIRE(a.todas().size() == 2);
+        CHECK(a.porId("uno")->nombre == "Uno mio");
+        CHECK(a.porId("dos")->nombre == "Dos"); CHECK(a.porId("dos")->juego);
+        CHECK(a.porId("dos")->comando == std::vector<std::string>{"dos"});
+        CHECK(a.porVentana("dosventana")->id == "dos");
+        CHECK(a.buscar("two", 5).size() == 1); // también por el nombre en inglés
+        a.usar("dos"); a.usar("dos");
+        CHECK(a.buscar("", 5)[0]->id == "dos");
+        CHECK_FALSE(a.actualizar());
+    }
+    CHECK(Aplicaciones({d / "a", d / "b"}, d / "uso", "es").buscar("", 5)[0]->id == "dos");
+    fs::remove_all(d);
+}
+
+static json ventana(int id, const char *app, int esc, bool foco = false, bool flot = false, double x = 0, double y = 0, int w = 900, int h = 900) {
+    return {{"id", id}, {"app_id", app}, {"title", app}, {"workspace_id", esc}, {"is_focused", foco}, {"is_floating", flot}, {"is_urgent", false},
+        {"layout", {{"pos_in_scrolling_layout", flot ? json() : json{1, 1}}, {"tile_size", {w, h}}, {"window_size", {w, h}}, {"tile_pos_in_workspace_view", flot ? json{x, y} : json()}, {"window_offset_in_tile", {0, 0}}}}};
+}
+static json escritorio(int id, int idx, json nombre, bool foco) { return {{"id", id}, {"idx", idx}, {"name", nombre}, {"output", "X"}, {"is_active", foco}, {"is_focused", foco}, {"is_urgent", false}, {"active_window_id", nullptr}}; }
+static void preparar(Estado &e, json ventanas) {
+    e.leer({{"WorkspacesChanged", {{"workspaces", {escritorio(1, 1, "cajon", false), escritorio(2, 2, nullptr, true), escritorio(3, 3, nullptr, false)}}}}});
+    e.leer({{"WindowsChanged", {{"windows", ventanas}}}});
+}
+
+TEST_CASE("estado: ventanas, dock y pantalla completa") {
+    Estado e;
+    preparar(e, {ventana(10, "a", 2, true, true, 100, 100, 300, 300), ventana(11, "b", 1)});
+    CHECK_FALSE(e.tapaDock());
+    CHECK(e.resumen()["escritorios"].size() == 2); // el cajón no se ve
+    CHECK(e.escondida(e.ventanas[11]));
+    e.leer({{"WindowOpenedOrChanged", {{"window", ventana(10, "a", 2, true, true, 800, 900, 300, 300)}}}});
+    CHECK(e.tapaDock());
+    e.leer({{"WindowOpenedOrChanged", {{"window", ventana(12, "c", 2, true, false, 0, 0, 1920, 1080)}}}});
+    CHECK(e.pantallaCompleta()); CHECK_FALSE(e.ventanas[10].foco);
+    e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}});
+    CHECK(e.enfocado()->id == 3); CHECK_FALSE(e.tapaDock());
+    e.leer({{"WindowClosed", {{"id", 12}}}});
+    CHECK_FALSE(e.pantallaCompleta()); CHECK_FALSE(e.leer({{"AlgoNuevo", {{"x", 1}}}}));
+}
+
+TEST_CASE("cajón: abre, muestra, esconde y no se lleva ventanas ajenas") {
+    Estado e;
+    std::vector<std::string> hechos;
+    std::vector<json> todo;
+    Cajon c(e, [&](const json &o) { hechos.push_back(o["Action"].begin().key()); todo.push_back(o["Action"].begin().value()); });
+    c.gavetas = {{"chat", "Chat", "", {"discord"}, {"discord"}, .6, .7, false, {}}, {"term", "Terminal", "", {"ptyxis"}, {"ptyxis"}, .6, .5, true, {}}};
+    preparar(e, {ventana(10, "ptyxis", 2, true)});
+    c.alternar("chat");
+    CHECK(hechos == std::vector<std::string>{"Spawn"});
+    c.alternar("chat");
+    CHECK(hechos.size() == 1); // no lo abre dos veces
+    e.leer({{"WindowOpenedOrChanged", {{"window", ventana(20, "discord", 2, true)}}}});
+    c.alAbrir(e.ventanas[20]);
+    CHECK(hechos.back() == "FocusWindow");
+    e.leer({{"WindowOpenedOrChanged", {{"window", ventana(20, "discord", 2, true, true, 300, 14)}}}});
+    CHECK(c.resumen()[0]["visible"]);
+    hechos.clear(); todo.clear();
+    c.alternar("chat");
+    CHECK(hechos == std::vector<std::string>{"MoveFloatingWindow"});
+    REQUIRE(c.pendiente());
+    c.tic(*c.pendiente());
+    CHECK(hechos.back() == "MoveWindowToWorkspace"); CHECK(todo.back()["reference"]["Id"] == 1);
+    CHECK_FALSE(c.pendiente());
+    hechos.clear();
+    c.alternar("term"); // hay un ptyxis abierto, pero es del usuario: abre otro
+    CHECK(hechos == std::vector<std::string>{"Spawn"});
+}
+
+TEST_CASE("copiado: sin repetidos, con tope, y sin contraseñas") {
+    Historial h; h.maximo = 3;
+    CHECK(h.agregar("a")); CHECK_FALSE(h.agregar("a")); CHECK_FALSE(h.agregar("  \n"));
+    h.fijar(h.todas()[0].id);
+    for (const char *t : {"b", "c", "d", "e"}) h.agregar(t);
+    CHECK(h.todas().size() == 3); CHECK(h.todas().back().texto == "a"); // la fija queda
+    h.agregar("a"); CHECK(h.todas().front().fija);
+    h.vaciar(); CHECK(h.todas().size() == 1);
+    CHECK(esSecreto({"text/plain", "x-kde-passwordManagerHint"})); CHECK_FALSE(esSecreto({"text/plain"}));
+    CHECK(tipoDeTexto({"image/png"}).empty());
+}

@@ -1,0 +1,15 @@
+{
+  "fijadas": ["brave-browser", "org.gnome.Nautilus", "com.anthropic.Claude", "org.gnome.Ptyxis", "steam", "org.vinegarhq.Sober",
+              "tuxblox-roblox-studio", "com.modrinth.ModrinthApp", "com.pokemmo.PokeMMO", "snap-store_snap-store"],
+  "cajon": [
+    { "nombre": "discord", "titulo": "Discord", "apps": ["com.discordapp.Discord", "discord"], "alto": 0.8 },
+    { "nombre": "musica", "titulo": "Música", "apps": ["spotify", "Spotify"], "alto": 0.8 },
+    { "nombre": "terminal", "titulo": "Terminal", "apps": ["org.gnome.Ptyxis"], "comando": ["ptyxis", "--new-window"], "propia": true, "alto": 0.55 }
+  ],
+  "juegos": ["steam_app_", "Minecraft", "com.pokemmo", "org.vinegarhq.Sober"],
+  "noSonJuegos": ["robloxstudiobeta", "tuxblox"],
+  "tema": {
+    "fondo": "#1b1830", "superficie": "#2a2545", "texto": "#eeeaff", "tenue": "#a49dc4", "acento": "#b48cff", "segundo": "#5fd7c4", "alerta": "#ff7b9c",
+    "letra": "Ubuntu Sans", "radio": 16
+  }
+}

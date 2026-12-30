@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Arranca el escritorio (barra, dock, buscador, avisos) dentro de niri.
+aca=$(dirname "$(readlink -f "$0")")
+export PATH="$aca/bin:$PATH"
+if ! command -v quickshell >/dev/null; then
+  raiz=$aca/.trabajo/quickshell/usr # copia local hasta que se instale en el sistema
+  export LD_LIBRARY_PATH="$raiz/lib/x86_64-linux-gnu" PATH="$raiz/bin:$PATH"
+fi
+# Programas con arreglos para esta placa (Brave por XWayland) antes que los del sistema.
+export XDG_DATA_DIRS="$aca/datos/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec quickshell -p "$aca/interfaz"
