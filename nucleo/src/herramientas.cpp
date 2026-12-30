@@ -46,6 +46,42 @@ bool recortar(const std::string &ruta) {
 }
 }
 
+// IDEA de "screen-toolkit" (Noctalia): el mismo recorte sirve para un código QR. zbar también se carga solo al usarlo.
+std::string leerQr(const std::string &imagen) {
+    void *lep = dlopen("libleptonica.so.6", RTLD_NOW | RTLD_GLOBAL), *zb = dlopen("libzbar.so.0", RTLD_NOW);
+    if (!lep || !zb) return "";
+    const auto f = [&]<class T>(T *&d, void *l, const char *n) { return (d = reinterpret_cast<T *>(dlsym(l, n))) != nullptr; };
+    void *(*leer)(const char *), *(*gris)(void *, int), (*tirar)(void **), *(*lector)(), (*sinLector)(void *), *(*crear)(), (*borrar)(void *);
+    int (*ancho)(void *), (*alto)(void *), (*punto)(void *, int, int, unsigned *), (*ajuste)(void *, int, int, int), (*mirar)(void *, void *);
+    void (*formato)(void *, unsigned long), (*medida)(void *, unsigned, unsigned), (*datos)(void *, const void *, unsigned long, void (*)(void *));
+    const void *(*primero)(const void *);
+    const char *(*texto)(const void *);
+    if (!f(leer, lep, "pixRead") || !f(gris, lep, "pixConvertTo8") || !f(tirar, lep, "pixDestroy") || !f(ancho, lep, "pixGetWidth") || !f(alto, lep, "pixGetHeight") || !f(punto, lep, "pixGetPixel") ||
+        !f(lector, zb, "zbar_image_scanner_create") || !f(sinLector, zb, "zbar_image_scanner_destroy") || !f(ajuste, zb, "zbar_image_scanner_set_config") || !f(mirar, zb, "zbar_scan_image") ||
+        !f(crear, zb, "zbar_image_create") || !f(borrar, zb, "zbar_image_destroy") || !f(formato, zb, "zbar_image_set_format") || !f(medida, zb, "zbar_image_set_size") || !f(datos, zb, "zbar_image_set_data") ||
+        !f(primero, zb, "zbar_image_first_symbol") || !f(texto, zb, "zbar_symbol_get_data")) return "";
+    void *p = leer(imagen.c_str()), *g = p ? gris(p, 0) : nullptr;
+    std::string r;
+    if (g) {
+        const int w = ancho(g), h = alto(g);
+        std::string b(size_t(w) * h, '\0');
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) { unsigned v = 0; punto(g, x, y, &v); b[size_t(y) * w + x] = char(v); }
+        void *l = lector(), *i = crear();
+        ajuste(l, 0, 0, 0);  // ninguno...
+        ajuste(l, 64, 0, 1); // ...salvo QR: los de barras se confunden con texto
+        ajuste(l, 64, 4, 1); // los bytes tal cual: si no, adivina el idioma y rompe la ñ
+        formato(i, 'Y' | '8' << 8 | '0' << 16 | '0' << 24);
+        medida(i, w, h);
+        datos(i, b.data(), b.size(), nullptr);
+        if (mirar(l, i) > 0) if (const void *s = primero(i)) r = texto(s);
+        borrar(i);
+        sinLector(l);
+        tirar(&g);
+    }
+    if (p) tirar(&p);
+    return r;
+}
+
 std::string leerTexto(const std::string &imagen, std::string &error) {
     void *lep = dlopen("libleptonica.so.6", RTLD_NOW | RTLD_GLOBAL), *tes = dlopen("libtesseract.so.5", RTLD_NOW);
     if (!lep || !tes) { error = "Falta instalar tesseract-ocr"; return ""; }
@@ -79,14 +115,15 @@ int textoDePantalla(const Mandar &mandar) {
     mandar({{"hace", "sinImagen"}, {"dato", "si"}}); // la captura no tiene que quedar en el copiado
     const bool hay = recortar(ruta);
     std::string error, t;
-    if (hay) t = leerTexto(ruta, error);
+    const bool qr = hay && !(t = leerQr(ruta)).empty();
+    if (hay && !qr) t = leerTexto(ruta, error);
     std::error_code e;
     fs::remove(ruta, e);
     mandar({{"hace", "sinImagen"}, {"dato", "no"}});
     if (!hay) return 1;
     if (t.empty()) { nota(mandar, "Sin texto", error, "dialog-warning"); return 1; }
     mandar({{"hace", "copiar"}, {"texto", t}});
-    nota(mandar, "Texto copiado", t.substr(0, 200), "edit-copy");
+    nota(mandar, qr ? "Código QR copiado" : "Texto copiado", t.substr(0, 200), "edit-copy");
     return 0;
 }
 

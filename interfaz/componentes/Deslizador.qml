@@ -22,6 +22,6 @@ Item {
         function poner(x: real): void { raiz.cambiado(Math.max(0, Math.min(1, (x - 7) / (width - 14)))); }
         onPressed: e => poner(e.x)
         onPositionChanged: e => { if (pressed) poner(e.x); }
-        onWheel: e => raiz.cambiado(Math.max(0, Math.min(1, raiz.valor + (e.angleDelta.y > 0 ? 0.05 : -0.05))))
+        onWheel: e => { const n = Muesca.sumar(e.angleDelta.y); if (n) raiz.cambiado(Math.max(0, Math.min(1, raiz.valor + n * 0.05))); }
     }
 }

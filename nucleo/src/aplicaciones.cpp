@@ -192,6 +192,20 @@ const Aplicacion *Aplicaciones::porVentana(const std::string &appId) const {
     return i == ventana_.end() ? nullptr : &apps_[i->second];
 }
 
+// El núcleo de Linux corta los nombres en 15 letras, y a veces el comando agrega algo: "brave" es brave-browser-stable.
+const Aplicacion *Aplicaciones::porProceso(const std::string &nombre) const {
+    if (const auto *a = porVentana(nombre)) return a;
+    if (nombre.size() < 4) return nullptr;
+    const Aplicacion *parecida = nullptr;
+    for (const auto &a : apps_) {
+        if (a.comando.empty()) continue;
+        const std::string c = std::filesystem::path(a.comando[0]).filename().string();
+        if (c == nombre) return &a;
+        if (!parecida && c.starts_with(nombre) && (nombre.size() >= 15 || c[nombre.size()] == '-')) parecida = &a;
+    }
+    return parecida;
+}
+
 std::vector<const Aplicacion *> Aplicaciones::buscar(std::string_view texto, size_t maximo) const {
     const Consulta c(texto);
     std::vector<std::pair<double, const Aplicacion *>> v;

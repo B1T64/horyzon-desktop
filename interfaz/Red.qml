@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Pedidos a internet. Un solo lugar, para que se vea fácil qué se conecta: clima, monedas y letras de canciones.
+pragma Singleton
+import QtQuick
+import Quickshell
+
+Singleton {
+    readonly property string prueba: Quickshell.env("TERO_RED") ?? "" // servidor de mentira para los guiones
+    // bien(json); mal() si no contestó o contestó cualquier cosa.
+    function pedir(url: string, bien: var, mal: var): void {
+        const x = new XMLHttpRequest();
+        x.onreadystatechange = () => {
+            if (x.readyState !== XMLHttpRequest.DONE) return;
+            let r = null;
+            try { if (x.status === 200) r = JSON.parse(x.responseText); } catch (e) { }
+            if (r !== null) bien(r); else if (mal) mal();
+        };
+        x.open("GET", prueba ? prueba + url.replace(/^https:\/\/[^/]+/, "") : url);
+        x.send();
+    }
+}

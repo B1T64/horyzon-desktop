@@ -7,6 +7,7 @@
 
 namespace tero {
 using Mandar = std::function<bool(const nlohmann::json &)>; // le habla al escritorio que está corriendo
+std::string leerQr(const std::string &imagen); // vacío si no hay ninguno
 std::string leerTexto(const std::string &imagen, std::string &error); // con Tesseract, en español e inglés
 int textoDePantalla(const Mandar &mandar);
 int colorDePantalla(const Mandar &mandar);

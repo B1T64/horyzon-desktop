@@ -1,11 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // IDEA de Vitals y Resources. Propio: habla directo con el núcleo y con NVML, sin abrir nvidia-smi.
 #include "sistema.hpp"
+#include <algorithm>
+#include <csignal>
 #include <dlfcn.h>
 #include <filesystem>
 #include <fstream>
+#include <set>
+#include <sstream>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace tero {
+namespace {
+struct Proceso { std::string nombre; unsigned long long cpu = 0; double mb = 0; };
+// "stat" pone el nombre entre paréntesis y puede tener espacios: se corta en el último ")".
+bool leerProceso(int pid, Proceso &p, bool memoria) {
+    const std::string c = "/proc/" + std::to_string(pid);
+    struct stat st{};
+    if (stat(c.c_str(), &st) || st.st_uid != getuid()) return false;
+    std::string l;
+    if (std::ifstream f(c + "/stat"); !std::getline(f, l)) return false;
+    const auto a = l.find('('), b = l.rfind(')');
+    if (a == l.npos || b == l.npos || b < a) return false;
+    p.nombre = l.substr(a + 1, b - a - 1);
+    std::istringstream r(l.substr(b + 2));
+    std::string x;
+    for (int i = 0; i < 11 && r >> x; ++i) {}
+    unsigned long long u = 0, s = 0;
+    r >> u >> s;
+    p.cpu = u + s;
+    if (memoria) { double t, todo = 0, junto = 0; std::ifstream m(c + "/statm"); m >> t >> todo >> junto; p.mb = std::max(0., todo - junto) * double(sysconf(_SC_PAGESIZE)) / 1048576; }
+    return true;
+}
+}
 Sistema::Sistema() {
     std::error_code e;
     for (const auto &d : std::filesystem::directory_iterator("/sys/class/hwmon", e)) {
@@ -42,5 +70,63 @@ nlohmann::json Sistema::medir() {
     if (placa_ && temperatura_ && !temperatura_(placa_, 0, &g)) r["tempPlaca"] = g;
     if (placa_ && uso_ && !uso_(placa_, u)) r["placa"] = u[0] / 100.;
     return r;
+}
+
+// IDEA de Astra Monitor, TopHat y del monitor de Plasma. Los procesos de un mismo programa van juntos: "brave" es uno, no treinta.
+nlohmann::json Sistema::detalle() {
+    const auto ahora = std::chrono::steady_clock::now();
+    const double seg = std::chrono::duration<double>(ahora - cuando_).count();
+    const bool sirve = cuando_.time_since_epoch().count() && seg < 10; // la primera vez no hay con qué comparar
+    cuando_ = ahora;
+    nlohmann::json r;
+    unsigned long long baja = 0, sube = 0;
+    std::ifstream red("/proc/net/dev");
+    for (std::string l; std::getline(red, l);) {
+        const auto d = l.find(':');
+        if (d == l.npos) continue;
+        std::istringstream n(l.substr(0, d)), v(l.substr(d + 1));
+        std::string placa; n >> placa;
+        std::error_code e;
+        if (!std::filesystem::exists("/sys/class/net/" + placa + "/device", e)) continue; // solo placas de verdad: ni lo, ni docker, ni vpn
+        unsigned long long x[9]{};
+        for (auto &y : x) v >> y;
+        baja += x[0]; sube += x[8];
+    }
+    r["baja"] = sirve && baja >= baja_ ? double(baja - baja_) / seg : 0.;
+    r["sube"] = sirve && sube >= sube_ ? double(sube - sube_) / seg : 0.;
+    baja_ = baja; sube_ = sube;
+    struct Grupo { double cpu = 0, mb = 0; std::vector<int> pids; };
+    std::map<std::string, Grupo> grupos;
+    std::map<int, Medida> nuevo;
+    const double tics = double(sysconf(_SC_CLK_TCK)) * double(sysconf(_SC_NPROCESSORS_ONLN));
+    std::error_code e;
+    for (const auto &d : std::filesystem::directory_iterator("/proc", e)) {
+        const int pid = std::atoi(d.path().filename().c_str());
+        Proceso p;
+        if (pid <= 0 || !leerProceso(pid, p, true)) continue;
+        nuevo[pid] = {p.cpu};
+        auto &g = grupos[p.nombre];
+        if (const auto a = antes_.find(pid); sirve && a != antes_.end() && p.cpu >= a->second.cpu) g.cpu += double(p.cpu - a->second.cpu) / tics / seg;
+        g.mb += p.mb;
+        g.pids.push_back(pid);
+    }
+    antes_ = std::move(nuevo);
+    std::vector<std::pair<std::string, Grupo>> l(grupos.begin(), grupos.end());
+    // Pesa lo que más molesta: 1 % de procesador vale como 60 MB.
+    std::ranges::partial_sort(l, l.begin() + std::min<size_t>(6, l.size()), [](const auto &a, const auto &b) { return a.second.cpu * 6000 + a.second.mb > b.second.cpu * 6000 + b.second.mb; });
+    l.resize(std::min<size_t>(6, l.size()));
+    static const std::set<std::string> propios{"niri", "Hyprland", "tero", "quickshell", ".quickshell-wra", "systemd", "pipewire", "pipewire-pulse", "wireplumber", "dbus-daemon", "dbus-broker", "Xwayland", "xwayland-satell", "gnome-shell", "bash", "iniciar"};
+    r["programas"] = nlohmann::json::array();
+    for (const auto &[n, g] : l) r["programas"].push_back({{"nombre", n}, {"cpu", g.cpu}, {"mb", g.mb}, {"procesos", g.pids}, {"cerrable", !propios.contains(n)}});
+    return r;
+}
+
+int Sistema::cerrar(const std::string &programa, const std::vector<int> &pids, bool fuerte) {
+    int n = 0;
+    for (const int pid : pids) {
+        Proceso p; // el número pudo pasar a otro programa: tiene que seguir siendo el mismo, y del usuario
+        if (pid > 1 && pid != getpid() && leerProceso(pid, p, false) && p.nombre == programa && !kill(pid, fuerte ? SIGKILL : SIGTERM)) ++n;
+    }
+    return n;
 }
 }

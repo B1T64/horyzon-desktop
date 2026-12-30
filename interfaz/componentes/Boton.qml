@@ -23,6 +23,6 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         onClicked: e => raiz.tocado(e.button)
-        onWheel: e => raiz.rueda(e.angleDelta.y > 0 ? 1 : -1)
+        onWheel: e => { const n = Muesca.sumar(e.angleDelta.y); if (n) raiz.rueda(n); }
     }
 }

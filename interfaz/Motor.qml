@@ -4,7 +4,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.Mpris
 
 Singleton {
     id: raiz
@@ -21,10 +20,19 @@ Singleton {
     property var copias: []
     property var fichas: ({})
     property var sistema: ({})
+    property var detalle: ({}) // red y programas, solo con el monitor abierto
+    property var historia: []  // las últimas 60 mediciones
+    property string terminado: ""
+    property var miniaturas: ({}) // ventana -> { ruta, ancho, alto }
+    property string captura: ""
+    property var imagenes: [] // capturas fijadas en pantalla
+    readonly property string temporal: Quickshell.env("XDG_RUNTIME_DIR") + "/tero-copias-" + Quickshell.env("WAYLAND_DISPLAY")
+    function soltarImagen(ruta: string): void { imagenes = imagenes.filter(x => x !== ruta); }
     property var resultados: []
     property bool miran: false // otro programa está viendo la pantalla
-    property string panel: "" // buscador, copiado, avisos, control, notas, ajustes, sesion o nada
+    property string panel: "" // buscador, copiado, avisos, control, notas, ajustes, sesion, musica, sistema, marcar o nada
     property string textoInicial: ""
+    property bool esperando: false // se empezó a escribir en la vista y el buscador todavía no abrió
     property bool cafe: false
     // Si la interfaz se cayó con la pantalla bloqueada, arranca bloqueada (ver "iniciar").
     property bool bloqueado: Quickshell.env("TERO_BLOQUEADO") === "1"
@@ -63,12 +71,28 @@ Singleton {
         case "resultados": resultados = m.lista; break;
         case "fichas": fichas = m.lista.reduce((f, x) => { f[x.id] = x; return f; }, {}); break;
         case "copiado": copias = m.copias; break;
-        case "sistema": sistema = m; break;
+        case "sistema":
+            sistema = m;
+            if (m.programas) detalle = m;
+            historia = [...historia.slice(-59), { cpu: m.cpu, placa: m.placa ?? 0, memoria: m.memoria, red: m.baja }];
+            break;
+        case "terminado": terminado = m.nombre; break;
+        case "rayas": Sonido.rayas = Sonido.escuchar ? m.v : Sonido.nada; break;
+        case "miniaturas": miniaturas = m.lista.reduce((f, x) => { f[x.id] = x; return f; }, {}); break;
+        case "captura": {
+            captura = m.ruta;
+            const ruta = m.ruta;
+            if (!ruta) { Avisos.nota("Captura copiada", "", "camera-photo-symbolic", false); break; }
+            Avisos.nota("Captura guardada", "También quedó copiada", "camera-photo-symbolic", false, () => { captura = ruta; panel = "marcar"; }, [
+                { identifier: "marcar", text: "Marcar", invoke: () => { captura = ruta; panel = "marcar"; } },
+                { identifier: "fijar", text: "Fijar", invoke: () => { imagenes = [...imagenes.filter(x => x !== ruta), ruta]; } }]);
+            break;
+        }
         case "nota": Avisos.nota(m.titulo, m.texto, m.icono, false); break;
         case "sinLuz": Noche.sirve = false; break;
         case "mostrar": {
             const [que, ...texto] = m.que.split(" ");
-            if (que === "musica") { const m = Mpris.players.values.find(x => x.isPlaying) ?? Mpris.players.values[0]; if (texto[0] === "pausa") m?.togglePlaying(); else if (texto[0] === "siguiente") m?.next(); else m?.previous(); break; }
+            if (que === "musica" && texto.length) { const m = Sonido.musica; if (texto[0] === "pausa") m?.togglePlaying(); else if (texto[0] === "siguiente") m?.next(); else if (texto[0] === "anterior") m?.previous(); break; }
             if (que === "bloqueo") { bloqueado = true; break; }
             if (que === "grabar") { Grabadora.alternar(); break; }
             if (bloqueado) break;
@@ -92,5 +116,5 @@ Singleton {
     }
     Timer { id: revivir; interval: 1500; onTriggered: proceso.running = true }
     // Con un juego en pantalla completa no se mide nada.
-    Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: proceso.running && !raiz.completa && !raiz.bloqueado; onTriggered: raiz.pedir("medir") }
+    Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: proceso.running && !raiz.completa && !raiz.bloqueado && raiz.panel !== "sistema"; onTriggered: raiz.pedir("medir") }
 }

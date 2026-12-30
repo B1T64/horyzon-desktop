@@ -13,7 +13,7 @@ Vidrio {
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: e => { if (e.button === Qt.LeftButton) Avisos.usar(raiz.aviso); else raiz.cerrado(); } }
     readonly property bool simple: (aviso?.appIcon ?? "").endsWith("-symbolic")
     Simbolo { visible: raiz.simple && !foto.visible; nombre: raiz.simple ? raiz.aviso.appIcon : "alarm-symbolic"; tinta: Tema.acento; implicitSize: 24; x: 20; y: 20 }
-    Icono { id: dibujo; visible: !foto.visible && !raiz.simple; nombre: raiz.aviso?.appIcon || raiz.aviso?.desktopEntry || "dialog-information"; implicitSize: 40; x: 12; y: 12 }
+    Icono { id: dibujo; visible: !foto.visible && !raiz.simple; nombre: raiz.simple ? "" : raiz.aviso?.appIcon || raiz.aviso?.desktopEntry || "dialog-information"; implicitSize: 40; x: 12; y: 12 }
     Image { id: foto; visible: status === Image.Ready; source: raiz.aviso?.image ?? ""; width: 40; height: 40; x: 12; y: 12; fillMode: Image.PreserveAspectCrop; sourceSize { width: 80; height: 80 } }
     Column {
         id: columna

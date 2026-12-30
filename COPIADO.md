@@ -9,7 +9,7 @@
 | ★ | No guardar contraseñas en el copiado | Klipper (KDE, GPL-2.0+) y Dux (MIT) | Misma regla: `x-kde-passwordManagerHint` |
 | ↑ | Comparador del buscador | KRunner, `bitap.h` (LGPL-3.0) | 5,6 veces más rápido (3,5 µs contra 19,5 µs por letra, 75 programas). Tabla de 2 KB en vez de 512 KB. Suma: ignora acentos, iniciales, pesa el uso. A simple vista no se nota: los dos son instantáneos |
 | ↑ | Orden por uso | Caelestia, `appdb.cpp` (GPL-3.0); Dux, `Scorer.js` (MIT) | Lo viejo pesa la mitad cada 14 días. Sin base de datos |
-| ↑ | Cuentas y conversiones | Idea de KRunner | Motor propio y chico. Sabe menos que el de KDE: no hace monedas ni ecuaciones |
+| ↑ | Cuentas y conversiones | Idea de KRunner | Motor propio y chico. Sabe menos que el de KDE: no hace ecuaciones. Monedas con open.er-api.com y dolarapi.com |
 | ↑ | Cajón oculto | Idea de Hyprland, `SpecialWorkspace.cpp` (BSD-3) | Rehecho para niri, que no lo tiene. Además abre el programa si está cerrado y le da tamaño y lugar |
 | ↑ | Dock que se corre | Idea de Dash to Dock, `intellihide.js` (GPL-2.0+) | Se calcula una vez por cada cambio, al instante; el original espera hasta 100 ms entre revisiones |
 | ↑ | Historial de copiado | Idea de Dux, `watch.go` (MIT) | Duerme hasta que se copia algo; el original se despierta 10 veces por segundo |
@@ -26,6 +26,17 @@
 | ↑ | Grabar, notas, cuenta regresiva, indicador de micrófono y pantalla compartida | Idea de los complementos de Noctalia y Dux | wf-recorder (MIT) graba |
 | ↑ | Proyectos de VS Code y archivos en el buscador | Idea de los complementos de Noctalia y de KRunner | Se recorre la carpeta al buscar y se olvida a los 5 minutos; no hay un indexador corriendo |
 | ↑ | Fijar y ordenar el dock, tamaño, siempre visible | Idea de Dash to Dock (GPL-2.0+) | |
+| ↑ | Rayas del sonido | Idea de cava (MIT), y de las barras de Tide Island, Dux y Caelestia | Análisis propio en C++. Solo escucha si suena algo, y no redibuja si no cambia |
+| ↑ | Panel de música | Idea de Media Controls (GNOME), Dux y Caelestia; letras de lrclib.net | La letra no se busca hasta que la pedís |
+| ↑ | Vista previa en el dock | Idea de Dash to Panel (GPL-2.0+) y Windows | Las saca el motor en memoria y se borran al cerrar |
+| ↑ | Globito de avisos, rueda y forzar cierre en el dock | Idea de Dash to Dock (GPL-2.0+) y Force Quit | |
+| ↑ | Monitor | Idea de Astra Monitor, TopHat, Vitals, NetSpeed y Plasma | Junta los procesos de cada programa. Cerrar pide confirmar y no deja tocar lo que sostiene el escritorio |
+| ↑ | Ventana que te sigue | Idea de niri-float-sticky y niri-pip | |
+| ↑ | Marcar y fijar capturas | Idea de Satty, Swappy y Snipaste | "Tapar" es opaco a propósito: lo borroso se puede recuperar |
+| ↑ | Leer QR | zbar (LGPL-2.1+) | Se carga solo al usarlo |
+| ↑ | Escribir en la vista para buscar | Idea de GNOME Shell (GPL-2.0+) | |
+| ↑ | Fondo que cambia solo y colores según el fondo | Idea de Wallpaper Slideshow, User Accent Colors, Dux y end-4 | |
+| ↑ | Reabrir al entrar | Idea de nirinit, niri-session-manager y KDE | No guarda lo que queda a medio cerrar al apagar |
 | ↑ | Funcionar con Hyprland | Su canal de avisos (BSD-3) | Un traductor: el resto del motor no sabe cuál está abajo |
 | ▣ | Ventanas gelatinosas | KWin (GPL-2.0+); Hyprland, `WobbleTransformer` (BSD-3) | Va adentro del motor de ventanas y niri no acepta complementos. Haría falta modificar niri |
 | ▣ | Lámpara mágica al minimizar | KWin (GPL-2.0+) | Igual. Además niri no minimiza; se hizo una parecida al cerrar |

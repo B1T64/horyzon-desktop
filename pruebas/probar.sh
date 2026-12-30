@@ -6,7 +6,7 @@ cd "$(dirname "$(readlink -f "$0")")/.." || exit 1; T=$PWD/.trabajo/prueba/$(bas
 if [ -z "$TERO_BUS" ]; then
   export R=/run/user/$(id -u)/t$(($$ % 1000)) TERO_BUS=1; mkdir -m700 "$R" || exit 1
   printf '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd"><busconfig><type>session</type><listen>unix:dir=%s</listen><policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>' "$R" > "$T/bus.conf"
-  XDG_RUNTIME_DIR=$R exec dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"
+  XDG_RUNTIME_DIR=$R exec $(grep -q bwrap "$1" && echo bwrap --dev-bind / / --unshare-pid --die-with-parent --proc /proc --) dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"
 fi
 export XDG_RUNTIME_DIR=$R WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDER_DRM_DEVICE=/dev/dri/renderD129 XDG_CURRENT_DESKTOP=niri GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_HOME=$T/config TERO_VIDEOS=$T/videos TERO_PAM=$T/pam XDG_STATE_HOME=$T/estado XDG_CACHE_HOME=$T/cache PULSE_SERVER=none
 unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
@@ -48,6 +48,7 @@ fi
 for i in $(seq 60); do N=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | grep -vx "${M:-nada}" | head -1); [ -n "$N" ] && break; sleep .1; done
 export WAYLAND_DISPLAY=$N HYPRLAND_INSTANCE_SIGNATURE=$(ls "$R/hypr" 2>/dev/null | head -1); [ -z "$HYPRLAND_INSTANCE_SIGNATURE" ] && export NIRI_SOCKET=$(ls "$R"/niri.*.sock | head -1)
 export PATH=$PWD/.trabajo/${OBRA:-obra}:$PWD/.trabajo/obra:$PATH TERO_MOTOR=$PWD/.trabajo/${OBRA:-obra}/tero ASAN_OPTIONS=detect_leaks=0
+simulador() { .trabajo/obra/simulador "$@"; }  # siempre el mismo, aunque se pruebe otra versión del motor
 foto() { WAYLAND_DISPLAY=$([ -n "$AF" ] && echo "$N" || echo "$H") timeout 3 grim "$T/$1.png"; }
 clic() { simulador mouse $1 $2 ${3:-izq}; }
 mover() { simulador mouse $1 $2; }

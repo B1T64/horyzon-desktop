@@ -14,15 +14,15 @@ struct Ventana {
     Id id = 0, escritorio = 0;
     std::string app, titulo;
     bool foco = false, flotante = false, urgente = false;
-    int columna = 0, fila = 0;
+    int columna = 0, fila = 0, proceso = 0;
     double x = 0, y = 0, ancho = 0, alto = 0; // x,y solo en flotantes
 };
 struct Escritorio {
     Id id = 0;
     int indice = 0;
-    std::string nombre, salida;
+    std::string nombre{}, salida{};
     bool activo = false, foco = false, urgente = false;
-    std::optional<Id> ventana;
+    std::optional<Id> ventana{};
 };
 
 // Lo que pasa en el motor de ventanas, traducido a algo propio. Para otro motor se cambia solo leer() y las órdenes.

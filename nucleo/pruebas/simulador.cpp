@@ -52,6 +52,16 @@ int main(int n, char **v) {
         std::puts(texto.c_str());
         return 0;
     }
+    if (std::string(v[1]) == "rueda" && n >= 3 && punteros) { // pasos: positivos hacia abajo
+        auto *p = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(punteros, asiento);
+        const int pasos = std::atoi(v[2]);
+        for (int k = 0; k < std::abs(pasos); ++k) {
+            zwlr_virtual_pointer_v1_axis_source(p, WL_POINTER_AXIS_SOURCE_WHEEL);
+            zwlr_virtual_pointer_v1_axis_discrete(p, uint32_t(k + 1), WL_POINTER_AXIS_VERTICAL_SCROLL, wl_fixed_from_int(pasos > 0 ? 15 : -15), pasos > 0 ? 1 : -1);
+            zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(40ms);
+        }
+        return 0;
+    }
     if (std::string(v[1]) == "arrastrar" && n >= 6 && punteros) {
         auto *p = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(punteros, asiento);
         const double a[4] = {std::atof(v[2]), std::atof(v[3]), std::atof(v[4]), std::atof(v[5])};

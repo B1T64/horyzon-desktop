@@ -30,6 +30,15 @@ workspace "cajon"
 // La interfaz pide el desenfoque solo detrás de sus paneles; las ventanas quedan nítidas.
 layer-rule { match namespace="^tero-"; background-effect { xray false; noise 0.03; }; }
 window-rule { geometry-corner-radius 12; clip-to-geometry true; }
+// El video flotante del navegador, abajo a la derecha y sin sacarte de lo que estás haciendo.
+window-rule {
+    match title="(?i)^(picture.in.picture|(imagen|pantalla) en (imagen|pantalla)|imagen dentro de imagen|imagen con imagen incrustada)$"
+    open-floating true
+    open-focused false
+    default-column-width { fixed 480; }
+    default-window-height { fixed 270; }
+    default-floating-position x=16 y=16 relative-to="bottom-right"
+}
 spawn-at-startup "~/.local/bin/tero-escritorio"
 // Cambiador de ventanas con vista previa (Alt+Tab).
 recent-windows { open-delay-ms 90; highlight { active-color "#b48cff"; corner-radius 14; }; }
@@ -66,6 +75,12 @@ binds {
     Mod+F hotkey-overlay-title="Agrandar" { maximize-column; }
     Mod+Shift+F hotkey-overlay-title="Pantalla completa" { fullscreen-window; }
     Mod+V hotkey-overlay-title="Soltar la ventana" { toggle-window-floating; }
+    Mod+S hotkey-overlay-title="Que esta ventana me siga" { spawn "~/.local/bin/tero" "seguir"; }
+    Mod+Comma hotkey-overlay-title="Juntar con la de al lado, o separar" { consume-or-expel-window-left; }
+    Mod+Period { consume-or-expel-window-right; }
+    Mod+J hotkey-overlay-title="Juntas: en pestañas o a la vista" { toggle-column-tabbed-display; }
+    Mod+X hotkey-overlay-title="Qué gasta la PC" { spawn "~/.local/bin/tero" "mostrar" "sistema"; }
+    Mod+P hotkey-overlay-title="Lo que suena" { spawn "~/.local/bin/tero" "mostrar" "musica"; }
     Mod+R hotkey-overlay-title="Cambiar el ancho" { switch-preset-column-width; }
     Mod+1 { focus-workspace 2; }
     Mod+2 { focus-workspace 3; }

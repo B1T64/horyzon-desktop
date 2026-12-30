@@ -11,7 +11,7 @@ PanelWindow {
     screen: modelData
     readonly property bool visto: Motor.ajustes.dockSiempre || !Motor.tapaDock || Motor.vista || retenido
     // Se queda un ratito después de irse el mouse, para poder cruzar desde el borde.
-    readonly property bool llamado: borde.hovered || zona.hovered || opciones.visible
+    readonly property bool llamado: borde.hovered || zona.hovered || opciones.visible || vistas.visible
     property bool retenido: false
     onLlamadoChanged: { if (llamado) { soltar.stop(); retenido = true; } else soltar.restart(); }
     Timer { id: soltar; interval: 350; onTriggered: dock.retenido = false }
@@ -26,9 +26,9 @@ PanelWindow {
         }
         return r;
     }
-    anchors.bottom: true
+    // Ocupa todo el ancho y nunca cambia de tamaño: si crecía antes del primer dibujo, a veces quedaba estirado. "mask" deja pasar los clics.
+    anchors { bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
-    implicitWidth: Math.max(fondo.width + 40, 300)
     implicitHeight: icono + 76
     color: "transparent"
     WlrLayershell.namespace: "tero-dock"
@@ -49,7 +49,14 @@ PanelWindow {
     function avisarTamano(): void { Motor.pedir("dock", { ancho: fondo.width, alto: fondo.height + 10 }); }
     Component.onCompleted: avisarTamano()
 
+    function rodar(e: var, paso: int): void {
+        const n = e.ventanas.length;
+        if (!n) return;
+        const i = e.ventanas.findIndex(v => v.foco);
+        if (i < 0 || n > 1) Motor.pedir("enfocar", { id: e.ventanas[i < 0 ? 0 : (i + paso + n) % n].id });
+    }
     function tocar(e: var, boton: int, centro: real): void {
+        vistas.visible = false;
         if (boton === Qt.RightButton) { opciones.abrir(e, centro); return; }
         if (boton === Qt.MiddleButton || !e.ventanas.length) { Motor.pedir("abrir", { id: e.id }); return; }
         // Si ya está adelante, pasa a la siguiente ventana de la misma aplicación.
@@ -106,16 +113,26 @@ PanelWindow {
                             Rectangle { width: item.foco ? 8 : 4; height: 4; radius: 2; color: item.foco ? Tema.acento : Tema.tenue }
                         }
                     }
+                    Rectangle {
+                        readonly property int n: Avisos.cuantos(item.modelData.id, item.modelData.nombre)
+                        visible: n > 0
+                        anchors { right: parent.right; top: parent.top }
+                        width: Math.max(18, cuantos.implicitWidth + 9); height: 18; radius: 9
+                        color: Tema.alerta
+                        Letra { id: cuantos; anchors.centerIn: parent; text: parent.n > 9 ? "9+" : parent.n; tamano: 11; fuerte: true; color: Tema.fondo }
+                    }
                     MouseArea {
                         id: raton
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                        onContainsMouseChanged: if (containsMouse && item.modelData.ventanas.length) vistas.pedir(item.modelData, item.mapToItem(null, item.width / 2, 0).x); else vistas.espera.stop()
+                        onWheel: e => { const n = Muesca.sumar(e.angleDelta.y); if (n) dock.rodar(item.modelData, n > 0 ? -1 : 1); }
                         onClicked: e => dock.tocar(item.modelData, e.button, item.mapToItem(null, item.width / 2, 0).x)
                     }
                     Vidrio {
-                        visible: raton.containsMouse && !opciones.visible
+                        visible: raton.containsMouse && !opciones.visible && !vistas.visible
                         color: Tema.fondo
                         radius: 9
                         width: nombre.width + 18
@@ -151,7 +168,9 @@ PanelWindow {
                         ...(opciones.app.id ? [{ t: "Ventana nueva", f: () => Motor.pedir("abrir", { id: opciones.app.id }) },
                             { t: (Motor.ajustes.fijadas ?? []).includes(opciones.app.id) ? "Quitar del dock" : "Fijar en el dock", f: () => dock.fijar(opciones.app.id) },
                             { t: (Motor.ajustes.cajon ?? []).some(g => g.apps.includes(opciones.app.id)) ? "Sacar del cajón" : "Poner en el cajón", f: () => dock.encajonar(opciones.app) }] : []),
-                        ...(opciones.app.ventanas.length ? [{ t: opciones.app.ventanas.length > 1 ? "Cerrar todas" : "Cerrar", f: () => opciones.app.ventanas.forEach(v => Motor.pedir("cerrar", { id: v.id })) }] : [])
+                        ...(opciones.app.ventanas.length ? [
+                            { t: opciones.app.ventanas.length > 1 ? "Cerrar todas" : "Cerrar", f: () => opciones.app.ventanas.forEach(v => Motor.pedir("cerrar", { id: v.id })) },
+                            { t: "Forzar cierre (si no responde)", peligro: true, f: () => opciones.app.ventanas.forEach(v => Motor.pedir("forzar", { id: v.id })) }] : [])
                     ] : []
                     Boton {
                         required property var modelData
@@ -159,7 +178,66 @@ PanelWindow {
                         height: 32
                         radius: 9
                         onTocado: { modelData.f(); opciones.visible = false; }
-                        Text { width: columna.width - 20; elide: Text.ElideRight; text: parent.parent.modelData.t; color: Tema.texto; font { family: Tema.letra; pixelSize: 13 } }
+                        Text { width: columna.width - 20; elide: Text.ElideRight; text: parent.parent.modelData.t; color: parent.parent.modelData.peligro ? Tema.alerta : Tema.texto; font { family: Tema.letra; pixelSize: 13 } }
+                    }
+                }
+            }
+        }
+    }
+    // Vista previa de las ventanas. IDEA de Dash to Panel y de la barra de Windows. Las fotos las saca el motor (miniaturas.cpp).
+    PopupWindow {
+        id: vistas
+        property var app: null
+        property var otra: null
+        property real centro: 0
+        property real otroCentro: 0
+        property alias espera: demora
+        readonly property var ventanas: (dock.lista.find(x => x.clave === app?.clave)?.ventanas ?? []).slice(0, 5)
+        function pedir(e: var, x: real): void { otra = e; otroCentro = x; demora.interval = visible ? 120 : 350; demora.restart(); }
+        Timer {
+            id: demora
+            onTriggered: {
+                if (opciones.visible || (vistas.visible && vistas.app?.clave === vistas.otra?.clave)) return;
+                vistas.visible = false;
+                Motor.miniaturas = ({});
+                vistas.app = vistas.otra;
+                vistas.centro = vistas.otroCentro;
+                Motor.pedir("miniaturas", { ids: vistas.ventanas.map(v => v.id) });
+                vistas.visible = true;
+            }
+        }
+        onVentanasChanged: if (!ventanas.length) visible = false
+        // Al cerrarse se borran: son fotos de tus ventanas.
+        onVisibleChanged: if (!visible) Motor.pedir("miniaturas", { ids: [] })
+        anchor { window: dock; rect.x: Math.max(8, Math.min(dock.width - 8 - vistas.width, vistas.centro - vistas.width / 2)); rect.y: dock.height - dock.icono - 42 - height }
+        implicitWidth: tiras.width + 20
+        implicitHeight: tiras.height + 20
+        color: "transparent"
+        Timer { interval: 350; running: vistas.visible && !zona.hovered && !encimaVistas.hovered; onTriggered: vistas.visible = false }
+        Vidrio {
+            anchors.fill: parent
+            color: Tema.fondo
+            HoverHandler { id: encimaVistas }
+            Row {
+                id: tiras
+                anchors.centerIn: parent
+                spacing: 8
+                Repeater {
+                    model: ScriptModel { values: vistas.ventanas; objectProp: "id" }
+                    Rectangle {
+                        id: tira
+                        required property var modelData
+                        readonly property var foto: Motor.miniaturas[modelData.id] ?? null
+                        width: 256; height: 192; radius: 12
+                        color: modelData.foco ? Qt.alpha(Tema.acento, 0.22) : sobre.containsMouse ? Qt.alpha(Tema.texto, 0.1) : Qt.alpha(Tema.superficie, 0.6)
+                        Letra { x: 10; y: 8; width: parent.width - 44; text: tira.modelData.titulo }
+                        Item {
+                            anchors { fill: parent; topMargin: 32; margins: 8 }
+                            Image { anchors.centerIn: parent; visible: tira.foto !== null; source: tira.foto ? "file://" + tira.foto.ruta : ""; width: tira.foto?.ancho ?? 0; height: tira.foto?.alto ?? 0; cache: false }
+                            Icono { anchors.centerIn: parent; visible: tira.foto === null; nombre: tira.modelData.icono; implicitSize: 56 }
+                        }
+                        MouseArea { id: sobre; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.MiddleButton; onClicked: e => { Motor.pedir(e.button === Qt.MiddleButton ? "cerrar" : "enfocar", { id: tira.modelData.id }); if (e.button === Qt.LeftButton) vistas.visible = false; } }
+                        Boton { anchors { right: parent.right; top: parent.top; margins: 3 } onTocado: Motor.pedir("cerrar", { id: tira.modelData.id }); Simbolo { nombre: "window-close-symbolic"; implicitSize: 13 } }
                     }
                 }
             }

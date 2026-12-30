@@ -16,6 +16,7 @@ PanelWindow {
     // Dos imágenes: la nueva aparece sobre la vieja recién cuando terminó de cargar, y la vieja se suelta.
     property bool turno: false
     readonly property string pedida: Tema.fondoPantalla
+    readonly property int rota: Fondos.cada // despierta el cambio automático y los colores
     onPedidaChanged: poner()
     Component.onCompleted: poner()
     function poner(): void { const i = turno ? a : b; i.source = pedida; if (!pedida) { a.source = ""; b.source = ""; } }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import Quickshell
-import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
 import Quickshell.Wayland
@@ -20,13 +19,13 @@ PanelWindow {
     BackgroundEffect.blurRegion: Region { item: fondo; radius: fondo.radius }
 
     readonly property var parlante: Pipewire.defaultAudioSink
-    readonly property var musica: Mpris.players.values.find(m => m.isPlaying) ?? null
+    readonly property var musica: Sonido.musica?.isPlaying ? Sonido.musica : null
     PwObjectTracker { objects: [barra.parlante] }
     SystemClock { id: reloj; precision: SystemClock.Minutes }
     IdleInhibitor { window: barra; enabled: Motor.cafe || Motor.juego }
 
     // Un programa que recibe sonido: el micrófono, o lo que se escucha.
-    readonly property var escuchan: Pipewire.nodes.values.filter(n => n.audio && n.isStream && !n.isSink)
+    readonly property var escuchan: Pipewire.nodes.values.filter(n => n.audio && n.isStream && !n.isSink && n.name !== "tero-rayas")
     component Dato: Letra { anchors.verticalCenter: parent?.verticalCenter }
 
     Vidrio {
@@ -82,7 +81,8 @@ PanelWindow {
             spacing: 2
             Boton {
                 visible: barra.musica !== null
-                onTocado: b => b === Qt.RightButton ? barra.musica.next() : barra.musica.togglePlaying()
+                activo: Motor.panel === "musica"
+                onTocado: b => b === Qt.RightButton ? barra.musica.next() : b === Qt.MiddleButton ? barra.musica.togglePlaying() : Motor.alternarPanel("musica")
                 Row {
                     spacing: 6
                     Simbolo { nombre: "audio-x-generic-symbolic"; tinta: Tema.segundo }
@@ -96,7 +96,7 @@ PanelWindow {
                     activo: modelData.visible
                     onTocado: Motor.pedir("cajon", { dato: modelData.nombre })
                     Icono { nombre: parent.parent.modelData.icono; implicitSize: 20; opacity: parent.parent.modelData.abierta ? 1 : 0.55 }
-                    Rectangle { visible: parent.parent.modelData.urgente; x: 14; width: 7; height: 7; radius: 4; color: Tema.alerta }
+                    Rectangle { visible: parent.parent.modelData.urgente || Avisos.cuantos(parent.parent.modelData.nombre, parent.parent.modelData.titulo ?? "") > 0; x: 14; width: 7; height: 7; radius: 4; color: Tema.alerta }
                 }
             }
             Repeater {
@@ -114,7 +114,8 @@ PanelWindow {
                 }
             }
             Boton {
-                onTocado: Quickshell.execDetached(["gnome-system-monitor"])
+                activo: Motor.panel === "sistema"
+                onTocado: Motor.alternarPanel("sistema")
                 Row {
                     spacing: 10
                     readonly property var s: Motor.sistema
@@ -127,7 +128,8 @@ PanelWindow {
                 onTocado: b => { if (b === Qt.LeftButton) Motor.alternarPanel("control"); else if (barra.parlante?.audio) barra.parlante.audio.muted = !barra.parlante.audio.muted; }
                 onRueda: p => { if (barra.parlante?.audio) barra.parlante.audio.volume = Math.max(0, Math.min(1, barra.parlante.audio.volume + p * 0.05)); }
                 Row {
-                    spacing: 5
+                    spacing: 6
+                    Rayas { visible: Sonido.suena && !parent.mudo; anchors.verticalCenter: parent.verticalCenter }
                     readonly property real v: barra.parlante?.audio?.volume ?? 0
                     readonly property bool mudo: barra.parlante?.audio?.muted ?? true
                     Simbolo { nombre: "audio-volume-" + (parent.mudo ? "muted" : parent.v < 0.34 ? "low" : parent.v < 0.67 ? "medium" : "high") + "-symbolic" }

@@ -10,11 +10,12 @@ Panel {
     Column {
         id: raiz
         property int elegido: 0
+        readonly property var resultados: Moneda.sumar(entrada.text, Motor.resultados)
         padding: 10
         spacing: 6
         focus: true
         function usar(i: int): void {
-            const r = Motor.resultados[i];
+            const r = resultados[i];
             if (!r) return;
             if (r.cuenta) Motor.pedir("copiar", { texto: r.cuenta.replace(/\u202F/g, "") });
             else if (r.comando) Motor.pedir("lanzar", { comando: r.comando });
@@ -23,6 +24,9 @@ Panel {
         }
         Component.onCompleted: { entrada.text = Motor.textoInicial; Motor.pedir("buscar", { texto: entrada.text }); entrada.forceActiveFocus(); }
         Connections { target: Motor; function onTextoInicialChanged(): void { if (Motor.textoInicial) entrada.text = Motor.textoInicial; } }
+        readonly property bool conTeclado: Window.active
+        onConTecladoChanged: if (conTeclado) Motor.esperando = false
+        Component.onDestruction: Motor.esperando = false
         Rectangle {
             width: raiz.width - 20
             height: 48
@@ -36,15 +40,15 @@ Panel {
                 selectionColor: Tema.acento
                 clip: true
                 font { family: Tema.letra; pixelSize: 18 }
-                onTextChanged: { raiz.elegido = 0; Motor.pedir("buscar", { texto: text }); }
+                onTextChanged: { raiz.elegido = 0; Motor.pedir("buscar", { texto: text }); if (Moneda.entender(text)) Moneda.pedir(); }
                 onAccepted: raiz.usar(raiz.elegido)
-                Keys.onDownPressed: raiz.elegido = Math.min(raiz.elegido + 1, Motor.resultados.length - 1)
+                Keys.onDownPressed: raiz.elegido = Math.min(raiz.elegido + 1, raiz.resultados.length - 1)
                 Keys.onUpPressed: raiz.elegido = Math.max(raiz.elegido - 1, 0)
-                Letra { visible: !entrada.text; text: "Programas, archivos, cuentas…"; color: Tema.tenue; tamano: 18 }
+                Letra { visible: !entrada.text; text: "Programas, archivos, cuentas, dólares…"; color: Tema.tenue; tamano: 18 }
             }
         }
         Repeater {
-            model: Motor.resultados
+            model: raiz.resultados
             Rectangle {
                 id: fila
                 required property var modelData

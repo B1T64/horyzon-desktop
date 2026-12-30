@@ -5,6 +5,8 @@ Nombre provisorio.
 
 ![tero](vista%20previa.png)
 
+![Rayas del sonido y panel de música](vista%20previa%20novedades.png)
+
 ## Partes
 
 - `nucleo/`: motor en **C++23**. Escucha a niri o Hyprland, busca, calcula, guarda lo copiado y maneja el cajón. Duerme hasta que pasa algo.
@@ -29,9 +31,18 @@ Nombre provisorio.
 | Panel → Notas | Súper+W | Bloc de notas que se guarda solo |
 | Clic derecho en el dock | | Fijar, quitar, poner en el cajón, ventana nueva |
 | Panel → Atajos | Súper+F1 | Lista de atajos |
-| Cuadraditos | Súper | Todas las ventanas |
+| Cuadraditos | Súper | Todas las ventanas. Si escribís ahí, busca |
+| Nombre de la canción | Súper+P | Lo que suena: tapa, avanzar, letra. Clic del medio pausa, derecho pasa a la siguiente |
+| Rayas al lado del volumen | | Dibujan lo que suena; aparecen y se van solas |
+| Procesador, memoria y grados | Súper+X | Qué gasta la PC, y cerrar lo que sobra |
+| Quedarse sobre un ícono del dock | | Vista previa de sus ventanas; la rueda pasa de una a otra |
+| | Súper+S | La ventana te sigue a todos los espacios. El video flotante del navegador lo hace solo |
+| Aviso de una captura | ImprPant | Marcar (flecha, texto, tapar…) o Fijar en pantalla |
+| | Súper+coma, Súper+J | Juntar ventanas y verlas como pestañas |
 
-El buscador también encuentra archivos, proyectos de VS Code y busca en la web.
+El buscador también encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
+
+Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas si escribís una (nunca el monto), y la letra de una canción si la pedís (manda título y artista). Está todo en `interfaz/Red.qml`.
 
 `./construir.sh` compila y prueba; `./instalar.sh` lo deja listo para tu usuario y `./instalar.sh sacar` lo quita. `bash pruebas/todas.sh` corre todo en una pantalla invisible con programas falsos (`OBRA=obra-san` busca además errores de memoria).
 
@@ -45,20 +56,31 @@ El buscador también encuentra archivos, proyectos de VS Code y busca en la web.
 - Un programa lanzado con `&` desde un script ignora Ctrl+C (INT), y lo heredan sus hijos: el grabador no cerraba el archivo. Se arregla con `env --default-signal=INT`.
 - Para grabar en esta PC solo sirven `h264_nvenc` y `libx264`; por VAAPI la AMD se cuelga y la Nvidia falla. `grabar.sh` prueba en orden y descarta lo que no arranca en 3 segundos.
 - Hyprland 0.53 no entra en sway (pide un protocolo más nuevo) ni crea su canal de avisos si la ruta es larga. Se prueba adentro de otro niri.
+- Una superficie que cambia de ancho antes de su primer dibujo a veces queda estirada: el dock ocupa siempre todo el ancho y deja pasar los clics con `mask`.
+- Qt no dice si Bloq Mayús está puesto: se deduce de la letra que llega y de Shift.
+- Al pasar de la vista al buscador se perdían letras: la vista se queda con el teclado hasta que el buscador lo tenga.
+- Las miniaturas en niri salen por `ext-image-copy-capture`; Quickshell solo sabe pedirlas a Hyprland. Van en otro hilo: tardan 60 a 85 ms cada cinco ventanas y frenaban los atajos.
+- La rueda puede llegar partida en varios eventos: `Muesca.qml` los junta.
+- zbar adivina el idioma de un QR y rompe la ñ: se le piden los bytes tal cual.
+- Los guiones que cierran procesos van en `bwrap`, para que no vean los de verdad. El sonido se prueba con un PipeWire propio y un parlante que no existe.
 - La luz nocturna no se puede probar en una pantalla invisible: el control de color solo existe en la real.
 
 ## Consumo (medido en la pantalla invisible, 10 s; mínimo que se distingue: 10 ms)
 
 | | Motor | Interfaz | niri |
 |---|---|---|---|
-| Quieto | 0 ms | 0 ms | 10 ms |
-| Panel abierto | 0 ms | 10 ms | 10 ms |
+| Quieto | 0 ms | 10 ms | 10 ms |
+| Panel abierto | 0 ms | 10 ms | 0 ms |
+| Con música y rayas | 50 ms | 310 ms | 330 ms |
 | Juego en pantalla completa | 0 ms | 0 ms | 10 ms |
-| Memoria | 18 MB | 211 MB (antes de lo nuevo, 191) | 131 MB |
+| Memoria | 18 MB | 162 MB | 129 MB |
+
+Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando o con la pantalla bloqueada se apagan. Se pueden sacar en Ajustes.
 
 ## Falta
 
-- Probarlo una persona: sesión real, juegos, sonido, bandeja, dos monitores, wifi y bluetooth (esta PC no tiene), desbloquear y dar permisos con la contraseña de verdad, luz nocturna.
+- Probarlo una persona: sesión real, juegos, sonido, bandeja, dos monitores, wifi y bluetooth (esta PC no tiene), desbloquear y dar permisos con la contraseña de verdad, luz nocturna, y que las rayas no corten el sonido en parlantes reales.
 - Con Hyprland se comprobó el cajón y las ventanas, pero no cómo se ve.
 - Instalar en el sistema Quickshell, wf-recorder y el español de Tesseract; hoy se usan copias en `.trabajo/`, que no van en el repo.
-- No se agregó, a propósito: GSConnect (necesita emparejar un celular), íconos en el escritorio y selector de emojis (ensucian), letras de canciones y visualizador (gastan siempre), dibujar sobre capturas, aviso de actualizaciones.
+- No se agregó, a propósito: GSConnect (necesita emparejar un celular), íconos en el escritorio y selector de emojis (ensucian), traductor (manda lo que leés afuera), congelar juegos (los de internet te echan), agrandar el puntero al sacudir el mouse (niri no avisa dónde está), aviso de actualizaciones.
+- En Hyprland no hay vistas previas ni video que te sigue solo; Súper+S fija la ventana.

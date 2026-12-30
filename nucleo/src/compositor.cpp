@@ -112,7 +112,7 @@ std::vector<json> eventos(const json &ventanas, const json &escritorios, const j
         const double x0 = i == ms.end() ? 0 : i->second.x, y0 = i == ms.end() ? 0 : i->second.y;
         const std::string d = v.at("address");
         const bool guardada = v.at("workspace").at("name").get<std::string>().starts_with("special"), flota = v.value("floating", false);
-        vs.push_back({{"id", std::stoull(d, nullptr, 16)}, {"title", v.value("title", "")}, {"app_id", v.value("class", "")},
+        vs.push_back({{"id", std::stoull(d, nullptr, 16)}, {"title", v.value("title", "")}, {"app_id", v.value("class", "")}, {"pid", v.value("pid", 0)},
             {"workspace_id", guardada ? idCajon : static_cast<Id>(v.at("workspace").at("id").get<std::int64_t>())}, {"is_focused", d == foco}, {"is_floating", flota}, {"is_urgent", false},
             {"layout", {{"pos_in_scrolling_layout", flota ? json() : json({1, 1})}, {"tile_pos_in_workspace_view", {v.at("at")[0].get<double>() - x0, v.at("at")[1].get<double>() - y0}}, {"window_size", v.at("size")}}}});
     }

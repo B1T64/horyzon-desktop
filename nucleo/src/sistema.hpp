@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
+#include <chrono>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <string>
 
@@ -10,7 +12,13 @@ public:
     Sistema();
     ~Sistema();
     nlohmann::json medir();
+    nlohmann::json detalle(); // red y programas que más gastan; solo con el panel abierto
+    static int cerrar(const std::string &programa, const std::vector<int> &procesos, bool aLaFuerza); // cuántos cerró
 private:
+    struct Medida { unsigned long long cpu = 0; };
+    std::map<int, Medida> antes_;
+    unsigned long long baja_ = 0, sube_ = 0;
+    std::chrono::steady_clock::time_point cuando_{};
     std::string sensor_;
     unsigned long long total_ = 0, libre_ = 0;
     void *nvml_ = nullptr, *placa_ = nullptr;

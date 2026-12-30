@@ -21,7 +21,7 @@ void lugar(Ventana &v, const json &l) {
 Ventana ventana(const json &j) {
     Ventana v;
     v.id = j.at("id"); v.escritorio = numero(j, "workspace_id").value_or(0);
-    v.app = texto(j, "app_id"); v.titulo = texto(j, "title");
+    v.proceso = j.contains("pid") && j["pid"].is_number_integer() ? j["pid"].get<int>() : 0; v.app = texto(j, "app_id"); v.titulo = texto(j, "title");
     v.foco = j.value("is_focused", false); v.flotante = j.value("is_floating", false); v.urgente = j.value("is_urgent", false);
     lugar(v, j.at("layout"));
     return v;

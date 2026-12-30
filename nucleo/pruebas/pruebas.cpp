@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "acompanar.hpp"
 #include "ajustes.hpp"
+#include "sonido.hpp"
+#include "sistema.hpp"
 #include "aplicaciones.hpp"
 #include "archivos.hpp"
 #include "cajon.hpp"
@@ -14,6 +17,8 @@
 #include <fstream>
 #include <rapidcheck.h>
 #include <thread>
+#include <csignal>
+#include <sys/wait.h>
 #include <unistd.h>
 using namespace tero;
 using Catch::Approx;
@@ -283,4 +288,113 @@ TEST_CASE("Hyprland: se ve igual que niri y las órdenes se traducen") {
     const auto tam = ordenes::tamano(0x5a, 640, 480);
     CHECK(t.ordenes(tam[0]).empty()); CHECK(t.ordenes(tam[1]) == V{"dispatch resizewindowpixel exact 640 480,address:0x5a"});
     CHECK(t.ordenes(ordenes::lanzar({"foot", "-T", "it's; rm"})) == V{"dispatch exec 'foot' '-T' 'it'\\''s; rm'"});
+}
+
+static Rayas::Valores tono(double hz, double volumen, int pasos = 60) {
+    Rayas r;
+    std::vector<float> b(Rayas::paso);
+    Rayas::Valores v{};
+    for (int k = 0; k < pasos; ++k) {
+        for (int i = 0; i < Rayas::paso; ++i) b[i] = float(volumen * std::sin(2 * M_PI * hz * (k * Rayas::paso + i) / Rayas::ritmo));
+        v = r.sumar(b);
+    }
+    return v;
+}
+TEST_CASE("rayas: graves a la izquierda, agudos a la derecha, silencio en cero") {
+    const auto mayor = [](const auto &v) { return std::ranges::max_element(v) - v.begin(); };
+    CHECK(mayor(tono(60, .5)) == 0);
+    CHECK(mayor(tono(9000, .5)) == Rayas::cuantas - 1);
+    CHECK(mayor(tono(700, .5)) > 2);
+    CHECK(mayor(tono(700, .5)) < 7);
+    // Se ve parecido con el volumen alto o bajo.
+    CHECK(tono(700, .05)[mayor(tono(700, .5))] == Approx(tono(700, .5)[mayor(tono(700, .5))]).margin(.15));
+    CHECK(tono(700, 0) == Rayas::Valores{});
+    // Al callarse baja a cero en menos de un segundo.
+    Rayas r;
+    std::vector<float> fuerte(Rayas::paso), nada(Rayas::paso);
+    for (int i = 0; i < Rayas::paso; ++i) fuerte[i] = i % 40 < 20 ? .8f : -.8f;
+    for (int k = 0; k < 20; ++k) r.sumar(fuerte);
+    Rayas::Valores v{};
+    for (int k = 0; k < 28; ++k) v = r.sumar(nada);
+    CHECK(v == Rayas::Valores{});
+    rc::check("siempre entre 0 y 1, aunque llegue basura", [](std::vector<float> m) {
+        Rayas x;
+        for (int k = 0; k < 3; ++k) for (const float y : x.sumar(m)) RC_ASSERT(y >= 0.f && y <= 1.f);
+    });
+}
+
+static Estado dosEspacios() {
+    Estado e;
+    e.escritorios[1] = {.id = 1, .indice = 1, .nombre = "cajon", .salida = "A"};
+    e.escritorios[2] = {.id = 2, .indice = 2, .salida = "A", .activo = true, .foco = true};
+    e.escritorios[3] = {.id = 3, .indice = 3, .salida = "A"};
+    e.ventanas[7] = {.id = 7, .escritorio = 2, .app = "brave-browser", .titulo = "Pantalla en Pantalla"};
+    e.ventanas[8] = {.id = 8, .escritorio = 2, .app = "code", .titulo = "x"};
+    return e;
+}
+TEST_CASE("pegadas: el video flotante te sigue y el resto no") {
+    Estado e = dosEspacios();
+    std::vector<json> hechas;
+    Pegadas p(e, [&](const json &o) { hechas.push_back(o); });
+    p.titulos = {"pantalla en pantalla"};
+    p.revisar();
+    CHECK(p.tiene(7)); CHECK_FALSE(p.tiene(8));
+    hechas.clear();
+    p.revisar();
+    CHECK(hechas.empty()); // sin cambios no manda nada
+    e.escritorios[2].foco = false; e.escritorios[3].foco = true;
+    p.revisar();
+    REQUIRE(hechas.size() == 1);
+    CHECK(hechas[0] == ordenes::mover(7, 3, false));
+    e.ventanas[7].escritorio = 3; hechas.clear();
+    CHECK_FALSE(p.alternar(7)); // si la soltás, no se vuelve a pegar sola
+    e.escritorios[3].foco = false; e.escritorios[2].foco = true;
+    p.revisar();
+    CHECK(hechas.empty());
+    p.alternar(8);
+    e.escritorios[2].foco = false; e.escritorios[1].foco = true; hechas.clear();
+    p.revisar();
+    CHECK(hechas.empty()); // nunca se mete en el cajón
+    e.ventanas.clear();
+    p.revisar();
+    CHECK_FALSE(p.tiene(8));
+}
+
+TEST_CASE("reabrir: guarda lo estable, no lo que queda al apagar") {
+    const auto dir = std::filesystem::temp_directory_path() / ("tero-reabrir-" + std::to_string(getpid()));
+    const auto t = Reabrir::Reloj::now();
+    {
+        Reabrir r(dir / "sesion.json");
+        CHECK(r.empezar(t).empty());
+        r.anotar({{"code", 2}, {"brave", 3}}, t);
+        REQUIRE(r.pendiente());
+        r.tic(t + std::chrono::seconds(11));
+        r.anotar({{"code", 2}}, t + std::chrono::seconds(20)); // se está apagando
+    }
+    Reabrir r(dir / "sesion.json");
+    CHECK(r.empezar(t) == Reabrir::Lista{{"code", 2}, {"brave", 3}});
+    CHECK_FALSE(r.alAbrir("otro"));
+    CHECK(r.alAbrir("brave") == 3);
+    CHECK_FALSE(r.alAbrir("brave")); // la segunda ventana queda donde se abrió
+    { std::ofstream(dir / "roto.json") << "[[1,2],\"x\",[\"a\"]"; }
+    CHECK(Reabrir(dir / "roto.json").empezar(t).empty());
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("programas: junta procesos y solo cierra el que corresponde") {
+    const pid_t h = fork();
+    if (!h) { execlp("sleep", "sleep", "30", nullptr); _exit(1); }
+    usleep(100'000);
+    Sistema s;
+    s.detalle(); usleep(50'000);
+    const auto d = s.detalle();
+    CHECK(d["programas"].size() <= 6);
+    CHECK(d["programas"].size() > 0);
+    for (const auto &x : d["programas"]) { CHECK(x["cpu"].get<double>() >= 0); CHECK(x["cpu"].get<double>() <= 1.5); }
+    CHECK(Sistema::cerrar("otro-nombre", {h}, true) == 0);
+    CHECK(Sistema::cerrar("sleep", {1, -1, 0, getpid()}, true) == 0);
+    CHECK(Sistema::cerrar("sleep", {h}, false) == 1);
+    int e = 0;
+    waitpid(h, &e, 0);
+    CHECK(WTERMSIG(e) == SIGTERM);
 }

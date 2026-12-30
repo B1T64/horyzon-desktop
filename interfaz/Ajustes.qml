@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import qs.componentes
 
 Panel {
@@ -12,11 +10,12 @@ Panel {
         implicitHeight: todo.implicitHeight
         contentHeight: todo.implicitHeight
         clip: true
+        // Las ciudades aparecen al final: que se vean sin tener que bajar.
+        onContentHeightChanged: if (Clima.encontradas.length) contentY = Math.max(0, contentHeight - height)
         Column {
             id: todo
             readonly property var a: Motor.ajustes
             readonly property real util: 672
-            property bool delFondo: false
             padding: 24
             spacing: 18
 
@@ -49,11 +48,8 @@ Panel {
                 orientation: ListView.Horizontal
                 spacing: 10
                 clip: true
-                Process {
-                    running: true
-                    command: ["sh", "-c", 'find /usr/share/backgrounds /usr/share/wallpapers "$(xdg-user-dir PICTURES)/Fondos" -maxdepth 3 -type f \\( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \\) 2>/dev/null | sort']
-                    stdout: StdioCollector { onStreamFinished: { fondos.model = text.trim().split("\n").filter(x => x); fondos.positionViewAtIndex(Math.max(0, fondos.model.indexOf(todo.a.fondo)), ListView.Center); } }
-                }
+                model: Fondos.lista
+                Component.onCompleted: Fondos.leer(() => Qt.callLater(() => fondos.positionViewAtIndex(Math.max(0, Fondos.lista.indexOf(todo.a.fondo)), ListView.Center)))
                 WheelHandler { onWheel: e => { fondos.contentX = Math.max(0, Math.min(fondos.contentWidth - fondos.width, fondos.contentX - e.angleDelta.y)); } }
                 delegate: Rectangle {
                     id: muestra
@@ -63,10 +59,16 @@ Panel {
                     color: Tema.superficie
                     border { width: puesto ? 3 : 0; color: Tema.acento }
                     Image { anchors { fill: parent; margins: 5 } source: "file://" + muestra.modelData; asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize { width: 200; height: 112 } }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Motor.ajustar({ fondo: muestra.modelData }); if (todo.delFondo) paleta.pendiente = true; } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Motor.ajustar({ fondo: muestra.modelData, fondoUltimo: Date.now() }); } }
                 }
             }
             Letra { text: "Para sumar los tuyos, ponelos en Imágenes/Fondos."; tamano: 12; color: Tema.tenue }
+
+            Renglon {
+                texto: "Cambiarlo solo"
+                detalle: "Si pusiste dos o más tuyos, rota entre esos. Jugando no cambia"
+                Opciones { lista: [{ t: "No", v: 0 }, { t: "Cada hora", v: 60 }, { t: "Cada día", v: 1440 }]; valor: todo.a.fondoCada ?? 0; onElegido: v => Motor.ajustar({ fondoCada: v, fondoUltimo: Date.now() }) }
+            }
 
             Titulo { text: "COLORES" }
             Renglon {
@@ -82,33 +84,15 @@ Panel {
                             width: 32; height: 32; radius: 16
                             border { width: puesto ? 3 : 0; color: Tema.texto }
                             gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0.35; color: modelData[0] } GradientStop { position: 1; color: modelData[1] } }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Motor.ajustar({ tema: { acento: parent.modelData[0], segundo: parent.modelData[1], fondo: null, superficie: null } }) }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Motor.ajustar({ coloresDelFondo: false, tema: { acento: parent.modelData[0], segundo: parent.modelData[1], fondo: null, superficie: null } }) }
                         }
                     }
                 }
             }
             Renglon {
                 texto: "Sacar los colores del fondo"
-                detalle: "Elige dos colores de la imagen, con el contraste cuidado"
-                Boton { implicitHeight: 34; activo: true; onTocado: { todo.delFondo = true; paleta.aplicar(); } Letra { text: "Usar los del fondo" } }
-            }
-            // IDEA de Dux, Caelestia y end-4, que tiñen todo según el fondo.
-            ColorQuantizer {
-                id: paleta
-                property bool pendiente: false
-                source: Tema.fondoPantalla
-                depth: 4
-                rescaleSize: 64
-                onColorsChanged: if (pendiente) { pendiente = false; aplicar(); }
-                function aplicar(): void {
-                    const vivos = [...colors].filter(c => c.hslLightness > 0.12 && c.hslLightness < 0.92).sort((x, y) => y.hslSaturation * (1 - Math.abs(y.hslLightness - 0.55)) - x.hslSaturation * (1 - Math.abs(x.hslLightness - 0.55)));
-                    if (!vivos.length) return;
-                    const h = Math.max(0, vivos[0].hslHue), s = Math.max(0.65, Math.min(0.95, vivos[0].hslSaturation));
-                    const lejos = x => { const d = Math.abs(x.hslHue - h); return Math.min(d, 1 - d); };
-                    const otro = vivos.find(c => lejos(c) > 0.12);
-                    const h2 = otro ? otro.hslHue : (h + 0.42) % 1;
-                    Motor.ajustar({ tema: { acento: String(Qt.hsla(h, s, 0.76, 1)), segundo: String(Qt.hsla(h2, Math.max(0.55, s * 0.8), 0.72, 1)), fondo: String(Qt.hsla(h, 0.3, 0.13, 1)), superficie: String(Qt.hsla(h, 0.28, 0.21, 1)) } });
-                }
+                detalle: "Elige dos colores de la imagen, y los cambia si cambia el fondo"
+                Opciones { lista: [{ t: "Sí", v: true }, { t: "No", v: false }]; valor: todo.a.coloresDelFondo ?? false; onElegido: v => Motor.ajustar({ coloresDelFondo: v }) }
             }
             Renglon {
                 texto: "Efecto al abrir y cerrar ventanas"
@@ -124,6 +108,18 @@ Panel {
                 texto: "Tamaño"
                 detalle: "Clic derecho en un ícono del dock para fijarlo o ponerlo en el cajón"
                 Opciones { lista: [{ t: "Chico", v: 34 }, { t: "Mediano", v: 42 }, { t: "Grande", v: 52 }]; valor: todo.a.dockIcono ?? 42; onElegido: v => Motor.ajustar({ dockIcono: v }) }
+            }
+
+            Titulo { text: "COMODIDAD" }
+            Renglon {
+                texto: "Rayas del sonido"
+                detalle: "Al lado del volumen, cuando suena algo"
+                Opciones { lista: [{ t: "Sí", v: true }, { t: "No", v: false }]; valor: todo.a.rayas ?? true; onElegido: v => Motor.ajustar({ rayas: v }) }
+            }
+            Renglon {
+                texto: "Reabrir lo que tenías al entrar"
+                detalle: "Los programas y en qué espacio estaban. Los juegos no"
+                Opciones { lista: [{ t: "Sí", v: true }, { t: "No", v: false }]; valor: todo.a.reabrir ?? false; onElegido: v => Motor.ajustar({ reabrir: v }) }
             }
 
             Titulo { text: "PANTALLA" }

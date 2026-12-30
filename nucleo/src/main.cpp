@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // tero: motor de datos del escritorio. Duerme en poll() hasta que pasa algo; no tiene relojes propios.
 // Entrada y salida: una línea JSON por mensaje. "tero <orden> [dato]" le habla al que ya está corriendo.
+#include "acompanar.hpp"
 #include "ajustes.hpp"
 #include "aplicaciones.hpp"
 #include "archivos.hpp"
@@ -10,8 +11,10 @@
 #include "copiado.hpp"
 #include "herramientas.hpp"
 #include "luz.hpp"
+#include "miniaturas.hpp"
 #include "resorte.hpp"
 #include "sistema.hpp"
+#include "sonido.hpp"
 #include "texto.hpp"
 #include <csignal>
 #include <cstdio>
@@ -31,7 +34,7 @@ public:
     Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
         : config_(entorno("XDG_CONFIG_HOME", entorno("HOME") + "/.config") + "/tero"), ajustes_(std::move(fabrica), config_ / "ajustes.json"), ventanas_(std::move(ventanas)), archivos_(entorno("HOME")),
           apps_(Aplicaciones::carpetasDelSistema(), fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/uso", entorno("LANG", "es").substr(0, 2)),
-          cajon_(estado_, [this](const json &o) { ordenar(o); }), copiado_([this] { cambioCopiado_ = true; }) {
+          cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
         apps_.importarGnome(fs::path(entorno("HOME")) / ".local/share/gnome-shell/application_state");
         aplicarAjustes();
         copias_ = fs::path(entorno("XDG_RUNTIME_DIR", "/tmp")) / ("tero-copias-" + entorno("WAYLAND_DISPLAY", "0"));
@@ -59,23 +62,38 @@ public:
         std::map<int, Lineas> clientes;
         bool sigue = true;
         while (sigue) {
-            std::vector<pollfd> p{{STDIN_FILENO, POLLIN, 0}, {ventanas_->fd(), POLLIN, 0}, {puerta, POLLIN, 0}, {copiado_.activo() ? copiado_.fd() : -1, POLLIN, 0}, {archivos_.aviso(), POLLIN, 0}};
+            std::vector<pollfd> p{{STDIN_FILENO, POLLIN, 0}, {ventanas_->fd(), POLLIN, 0}, {puerta, POLLIN, 0}, {copiado_.activo() ? copiado_.fd() : -1, POLLIN, 0}, {archivos_.aviso(), POLLIN, 0}, {oido_ ? oido_->fd() : -1, POLLIN, 0}, {retratista_ ? retratista_->fd() : -1, POLLIN, 0}};
             for (const auto &[c, l] : clientes) p.push_back({c, POLLIN, 0});
             const size_t tuberias = p.size();
             for (int t : copiado_.lecturas()) p.push_back({t, POLLIN, 0});
             int espera = -1;
             if (const auto t = cajon_.pendiente()) espera = std::max(0, int(std::chrono::ceil<std::chrono::milliseconds>(*t - Cajon::Reloj::now()).count()));
+            if (const auto t = reabrir_.pendiente()) { const int m = std::max(0, int(std::chrono::ceil<std::chrono::milliseconds>(*t - Cajon::Reloj::now()).count())); espera = espera < 0 ? m : std::min(espera, m); }
             if (buscando_ && espera < 0) espera = 300'000; // cinco minutos sin buscar: se suelta la lista de archivos
             const int hubo = poll(p.data(), p.size(), espera);
             if (hubo < 0 && errno != EINTR) break;
-            if (hubo == 0 && !cajon_.pendiente()) { archivos_.soltar(); buscando_ = false; }
+            if (hubo == 0 && !cajon_.pendiente() && !reabrir_.pendiente()) { archivos_.soltar(); buscando_ = false; }
             cajon_.tic(Cajon::Reloj::now());
+            reabrir_.tic(Cajon::Reloj::now());
             if (p[0].revents) sigue = ui.leer(STDIN_FILENO, [&](std::string_view l) { pedido(l); });
             if (p[1].revents) sigue = ventanas_->atender(llega) && sigue;
             if (p[2].revents) if (const int c = accept4(puerta, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK); c >= 0) clientes[c];
             if (p[3].revents && !copiado_.atender()) copiado_.~Copiado(), new (&copiado_) Copiado([this] { cambioCopiado_ = true; });
             if (p[4].revents) { char b[16]; while (read(archivos_.aviso(), b, sizeof b) > 0) {} if (const std::string b2 = busqueda_; !b2.empty()) pedido(b2); } // ya están los archivos: se repite lo último buscado
-            for (size_t i = 5; i < p.size(); ++i) {
+            if (p[5].revents && oido_) {
+                std::array<int, Rayas::cuantas> r;
+                bool cambio = false;
+                const bool vive = oido_->leer(r, cambio);
+                if (cambio) decir({{"tipo", "rayas"}, {"v", r}});
+                if (!vive) oido_.reset();
+            }
+            if (p[6].revents && retratista_)
+                if (const auto l = retratista_->buscar()) {
+                    json r = json::array();
+                    for (const auto &m : *l) r.push_back({{"id", m.id}, {"ruta", m.ruta}, {"ancho", m.ancho}, {"alto", m.alto}});
+                    decir({{"tipo", "miniaturas"}, {"lista", r}});
+                }
+            for (size_t i = 7; i < p.size(); ++i) {
                 if (!p[i].revents) continue;
                 if (i >= tuberias) copiado_.leer(p[i].fd);
                 else if (!clientes[p[i].fd].leer(p[i].fd, [&](std::string_view l) { pedido(l); })) { close(p[i].fd); clientes.erase(p[i].fd); }
@@ -103,6 +121,8 @@ private:
                 if (const auto *x = apps_.porId(a)) { if (n.icono.empty()) n.icono = x->icono; if (n.comando.empty()) n.comando = x->comando; }
             if (!n.comando.empty()) cajon_.gavetas.push_back(std::move(n)); // si no está instalado, no aparece
         } catch (const json::exception &e) { std::fprintf(stderr, "tero: salteo una entrada del cajón mal escrita: %s\n", e.what()); }
+        pegadas_.titulos.clear();
+        for (const auto &t : ajustes_.todos().value("pegadas", json::array())) if (t.is_string()) pegadas_.titulos.push_back(normalizar(t.get<std::string>()));
         ajustes_.escribirNiri(config_ / "niri.kdl", fs::path(entorno("TERO_CARPETA")) / "niri/efectos");
         cambio_ = true;
     }
@@ -120,6 +140,12 @@ private:
     void evento(const json &e) {
         try {
             const std::string &t = e.begin().key();
+            if (t == "ScreenshotCaptured") {
+                // Las propias (copiar texto) van a la carpeta de la sesión y no se anuncian.
+                const auto &r = e.begin().value().at("path");
+                if (const std::string ruta = r.is_string() ? r.get<std::string>() : ""; !ruta.starts_with(entorno("XDG_RUNTIME_DIR", "/run/"))) decir({{"tipo", "captura"}, {"ruta", ruta}});
+                return;
+            }
             // Hyprland manda siempre la lista entera; la primera vez no hay ventanas nuevas.
             std::set<Id> antes;
             for (const auto &[k, v] : estado_.ventanas) antes.insert(k);
@@ -127,8 +153,18 @@ private:
             cambio_ = true;
             if (t == "WorkspacesChanged") pantalla();
             if (t == "WindowOpenedOrChanged" || (t == "WindowsChanged" && conocidas_))
-                for (const auto &[k, v] : estado_.ventanas) if (!antes.contains(k)) cajon_.alAbrir(v);
-            conocidas_ |= t == "WindowsChanged";
+                for (const auto &[k, v] : estado_.ventanas) if (!antes.contains(k)) {
+                    cajon_.alAbrir(v);
+                    const auto *a = apps_.porVentana(v.app);
+                    if (const auto n = a ? reabrir_.alAbrir(a->id) : std::nullopt) ordenar(ordenes::accion("MoveWindowToWorkspace", {{"window_id", k}, {"reference", {{"Index", *n}}}, {"focus", false}}));
+                }
+            if (t == "WindowsChanged" && !conocidas_) {
+                conocidas_ = true;
+                if (estado_.ventanas.empty() && ajustes_.todos().value("reabrir", false))
+                    for (const auto &[id, n] : reabrir_.empezar(Reabrir::Reloj::now())) if (const auto *a = apps_.porId(id)) lanzar(*a);
+            }
+            pegadas_.revisar();
+            if (conocidas_ && ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
             if (const auto *f = estado_.enfocado(); f && f->nombre == Estado::cajon && !estado_.vista) cajon_.alActivarCajon();
         } catch (const json::exception &x) { std::fprintf(stderr, "tero: evento que no entiendo: %s\n", x.what()); }
     }
@@ -150,6 +186,7 @@ private:
                 const auto *a = apps_.porVentana(v["app"].get<std::string>());
                 v["icono"] = a ? a->icono : v["app"].get<std::string>();
                 v["aplicacion"] = a ? a->id : "";
+                v["pegada"] = pegadas_.tiene(v["id"]);
                 if (v["titulo"] == "") v["titulo"] = a ? a->nombre : v["app"].get<std::string>();
             }
             e["cajon"] = cajon_.resumen();
@@ -225,13 +262,39 @@ private:
                 if (i == estado_.ventanas.end()) return;
                 if (estado_.escondida(i->second)) cajon_.traer(i->first); else ordenar(ordenes::enfocar(i->first));
             } else if (h == "cerrar") ordenar(ordenes::cerrar(p.at("id")));
+            else if (h == "forzar") { if (const auto i = estado_.ventanas.find(p.at("id")); i != estado_.ventanas.end() && i->second.proceso > 1) kill(i->second.proceso, SIGKILL); }
             else if (h == "escritorio") ordenar(ordenes::accion("FocusWorkspace", {{"reference", {{"Id", p.at("id")}}}}));
             else if (h == "vista") ordenar(ordenes::accion("ToggleOverview"));
             else if (h == "cajon") cajon_.alternar(p.at("dato"));
             else if (h == "guardar") cajon_.guardarEnfocada();
-            else if (h == "captura") ordenar(ordenes::accion("Screenshot", {{"show_pointer", false}, {"send_notification", true}, {"path", json()}}));
+            else if (h == "captura") ordenar(ordenes::accion("Screenshot", {{"show_pointer", false}, {"send_notification", false}, {"path", json()}}));
             else if (h == "dock") { estado_.anchoDock = p.at("ancho"); estado_.altoDock = p.at("alto"); cambio_ = true; }
-            else if (h == "medir") { if (!sistema_) sistema_ = std::make_unique<Sistema>(); decir(sistema_->medir()); }
+            else if (h == "medir") { if (!sistema_) sistema_ = std::make_unique<Sistema>(); json r = sistema_->medir();
+                if (p.value("detalle", false)) {
+                    r.update(sistema_->detalle());
+                    for (auto &x : r["programas"]) if (const auto *a = apps_.porProceso(x["nombre"])) { x["icono"] = a->icono; x["titulo"] = a->nombre; }
+                }
+                decir(r); }
+            else if (h == "terminar") decir({{"tipo", "terminado"}, {"nombre", p.at("nombre")}, {"cuantos", Sistema::cerrar(p.at("nombre"), p.at("procesos"), p.value("fuerza", false))}});
+            else if (h == "oir") { if (p.at("dato") != "si") oido_.reset(); else if (!oido_) oido_ = std::make_unique<Oido>(); }
+            else if (h == "miniaturas") { if (!retratista_) retratista_ = std::make_unique<Retratista>(copias_); retratista_->pedir(p.at("ids")); }
+            else if (h == "seguir") {
+                const auto *f = estado_.ventanaEnfocada();
+                const Id id = p.contains("id") ? p["id"].get<Id>() : f && !estado_.escondida(*f) ? f->id : 0;
+                if (!estado_.ventanas.contains(id)) return;
+                const bool si = pegadas_.alternar(id);
+                cambio_ = true;
+                decir({{"tipo", "nota"}, {"titulo", si ? "Te va a seguir" : "Ya no te sigue"}, {"texto", si ? "Esta ventana queda a la vista en todos los espacios" : ""}, {"icono", "view-pin-symbolic"}});
+            }
+            else if (h == "copiarImagen") {
+                std::ifstream f(p.at("ruta").get<std::string>(), std::ios::binary);
+                std::string b((std::istreambuf_iterator<char>(f)), {});
+                if (b.starts_with("\x89PNG")) copiado_.poner(std::move(b), "image/png");
+            }
+            else if (h == "andar") {
+                static const std::map<std::string, const char *> cual{{"izquierda", "FocusColumnLeft"}, {"derecha", "FocusColumnRight"}, {"arriba", "FocusWindowOrWorkspaceUp"}, {"abajo", "FocusWindowOrWorkspaceDown"}};
+                if (const auto i = cual.find(p.at("dato")); i != cual.end()) ordenar(ordenes::accion(i->second));
+            }
             else if (h == "copiar") copiado_.poner(p.at("texto"));
             else if (h == "pegar") { if (const auto *c = copiado_.historial.por(p.at("id"))) copiado_.poner(std::string(c->texto), std::string(c->tipo)); }
             else if (h == "sinImagen") copiado_.sinImagen = p.at("dato") == "si";
@@ -260,6 +323,10 @@ private:
     Estado estado_;
     Aplicaciones apps_;
     Cajon cajon_;
+    Pegadas pegadas_;
+    Reabrir reabrir_;
+    std::unique_ptr<Oido> oido_;
+    std::unique_ptr<Retratista> retratista_;
     bool cambio_ = false, cambioCopiado_ = false;
     Copiado copiado_;
     std::unique_ptr<Sistema> sistema_;
@@ -278,11 +345,12 @@ int main(int n, char **v) {
     }
     if (n == 3 && std::string_view(v[1]) == "leer") { // texto de una imagen cualquiera
         std::string error;
-        const std::string t = leerTexto(v[2], error);
+        std::string t = leerQr(v[2]);
+        if (t.empty()) t = leerTexto(v[2], error);
         std::fprintf(t.empty() ? stderr : stdout, "%s\n", t.empty() ? error.c_str() : t.c_str());
         return t.empty();
     }
-    if (n < 2) { std::puts("tero motor <ajustes.json> | leer <imagen>\ntero texto | color\ntero cajon <nombre> | guardar | captura | mostrar <buscador|copiado|avisos|control|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
+    if (n < 2) { std::puts("tero motor <ajustes.json> | leer <imagen>\ntero texto | color\ntero cajon <nombre> | guardar | seguir | captura | mostrar <buscador|copiado|avisos|control|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
     const int s = conectar(rutaPropia());
     if (s < 0) { std::fputs("tero: el escritorio no está corriendo\n", stderr); return 1; }
     const Mandar mandar = [s](const json &j) { return escribir(s, j.dump(-1, ' ', false, json::error_handler_t::replace) + "\n"); };

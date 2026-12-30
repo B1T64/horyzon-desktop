@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+#include "aplicaciones.hpp"
+#include "estado.hpp"
+#include <chrono>
+#include <filesystem>
+#include <set>
+
+namespace tero {
+// Ventanas que te siguen al cambiar de espacio: el video flotante del navegador, o la que elijas.
+class Pegadas {
+public:
+    using Enviar = std::function<void(const json &)>;
+    Pegadas(const Estado &e, Enviar enviar) : estado_(e), enviar_(std::move(enviar)) {}
+    std::vector<std::string> titulos; // en minúsculas
+    bool alternar(Id v);              // true = quedó pegada
+    bool tiene(Id v) const { return ids_.contains(v); }
+    void revisar();                   // después de cada novedad del motor de ventanas
+private:
+    const Estado &estado_;
+    Enviar enviar_;
+    std::set<Id> ids_, vistas_;
+};
+
+// Qué programas había abiertos y en qué espacio, para poder reabrirlos al entrar.
+class Reabrir {
+public:
+    using Reloj = std::chrono::steady_clock;
+    using Lista = std::vector<std::pair<std::string, int>>; // programa, número de espacio
+    explicit Reabrir(std::filesystem::path ruta) : ruta_(std::move(ruta)) {}
+    static Lista mirar(const Estado &e, const Aplicaciones &a, const Pegadas &p);
+    Lista empezar(Reloj::time_point ahora);         // lo guardado; hasta que se abra todo no se pisa
+    std::optional<int> alAbrir(const std::string &programa); // espacio que le toca a esta ventana
+    void anotar(Lista l, Reloj::time_point ahora);
+    std::optional<Reloj::time_point> pendiente() const;
+    void tic(Reloj::time_point ahora);
+private:
+    std::filesystem::path ruta_;
+    Lista esperando_, guardada_, nueva_;
+    Reloj::time_point hasta_{}, guardar_{};
+    bool falta_ = false;
+};
+}

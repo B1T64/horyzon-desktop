@@ -7,6 +7,8 @@ ShellRoot {
     Variants { model: Quickshell.screens; Fondo {} }
     Variants { model: Quickshell.screens; Barra {} }
     Variants { model: Quickshell.screens; Dock {} }
+    Variants { model: Motor.imagenes; Fijada {} }
+    VistaBusca {}
     Buscador {}
     Copiado {}
     PanelAvisos {}
@@ -14,6 +16,9 @@ ShellRoot {
     Control {}
     Notas {}
     Ajustes {}
+    Musica {}
+    Monitor {}
+    Marcar {}
     Sesion {}
     Indicador {}
     Permiso {}

@@ -25,6 +25,7 @@ public:
     const std::vector<Aplicacion> &todas() const { return apps_; }
     const Aplicacion *porId(const std::string &id) const;
     const Aplicacion *porVentana(const std::string &appId) const; // ventana -> aplicación
+    const Aplicacion *porProceso(const std::string &nombre) const;
     std::vector<const Aplicacion *> buscar(std::string_view texto, size_t maximo) const;
     void usar(const std::string &id);
     void importarGnome(const std::filesystem::path &estado); // arranque con lo que ya usaba en GNOME

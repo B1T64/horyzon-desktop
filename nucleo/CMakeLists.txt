@@ -26,17 +26,22 @@ else()
   find_program(WL_ESCANER wayland-scanner REQUIRED)
   set(WL_LIB PkgConfig::WL)
 endif()
-set(XML ${WL_PROTOS}/staging/ext-data-control/ext-data-control-v1.xml)
 set(GEN ${CMAKE_CURRENT_BINARY_DIR}/generado)
 file(MAKE_DIRECTORY ${GEN})
-add_custom_command(OUTPUT ${GEN}/ext-data-control.h ${GEN}/ext-data-control.c
-  COMMAND ${WL_ESCANER} client-header ${XML} ${GEN}/ext-data-control.h
-  COMMAND ${WL_ESCANER} private-code ${XML} ${GEN}/ext-data-control.c DEPENDS ${XML})
-
-set(XMLL ${CMAKE_CURRENT_SOURCE_DIR}/protocolos/wlr-gamma-control-unstable-v1.xml)
-add_custom_command(OUTPUT ${GEN}/wlr-gamma-control.h ${GEN}/wlr-gamma-control.c
-  COMMAND ${WL_ESCANER} client-header ${XMLL} ${GEN}/wlr-gamma-control.h
-  COMMAND ${WL_ESCANER} private-code ${XMLL} ${GEN}/wlr-gamma-control.c DEPENDS ${XMLL})
+set(PROTOCOLOS)
+foreach(p ext-data-control ext-foreign-toplevel-list ext-image-capture-source ext-image-copy-capture)
+  list(APPEND PROTOCOLOS ${WL_PROTOS}/staging/${p}/${p}-v1.xml)
+endforeach()
+list(APPEND PROTOCOLOS ${CMAKE_CURRENT_SOURCE_DIR}/protocolos/wlr-gamma-control-unstable-v1.xml)
+set(GENERADOS)
+foreach(x ${PROTOCOLOS})
+  get_filename_component(n ${x} NAME_WE)
+  string(REGEX REPLACE "(-unstable)?-v1$" "" n ${n})
+  add_custom_command(OUTPUT ${GEN}/${n}.h ${GEN}/${n}.c
+    COMMAND ${WL_ESCANER} client-header ${x} ${GEN}/${n}.h
+    COMMAND ${WL_ESCANER} private-code ${x} ${GEN}/${n}.c DEPENDS ${x})
+  list(APPEND GENERADOS ${GEN}/${n}.h ${GEN}/${n}.c)
+endforeach()
 
 add_compile_options(-Wall -Wextra)
 if(TERO_SANITIZAR)
@@ -46,7 +51,7 @@ endif()
 
 add_library(nucleo STATIC src/busqueda.cpp src/calculo.cpp src/aplicaciones.cpp src/estado.cpp src/cajon.cpp
   src/copiado.cpp src/sistema.cpp src/compositor.cpp src/ajustes.cpp src/archivos.cpp src/herramientas.cpp src/luz.cpp
-  ${GEN}/ext-data-control.c ${GEN}/ext-data-control.h ${GEN}/wlr-gamma-control.c ${GEN}/wlr-gamma-control.h)
+  src/sonido.cpp src/miniaturas.cpp src/acompanar.cpp ${GENERADOS})
 target_include_directories(nucleo PUBLIC src PRIVATE ${GEN} ${WL_INC})
 target_link_libraries(nucleo PUBLIC nlohmann_json::nlohmann_json PRIVATE ${WL_LIB} ${CMAKE_DL_LIBS})
 find_package(Threads REQUIRED)
