@@ -70,6 +70,7 @@ Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas
 - La prueba `brave` usa `--disable-gpu`, así que no ve fallas de la placa: para eso está `bravegpu`. F11 mandado con `wtype` no le llega bien a un programa X11; la pantalla completa se prueba con un clic.
 - Cada ícono de la barra abre lo suyo y nunca un panel general (`iconos` lo prueba uno por uno).
 - Un micrófono sin nada enchufado aparece igual en la lista, pero WirePlumber no lo usa aunque lo elijas: parecía que el clic no andaba. El panel ahora dice "Nada enchufado", y nombra las salidas por lo que son (el monitor por su modelo) y no por el chip.
+- Nadie lee `Pipewire.default…` directo: todo pasa por `Sonido`. Quickshell 0.3.2 borra el aparato que se va y por un instante lo sigue dando como elegido; leerlo ahí tiraba la barra al desenchufar algo o reiniciar el sonido. Lo repite `sincaida`.
 - Al ordenar por tipo, los eventos de niri llegan después de mandar todo: el escritorio vacío donde va cada grupo se pregunta en el momento (`Grupos::vacio`).
 - Un panel con teclado le saca el foco a la ventana: la barra recuerda la última usada en `Motor.actual`.
 - El menú del fondo va en una capa de arriba: un `PopupWindow` del fondo quedaría debajo de las ventanas.

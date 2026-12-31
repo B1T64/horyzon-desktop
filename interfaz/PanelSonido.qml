@@ -50,10 +50,10 @@ Panel {
                 }
             }
             Titulo { visible: todo.micros.length > 0; text: "Micrófono" }
-            Volumen { visible: todo.micros.length > 0; nodo: Pipewire.defaultAudioSource; icono: "audio-input-microphone-symbolic" }
+            Volumen { visible: todo.micros.length > 0; nodo: Sonido.micro; icono: "audio-input-microphone-symbolic" }
             Repeater {
                 model: todo.micros.length > 1 ? todo.micros : []
-                Fila { readonly property var elegido: Pipewire.preferredDefaultAudioSource; required property var modelData; icono: "audio-input-microphone-symbolic"; texto: todo.aparato(modelData); activo: modelData === Pipewire.defaultAudioSource; detalle: elegido === modelData && !activo ? "Nada enchufado" : ""; onTocado: Pipewire.preferredDefaultAudioSource = modelData }
+                Fila { required property var modelData; icono: "audio-input-microphone-symbolic"; texto: todo.aparato(modelData); activo: modelData === Sonido.micro; detalle: Sonido.microPedido === modelData && !activo ? "Nada enchufado" : ""; onTocado: Pipewire.preferredDefaultAudioSource = modelData }
             }
             Letra { visible: todo.escuchan.length > 0; leftPadding: 10; width: 380; color: Tema.alerta; tamano: 12; text: "Lo usa: " + todo.escuchan.map(todo.programa).join(", ") }
         }

@@ -20,8 +20,11 @@ Singleton {
     readonly property bool hayAlgo: [...lazos.linkGroups].some(g => g.state === PwLinkState.Active)
     readonly property bool escuchar: hayAlgo && (Motor.ajustes.rayas ?? true) && !Motor.completa && !Motor.bloqueado
     onEscucharChanged: { Motor.pedir("oir", { dato: escuchar ? "si" : "no" }); if (!escuchar) rayas = nada; }
-    // Si cambia el parlante, hay que escuchar el nuevo.
+    // Todo lo demás lee estas copias y no a Pipewire directo: al irse un aparato, Quickshell 0.3.2 lo borra y por un instante lo sigue dando como elegido; leerlo ahí tira la barra. Lo cuida `sincaida`.
     readonly property var parlante: Pipewire.defaultAudioSink
+    readonly property var micro: Pipewire.defaultAudioSource
+    readonly property var microPedido: Pipewire.preferredDefaultAudioSource
+    // Si cambia el parlante, hay que escuchar el nuevo.
     onParlanteChanged: if (escuchar) { Motor.pedir("oir", { dato: "no" }); Motor.pedir("oir", { dato: "si" }); }
     Connections { target: Motor; function onEmpezo(): void { if (raiz.escuchar) Motor.pedir("oir", { dato: "si" }); } }
 }

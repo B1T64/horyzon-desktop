@@ -18,7 +18,7 @@ PanelWindow {
     WlrLayershell.namespace: "tero-barra"
     BackgroundEffect.blurRegion: Region { item: fondo; radius: fondo.radius }
 
-    readonly property var parlante: Pipewire.defaultAudioSink
+    readonly property var parlante: Sonido.parlante
     readonly property var musica: Sonido.musica?.isPlaying ? Sonido.musica : null
     PwObjectTracker { objects: [barra.parlante] }
     SystemClock { id: reloj; precision: SystemClock.Minutes }

@@ -10,8 +10,8 @@ Scope {
     id: raiz
     property string cual: ""
     property bool listo: false
-    readonly property var parlante: Pipewire.defaultAudioSink?.audio ?? null
-    readonly property var micro: Pipewire.defaultAudioSource?.audio ?? null
+    readonly property var parlante: Sonido.parlante?.audio ?? null
+    readonly property var micro: Sonido.micro?.audio ?? null
     readonly property real volumen: parlante?.volume ?? 0
     readonly property bool mudo: parlante?.muted ?? false
     readonly property bool microMudo: micro?.muted ?? false
@@ -20,7 +20,7 @@ Scope {
     onVolumenChanged: avisar("volumen")
     onMudoChanged: avisar("volumen")
     onMicroMudoChanged: avisar("micro")
-    PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
+    PwObjectTracker { objects: [Sonido.parlante, Sonido.micro] }
     Timer { id: asentar; interval: 1500; running: true; onTriggered: raiz.listo = true } // al empezar no es un cambio
     Timer { id: apagar; interval: 1400; onTriggered: raiz.cual = "" }
     LazyLoader {
