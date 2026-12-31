@@ -54,16 +54,17 @@ Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas
 
 `./construir.sh` compila y prueba; `./instalar.sh` lo deja listo para tu usuario y `./instalar.sh sacar` lo quita. `bash pruebas/todas.sh` corre todo en una pantalla invisible con programas falsos.
 
-Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --target calidad` corre los cuatro; todos fallan si encuentran algo):
+Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --target calidad` corre los cinco; todos fallan si encuentran algo):
 
 | Target | Qué busca |
 |---|---|
 | `asan` | errores de memoria y comportamiento indefinido (ASan + UBSan) |
 | `tsan` | choques entre hilos |
+| `memcheck` | memoria sin inicializar, que ASan no ve, y fugas (valgrind). Helgrind no: hace lo mismo que `tsan`, más lento |
 | `tidy` | clang-tidy, con lo apagado explicado en `nucleo/.clang-tidy` |
 | `cppcheck` | cppcheck |
 
-`OBRA=obra/asan bash pruebas/todas.sh` (u `obra/tsan`) usa esos motores en el escritorio de prueba. Se compila con GCC 15 y Ninja; clang solo hace falta para `tidy`.
+`OBRA=obra/asan bash pruebas/todas.sh` (u `obra/tsan`) usa esos motores en el escritorio de prueba. Con ASan los escenarios también buscan fugas. Se compila con GCC 15, CMake 3.29 o más y Ninja; clang solo hace falta para `tidy`.
 
 ## Seguridad
 
@@ -90,6 +91,9 @@ Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --targ
 - Cada ícono de la barra abre lo suyo y nunca un panel general (`iconos` lo prueba uno por uno).
 - Un micrófono sin nada enchufado aparece igual en la lista, pero WirePlumber no lo usa aunque lo elijas: parecía que el clic no andaba. El panel ahora dice "Nada enchufado", y nombra las salidas por lo que son (el monitor por su modelo) y no por el chip.
 - `main` ignora SIGCHLD para no juntar hijos muertos; con eso `std::system` y `waitpid` siempre dicen que falló. Quien necesite el resultado tiene que volver a SIG_DFL antes (`correr` en `herramientas.cpp`).
+- `wl_display_disconnect` no libera los objetos creados: antes va `liberar(...)` (`liberar.hpp`).
+- Hilos: `Archivos` usa `jthread` porque se puede cortar a la mitad. `Retratista` usa `thread` porque no: termina solo en 400 ms y hay que esperarlo antes de borrar sus archivos. Todo lo demás es un solo bucle con `poll()`.
+- Una tecla simulada se pierde si el teclado falso recién se conecta y la PC está ocupada: `wtype -s 80` antes.
 - Nadie lee `Pipewire.default…` directo: todo pasa por `Sonido`. Quickshell 0.3.2 borra el aparato que se va y por un instante lo sigue dando como elegido; leerlo ahí tiraba la barra al desenchufar algo o reiniciar el sonido. Lo repite `sincaida`.
 - Al ordenar por tipo, los eventos de niri llegan después de mandar todo: el escritorio vacío donde va cada grupo se pregunta en el momento (`Grupos::vacio`).
 - Un panel con teclado le saca el foco a la ventana: la barra recuerda la última usada en `Motor.actual`.

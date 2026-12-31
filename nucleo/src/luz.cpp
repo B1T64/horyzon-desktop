@@ -2,6 +2,7 @@
 // IDEA de la luz nocturna de GNOME, wlsunset y Dux. Protocolo: wlr-gamma-control (licencia tipo MIT, Giulio Camuffo y Simon Ser).
 // La curva es la aproximación de Tanner Helland a la luz de un cuerpo negro, escalada para que 6500 K sea blanco puro.
 #include "luz.hpp"
+#include "liberar.hpp"
 #include "wlr-gamma-control.h"
 #include <algorithm>
 #include <cmath>
@@ -32,6 +33,7 @@ std::array<double, 3> blanco(int kelvin) {
 struct Luz::Dentro {
     struct Pantalla { wl_output *salida; zwlr_gamma_control_v1 *control = nullptr; uint32_t tamano = 0; };
     wl_display *pantalla = nullptr;
+    wl_registry *registro = nullptr;
     zwlr_gamma_control_manager_v1 *gestor = nullptr;
     std::vector<std::unique_ptr<Pantalla>> todas;
     void soltar() { for (auto &p : todas) if (p->control) { zwlr_gamma_control_v1_destroy(p->control); p->control = nullptr; p->tamano = 0; } }
@@ -46,10 +48,16 @@ Luz::Luz() : d_(std::make_unique<Dentro>()) {
             if (!std::strcmp(i, zwlr_gamma_control_manager_v1_interface.name)) d.gestor = static_cast<zwlr_gamma_control_manager_v1 *>(wl_registry_bind(r, n, &zwlr_gamma_control_manager_v1_interface, 1));
         },
         [](void *, wl_registry *, uint32_t) {}};
-    wl_registry_add_listener(wl_display_get_registry(d_->pantalla), &reg, d_.get());
+    d_->registro = wl_display_get_registry(d_->pantalla);
+    wl_registry_add_listener(d_->registro, &reg, d_.get());
     wl_display_roundtrip(d_->pantalla);
 }
-Luz::~Luz() { if (d_->pantalla) wl_display_disconnect(d_->pantalla); }
+Luz::~Luz() {
+    if (!d_->pantalla) return;
+    for (auto &p : d_->todas) liberar(p->control, p->salida);
+    liberar(d_->gestor, d_->registro);
+    wl_display_disconnect(d_->pantalla);
+}
 
 bool Luz::poner(int kelvin) {
     if (!d_->gestor) return false;

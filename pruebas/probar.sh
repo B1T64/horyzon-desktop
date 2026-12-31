@@ -48,7 +48,7 @@ else
 fi
 for i in $(seq 60); do N=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | grep -vx "${M:-nada}" | head -1); [ -n "$N" ] && break; sleep .1; done
 export WAYLAND_DISPLAY=$N HYPRLAND_INSTANCE_SIGNATURE=$(ls "$R/hypr" 2>/dev/null | head -1); [ -z "$HYPRLAND_INSTANCE_SIGNATURE" ] && export NIRI_SOCKET=$(ls "$R"/niri.*.sock | head -1)
-export PATH=$PWD/.trabajo/${OBRA:-obra}:$PWD/.trabajo/obra:$PATH TERO_MOTOR=$PWD/.trabajo/${OBRA:-obra}/tero ASAN_OPTIONS=detect_leaks=0:log_path=$T/san TSAN_OPTIONS=log_path=$T/san UBSAN_OPTIONS=print_stacktrace=1:log_path=$T/san
+export PATH=$PWD/.trabajo/${OBRA:-obra}:$PWD/.trabajo/obra:$PATH TERO_MOTOR=$PWD/.trabajo/${OBRA:-obra}/tero ASAN_OPTIONS=detect_leaks=1:log_path=$T/san TSAN_OPTIONS=log_path=$T/san UBSAN_OPTIONS=print_stacktrace=1:log_path=$T/san
 simulador() { .trabajo/obra/simulador "$@"; }  # siempre el mismo, aunque se pruebe otra versión del motor
 foto() { WAYLAND_DISPLAY=$([ -n "$AF" ] && echo "$N" || echo "$H") timeout 3 grim "$T/$1.png"; }
 clic() { simulador mouse $1 $2 ${3:-izq}; }
@@ -65,6 +65,7 @@ echo "== vivos: motor de ventanas $(kill -0 $NI 2>/dev/null && echo si || echo N
 [ -n "$INI" ] && kill $INI 2>/dev/null; sleep .3; kill $NI 2>/dev/null; sleep .4; [ -n "$AF" ] && pkill -9 -f "Hyprland -c $T/hypr.conf"; [ -n "$AF" ] && kill $AF 2>/dev/null; kill $SW 2>/dev/null; sleep .3; kill $(jobs -p) 2>/dev/null
 for i in $(seq 25); do [ -z "$(motor)" ] && break; sleep .1; done; [ -z "$(motor)" ] || echo "MAL   el motor no terminó"
 [ -e "$R/tero-$N.sock" ] || [ -e "$R/tero-copias-$N" ] && echo "MAL   el motor dejó cosas sin borrar"
-for f in "$T"/san.*; do [ -s "$f" ] && { echo "MAL   sanitizer: $(grep -m1 -E 'ERROR|WARNING|runtime error' "$f")"; head -40 "$f"; }; done
+# Solo los errores: LeakSanitizer también avisa que no puede usar ptrace, pero busca igual.
+for f in "$T"/san.*; do grep -qE 'ERROR: |WARNING: Thread|runtime error' "$f" 2>/dev/null && { echo "MAL   sanitizer: $(grep -m1 -E 'ERROR: |WARNING: Thread|runtime error' "$f")"; head -40 "$f"; }; done
 echo "== avisos de la interfaz"; grep -vE 'INFO|DEBUG' "$T/interfaz.log" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-230 | sort | uniq -c | sort -rn | head -25
 rm -rf "$R"

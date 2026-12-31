@@ -3,6 +3,7 @@
 // Se copia su regla de no guardar lo que un gestor de contraseñas marca como secreto.
 // MEJORADO: Dux se despierta cada 100 ms para ver si hay algo; acá se duerme hasta que se copia. Nada se escribe en disco.
 #include "copiado.hpp"
+#include "liberar.hpp"
 #include "ext-data-control.h"
 #include <algorithm>
 #include <cerrno>
@@ -44,6 +45,7 @@ struct Copiado::Dentro {
     std::function<void()> aviso;
     Historial *historial;
     wl_display *pantalla = nullptr;
+    wl_registry *registro = nullptr;
     wl_seat *asiento = nullptr;
     ext_data_control_manager_v1 *gestor = nullptr;
     ext_data_control_device_v1 *aparato = nullptr;
@@ -85,7 +87,8 @@ Copiado::Copiado(std::function<void()> alCambiar) : d_(std::make_unique<Dentro>(
             if (!std::strcmp(i, ext_data_control_manager_v1_interface.name)) d.gestor = static_cast<ext_data_control_manager_v1 *>(wl_registry_bind(r, n, &ext_data_control_manager_v1_interface, 1));
         },
         [](void *, wl_registry *, uint32_t) {}};
-    wl_registry_add_listener(wl_display_get_registry(d_->pantalla), &reg, d_.get());
+    d_->registro = wl_display_get_registry(d_->pantalla);
+    wl_registry_add_listener(d_->registro, &reg, d_.get());
     wl_display_roundtrip(d_->pantalla);
     if (!d_->gestor || !d_->asiento) return;
     static const ext_data_control_offer_v1_listener oferta{[](void *u, ext_data_control_offer_v1 *o, const char *t) { static_cast<Dentro *>(u)->ofertas[o].emplace_back(t); }};
@@ -102,7 +105,13 @@ Copiado::Copiado(std::function<void()> alCambiar) : d_(std::make_unique<Dentro>(
     ext_data_control_device_v1_add_listener(d_->aparato, &ap, d_.get());
     wl_display_roundtrip(d_->pantalla);
 }
-Copiado::~Copiado() { for (auto &[fd, t] : d_->tuberias) close(fd); if (d_->pantalla) wl_display_disconnect(d_->pantalla); }
+Copiado::~Copiado() {
+    for (auto &[fd, t] : d_->tuberias) close(fd);
+    if (!d_->pantalla) return;
+    for (auto &[o, t] : d_->ofertas) liberar(o);
+    liberar(d_->fuente, d_->aparato, d_->gestor, d_->asiento, d_->registro);
+    wl_display_disconnect(d_->pantalla);
+}
 bool Copiado::activo() const { return d_->aparato; }
 int Copiado::fd() const { return d_->pantalla ? wl_display_get_fd(d_->pantalla) : -1; }
 bool Copiado::atender() { return wl_display_dispatch(d_->pantalla) >= 0 && (wl_display_flush(d_->pantalla) >= 0 || errno == EAGAIN); }

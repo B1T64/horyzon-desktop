@@ -2,6 +2,7 @@
 // IDEA de las vistas previas de Dash to Panel y de la barra de Windows. Protocolos: ext-image-copy-capture y ext-foreign-toplevel-list.
 // Quickshell solo sabe pedirlas a Hyprland; esto funciona en niri. La copia se achica en memoria y la grande se descarta.
 #include "miniaturas.hpp"
+#include "liberar.hpp"
 #include "ext-foreign-toplevel-list.h"
 #include "ext-image-capture-source.h"
 #include "ext-image-copy-capture.h"
@@ -44,8 +45,11 @@ template <class F> bool esperar(wl_display *d, std::chrono::steady_clock::time_p
 bool vuelta(wl_display *d, std::chrono::steady_clock::time_point fin) {
     bool ya = false;
     static const wl_callback_listener l{[](void *u, wl_callback *c, uint32_t) { *static_cast<bool *>(u) = true; wl_callback_destroy(c); }};
-    wl_callback_add_listener(wl_display_sync(d), &l, &ya);
-    return esperar(d, fin, [&] { return ya; });
+    wl_callback *c = wl_display_sync(d);
+    wl_callback_add_listener(c, &l, &ya);
+    esperar(d, fin, [&] { return ya; });
+    if (!ya) wl_callback_destroy(c);
+    return ya;
 }
 
 // Promedia cada bloque de puntos: se ve mucho mejor que saltear.
@@ -87,8 +91,10 @@ std::vector<Miniatura> miniaturas(const std::vector<Id> &ids, const std::filesys
             if (t.lista && !std::strcmp(i, ext_foreign_toplevel_list_v1_interface.name)) ext_foreign_toplevel_list_v1_add_listener(t.lista, &lista, u);
         },
         [](void *, wl_registry *, uint32_t) {}};
-    wl_registry_add_listener(wl_display_get_registry(d), &reg, &t);
-    if (!vuelta(d, fin) || !t.shm || !t.lista || !t.fuentes || !t.copias || !vuelta(d, fin)) { wl_display_disconnect(d); return r; }
+    wl_registry *registro = wl_display_get_registry(d);
+    wl_registry_add_listener(registro, &reg, &t);
+    const auto cortar = [&] { for (const auto &[h, i] : t.ventanas) liberar(h); liberar(t.shm, t.lista, t.fuentes, t.copias, registro); wl_display_disconnect(d); };
+    if (!vuelta(d, fin) || !t.shm || !t.lista || !t.fuentes || !t.copias || !vuelta(d, fin)) { cortar(); return r; }
 
     for (const Id id : ids) {
         ext_foreign_toplevel_handle_v1 *cual = nullptr;
@@ -145,7 +151,7 @@ std::vector<Miniatura> miniaturas(const std::vector<Id> &ids, const std::filesys
         // Los oyentes apuntan a variables de esta vuelta: que no quede ningún mensaje viejo en camino.
         if (!vuelta(d, fin)) break;
     }
-    wl_display_disconnect(d);
+    cortar();
     return r;
 }
 
