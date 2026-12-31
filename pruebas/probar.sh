@@ -8,7 +8,11 @@ if [ -z "$HORYZON_BUS" ]; then
   printf '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd"><busconfig><type>session</type><listen>unix:dir=%s</listen><policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>' "$R" > "$T/bus.conf"
   XDG_RUNTIME_DIR=$R exec $(grep -q bwrap "$1" && echo bwrap --dev-bind / / --unshare-pid --die-with-parent --proc /proc --) dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"
 fi
-export XDG_RUNTIME_DIR=$R WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDER_DRM_DEVICE=${PLACA:-/dev/dri/renderD129} XDG_CURRENT_DESKTOP=niri GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_HOME=$T/config HORYZON_VIDEOS=$T/videos HORYZON_PAM=$T/pam XDG_STATE_HOME=$T/estado XDG_CACHE_HOME=$T/cache PULSE_SERVER=none
+# HORYZON_LENTO=2 duplica todas las esperas, para máquinas lentas (la CI). Sin la variable no cambia nada.
+[ -n "$HORYZON_LENTO" ] && sleep() { command sleep "$(awk "BEGIN{print $1*$HORYZON_LENTO}")"; }
+# Sin placa de video, sway dibuja con el procesador.
+P=${PLACA:-/dev/dri/renderD129}; [ -e "$P" ] && export WLR_RENDER_DRM_DEVICE=$P
+export XDG_RUNTIME_DIR=$R WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 XDG_CURRENT_DESKTOP=niri GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_HOME=$T/config HORYZON_VIDEOS=$T/videos HORYZON_PAM=$T/pam XDG_STATE_HOME=$T/estado XDG_CACHE_HOME=$T/cache PULSE_SERVER=none
 unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
 rm -rf "$T/config" "$T/datos/horyzon" "$T/videos"; mkdir -p "$T/config/horyzon" "$T/pam" "$T/videos"
 # Contraseña de mentira: "prueba". Nunca se toca la cuenta real.
@@ -18,10 +22,14 @@ SAT=$(sed -n 's/^# satelite: //p' "$1"); export XWLS_MINIMIZE_COMMAND="$PWD/.tra
 sed -e '/spawn-at-startup/d' -e "s|~/.local/bin/horyzon-x11|${SAT:-$PWD/parches/satelite}|" -e "s|~/.config/horyzon|$T/config/horyzon|; s|~/.local/bin/horyzon|$PWD/.trabajo/${OBRA:-obra}/horyzon|" "${KDL:-niri/horyzon.kdl}" > "$T/niri.kdl"
 python3 - "$T" <<'P'
 import json,sys
-a=json.load(open('datos/ajustes.json')); a.update(json.load(open('.trabajo/ajustes-usuario.json')))
+import os
+# Lo propio de quien prueba, si lo tiene; si no, lo de prueba que va en el repo.
+propio='.trabajo/ajustes-usuario.json'
+a=json.load(open('datos/ajustes.json')); a.update(json.load(open(propio if os.path.exists(propio) else 'pruebas/datos/ajustes-prueba.json')))
 for g in a['cajon']:
     g['comando']=['foot','-a',g['apps'][0],'-T',g['titulo'],'sleep','90']
-a['fondo']='/usr/share/backgrounds/mizuno-as-Big_Dipper.jpg'
+f='/usr/share/backgrounds/mizuno-as-Big_Dipper.jpg'
+if os.path.exists(f): a['fondo']=f
 json.dump(a,open(sys.argv[1]+'/ajustes.json','w'))
 P
 # Programas de mentira: tapan a los reales con el mismo nombre e ícono, pero abren una terminal vacía.

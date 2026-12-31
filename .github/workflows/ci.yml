@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    name: calidad (${{ matrix.control }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: ubuntu:26.04 # el mismo sistema donde se desarrolla
+      # LeakSanitizer usa ptrace y ThreadSanitizer apaga el ASLR: docker no deja ninguna de las dos por defecto.
+      options: --cap-add SYS_PTRACE --security-opt seccomp=unconfined
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { control: pruebas, extra: "" }
+          - { control: asan, extra: "" }
+          - { control: tsan, extra: "" }
+          - { control: memcheck, extra: valgrind libc6-dbg }
+          - { control: tidy, extra: clang-tidy }
+          - { control: cppcheck, extra: cppcheck }
+    steps:
+      - name: Instalar dependencias
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -yq build-essential cmake ninja-build git ca-certificates pkg-config \
+            libwayland-dev wayland-protocols libwayland-bin ${{ matrix.extra }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configurar
+        run: cmake -S nucleo -B build -G Ninja
+      - name: Compilar y probar (Release)
+        if: matrix.control == 'pruebas'
+        run: |
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - name: ${{ matrix.control }}
+        if: matrix.control != 'pruebas'
+        run: cmake --build build --target ${{ matrix.control }}
+
+  motor:
+    name: niri y xwayland-satellite con parches
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: ubuntu:26.04
+    steps:
+      - name: Instalar dependencias
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -yq build-essential git ca-certificates pkg-config
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: bin
+          key: motor-ubuntu2604-${{ hashFiles('parches/**', 'construir-motor.sh') }}
+      - name: Compilar
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: ./construir-motor.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: motor
+          path: |
+            bin/niri
+            bin/xwayland-satellite
+          if-no-files-found: error
+          retention-days: 7
+
+  escenarios:
+    name: escenarios (${{ matrix.grupo }})
+    needs: motor
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: ubuntu:26.04
+      options: --privileged # bwrap arma sus propios espacios de nombres
+    env:
+      HORYZON_LENTO: "2" # los runners dibujan sin placa de video
+      HORYZON_TOPE: "240"
+      HORYZON_PARALELO: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { grupo: dock, guiones: p1 p2 p3 p4 p5 p6 p7 }
+          - { grupo: paneles, guiones: bloqueo permiso herramientas ajustes clima extras }
+          - { grupo: sonido, guiones: novedades rayas musica iconos sincaida }
+          - { grupo: ventanas, guiones: comodidad captura reabrir cerrar vista guardar }
+          - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura }
+          - { grupo: programas, guiones: hypr instalado brave bravegpu dialogo, extra: brave }
+    steps:
+      - name: Instalar git
+        run: apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq git ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Preparar el contenedor
+        run: .github/ci/preparar.sh ${{ matrix.extra }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: motor
+          path: bin
+      - name: Escenarios
+        run: |
+          # bwrap necesita espacios de nombres sin privilegios, que Ubuntu restringe en el anfitrión.
+          sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          chown -R prueba: .
+          runuser -u prueba -- env HOME=/home/prueba HORYZON_LENTO="$HORYZON_LENTO" HORYZON_TOPE="$HORYZON_TOPE" \
+            HORYZON_PARALELO="$HORYZON_PARALELO" .github/ci/escenarios.sh ${{ matrix.guiones }}
+      - name: Mostrar lo que falló
+        if: failure()
+        run: |
+          for t in .trabajo/prueba/*.txt; do echo "::group::$t"; tail -40 "$t"; for l in "${t%.txt}"/{niri,interfaz,sway}.log; do [ -f "$l" ] && { echo "--- $l"; tail -15 "$l"; }; done; echo "::endgroup::"; done
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: escenarios-${{ matrix.grupo }}
+          path: |
+            .trabajo/prueba/**/*.txt
+            .trabajo/prueba/**/*.log
+            .trabajo/prueba/**/*.png
+            .trabajo/construir.log
+          include-hidden-files: true
+          retention-days: 7
