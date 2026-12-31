@@ -12,7 +12,7 @@ LazyLoader {
         implicitHeight: 1
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: "tero-vista"
+        WlrLayershell.namespace: "horyzon-vista"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         Item {

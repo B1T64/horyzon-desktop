@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace tero {
+namespace horyzon {
 using namespace std::chrono_literals;
 
 const Ventana *Cajon::ventanaDe(const Gaveta &g) const {

@@ -11,7 +11,7 @@
 #include <numbers>
 #include <unistd.h>
 
-namespace tero {
+namespace horyzon {
 namespace {
 void fourier(std::vector<std::complex<float>> &a) {
     const size_t n = a.size();
@@ -64,7 +64,7 @@ Oido::Oido() {
     const auto ritmo = std::to_string(Rayas::ritmo);
     // Pedir trozos largos evita que PipeWire baje su demora por culpa nuestra (Dux #810: se oye un salto).
     const char *a[] = {"pw-record", "--rate", ritmo.c_str(), "--channels", "1", "--format", "f32", "--latency", "50ms", "--raw", "-P",
-                       "{ stream.capture.sink=true node.name=tero-rayas application.name=tero media.name=\"Rayas de la barra\" node.passive=true }", "-", nullptr};
+                       "{ stream.capture.sink=true node.name=horyzon-rayas application.name=horyzon media.name=\"Rayas de la barra\" node.passive=true }", "-", nullptr};
     pid_ = fork();
     if (pid_ == 0) {
         dup2(t[1], STDOUT_FILENO);

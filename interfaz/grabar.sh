@@ -4,7 +4,7 @@
 d=${1:-$(xdg-user-dir VIDEOS)}; mkdir -p "$d" || exit 1
 f="$d/Grabación $(date '+%Y-%m-%d %H-%M-%S').mp4"; echo "$f"
 # iniciar lee este número: si la interfaz se cae, corta la grabación en vez de dejarla corriendo sin que se vea.
-yo=$XDG_RUNTIME_DIR/tero-grabando-$WAYLAND_DISPLAY; echo $$ > "$yo"; trap 'rm -f "$yo"' EXIT
+yo=$XDG_RUNTIME_DIR/horyzon-grabando-$WAYLAND_DISPLAY; echo $$ > "$yo"; trap 'rm -f "$yo"' EXIT
 sonido=$2; fin=0; h=; trap 'fin=1; [ -n "$h" ] && kill -INT $h 2>/dev/null' INT TERM
 grabar() {
   # Un programa lanzado con "&" desde sh ignora INT; hay que devolvérselo para que cierre bien el archivo.

@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace tero {
+namespace horyzon {
 struct Aplicacion {
     std::string id, nombre, detalle, icono, clase; // clase: StartupWMClass
     std::string tipo = "Varios";                   // para ordenar las ventanas por grupos

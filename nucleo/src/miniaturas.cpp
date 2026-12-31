@@ -16,7 +16,7 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
-namespace tero {
+namespace horyzon {
 namespace {
 using namespace std::chrono_literals;
 struct Todo {
@@ -122,7 +122,7 @@ std::vector<Miniatura> miniaturas(const std::vector<Id> &ids, const std::filesys
         const bool abierta = esperar(d, fin, [&] { return s.lista || s.cerrada; }) && !s.cerrada && s.hayFormato && s.ancho && s.alto && s.ancho <= 8192 && s.alto <= 8192;
         if (abierta) {
             const size_t largo = size_t(s.ancho) * s.alto * 4;
-            const int fd = memfd_create("tero-miniatura", MFD_CLOEXEC);
+            const int fd = memfd_create("horyzon-miniatura", MFD_CLOEXEC);
             void *m = fd >= 0 && !ftruncate(fd, off_t(largo)) ? mmap(nullptr, largo, PROT_READ, MAP_SHARED, fd, 0) : MAP_FAILED;
             if (m != MAP_FAILED) {
                 auto *fondo = wl_shm_create_pool(t.shm, fd, int(largo));

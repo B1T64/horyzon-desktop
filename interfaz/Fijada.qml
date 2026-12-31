@@ -16,7 +16,7 @@ PanelWindow {
     implicitWidth: Math.max(60, foto.implicitWidth * tamano)
     implicitHeight: Math.max(40, foto.implicitHeight * tamano)
     color: "transparent"
-    WlrLayershell.namespace: "tero-fijada"
+    WlrLayershell.namespace: "horyzon-fijada"
     WlrLayershell.layer: WlrLayer.Top
     Image { id: foto; anchors.fill: parent; source: "file://" + encodeURI(raiz.modelData); fillMode: Image.PreserveAspectFit }
     Rectangle { anchors.fill: parent; color: "transparent"; border { width: 2; color: Tema.acento } }

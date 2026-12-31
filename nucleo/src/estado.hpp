@@ -6,7 +6,7 @@
 #include <optional>
 #include <string>
 
-namespace tero {
+namespace horyzon {
 using json = nlohmann::json;
 using Id = std::uint64_t;
 

@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <thread>
 
-namespace tero {
+namespace horyzon {
 struct Miniatura { Id id; std::string ruta; int ancho, alto; };
 // Foto chica de cada ventana, aunque esté tapada o en otro espacio. Vacío si el motor de ventanas no lo permite.
 std::vector<Miniatura> miniaturas(const std::vector<Id> &ids, const std::filesystem::path &carpeta, int ancho, int alto);

@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <fstream>
 
-namespace tero {
+namespace horyzon {
 using namespace std::chrono_literals;
 
 bool Pegadas::alternar(Id v) {

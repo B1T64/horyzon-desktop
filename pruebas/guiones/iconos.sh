@@ -3,7 +3,7 @@
 # Cada ícono de la barra abre lo suyo, y ninguno te manda a otro panel.
 . pruebas/comun.sh
 panel() { niri msg -j layers | python3 -c "
-import json,sys; print(' '.join(sorted(c['namespace'][5:] for c in json.load(sys.stdin) if c['layer']=='Overlay' and c['namespace'].startswith('tero-'))))"; }
+import json,sys; print(' '.join(sorted(c['namespace'].removeprefix('horyzon-') for c in json.load(sys.stdin) if c['layer']=='Overlay' and c['namespace'].startswith('horyzon-'))))"; }
 abre() { local d; for i in 1 2 3 4 5 6 7 8; do d=$(panel); [ "$d" = "$2" ] && break; sleep .15; done; if [ "$d" = "$2" ]; then echo "bien  $1: ${d:-nada}"; else echo "MAL   $1: ${d:-nada} (esperaba ${2:-nada})"; FALLAS=$((FALLAS+1)); fi; }
 es() { local d; for i in 1 2 3 4 5 6; do d=$(eval "$2"); [[ $d == $3 ]] && break; sleep .15; done; if [[ $d == $3 ]]; then echo "bien  $1: $d"; else echo "MAL   $1: $d (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }
 # La pausa es porque el Escape de un teclado recién conectado se pierde si la PC está ocupada.
@@ -21,6 +21,6 @@ pulsa 1600 446; es "elegir otro micrófono" 'wpctl inspect @DEFAULT_AUDIO_SOURCE
 es "y no te saca del panel" panel sonido; foto 2-sonido; cerrar
 pulsa 1738 27 der; es "clic derecho calla todo" 'wpctl get-volume @DEFAULT_AUDIO_SINK@' '*MUTED*'; pulsa 1750 27 der
 pw-record "$T/x.wav" >/dev/null 2>&1 & R1=$!; sleep .8; pulsa 1744 27; abre "micrófono en uso" sonido; foto 3-micro; cerrar; kill $R1; sleep .5
-tero mostrar tiempo; sleep .4; pulsa 1696 80; cerrar; pulsa 1755 27; abre "cuenta regresiva" tiempo; foto 4-tiempo; cerrar
-tero mostrar control; sleep .5; foto 5-control; cerrar
+horyzon mostrar tiempo; sleep .4; pulsa 1696 80; cerrar; pulsa 1755 27; abre "cuenta regresiva" tiempo; foto 4-tiempo; cerrar
+horyzon mostrar control; sleep .5; foto 5-control; cerrar
 echo "fallas: $FALLAS"; kill $PL $WP $PW

@@ -10,7 +10,7 @@
 #include <numbers>
 #include <vector>
 
-namespace tero {
+namespace horyzon {
 namespace {
 struct Error {};
 

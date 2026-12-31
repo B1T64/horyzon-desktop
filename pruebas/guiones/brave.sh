@@ -25,5 +25,5 @@ w=int(re.search(r'0x[0-9a-f]+',subprocess.check_output(['xprop','-root','_NET_AC
 x=c.CDLL('libX11.so.6'); x.XOpenDisplay.restype=c.c_void_p; d=c.c_void_p(x.XOpenDisplay(None)); print('        iconizo',hex(w),x.XIconifyWindow(d,c.c_ulong(w),0)); x.XSync(d,0)
 Y
 espero "minimizar la guarda" "B:g/* N:1/*"; mover 960 1079; sleep .8; mover 700 1035; sleep .2; foto 4-minimizada
-tero mostrar buscador; sleep .4; wtype -k Escape; sleep .3; niri msg action focus-workspace 1; tero guardar; sleep .1
+horyzon mostrar buscador; sleep .4; wtype -k Escape; sleep .3; niri msg action focus-workspace 1; horyzon guardar; sleep .1
 echo "fallas: $FALLAS"; pkill -f -- "--user-data-dir=$T/perfil"; sleep .6

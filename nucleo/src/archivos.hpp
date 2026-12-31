@@ -9,7 +9,7 @@
 #include <thread>
 #include <vector>
 
-namespace tero {
+namespace horyzon {
 struct Archivo { std::string nombre, carpeta; bool esCarpeta = false; std::string ruta() const { return carpeta + "/" + nombre; } };
 struct Proyecto { std::string nombre, ruta; Ficha ficha; };
 

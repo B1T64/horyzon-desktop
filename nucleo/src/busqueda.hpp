@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-namespace tero {
+namespace horyzon {
 // Texto preparado una sola vez: normalizado, con el comienzo de cada palabra y las iniciales.
 struct Texto {
     std::string t, iniciales;

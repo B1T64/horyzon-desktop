@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace tero {
+namespace horyzon {
 namespace {
 std::string texto(const json &j, const char *k) { const auto i = j.find(k); return i != j.end() && i->is_string() ? i->get<std::string>() : ""; }
 std::optional<Id> numero(const json &j, const char *k) { const auto i = j.find(k); return i != j.end() && i->is_number_integer() ? std::optional(i->get<Id>()) : std::nullopt; }

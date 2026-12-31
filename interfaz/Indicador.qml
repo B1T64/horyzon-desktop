@@ -33,7 +33,7 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             mask: Region {}
-            WlrLayershell.namespace: "tero-indicador"
+            WlrLayershell.namespace: "horyzon-indicador"
             WlrLayershell.layer: WlrLayer.Overlay
             BackgroundEffect.blurRegion: Region { item: caja; radius: caja.radius }
             Vidrio {

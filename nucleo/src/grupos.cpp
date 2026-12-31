@@ -6,7 +6,7 @@
 #include <ranges>
 #include <utility>
 
-namespace tero {
+namespace horyzon {
 std::vector<int> Grupos::columnas(const std::string &forma, int n) {
     if (n <= 0) return {};
     if (forma == "pestanas") return {n};

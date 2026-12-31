@@ -4,6 +4,6 @@ python3 -c "
 import wave,struct,random
 random.seed(1); f=wave.open('$T/tono.wav','wb'); f.setnchannels(1); f.setsampwidth(2); f.setframerate(48000)
 f.writeframes(b''.join(struct.pack('<h',int(random.uniform(-9000,9000)*(1-(i%24000)/24000))) for i in range(48000*30)))"
-gasto() { M=$(pgrep -P $QS -x tero); L="$M $(pgrep -P $M -x pw-record) $QS $NI"; for p in $L; do eval "a$p=$(awk '{print $14+$15}' /proc/$p/stat)"; done; sleep 10
+gasto() { M=$(pgrep -P $QS -x horyzon); L="$M $(pgrep -P $M -x pw-record) $QS $NI"; for p in $L; do eval "a$p=$(awk '{print $14+$15}' /proc/$p/stat)"; done; sleep 10
   echo "$1: $(for p in $L; do eval "a=\$a$p"; echo -n "$(cat /proc/$p/comm) $(( ($(awk '{print $14+$15}' /proc/$p/stat) - a) * 10 )) ms  "; done)"; }
 gasto callado; pw-play "$T/tono.wav" & sleep 1.5; gasto "con música"

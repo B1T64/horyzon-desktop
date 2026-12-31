@@ -3,7 +3,7 @@
 #include <string>
 #include <string_view>
 
-namespace tero {
+namespace horyzon {
 // Minúsculas y sin acentos ("Programación" -> "programacion"). Lo que no es latino se deja igual.
 inline std::string normalizar(std::string_view s) {
     static constexpr std::string_view latin = // U+00C0..U+00FF

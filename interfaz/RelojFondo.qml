@@ -21,7 +21,7 @@ LazyLoader {
         color: "transparent"
         mask: Region {}
         WlrLayershell.layer: WlrLayer.Bottom
-        WlrLayershell.namespace: "tero-reloj"
+        WlrLayershell.namespace: "horyzon-reloj"
         SystemClock { id: reloj; precision: SystemClock.Minutes }
         component Sobre: Letra { anchors.right: parent.right; style: Text.Raised; styleColor: Qt.alpha("black", 0.45) }
         Column {

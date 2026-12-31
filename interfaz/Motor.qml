@@ -30,7 +30,7 @@ Singleton {
     property var miniaturas: ({}) // ventana -> { ruta, ancho, alto }
     property string captura: ""
     property var imagenes: [] // capturas fijadas en pantalla
-    readonly property string temporal: Quickshell.env("XDG_RUNTIME_DIR") + "/tero-copias-" + Quickshell.env("WAYLAND_DISPLAY")
+    readonly property string temporal: Quickshell.env("XDG_RUNTIME_DIR") + "/horyzon-copias-" + Quickshell.env("WAYLAND_DISPLAY")
     function soltarImagen(ruta: string): void { imagenes = imagenes.filter(x => x !== ruta); }
     property var resultados: []
     property bool miran: false // otro programa está viendo la pantalla
@@ -39,9 +39,9 @@ Singleton {
     property bool esperando: false // se empezó a escribir en la vista y el buscador todavía no abrió
     property bool cafe: false
     // Si la interfaz se cayó con la pantalla bloqueada, arranca bloqueada (ver "iniciar").
-    property bool bloqueado: Quickshell.env("TERO_BLOQUEADO") === "1"
+    property bool bloqueado: Quickshell.env("HORYZON_BLOQUEADO") === "1"
     property var alBloquear: null // comando para cuando ya está tapada: suspender
-    readonly property string marca: Quickshell.env("XDG_RUNTIME_DIR") + "/tero-bloqueado-" + Quickshell.env("WAYLAND_DISPLAY")
+    readonly property string marca: Quickshell.env("XDG_RUNTIME_DIR") + "/horyzon-bloqueado-" + Quickshell.env("WAYLAND_DISPLAY")
     onBloqueadoChanged: { panel = ""; menu = null; Quickshell.execDetached(bloqueado ? ["touch", marca] : ["rm", "-f", marca]); }
     signal empezo
 
@@ -118,7 +118,7 @@ Singleton {
         id: proceso
         running: true
         stdinEnabled: true
-        command: [Quickshell.env("TERO_MOTOR") ?? "tero", "motor", Quickshell.env("TERO_AJUSTES") ?? Quickshell.shellPath("../datos/ajustes.json")]
+        command: [Quickshell.env("HORYZON_MOTOR") ?? "horyzon", "motor", Quickshell.env("HORYZON_AJUSTES") ?? Quickshell.shellPath("../datos/ajustes.json")]
         stdout: SplitParser {
             onRead: linea => raiz.leer(JSON.parse(linea))
         }

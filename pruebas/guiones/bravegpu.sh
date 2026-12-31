@@ -13,7 +13,7 @@ tam 33.333%; vivo "a un tercio" 1; tam 66.667%; vivo "a dos tercios" 2; tam 50%;
 niri msg action maximize-window-to-edges --id $B; vivo "agrandada" 4; niri msg action maximize-window-to-edges --id $B; vivo "achicada" 5
 niri msg action focus-workspace-down; sleep 4; niri msg action focus-workspace-up; vivo "volver de otro grupo" 6
 niri msg action toggle-overview; sleep 1.5; niri msg action toggle-overview; vivo "salir de la vista" 7
-tero minimizar; sleep 3; niri msg action focus-workspace 1; tero mostrar buscador; sleep .3; wtype -k Escape; tero guardar; sleep .2; niri msg action move-window-to-workspace --window-id $B 1; niri msg action focus-window --id $B; vivo "volver de minimizada" 8
+horyzon minimizar; sleep 3; niri msg action focus-workspace 1; horyzon mostrar buscador; sleep .3; wtype -k Escape; horyzon guardar; sleep .2; niri msg action move-window-to-workspace --window-id $B 1; niri msg action focus-window --id $B; vivo "volver de minimizada" 8
 # El clic en la página pide pantalla completa, como el botón de YouTube.
 pulsa 500 700; vivo "pantalla completa" 9 1080; pulsa 500 700; vivo "salir de pantalla completa" 10 1010
 for i in 1 2 3 4 5 6; do tam 40%; sleep .12; tam 60%; sleep .12; done; tam 50%; vivo "muchos cambios seguidos" 11

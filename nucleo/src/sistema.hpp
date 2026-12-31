@@ -5,7 +5,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
-namespace tero {
+namespace horyzon {
 // Procesador, memoria y temperaturas. Una muestra cuesta tres lecturas de archivo; nadie la pide con un juego en pantalla.
 class Sistema {
 public:

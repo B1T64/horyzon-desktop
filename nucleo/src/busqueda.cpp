@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <bit>
 
-namespace tero {
+namespace horyzon {
 namespace {
 bool esLetra(unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c >= 0x80; }
 std::uint64_t bit(unsigned char c) { return std::uint64_t(1) << (c & 63); }

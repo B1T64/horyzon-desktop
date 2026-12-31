@@ -10,7 +10,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-namespace tero {
+namespace horyzon {
 inline std::string entorno(const char *n, std::string si = "") { const char *v = std::getenv(n); return v && *v ? v : std::move(si); }
 inline int conectar(const std::string &ruta) {
     sockaddr_un d{};

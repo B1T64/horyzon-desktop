@@ -12,14 +12,14 @@ Scope {
     property string clave: ""
     property string mensaje: ""
     property int temblor: 0
-    readonly property string pamPropio: Quickshell.env("TERO_PAM") ?? "" // solo para las pruebas
+    readonly property string pamPropio: Quickshell.env("HORYZON_PAM") ?? "" // solo para las pruebas
     readonly property int minutos: Motor.ajustes.bloquearMinutos ?? 5
 
     function probar(): void { if (!pam.active && clave) { mensaje = ""; pam.start(); } }
 
     PamContext {
         id: pam
-        config: raiz.pamPropio ? "tero" : "login"
+        config: raiz.pamPropio ? "horyzon" : "login"
         configDirectory: raiz.pamPropio || "/etc/pam.d"
         onPamMessage: if (!responseRequired && message) raiz.mensaje = message
         onResponseRequiredChanged: if (responseRequired) { respond(raiz.clave); raiz.clave = ""; }

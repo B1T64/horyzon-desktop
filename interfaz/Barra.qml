@@ -15,7 +15,7 @@ PanelWindow {
     margins { top: 8; left: 12; right: 12 }
     implicitHeight: 38
     color: "transparent"
-    WlrLayershell.namespace: "tero-barra"
+    WlrLayershell.namespace: "horyzon-barra"
     BackgroundEffect.blurRegion: Region { item: fondo; radius: fondo.radius }
 
     readonly property var parlante: Sonido.parlante
@@ -25,7 +25,7 @@ PanelWindow {
     IdleInhibitor { window: barra; enabled: Motor.cafe || Motor.juego }
 
     // Un programa que recibe sonido: el micrófono, o lo que se escucha.
-    readonly property var escuchan: Pipewire.nodes.values.filter(n => n.audio && n.isStream && !n.isSink && n.name !== "tero-rayas")
+    readonly property var escuchan: Pipewire.nodes.values.filter(n => n.audio && n.isStream && !n.isSink && n.name !== "horyzon-rayas")
     readonly property var actual: Motor.ventanas.find(v => v.id === Motor.actual) ?? null
     property var llevada: null // la ventana que se arrastra de un grupo a otro
     property var encima: null

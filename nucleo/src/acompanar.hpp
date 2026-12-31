@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <set>
 
-namespace tero {
+namespace horyzon {
 // Ventanas que te siguen al cambiar de espacio: el video flotante del navegador, o la que elijas.
 class Pegadas {
 public:

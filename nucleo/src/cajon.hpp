@@ -4,7 +4,7 @@
 #include <chrono>
 #include <set>
 
-namespace tero {
+namespace horyzon {
 struct Gaveta {
     std::string nombre, titulo, icono;
     std::vector<std::string> apps, comando;

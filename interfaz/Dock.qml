@@ -31,7 +31,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     implicitHeight: icono + 76
     color: "transparent"
-    WlrLayershell.namespace: "tero-dock"
+    WlrLayershell.namespace: "horyzon-dock"
     WlrLayershell.layer: WlrLayer.Top
     mask: Region { item: fondo }
     BackgroundEffect.blurRegion: Region { item: dock.visto ? fondo : null; radius: Tema.radio + 4 }
@@ -72,7 +72,7 @@ PanelWindow {
         implicitWidth: fondo.width
         implicitHeight: 2
         color: "transparent"
-        WlrLayershell.namespace: "tero-borde"
+        WlrLayershell.namespace: "horyzon-borde"
         Item { anchors.fill: parent; HoverHandler { id: borde } }
     }
     Vidrio {

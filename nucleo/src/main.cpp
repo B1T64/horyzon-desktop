@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// tero: motor de datos del escritorio. Duerme en poll() hasta que pasa algo; no tiene relojes propios.
-// Entrada y salida: una línea JSON por mensaje. "tero <orden> [dato]" le habla al que ya está corriendo.
+// Horyzon: motor de datos del escritorio. Duerme en poll() hasta que pasa algo; no tiene relojes propios.
+// Entrada y salida: una línea JSON por mensaje. "horyzon <orden> [dato]" le habla al que ya está corriendo.
 #include "acompanar.hpp"
 #include "ajustes.hpp"
 #include "aplicaciones.hpp"
@@ -24,12 +24,12 @@
 #include <set>
 #include <sys/stat.h>
 
-using namespace tero;
+using namespace horyzon;
 namespace fs = std::filesystem;
 
 namespace {
 // Solo en la carpeta de sesión, que es privada (0700). En /tmp cualquier usuario podría adelantarse con el mismo nombre.
-std::string rutaPropia() { return entorno("XDG_RUNTIME_DIR") + "/tero-" + entorno("WAYLAND_DISPLAY", "0") + ".sock"; }
+std::string rutaPropia() { return entorno("XDG_RUNTIME_DIR") + "/horyzon-" + entorno("WAYLAND_DISPLAY", "0") + ".sock"; }
 // La carpeta y el permiso del socket ya dejan afuera a los demás; esto lo asegura aunque alguien los cambie.
 bool esPropio(int c) {
     ucred u{};
@@ -40,12 +40,12 @@ bool esPropio(int c) {
 class Motor {
 public:
     Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
-        : config_(entorno("XDG_CONFIG_HOME", entorno("HOME") + "/.config") + "/tero"), ajustes_(std::move(fabrica), config_ / "ajustes.json"), ventanas_(std::move(ventanas)), archivos_(entorno("HOME")),
-          apps_(Aplicaciones::carpetasDelSistema(), fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/uso", entorno("LANG", "es").substr(0, 2)),
-          cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), cuadros_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
+        : config_(entorno("XDG_CONFIG_HOME", entorno("HOME") + "/.config") + "/horyzon"), ajustes_(std::move(fabrica), config_ / "ajustes.json"), ventanas_(std::move(ventanas)), archivos_(entorno("HOME")),
+          apps_(Aplicaciones::carpetasDelSistema(), fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon/uso", entorno("LANG", "es").substr(0, 2)),
+          cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), cuadros_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
         apps_.importarGnome(fs::path(entorno("HOME")) / ".local/share/gnome-shell/application_state");
         aplicarAjustes();
-        copias_ = fs::path(entorno("XDG_RUNTIME_DIR")) / ("tero-copias-" + entorno("WAYLAND_DISPLAY", "0"));
+        copias_ = fs::path(entorno("XDG_RUNTIME_DIR")) / ("horyzon-copias-" + entorno("WAYLAND_DISPLAY", "0"));
         std::error_code e;
         fs::remove_all(copias_, e);
         fs::create_directory(copias_, e);
@@ -128,10 +128,10 @@ private:
             for (const auto &a : n.apps)
                 if (const auto *x = apps_.porId(a)) { if (n.icono.empty()) n.icono = x->icono; if (n.comando.empty()) n.comando = x->comando; }
             if (!n.comando.empty()) cajon_.gavetas.push_back(std::move(n)); // si no está instalado, no aparece
-        } catch (const json::exception &e) { std::fprintf(stderr, "tero: salteo una entrada del cajón mal escrita: %s\n", e.what()); }
+        } catch (const json::exception &e) { std::fprintf(stderr, "horyzon: salteo una entrada del cajón mal escrita: %s\n", e.what()); }
         pegadas_.titulos.clear();
         for (const auto &t : ajustes_.todos().value("pegadas", json::array())) if (t.is_string()) pegadas_.titulos.push_back(normalizar(t.get<std::string>()));
-        ajustes_.escribirNiri(config_ / "niri.kdl", fs::path(entorno("TERO_CARPETA")) / "niri/efectos");
+        ajustes_.escribirNiri(config_ / "niri.kdl", fs::path(entorno("HORYZON_CARPETA")) / "niri/efectos");
         cambio_ = true;
     }
     void pantalla() {
@@ -179,7 +179,7 @@ private:
             cuadros_.revisar();
             if (conocidas_ && ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
             if (conocidas_) cajon_.ordenar();
-        } catch (const std::exception &x) { std::fprintf(stderr, "tero: evento que no entiendo: %s\n", x.what()); }
+        } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: evento que no entiendo: %s\n", x.what()); }
     }
 
     bool esJuego(const Ventana &v) const {
@@ -353,7 +353,7 @@ private:
             else if (h == "borrar") cambioCopiado_ |= copiado_.historial.borrar(p.at("id"));
             else if (h == "vaciar") { copiado_.historial.vaciar(); cambioCopiado_ = true; }
             else if (h == "mostrar") decir({{"tipo", "mostrar"}, {"que", p.at("dato")}}); // paneles: buscador, copiado, avisos
-        } catch (const std::exception &x) { std::fprintf(stderr, "tero: pedido que no entiendo: %s\n", x.what()); }
+        } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: pedido que no entiendo: %s\n", x.what()); }
     }
 
     fs::path config_, copias_;
@@ -384,12 +384,12 @@ private:
 int main(int n, char **v) {
     std::signal(SIGPIPE, SIG_IGN);
     std::signal(SIGCHLD, SIG_IGN);
-    if (entorno("XDG_RUNTIME_DIR").empty()) { std::fputs("tero: falta XDG_RUNTIME_DIR, la carpeta privada de la sesión\n", stderr); return 1; }
+    if (entorno("XDG_RUNTIME_DIR").empty()) { std::fputs("horyzon: falta XDG_RUNTIME_DIR, la carpeta privada de la sesión\n", stderr); return 1; }
     if (n >= 2 && std::string_view(v[1]) == "motor") {
         json a = json::object();
-        if (n >= 3) { std::ifstream f(v[2]); a = json::parse(f, nullptr, false, true); if (a.is_discarded()) { std::fprintf(stderr, "tero: %s no es JSON válido\n", v[2]); return 1; } }
+        if (n >= 3) { std::ifstream f(v[2]); a = json::parse(f, nullptr, false, true); if (a.is_discarded()) { std::fprintf(stderr, "horyzon: %s no es JSON válido\n", v[2]); return 1; } }
         auto c = Compositor::elegir();
-        if (!c) { std::fputs("tero: no encuentro a niri ni a Hyprland\n", stderr); return 1; }
+        if (!c) { std::fputs("horyzon: no encuentro a niri ni a Hyprland\n", stderr); return 1; }
         return Motor(std::move(a), std::move(c)).correr();
     }
     if (n == 3 && std::string_view(v[1]) == "leer") { // texto de una imagen cualquiera
@@ -399,9 +399,9 @@ int main(int n, char **v) {
         std::fprintf(t.empty() ? stderr : stdout, "%s\n", t.empty() ? error.c_str() : t.c_str());
         return t.empty();
     }
-    if (n < 2) { std::puts("tero motor <ajustes.json> | leer <imagen>\ntero texto | color\ntero cajon <nombre> | guardar | minimizar | seguir | captura | acomodar <lado|grilla|principal|pestanas> | ordenar | deshacer | reabrir | mostrar <buscador|copiado|avisos|control|sonido|tiempo|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
+    if (n < 2) { std::puts("horyzon motor <ajustes.json> | leer <imagen>\nhoryzon texto | color\nhoryzon cajon <nombre> | guardar | minimizar | seguir | captura | acomodar <lado|grilla|principal|pestanas> | ordenar | deshacer | reabrir | mostrar <buscador|copiado|avisos|control|sonido|tiempo|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
     const int s = conectar(rutaPropia());
-    if (s < 0) { std::fputs("tero: el escritorio no está corriendo\n", stderr); return 1; }
+    if (s < 0) { std::fputs("horyzon: el escritorio no está corriendo\n", stderr); return 1; }
     const Mandar mandar = [s](const json &j) { return escribir(s, j.dump(-1, ' ', false, json::error_handler_t::replace) + "\n"); };
     if (std::string_view(v[1]) == "texto") return textoDePantalla(mandar);
     if (std::string_view(v[1]) == "color") return colorDePantalla(mandar);

@@ -5,7 +5,7 @@
 #include <fstream>
 #include <iterator>
 
-namespace tero {
+namespace horyzon {
 namespace fs = std::filesystem;
 using nlohmann::json;
 
@@ -25,7 +25,7 @@ Ajustes::Ajustes(json fabrica, fs::path propio) : fabrica_(std::move(fabrica)), 
             std::error_code e;
             fs::path roto = ruta_; roto += ".roto";
             fs::rename(ruta_, roto, e);
-            std::fprintf(stderr, "tero: %s no es JSON válido; se guardó como %s\n", ruta_.c_str(), roto.c_str());
+            std::fprintf(stderr, "horyzon: %s no es JSON válido; se guardó como %s\n", ruta_.c_str(), roto.c_str());
             propios_ = json::object();
         }
     }
@@ -48,7 +48,7 @@ bool Ajustes::escribirNiri(const fs::path &destino, const fs::path &efectos) con
         const std::string c = t.value(k, si);
         return c.size() == 7 && c[0] == '#' && std::all_of(c.begin() + 1, c.end(), [](unsigned char x) { return std::isxdigit(x); }) ? c : si;
     };
-    std::string s = "// Lo escribe tero desde Ajustes. Lo que cambies acá se pierde.\nlayout { focus-ring { active-gradient from=\"" + color("acento", "#b48cff") + "\" to=\"" + color("segundo", "#5fd7c4") + "\" angle=45; }; }\n";
+    std::string s = "// Lo escribe Horyzon desde Ajustes. Lo que cambies acá se pierde.\nlayout { focus-ring { active-gradient from=\"" + color("acento", "#b48cff") + "\" to=\"" + color("segundo", "#5fd7c4") + "\" angle=45; }; }\n";
     const std::string e = todos_.value("efecto", "");
     if (!e.empty() && std::ranges::all_of(e, [](unsigned char c) { return std::isalpha(c); }) && fs::exists(efectos / (e + ".kdl"))) s += "include \"" + (efectos / (e + ".kdl")).string() + "\"\n";
     std::ifstream f(destino);

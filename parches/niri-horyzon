@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Arranca el niri con los arreglos de parches/. Si no está compilado, o la última vez no llegó a mostrar la barra, usa el del sistema.
 aca=$(dirname "$(dirname "$(readlink -f "$0")")")
-marca=${XDG_STATE_HOME:-$HOME/.local/state}/tero/niri-arrancando
+marca=${XDG_STATE_HOME:-$HOME/.local/state}/horyzon/niri-arrancando
 propio=$aca/bin/niri
 if [ -x "$propio" ] && [ ! -e "$marca" ] && "$propio" --version >/dev/null 2>&1; then
   mkdir -p "${marca%/*}" && : > "$marca" # la borra "iniciar" cuando la barra ya está

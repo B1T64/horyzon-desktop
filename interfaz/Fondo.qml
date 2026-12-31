@@ -10,7 +10,7 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Background
-    WlrLayershell.namespace: "tero-fondo"
+    WlrLayershell.namespace: "horyzon-fondo"
     color: Tema.fondo
     Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0; color: Tema.fondo } GradientStop { position: 1; color: Qt.tint(Tema.fondo, Qt.alpha(Tema.acento, 0.35)) } } }
     // Dos imágenes: la nueva aparece sobre la vieja recién cuando terminó de cargar, y la vieja se suelta.

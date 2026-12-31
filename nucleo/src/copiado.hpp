@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace tero {
+namespace horyzon {
 struct Copia { unsigned long id; std::string texto; bool fija = false; std::string tipo{}; }; // tipo: vacío = texto; si no, image/... y texto son los bytes
 
 // La lista sola, sin Wayland, para poder probarla.

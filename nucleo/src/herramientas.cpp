@@ -15,7 +15,7 @@
 #include <sys/wait.h>
 #include <vector>
 
-namespace tero {
+namespace horyzon {
 using nlohmann::json;
 namespace fs = std::filesystem;
 namespace {
@@ -44,11 +44,11 @@ int correr(std::initializer_list<const char *> orden) {
 bool recortar(const std::string &ruta) {
     const int ev = conectar(entorno("NIRI_SOCKET")), s = conectar(entorno("NIRI_SOCKET"));
     if (ev < 0 || s < 0) { // Hyprland: con las herramientas de siempre
-        return correr({"sh", "-c", R"(g=$(slurp) && grim -g "$g" "$1")", "tero", ruta.c_str()}) == 0;
+        return correr({"sh", "-c", R"(g=$(slurp) && grim -g "$g" "$1")", "horyzon", ruta.c_str()}) == 0;
     }
     escribir(ev, "\"EventStream\"\n");
     const json r = pedirNiri(s, {{"Action", {{"Screenshot", {{"show_pointer", false}, {"send_notification", false}, {"path", ruta}}}}}});
-    if (!r.is_object() || !r.contains("Ok")) { std::fprintf(stderr, "tero: niri no abrió la captura: %s\n", r.dump().c_str()); return false; }
+    if (!r.is_object() || !r.contains("Ok")) { std::fprintf(stderr, "horyzon: niri no abrió la captura: %s\n", r.dump().c_str()); return false; }
     Lineas l;
     bool listo = false;
     for (int seg = 0; !listo && seg < 120; ++seg) {
@@ -129,7 +129,7 @@ std::string leerTexto(const std::string &imagen, std::string &error) {
 }
 
 int textoDePantalla(const Mandar &mandar) {
-    const std::string ruta = entorno("XDG_RUNTIME_DIR") + "/tero-texto-" + std::to_string(getpid()) + ".png"; // en memoria, se borra enseguida
+    const std::string ruta = entorno("XDG_RUNTIME_DIR") + "/horyzon-texto-" + std::to_string(getpid()) + ".png"; // en memoria, se borra enseguida
     mandar({{"hace", "sinImagen"}, {"dato", "si"}}); // la captura no tiene que quedar en el copiado
     const bool hay = recortar(ruta);
     std::string error, t;

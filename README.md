@@ -1,9 +1,8 @@
-# tero
+# Horyzon
 
 Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jugás. Usa [niri](https://github.com/YaLTeR/niri) para las ventanas y [Quickshell](https://quickshell.org) para dibujar.
-Nombre provisorio.
 
-![tero](vista%20previa.png)
+![Horyzon](vista%20previa.png)
 
 ![Rayas del sonido y panel de música](vista%20previa%20novedades.png)
 
@@ -11,7 +10,7 @@ Nombre provisorio.
 
 - `nucleo/`: motor en **C++23**. Escucha a niri o Hyprland, busca, calcula, guarda lo copiado y maneja el cajón. Duerme hasta que pasa algo.
 - `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia.
-- `niri/tero.kdl` y `hyprland/tero.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/tero/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
+- `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
 - `parches/`: arreglos a niri y al traductor de programas X11, que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
 - `COPIADO.md`: qué salió de dónde. `referencias/`: código que no se pudo juntar.
 
@@ -83,7 +82,7 @@ Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --targ
 - El cajón de ventanas escondidas era un espacio fijo de niri, el primero: en la vista parecía un escritorio vacío que te echaba al entrar. Ahora nace al guardar algo, va último, se saltea con la rueda y los atajos, y se va al vaciarse. Si se lo elige en la vista, pasa a ser un escritorio común.
 - Chromium (Brave, Discord) pide mover su ventana con "botón 0" y xwayland-satellite lo descartaba: la barra no arrastraba. Tampoco pasaba agrandar ni minimizar. Se arregla en `parches/xwayland-satellite.patch`.
 - En niri, arrastrar una ventana de costado por su barra desliza el escritorio entero y esconde las demás. No hay opción para apagarlo: `parches/niri.patch`.
-- Mientras un programa tiene abierto un cuadro de abrir o guardar, no recibe ni un clic. Ese cuadro lo abre Archivos en su nombre y, si el programa es X11, sin decir de quién es: quedaba como una ventana suelta al costado y Brave parecía muerto. niri no escuchaba la señal estándar de "soy un cuadro que bloquea" (`xdg_dialog_v1`): ahora sí (`parches/niri.patch`), y una regla en `niri/tero.kdl` cubre los pedidos del navegador con el niri del sistema. Además el cuadro va siempre con quien lo pidió: si lo llevás a otro grupo lo sigue, y tocar el programa te lleva al cuadro (`Cuadros` en `acompanar.cpp`). Lo prueba `dialogo` con el Archivos y el Brave de verdad.
+- Mientras un programa tiene abierto un cuadro de abrir o guardar, no recibe ni un clic. Ese cuadro lo abre Archivos en su nombre y, si el programa es X11, sin decir de quién es: quedaba como una ventana suelta al costado y Brave parecía muerto. niri no escuchaba la señal estándar de "soy un cuadro que bloquea" (`xdg_dialog_v1`): ahora sí (`parches/niri.patch`), y una regla en `niri/horyzon.kdl` cubre los pedidos del navegador con el niri del sistema. Además el cuadro va siempre con quien lo pidió: si lo llevás a otro grupo lo sigue, y tocar el programa te lleva al cuadro (`Cuadros` en `acompanar.cpp`). Lo prueba `dialogo` con el Archivos y el Brave de verdad.
 - Brave va por X11 a propósito: en modo nativo hay un cuelgue de niri conocido con esta placa y driver.
 - Con NVIDIA dibujando, los programas hechos con Chromium parpadean o muestran pedazos viejos si niri no espera a que el cuadro esté terminado ([niri 2477](https://github.com/niri-wm/niri/issues/2477), [3777](https://github.com/niri-wm/niri/discussions/3777)). Se arregla con `wait-for-frame-completion-before-queueing` en `pc.kdl`, y `instalar.sh` lo pone solo. En la pantalla invisible no se puede reproducir: esa parte solo existe en la real.
 - La pantalla se configura por nombre de monitor y no por conector: al pasar el cable de la GTX a la placa madre se perdieron los 75 Hz sin ningún aviso.

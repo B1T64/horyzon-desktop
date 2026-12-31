@@ -12,7 +12,7 @@
 #include <vector>
 #include <wayland-client.h>
 
-namespace tero {
+namespace horyzon {
 namespace {
 std::array<double, 3> cuerpoNegro(double k) {
     const double t = k / 100;
@@ -74,7 +74,7 @@ bool Luz::poner(int kelvin) {
         if (!p->control || p->tamano < 2) continue;
         std::vector<uint16_t> tabla(size_t(p->tamano) * 3);
         for (int k = 0; k < 3; ++k) for (uint32_t i = 0; i < p->tamano; ++i) tabla[k * p->tamano + i] = std::lround(65535. * i / (p->tamano - 1) * c[k]);
-        const int fd = memfd_create("tero-luz", MFD_CLOEXEC);
+        const int fd = memfd_create("horyzon-luz", MFD_CLOEXEC);
         const ssize_t largo = tabla.size() * 2;
         if (fd >= 0 && write(fd, tabla.data(), largo) == largo) { lseek(fd, 0, SEEK_SET); zwlr_gamma_control_v1_set_gamma(p->control, fd); bien = true; }
         if (fd >= 0) { wl_display_flush(d_->pantalla); close(fd); }

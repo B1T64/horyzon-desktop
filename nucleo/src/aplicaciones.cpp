@@ -12,7 +12,7 @@
 #include <unordered_set>
 
 namespace fs = std::filesystem;
-namespace tero {
+namespace horyzon {
 namespace {
 constexpr double mediaVida = 14 * 86400.;
 double envejecer(double puntos, long long cuando, long long ahora) { return puntos * std::exp2(-double(std::max(0LL, ahora - cuando)) / mediaVida); }

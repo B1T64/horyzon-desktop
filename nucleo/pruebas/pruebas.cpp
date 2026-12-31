@@ -21,7 +21,7 @@
 #include <csignal>
 #include <sys/wait.h>
 #include <unistd.h>
-using namespace tero;
+using namespace horyzon;
 using Catch::Approx;
 
 static Ficha ficha(std::string n, std::string g = "", std::string k = "", double uso = 0) { return {Texto(n), Texto(g), Texto(k), Texto(""), uso}; }
@@ -260,7 +260,7 @@ TEST_CASE("copiado: imágenes con su propio tope") {
 }
 
 struct Carpeta { // vacía y propia de la prueba
-    std::filesystem::path r = std::filesystem::temp_directory_path() / ("tero-prueba-" + std::to_string(getpid()));
+    std::filesystem::path r = std::filesystem::temp_directory_path() / ("horyzon-prueba-" + std::to_string(getpid()));
     Carpeta() { std::filesystem::create_directories(r); }
     ~Carpeta() { std::filesystem::remove_all(r); }
     void escribir(const std::string &n, const std::string &t) const { std::filesystem::create_directories((r / n).parent_path()); std::ofstream(r / n) << t; }
@@ -447,7 +447,7 @@ TEST_CASE("cuadros: van con el programa que los pidió, y tocarlo te lleva al cu
 }
 
 TEST_CASE("reabrir: guarda lo estable, no lo que queda al apagar") {
-    const auto dir = std::filesystem::temp_directory_path() / ("tero-reabrir-" + std::to_string(getpid()));
+    const auto dir = std::filesystem::temp_directory_path() / ("horyzon-reabrir-" + std::to_string(getpid()));
     const auto t = Reabrir::Reloj::now();
     {
         Reabrir r(dir / "sesion.json");

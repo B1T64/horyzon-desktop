@@ -6,7 +6,7 @@
 #include <sys/types.h>
 #include <vector>
 
-namespace tero {
+namespace horyzon {
 // De muestras de sonido a diez rayas (graves a agudos, de 0 a 1). Sin relojes ni archivos, para poder probarlo.
 class Rayas {
 public:

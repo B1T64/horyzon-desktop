@@ -7,7 +7,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-using namespace tero;
+using namespace horyzon;
 static std::u16string u16(const std::string &s) { return {s.begin(), s.end()}; }
 template <class F> double mediana(F f) {
     std::vector<double> v;
@@ -30,8 +30,8 @@ int main() {
             nada = nada + s;
         });
         const double t = mediana([&] { nada = nada + double(a.buscar(q, 8).size()); });
-        printf("%-14s KRunner %7.1f us   tero %7.1f us   %4.1fx\n", q, k, t, k / t);
+        printf("%-14s KRunner %7.1f us   Horyzon %7.1f us   %4.1fx\n", q, k, t, k / t);
         tk += k; tt += t; ++n;
     }
-    printf("promedio       KRunner %7.1f us   tero %7.1f us   %4.1fx\n", tk / n, tt / n, tk / tt);
+    printf("promedio       KRunner %7.1f us   Horyzon %7.1f us   %4.1fx\n", tk / n, tt / n, tk / tt);
 }

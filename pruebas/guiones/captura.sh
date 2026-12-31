@@ -8,4 +8,4 @@ niri msg action screenshot-screen --path "$T/cap3.png"; sleep 1; clic 1610 122; 
 python3 -c "
 from PIL import Image
 a=Image.open('$T/cap3 marcada.png'); print('tamaño', a.size)"
-clic 800 500 der; sleep .4; foto 4-soltada; echo "qr: $(tero leer pruebas/datos/qr.png)"
+clic 800 500 der; sleep .4; foto 4-soltada; echo "qr: $(horyzon leer pruebas/datos/qr.png)"

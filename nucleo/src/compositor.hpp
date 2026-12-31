@@ -5,7 +5,7 @@
 #include "estado.hpp"
 #include <memory>
 
-namespace tero {
+namespace horyzon {
 class Compositor {
 public:
     using AlLlegar = std::function<void(const json &)>;

@@ -8,7 +8,7 @@
 #include <nlohmann/json.hpp>
 #include <unistd.h>
 
-namespace tero {
+namespace horyzon {
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
 

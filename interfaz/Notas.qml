@@ -15,7 +15,7 @@ Panel {
         spacing: 10
         focus: true
         property bool cargado: false
-        readonly property string ruta: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/tero/notas.txt"
+        readonly property string ruta: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/horyzon/notas.txt"
         Component.onDestruction: guardar()
         function guardar(): void { if (cargado && papel.text !== archivo.text()) archivo.setText(papel.text); }
         FileView {

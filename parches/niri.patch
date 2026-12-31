@@ -15,7 +15,7 @@ index d553e3b..5f24c02 100644
          match &start_data {
              AnyStartData::Pointer(_) => {
 -                if let Some(grab) = MoveGrab::new(self, start_data, window.clone(), true, None) {
-+                // tero: dragging a titlebar sideways with the mouse moves the window, like in any
++                // Horyzon: dragging a titlebar sideways with the mouse moves the window, like in any
 +                // other desktop, instead of scrolling the view and hiding the other windows.
 +                if let Some(grab) = MoveGrab::new(self, start_data, window.clone(), false, None) {
                      pointer.set_grab(self, grab, serial, Focus::Clear);
@@ -25,7 +25,7 @@ index d553e3b..5f24c02 100644
      }
  }
  
-+// tero: the hint is only read when the window opens, in compute_open_floating().
++// Horyzon: the hint is only read when the window opens, in compute_open_floating().
 +impl XdgDialogHandler for State {}
 +
  impl XdgDecorationHandler for State {
@@ -67,7 +67,7 @@ index dfb5850..cfd6678 100644
              return true;
          }
  
-+        // tero: so do modal dialogs that couldn't name their parent, like the file chooser that a
++        // Horyzon: so do modal dialogs that couldn't name their parent, like the file chooser that a
 +        // portal opens for an X11 app. That app ignores all input until the dialog is closed.
 +        if with_toplevel_role(toplevel, |role| role.dialog_hint == ToplevelDialogHint::Modal) {
 +            return true;

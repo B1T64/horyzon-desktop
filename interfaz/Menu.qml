@@ -13,7 +13,7 @@ LazyLoader {
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
-        WlrLayershell.namespace: "tero-menu"
+        WlrLayershell.namespace: "horyzon-menu"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         BackgroundEffect.blurRegion: Region { item: caja; radius: Tema.radio }

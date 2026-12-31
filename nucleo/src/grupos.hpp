@@ -5,7 +5,7 @@
 #include <set>
 #include <vector>
 
-namespace tero {
+namespace horyzon {
 class Grupos {
 public:
     using Pedir = std::function<json(const json &)>; // manda una orden y devuelve lo que contestó el motor

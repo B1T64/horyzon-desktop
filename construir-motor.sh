@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Compila niri (GPL-3.0) y xwayland-satellite (MPL-2.0) con los arreglos de parches/. Dice LISTO o ERROR.
 # No instala nada en el sistema: baja el compilador y las bibliotecas de Ubuntu a .trabajo/rust y deja los programas en bin/.
-# Sin esto tero anda igual con los del sistema, pero las ventanas X11 no se arrastran, arrastrar de costado desliza el escritorio y algunos cuadros de guardar no flotan.
+# Sin esto Horyzon anda igual con los del sistema, pero las ventanas X11 no se arrastran, arrastrar de costado desliza el escritorio y algunos cuadros de guardar no flotan.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 trap '[ $? = 0 ] && echo LISTO || echo ERROR' EXIT

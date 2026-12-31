@@ -14,7 +14,7 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
-namespace tero {
+namespace horyzon {
 bool Historial::agregar(std::string t, std::string tipo) {
     if (t.empty() || t.size() > (tipo.empty() ? largoMaximo : largoImagen) || (tipo.empty() && t.find_first_not_of(" \t\r\n") == std::string::npos)) return false;
     if (!copias_.empty() && copias_.front().texto == t) return false;

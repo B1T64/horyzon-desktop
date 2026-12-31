@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Ajustes: los de fábrica (datos/ajustes.json) y encima los del usuario (~/.config/tero/ajustes.json). Solo se escriben los segundos.
+// Ajustes: los de fábrica (datos/ajustes.json) y encima los del usuario (~/.config/horyzon/ajustes.json). Solo se escriben los segundos.
 #pragma once
 #include <filesystem>
 #include <nlohmann/json.hpp>
 
-namespace tero {
+namespace horyzon {
 class Ajustes {
 public:
     Ajustes(nlohmann::json fabrica, std::filesystem::path propio);

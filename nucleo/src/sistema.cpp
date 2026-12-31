@@ -11,7 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace tero {
+namespace horyzon {
 namespace {
 struct Proceso { std::string nombre; unsigned long long cpu = 0; double mb = 0; };
 // "stat" pone el nombre entre paréntesis y puede tener espacios: se corta en el último ")".
@@ -115,7 +115,7 @@ nlohmann::json Sistema::detalle() {
     // Pesa lo que más molesta: 1 % de procesador vale como 60 MB.
     std::ranges::partial_sort(l, l.begin() + std::min<size_t>(6, l.size()), [](const auto &a, const auto &b) { return a.second.cpu * 6000 + a.second.mb > b.second.cpu * 6000 + b.second.mb; });
     l.resize(std::min<size_t>(6, l.size()));
-    static const std::set<std::string> propios{"niri", "Hyprland", "tero", "quickshell", ".quickshell-wra", "systemd", "pipewire", "pipewire-pulse", "wireplumber", "dbus-daemon", "dbus-broker", "Xwayland", "xwayland-satell", "gnome-shell", "bash", "iniciar"};
+    static const std::set<std::string> propios{"niri", "Hyprland", "horyzon", "quickshell", ".quickshell-wra", "systemd", "pipewire", "pipewire-pulse", "wireplumber", "dbus-daemon", "dbus-broker", "Xwayland", "xwayland-satell", "gnome-shell", "bash", "iniciar"};
     r["programas"] = nlohmann::json::array();
     for (const auto &[n, g] : l) r["programas"].push_back({{"nombre", n}, {"cpu", g.cpu}, {"mb", g.mb}, {"procesos", g.pids}, {"cerrable", !propios.contains(n)}});
     return r;

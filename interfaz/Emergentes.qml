@@ -14,7 +14,7 @@ LazyLoader {
         color: "transparent"
         exclusionMode: ExclusionMode.Normal
         exclusiveZone: 0
-        WlrLayershell.namespace: "tero-emergentes"
+        WlrLayershell.namespace: "horyzon-emergentes"
         WlrLayershell.layer: WlrLayer.Overlay
         BackgroundEffect.blurRegion: Region { item: columna; radius: Tema.radio }
         Column {

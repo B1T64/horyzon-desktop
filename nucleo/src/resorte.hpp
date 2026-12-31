@@ -7,7 +7,7 @@
 #include <cmath>
 #include <vector>
 
-namespace tero {
+namespace horyzon {
 struct Resorte {
     double amortiguacion, rigidez, epsilon;
     double desde = 0, hasta = 1, velocidad = 0;

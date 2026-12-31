@@ -18,7 +18,7 @@ Singleton {
         if (!existe) { Avisos.nota("Falta wf-recorder", "sudo apt install wf-recorder", "dialog-warning", false); return; }
         segundos = 0;
         const sonido = Pipewire.defaultAudioSink?.name ?? "";
-        const carpeta = Quickshell.env("TERO_VIDEOS") ?? "";
+        const carpeta = Quickshell.env("HORYZON_VIDEOS") ?? "";
         proceso.command = [Quickshell.shellPath("grabar.sh"), carpeta, sonido];
         proceso.running = true;
     }

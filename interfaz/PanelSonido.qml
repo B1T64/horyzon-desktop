@@ -14,7 +14,7 @@ Panel {
         clip: true
         Column {
             id: todo
-            readonly property var nodos: Pipewire.nodes.values.filter(n => n.audio && n.name !== "tero-rayas")
+            readonly property var nodos: Pipewire.nodes.values.filter(n => n.audio && n.name !== "horyzon-rayas")
             readonly property var salidas: nodos.filter(n => !n.isStream && n.isSink)
             readonly property var micros: nodos.filter(n => !n.isStream && !n.isSink)
             readonly property var programas: nodos.filter(n => n.isStream && n.isSink)

@@ -5,7 +5,7 @@ import QtQuick
 import Quickshell
 
 Singleton {
-    readonly property string prueba: Quickshell.env("TERO_RED") ?? "" // servidor de mentira para los guiones
+    readonly property string prueba: Quickshell.env("HORYZON_RED") ?? "" // servidor de mentira para los guiones
     // bien(json); mal() si no contestó o contestó cualquier cosa.
     function pedir(url: string, bien: var, mal: var): void {
         const x = new XMLHttpRequest();

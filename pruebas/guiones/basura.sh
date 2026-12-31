@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Pedidos rotos al socket del motor: tiene que ignorarlos y seguir vivo. No manda los que apagan, cierran o lanzan cosas.
 A=$(motor); echo "motor: $A"
-python3 - "$R/tero-$N.sock" <<'P'
+python3 - "$R/horyzon-$N.sock" <<'P'
 import json,random,socket,sys,time
 azar=random.Random(7)
 ordenes='abrir acomodar agrandar ajustar ancho andar atajos borrar buscar cajon captura cerrar completa copiar copiarImagen deshacer dock enfocar escritorio fichas fijar flotar forzar guardar llevar luz medir miniaturas minimizar mostrar nota oir ordenar pegar reabrir seguir sinImagen vaciar vista nada'.split()
@@ -24,12 +24,12 @@ for _ in range(300): manda(b'')
 P
 sleep 1.5; FALLAS=0
 [ -n "$A" ] && [ "$(motor)" = "$A" ] && echo "bien  el motor sigue vivo después de 1500 pedidos rotos" || { echo "MAL   el motor se cayó: $A -> $(motor)"; FALLAS=1; }
-tero mostrar buscador; sleep .8; [ "$(niri msg layers | grep -c tero-)" -gt 0 ] && echo "bien  y sigue atendiendo" || { echo "MAL   no atiende"; FALLAS=$((FALLAS+1)); }
+horyzon mostrar buscador; sleep .8; [ "$(niri msg layers | grep -c horyzon-)" -gt 0 ] && echo "bien  y sigue atendiendo" || { echo "MAL   no atiende"; FALLAS=$((FALLAS+1)); }
 # Otro motor, con la salida cortada pero la entrada abierta: es lo que pasa si la barra se cae. Tiene que irse solo y sin dejar nada.
-python3 - "$R" "$TERO_MOTOR" "$PWD/datos/ajustes.json" <<'P' || FALLAS=$((FALLAS+1))
+python3 - "$R" "$HORYZON_MOTOR" "$PWD/datos/ajustes.json" <<'P' || FALLAS=$((FALLAS+1))
 import os,subprocess,sys
 r,motor,ajustes=sys.argv[1:]; l,e=os.pipe(); os.close(l)
-p=subprocess.Popen([motor,'motor',ajustes],stdin=subprocess.PIPE,stdout=e,env={**os.environ,'WAYLAND_DISPLAY':'cortada','TERO_CARPETA':os.path.dirname(os.path.dirname(ajustes))}); os.close(e)
+p=subprocess.Popen([motor,'motor',ajustes],stdin=subprocess.PIPE,stdout=e,env={**os.environ,'WAYLAND_DISPLAY':'cortada','HORYZON_CARPETA':os.path.dirname(os.path.dirname(ajustes))}); os.close(e)
 try: fin=p.wait(5)
 except subprocess.TimeoutExpired: fin='no terminó'; p.kill()
 quedo=[f for f in os.listdir(r) if 'cortada' in f]

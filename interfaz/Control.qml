@@ -159,9 +159,9 @@ Panel {
                             icono: "drive-removable-media-symbolic"
                             texto: (disco.modelData.label || "Memoria USB") + "  " + disco.modelData.size
                             detalle: ""
-                            onTocado: Motor.correr(["sh", "-c", 'm=$2; [ -n "$m" ] || { udisksctl mount --no-user-interaction -b "$1"; m=$(lsblk -no MOUNTPOINT "$1"); }; xdg-open "$m"', "tero", disco.modelData.path, disco.modelData.mountpoint ?? ""])
+                            onTocado: Motor.correr(["sh", "-c", 'm=$2; [ -n "$m" ] || { udisksctl mount --no-user-interaction -b "$1"; m=$(lsblk -no MOUNTPOINT "$1"); }; xdg-open "$m"', "horyzon", disco.modelData.path, disco.modelData.mountpoint ?? ""])
                         }
-                        Boton { width: 40; height: 34; onTocado: { sacar.command = ["sh", "-c", 'udisksctl unmount --no-user-interaction -b "$1" && udisksctl power-off --no-user-interaction -b "$1"', "tero", disco.modelData.path]; sacar.running = true; } Simbolo { nombre: "media-eject-symbolic" } }
+                        Boton { width: 40; height: 34; onTocado: { sacar.command = ["sh", "-c", 'udisksctl unmount --no-user-interaction -b "$1" && udisksctl power-off --no-user-interaction -b "$1"', "horyzon", disco.modelData.path]; sacar.running = true; } Simbolo { nombre: "media-eject-symbolic" } }
                     }
                 }
                 Process { id: sacar; onExited: c => { Avisos.nota(c === 0 ? "Ya la podés sacar" : "No se pudo expulsar", c === 0 ? "" : "Algún programa la está usando", "drive-removable-media", false); mirar.running = true; } }
@@ -174,8 +174,8 @@ Panel {
                 Repeater {
                     model: [
                         { t: "Captura", i: "camera-photo-symbolic", f: () => { Motor.panel = ""; Motor.pedir("captura"); } },
-                        { t: "Copiar texto", i: "scanner-symbolic", f: () => Motor.correr(["tero", "texto"]) },
-                        { t: "Copiar color", i: "color-select-symbolic", f: () => Motor.correr(["tero", "color"]) },
+                        { t: "Copiar texto", i: "scanner-symbolic", f: () => Motor.correr(["horyzon", "texto"]) },
+                        { t: "Copiar color", i: "color-select-symbolic", f: () => Motor.correr(["horyzon", "color"]) },
                         { t: Grabadora.grabando ? "Parar" : "Grabar", i: "media-record-symbolic", f: () => { Motor.panel = ""; Grabadora.alternar(); } },
                         { t: "Notas", i: "accessories-text-editor-symbolic", f: () => { Motor.panel = "notas"; } },
                         { t: "Atajos", i: "input-keyboard-symbolic", f: () => { Motor.panel = ""; Motor.pedir("atajos"); } },

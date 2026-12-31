@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 
-namespace tero {
+namespace horyzon {
 namespace {
 class Niri final : public Compositor {
 public:
@@ -20,7 +20,7 @@ public:
         std::string r;
         for (char c; read(ordenes_, &c, 1) == 1 && c != '\n';) r += c;
         json j = json::parse(r, nullptr, false);
-        if (j.is_object() && j.contains("Err")) std::fprintf(stderr, "tero: niri rechazó %s: %s\n", o.dump().c_str(), j["Err"].dump().c_str());
+        if (j.is_object() && j.contains("Err")) std::fprintf(stderr, "horyzon: niri rechazó %s: %s\n", o.dump().c_str(), j["Err"].dump().c_str());
         return j;
     }
 private:
@@ -49,7 +49,7 @@ public:
             for (const auto &m : pedir("j/monitors")) r[m.at("name").get<std::string>()] = {{"logical", {{"width", m.at("width").get<double>() / m.at("scale").get<double>()}, {"height", m.at("height").get<double>() / m.at("scale").get<double>()}}}};
             return {{"Ok", {{"Outputs", r}}}};
         }
-        for (const auto &c : traductor_.ordenes(o)) if (const std::string r = hablar(c); r != "ok" && !r.contains("didn't change")) std::fprintf(stderr, "tero: Hyprland rechazó %s: %s\n", c.c_str(), r.c_str());
+        for (const auto &c : traductor_.ordenes(o)) if (const std::string r = hablar(c); r != "ok" && !r.contains("didn't change")) std::fprintf(stderr, "horyzon: Hyprland rechazó %s: %s\n", c.c_str(), r.c_str());
         return {{"Ok", "Handled"}};
     }
 private:
