@@ -26,12 +26,13 @@ export PKG_CONFIG_PATH=$l/pkgconfig:$u/share/pkgconfig PKG_CONFIG_ALLOW_SYSTEM_C
 clang=; ls -d /usr/lib/llvm-*/lib/clang/*/include >/dev/null 2>&1 || clang=" -I$(echo "$u"/lib/llvm-*/lib/clang/*/include)"
 export BINDGEN_EXTRA_CLANG_ARGS="-I$u/include -I$u/include/x86_64-linux-gnu$clang"
 export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_DEBUG=false
+tope=(); systemd-run --user --scope -q true 2>/dev/null && tope=(systemd-run --user --scope -q -p MemoryMax=3500M -p MemorySwapMax=0)
 compilar() { # nombre versión dirección
   local f=$PWD/.trabajo/fuentes/$1
   [ -d "$f" ] || git clone -q --branch "$2" --depth 1 "$3" "$f"
   git -C "$f" checkout -q -f "$2"
   git -C "$f" apply "$PWD/parches/$1.patch"
-  systemd-run --user --scope -q -p MemoryMax=3500M -p MemorySwapMax=0 nice -n 15 cargo build --release --locked -j"${TAREAS:-4}" --manifest-path "$f/Cargo.toml" --bin "$1"
+  "${tope[@]}" nice -n 15 cargo build --release --locked -j"${TAREAS:-4}" --manifest-path "$f/Cargo.toml" --bin "$1"
   install -m755 "$f/target/release/$1" "bin/$1.nuevo" && mv "bin/$1.nuevo" "bin/$1"
 }
 [ "${1:-}" = niri ] || compilar xwayland-satellite v0.8.3 https://github.com/Supreeeme/xwayland-satellite.git

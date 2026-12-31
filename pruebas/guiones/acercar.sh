@@ -30,7 +30,7 @@ S mouse 1400 300; con_ctrl_super 700 S rueda -3; sleep .5; foto 7-rueda; debe "l
 niri msg action focus-workspace 2; sleep .6; niri msg action focus-workspace 1; sleep .6; foto 8-volvio; debe "cambiar de escritorio la deja como siempre" "$(igual 6-lejos 8-volvio)" igual
 S mouse 1400 300; con_ctrl_super 500 S mouse 1410 310 izq; sleep .4; horyzon mostrar buscador; sleep .8; foto 9-buscador; wtype -k Escape; sleep .5
 foto 10-fin; debe "abrir el buscador la aleja" "$(igual 6-lejos 10-fin)" igual
-pkill -f -- "foot -a b -T B"; quedo "cerrar una: las otras crecen" "A:1.1/942 C:2.1/942 D:2.2/942 "
+niri msg action close-window --id "$(niri msg -j windows | python3 -c "import json,sys; print(next(w['id'] for w in json.load(sys.stdin) if w['title']=='B'))")"; quedo "cerrar una: las otras crecen" "A:1.1/942 C:2.1/942 D:2.2/942 "
 horyzon acomodar lado; quedo "elegís una al lado de la otra" "A:1.1/624 C:2.1/624 D:3.1/624 "; ventana e E; quedo "y la siguiente respeta esa forma" "A:1.1/465 C:2.1/465 D:*.1/465 E:*.1/465 "
 super v; sleep .5; echo "        flotando: $(planta)"
 echo "fallas: $FALLAS"

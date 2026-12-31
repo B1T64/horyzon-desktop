@@ -1,5 +1,7 @@
 # Horyzon
 
+[![CI](https://github.com/B1T64/horyzon-desktop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/B1T64/horyzon-desktop/actions/workflows/ci.yml)
+
 Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jugás. Usa [niri](https://github.com/YaLTeR/niri) para las ventanas y [Quickshell](https://quickshell.org) para dibujar.
 
 ![Horyzon](vista%20previa.png)
@@ -68,6 +70,18 @@ Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --targ
 | `cppcheck` | cppcheck |
 
 `OBRA=obra/asan bash pruebas/todas.sh` (u `obra/tsan`) usa esos motores en el escritorio de prueba. Con ASan los escenarios también buscan fugas. Se compila con GCC 15, CMake 3.29 o más y Ninja; clang solo hace falta para `tidy`.
+
+## CI
+
+En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los cinco controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. `hypr`, `brave`, `bravegpu`, `dialogo` y `congelar*` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
+
+```sh
+./construir.sh && ./construir-motor.sh
+cmake --build .trabajo/obra --target calidad
+bash pruebas/todas.sh
+```
+
+`todas.sh` sale con error si algún guion escribe `MAL`, no termina o deja caído el escritorio. En una máquina lenta, `HORYZON_LENTO=2 HORYZON_TOPE=240 HORYZON_PARALELO=1` estira las esperas y corre de a uno.
 
 ## Seguridad
 
@@ -139,8 +153,6 @@ Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando 
 
 ## Falta
 
-- Probarlo una persona: sesión real, juegos, sonido, bandeja, dos monitores, wifi y bluetooth (esta PC no tiene), desbloquear y dar permisos con la contraseña de verdad, luz nocturna, y que las rayas no corten el sonido en parlantes reales.
-- Con Hyprland se comprobó el cajón y las ventanas, pero no cómo se ve.
-- Instalar en el sistema Quickshell, wf-recorder y el español de Tesseract; hoy se usan copias en `.trabajo/`, que no van en el repo.
+Lo pendiente está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
+
 - No se agregó, a propósito: GSConnect (necesita emparejar un celular), íconos en el escritorio y selector de emojis (ensucian), traductor (manda lo que leés afuera), congelar juegos (los de internet te echan), agrandar el puntero al sacudir el mouse (niri no avisa dónde está), aviso de actualizaciones.
-- En Hyprland no hay plantillas ni ordenar por tipo (sí los botones de la ventana), ni vistas previas ni video que te sigue solo; Windows+S fija la ventana.
