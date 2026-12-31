@@ -43,7 +43,7 @@ private:
     std::vector<std::filesystem::file_time_type> fechas_;
     std::vector<Aplicacion> apps_;
     std::unordered_map<std::string, size_t> indice_, ventana_;
-    struct Uso { double puntos; long long cuando; };
+    struct Uso { double puntos = 0; long long cuando = 0; };
     std::unordered_map<std::string, Uso> usos_;
 };
 }

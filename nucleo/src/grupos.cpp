@@ -96,12 +96,14 @@ int Grupos::repartir(const Lista &l) {
     }
     const auto *foco = estado_.ventanaEnfocada();
     int movidas = 0;
+    // NOLINTBEGIN(bugprone-unchecked-optional-access): el return de abajo asegura que todas tienen casa
     for (size_t i = 0; i < l.size(); ++i) {
         if (!casa[i]) casa[i] = vacio();
         if (!casa[i]) return movidas;
         for (const Id v : l[i]) if (estado_.ventanas.at(v).escritorio != *casa[i]) { pedir_(ordenes::mover(v, *casa[i], false)); ++movidas; }
     }
     for (size_t i = 0; i < l.size(); ++i) pedir_(ordenes::accion("MoveWorkspaceToIndex", {{"index", i + 1}, {"reference", {{"Id", *casa[i]}}}}));
+    // NOLINTEND(bugprone-unchecked-optional-access)
     if (foco) pedir_(ordenes::enfocar(foco->id));
     return movidas;
 }

@@ -177,7 +177,7 @@ void Aplicaciones::importarGnome(const fs::path &estado) {
     double mayor = 0;
     for (std::string l; std::getline(f, l);) {
         const std::string id = sinFinal(atributo(l, "application id"), ".desktop");
-        const double p = std::atof(atributo(l, "score").c_str());
+        const double p = std::strtod(atributo(l, "score").c_str(), nullptr);
         if (!id.empty() && p > 0) { usos_[id] = {p, std::time(nullptr)}; mayor = std::max(mayor, p); }
     }
     for (auto &[k, u] : usos_) u.puntos *= 30 / mayor; // que en pocos días mande el uso nuevo
@@ -223,6 +223,7 @@ std::vector<const Aplicacion *> Aplicaciones::buscar(std::string_view texto, siz
     const size_t n = std::min(maximo, v.size());
     std::ranges::partial_sort(v, v.begin() + n, [](const auto &a, const auto &b) { return a.first != b.first ? a.first > b.first : a.second->nombre < b.second->nombre; });
     std::vector<const Aplicacion *> r;
+    r.reserve(n);
     for (size_t i = 0; i < n; ++i) r.push_back(v[i].second);
     return r;
 }

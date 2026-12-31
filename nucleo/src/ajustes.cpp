@@ -44,7 +44,7 @@ bool Ajustes::cambiar(const json &p) {
 bool Ajustes::escribirNiri(const fs::path &destino, const fs::path &efectos) const {
     const json t = todos_.value("tema", json::object());
     // Solo colores #rrggbb: lo demás no entra en la configuración de niri.
-    const auto color = [&](const char *k, std::string si) {
+    const auto color = [&](const char *k, const std::string &si) {
         const std::string c = t.value(k, si);
         return c.size() == 7 && c[0] == '#' && std::all_of(c.begin() + 1, c.end(), [](unsigned char x) { return std::isxdigit(x); }) ? c : si;
     };

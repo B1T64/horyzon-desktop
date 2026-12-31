@@ -101,7 +101,7 @@ nlohmann::json Sistema::detalle() {
     const double tics = double(sysconf(_SC_CLK_TCK)) * double(sysconf(_SC_NPROCESSORS_ONLN));
     std::error_code e;
     for (const auto &d : std::filesystem::directory_iterator("/proc", e)) {
-        const int pid = std::atoi(d.path().filename().c_str());
+        const int pid = int(std::strtol(d.path().filename().c_str(), nullptr, 10));
         Proceso p;
         if (pid <= 0 || !leerProceso(pid, p, true)) continue;
         nuevo[pid] = {p.cpu};

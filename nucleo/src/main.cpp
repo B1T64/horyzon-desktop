@@ -28,7 +28,14 @@ using namespace tero;
 namespace fs = std::filesystem;
 
 namespace {
-std::string rutaPropia() { return entorno("XDG_RUNTIME_DIR", "/tmp") + "/tero-" + entorno("WAYLAND_DISPLAY", "0") + ".sock"; }
+// Solo en la carpeta de sesión, que es privada (0700). En /tmp cualquier usuario podría adelantarse con el mismo nombre.
+std::string rutaPropia() { return entorno("XDG_RUNTIME_DIR") + "/tero-" + entorno("WAYLAND_DISPLAY", "0") + ".sock"; }
+// La carpeta y el permiso del socket ya dejan afuera a los demás; esto lo asegura aunque alguien los cambie.
+bool esPropio(int c) {
+    ucred u{};
+    socklen_t n = sizeof u;
+    return getsockopt(c, SOL_SOCKET, SO_PEERCRED, &u, &n) == 0 && u.uid == getuid();
+}
 
 class Motor {
 public:
@@ -38,7 +45,7 @@ public:
           cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), cuadros_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
         apps_.importarGnome(fs::path(entorno("HOME")) / ".local/share/gnome-shell/application_state");
         aplicarAjustes();
-        copias_ = fs::path(entorno("XDG_RUNTIME_DIR", "/tmp")) / ("tero-copias-" + entorno("WAYLAND_DISPLAY", "0"));
+        copias_ = fs::path(entorno("XDG_RUNTIME_DIR")) / ("tero-copias-" + entorno("WAYLAND_DISPLAY", "0"));
         std::error_code e;
         fs::remove_all(copias_, e);
         fs::create_directory(copias_, e);
@@ -54,7 +61,7 @@ public:
         std::strncpy(d.sun_path, ruta.c_str(), sizeof d.sun_path - 1);
         const int puerta = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
         umask(077);
-        if (bind(puerta, reinterpret_cast<sockaddr *>(&d), sizeof d) || listen(puerta, 8)) return 1;
+        if (puerta < 0 || bind(puerta, reinterpret_cast<sockaddr *>(&d), sizeof d) || listen(puerta, 8)) return 1;
         decirAjustes();
         const auto llega = [this](const json &e) { evento(e); };
         ventanas_->empezar(llega);
@@ -62,7 +69,7 @@ public:
         Lineas ui;
         std::map<int, Lineas> clientes;
         bool sigue = true;
-        while (sigue) {
+        while (sigue && !cerrada_) {
             std::vector<pollfd> p{{STDIN_FILENO, POLLIN, 0}, {ventanas_->fd(), POLLIN, 0}, {puerta, POLLIN, 0}, {copiado_.activo() ? copiado_.fd() : -1, POLLIN, 0}, {archivos_.aviso(), POLLIN, 0}, {oido_ ? oido_->fd() : -1, POLLIN, 0}, {retratista_ ? retratista_->fd() : -1, POLLIN, 0}};
             for (const auto &[c, l] : clientes) p.push_back({c, POLLIN, 0});
             const size_t tuberias = p.size();
@@ -78,7 +85,7 @@ public:
             reabrir_.tic(Cajon::Reloj::now());
             if (p[0].revents) sigue = ui.leer(STDIN_FILENO, [&](std::string_view l) { pedido(l); });
             if (p[1].revents) sigue = ventanas_->atender(llega) && sigue;
-            if (p[2].revents) if (const int c = accept4(puerta, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK); c >= 0) clientes[c];
+            if (p[2].revents) if (const int c = accept4(puerta, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK); c >= 0) { if (esPropio(c)) clientes[c]; else close(c); }
             if (p[3].revents && !copiado_.atender()) copiado_.~Copiado(), new (&copiado_) Copiado([this] { cambioCopiado_ = true; });
             if (p[4].revents) { char b[16]; while (read(archivos_.aviso(), b, sizeof b) > 0) {} if (const std::string b2 = busqueda_; !b2.empty()) pedido(b2); } // ya están los archivos: se repite lo último buscado
             if (p[5].revents && oido_) {
@@ -106,7 +113,7 @@ public:
     }
 
 private:
-    void decir(const json &j) { if (!escribir(STDOUT_FILENO, j.dump(-1, ' ', false, json::error_handler_t::replace) + "\n")) std::exit(0); }
+    void decir(const json &j) { if (!escribir(STDOUT_FILENO, j.dump(-1, ' ', false, json::error_handler_t::replace) + "\n")) cerrada_ = true; } // se fue la interfaz: correr() termina ordenado
     json ordenar(const json &o) { return ventanas_->ordenar(o); }
     void decirAjustes() {
         json a = ajustes_.todos();
@@ -172,7 +179,7 @@ private:
             cuadros_.revisar();
             if (conocidas_ && ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
             if (conocidas_) cajon_.ordenar();
-        } catch (const json::exception &x) { std::fprintf(stderr, "tero: evento que no entiendo: %s\n", x.what()); }
+        } catch (const std::exception &x) { std::fprintf(stderr, "tero: evento que no entiendo: %s\n", x.what()); }
     }
 
     bool esJuego(const Ventana &v) const {
@@ -326,7 +333,7 @@ private:
             else if (h == "copiarImagen") {
                 std::ifstream f(p.at("ruta").get<std::string>(), std::ios::binary);
                 std::string b((std::istreambuf_iterator<char>(f)), {});
-                if (b.starts_with("\x89PNG")) copiado_.poner(std::move(b), "image/png");
+                if (b.starts_with("\x89PNG")) copiado_.poner(b, "image/png");
             }
             else if (h == "andar") {
                 static const std::map<std::string, const char *> cual{{"izquierda", "FocusColumnLeft"}, {"derecha", "FocusColumnRight"}, {"arriba", "FocusWindowOrWorkspaceUp"}, {"abajo", "FocusWindowOrWorkspaceDown"}, {"grupoAnterior", "FocusWorkspaceUp"}, {"grupoSiguiente", "FocusWorkspaceDown"}};
@@ -346,10 +353,11 @@ private:
             else if (h == "borrar") cambioCopiado_ |= copiado_.historial.borrar(p.at("id"));
             else if (h == "vaciar") { copiado_.historial.vaciar(); cambioCopiado_ = true; }
             else if (h == "mostrar") decir({{"tipo", "mostrar"}, {"que", p.at("dato")}}); // paneles: buscador, copiado, avisos
-        } catch (const json::exception &x) { std::fprintf(stderr, "tero: pedido que no entiendo: %s\n", x.what()); }
+        } catch (const std::exception &x) { std::fprintf(stderr, "tero: pedido que no entiendo: %s\n", x.what()); }
     }
 
     fs::path config_, copias_;
+    bool cerrada_ = false;
     Ajustes ajustes_;
     std::unique_ptr<Compositor> ventanas_;
     json ultimo_;
@@ -376,6 +384,7 @@ private:
 int main(int n, char **v) {
     std::signal(SIGPIPE, SIG_IGN);
     std::signal(SIGCHLD, SIG_IGN);
+    if (entorno("XDG_RUNTIME_DIR").empty()) { std::fputs("tero: falta XDG_RUNTIME_DIR, la carpeta privada de la sesión\n", stderr); return 1; }
     if (n >= 2 && std::string_view(v[1]) == "motor") {
         json a = json::object();
         if (n >= 3) { std::ifstream f(v[2]); a = json::parse(f, nullptr, false, true); if (a.is_discarded()) { std::fprintf(stderr, "tero: %s no es JSON válido\n", v[2]); return 1; } }

@@ -4,11 +4,16 @@
 #include "herramientas.hpp"
 #include "enchufe.hpp"
 #include <cmath>
+#include <csignal>
 #include <cstdio>
 #include <dlfcn.h>
 #include <filesystem>
+#include <initializer_list>
 #include <memory>
 #include <poll.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <vector>
 
 namespace tero {
 using nlohmann::json;
@@ -22,11 +27,24 @@ json pedirNiri(int s, const json &que) {
 }
 bool nota(const Mandar &m, const char *titulo, const std::string &texto, const char *icono) { return m({{"hace", "nota"}, {"titulo", titulo}, {"texto", texto}, {"icono", icono}}); }
 
+// Sin std::system: los datos van como argumentos y nunca se mezclan con el texto de una orden.
+int correr(std::initializer_list<const char *> orden) {
+    std::signal(SIGCHLD, SIG_DFL); // con SIG_IGN (ver main) no se puede saber cómo terminó
+    std::vector<char *> a;
+    for (const char *x : orden) a.push_back(const_cast<char *>(x));
+    a.push_back(nullptr);
+    pid_t p = 0;
+    int r = 0;
+    if (posix_spawnp(&p, a[0], nullptr, nullptr, a.data(), environ)) return -1;
+    while (waitpid(p, &r, 0) < 0) if (errno != EINTR) return -1;
+    return WIFEXITED(r) ? WEXITSTATUS(r) : -1;
+}
+
 // Deja elegir un pedazo de pantalla y lo guarda. false = se canceló o tardó mucho.
 bool recortar(const std::string &ruta) {
     const int ev = conectar(entorno("NIRI_SOCKET")), s = conectar(entorno("NIRI_SOCKET"));
     if (ev < 0 || s < 0) { // Hyprland: con las herramientas de siempre
-        return std::system(("g=$(slurp) && grim -g \"$g\" '" + ruta + "'").c_str()) == 0;
+        return correr({"sh", "-c", R"(g=$(slurp) && grim -g "$g" "$1")", "tero", ruta.c_str()}) == 0;
     }
     escribir(ev, "\"EventStream\"\n");
     const json r = pedirNiri(s, {{"Action", {{"Screenshot", {{"show_pointer", false}, {"send_notification", false}, {"path", ruta}}}}}});
@@ -129,7 +147,7 @@ int textoDePantalla(const Mandar &mandar) {
 
 int colorDePantalla(const Mandar &mandar) {
     const int s = conectar(entorno("NIRI_SOCKET"));
-    if (s < 0) return std::system("hyprpicker -a") == 0 ? 0 : 1;
+    if (s < 0) return correr({"hyprpicker", "-a"}) == 0 ? 0 : 1;
     const json r = pedirNiri(s, "PickColor");
     try {
         const auto &c = r.at("Ok").at("PickedColor").at("rgb");

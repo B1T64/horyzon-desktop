@@ -36,7 +36,7 @@ struct Resorte {
     std::vector<double> curva(int tramos = 10) const {
         const double total = duracion(), h = 1. / tramos, d = 1e-6;
         std::vector<double> v;
-        v.reserve(tramos * 6);
+        v.reserve(size_t(tramos) * 6);
         const auto y = [&](double x) { return (en(x * total) - desde) / (hasta - desde); };
         const auto pend = [&](double x) { return (y(x + d) - y(std::max(0., x - d))) / (x < d ? d + x : 2 * d); };
         for (int i = 0; i < tramos; ++i) {

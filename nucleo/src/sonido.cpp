@@ -69,7 +69,7 @@ Oido::Oido() {
     if (pid_ == 0) {
         dup2(t[1], STDOUT_FILENO);
         const int nada = open("/dev/null", O_RDWR);
-        dup2(nada, STDIN_FILENO); dup2(nada, STDERR_FILENO);
+        if (nada >= 0) { dup2(nada, STDIN_FILENO); dup2(nada, STDERR_FILENO); }
         execvp(a[0], const_cast<char **>(a));
         _exit(127);
     }

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Busca errores, no estilo. Lo apagado, y por qué:
+#   narrowing-conversions, easily-swappable, assignment-in-if, pragma-once, *use-*, const-correctness: estilo
+#   err33-c: solo marca fprintf, snprintf y signal sin mirar el resultado
+#   err58-cpp, exception-escape: sin memoria para arrancar no hay nada que rescatar; "iniciar" lo relanza
+#   mt-unsafe: getenv; el programa nunca cambia su entorno
+#   empty-catch: a propósito, con el valor por defecto a continuación
+Checks: >
+  -*,bugprone-*,clang-analyzer-*,performance-*,portability-*,concurrency-*,cert-*,misc-*,
+  -bugprone-easily-swappable-parameters,-bugprone-narrowing-conversions,-cert-err33-c,-bugprone-unused-return-value,
+  -bugprone-assignment-in-if-condition,-bugprone-empty-catch,-bugprone-exception-escape,
+  -cert-err58-cpp,-bugprone-throwing-static-initialization,-concurrency-mt-unsafe,-portability-avoid-pragma-once,
+  -misc-include-cleaner,-misc-non-private-member-variables-in-classes,-misc-no-recursion,-misc-const-correctness,
+  -misc-use-anonymous-namespace,-misc-use-internal-linkage
+HeaderFilterRegex: 'nucleo/src/'
+WarningsAsErrors: '*'

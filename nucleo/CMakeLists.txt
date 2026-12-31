@@ -6,7 +6,9 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 option(TERO_PRUEBAS "Compilar pruebas y mediciones" ON)
-option(TERO_SANITIZAR "Usar ASan y UBSan" OFF)
+set(TERO_SANITIZAR "" CACHE STRING "Sanitizers para compilar: address,undefined o thread")
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF) # no hay módulos, y sus opciones confunden a clang-tidy
 
 include(FetchContent)
 FetchContent_Declare(json URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
@@ -45,14 +47,15 @@ endforeach()
 
 add_compile_options(-Wall -Wextra)
 if(TERO_SANITIZAR)
-  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
-  add_link_options(-fsanitize=address,undefined)
+  add_compile_options(-fsanitize=${TERO_SANITIZAR} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+  add_link_options(-fsanitize=${TERO_SANITIZAR})
 endif()
 
 add_library(nucleo STATIC src/busqueda.cpp src/calculo.cpp src/aplicaciones.cpp src/estado.cpp src/cajon.cpp
   src/copiado.cpp src/sistema.cpp src/compositor.cpp src/ajustes.cpp src/archivos.cpp src/herramientas.cpp src/luz.cpp
   src/sonido.cpp src/miniaturas.cpp src/acompanar.cpp src/grupos.cpp ${GENERADOS})
-target_include_directories(nucleo PUBLIC src PRIVATE ${GEN} ${WL_INC})
+target_include_directories(nucleo PUBLIC src PRIVATE ${GEN})
+target_include_directories(nucleo SYSTEM PRIVATE ${WL_INC})
 target_link_libraries(nucleo PUBLIC nlohmann_json::nlohmann_json PRIVATE ${WL_LIB} ${CMAKE_DL_LIBS})
 find_package(Threads REQUIRED)
 target_link_libraries(nucleo PUBLIC Threads::Threads)
@@ -67,8 +70,6 @@ if(TERO_PRUEBAS)
   target_link_libraries(pruebas PRIVATE nucleo Catch2::Catch2WithMain rapidcheck)
   add_executable(medir pruebas/medir.cpp)
   target_link_libraries(medir PRIVATE nucleo)
-endif()
-if(TERO_PRUEBAS)
   set(XMLP ${CMAKE_CURRENT_SOURCE_DIR}/pruebas/protocolos/wlr-virtual-pointer-unstable-v1.xml)
   add_custom_command(OUTPUT ${GEN}/virtual-pointer.h ${GEN}/virtual-pointer.c
     COMMAND ${WL_ESCANER} client-header ${XMLP} ${GEN}/virtual-pointer.h
@@ -76,4 +77,9 @@ if(TERO_PRUEBAS)
   add_executable(simulador pruebas/simulador.cpp ${GEN}/virtual-pointer.h ${GEN}/virtual-pointer.c)
   target_include_directories(simulador PRIVATE ${GEN} ${WL_INC})
   target_link_libraries(simulador PRIVATE nucleo ${WL_LIB})
+  enable_testing()
+  add_test(NAME pruebas COMMAND pruebas)
+  if(NOT TERO_SANITIZAR)
+    include(cmake/calidad.cmake)
+  endif()
 endif()

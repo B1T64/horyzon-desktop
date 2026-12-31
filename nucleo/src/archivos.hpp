@@ -13,7 +13,7 @@ namespace tero {
 struct Archivo { std::string nombre, carpeta; bool esCarpeta = false; std::string ruta() const { return carpeta + "/" + nombre; } };
 struct Proyecto { std::string nombre, ruta; Ficha ficha; };
 
-std::vector<Archivo> recorrer(const std::filesystem::path &raiz, std::size_t tope, int hondo, std::stop_token parar = {});
+std::vector<Archivo> recorrer(const std::filesystem::path &raiz, std::size_t tope, int hondo, const std::stop_token &parar = {});
 std::vector<Proyecto> proyectosDeCode(const std::filesystem::path &workspaceStorage); // los más nuevos primero
 
 class Archivos {

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
 # Prueba el escritorio dentro de un sway invisible. No usa la pantalla, el sonido, el mouse ni el teclado de nadie.
-cd "$(dirname "$(readlink -f "$0")")/.." || exit 1; T=$PWD/.trabajo/prueba/$(basename "$1" .sh); mkdir -p "$T"; rm -f "$T"/*.png
+cd "$(dirname "$(readlink -f "$0")")/.." || exit 1; T=$PWD/.trabajo/prueba/$(basename "$1" .sh); mkdir -p "$T"; rm -f "$T"/*.png "$T"/san.*
 # Bus propio y vacío: no arranca servicios ni toca los de la sesión real.
 if [ -z "$TERO_BUS" ]; then
-  export R=/run/user/$(id -u)/t$(($$ % 1000)) TERO_BUS=1; mkdir -m700 "$R" || exit 1
+  R=$(mktemp -d "/run/user/$(id -u)/tXXXX") || exit 1; export R TERO_BUS=1
   printf '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd"><busconfig><type>session</type><listen>unix:dir=%s</listen><policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>' "$R" > "$T/bus.conf"
   XDG_RUNTIME_DIR=$R exec $(grep -q bwrap "$1" && echo bwrap --dev-bind / / --unshare-pid --die-with-parent --proc /proc --) dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"
 fi
@@ -48,7 +48,7 @@ else
 fi
 for i in $(seq 60); do N=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | grep -vx "${M:-nada}" | head -1); [ -n "$N" ] && break; sleep .1; done
 export WAYLAND_DISPLAY=$N HYPRLAND_INSTANCE_SIGNATURE=$(ls "$R/hypr" 2>/dev/null | head -1); [ -z "$HYPRLAND_INSTANCE_SIGNATURE" ] && export NIRI_SOCKET=$(ls "$R"/niri.*.sock | head -1)
-export PATH=$PWD/.trabajo/${OBRA:-obra}:$PWD/.trabajo/obra:$PATH TERO_MOTOR=$PWD/.trabajo/${OBRA:-obra}/tero ASAN_OPTIONS=detect_leaks=0
+export PATH=$PWD/.trabajo/${OBRA:-obra}:$PWD/.trabajo/obra:$PATH TERO_MOTOR=$PWD/.trabajo/${OBRA:-obra}/tero ASAN_OPTIONS=detect_leaks=0:log_path=$T/san TSAN_OPTIONS=log_path=$T/san UBSAN_OPTIONS=print_stacktrace=1:log_path=$T/san
 simulador() { .trabajo/obra/simulador "$@"; }  # siempre el mismo, aunque se pruebe otra versión del motor
 foto() { WAYLAND_DISPLAY=$([ -n "$AF" ] && echo "$N" || echo "$H") timeout 3 grim "$T/$1.png"; }
 clic() { simulador mouse $1 $2 ${3:-izq}; }
@@ -56,11 +56,15 @@ mover() { simulador mouse $1 $2; }
 avisar() { gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify "$1" 0 "$2" "$3" "$4" "${5:-[]}" '{}' 6000 >/dev/null; }
 a_la_vista() { niri msg -j windows | python3 -c "import json,sys,subprocess as s; g=[w['id'] for w in json.loads(s.check_output(['niri','msg','-j','workspaces'])) if w['name']]; print(sum(w['workspace_id'] not in g for w in json.load(sys.stdin)))"; }
 ventana() { foot -a "$1" -T "$2" sleep 90 >/dev/null 2>&1 & }
+motor() { for p in $(pgrep -f "^[^ ]*tero motor "); do grep -qz "^XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR$" /proc/$p/environ 2>/dev/null && echo $p; done; }
 eval "$(sed -n 's/^# antes: //p' "$1")"
 [ -z "$INST" ] && { ./iniciar > "$T/interfaz.log" 2>&1 & INI=$!; }
 for i in $(seq 60); do [ -S "$R/tero-$N.sock" ] && break; sleep .1; done; sleep 1.5; interfaz() { pgrep -P $INI -x quickshell; }; QS=$(interfaz)
 . "$1"
 echo "== vivos: motor de ventanas $(kill -0 $NI 2>/dev/null && echo si || echo NO), interfaz $({ [ -n "$INST" ] && [ -S "$R/tero-$N.sock" ] || kill -0 $(interfaz) 2>/dev/null; } && echo si || echo NO)"
 [ -n "$INI" ] && kill $INI 2>/dev/null; sleep .3; kill $NI 2>/dev/null; sleep .4; [ -n "$AF" ] && pkill -9 -f "Hyprland -c $T/hypr.conf"; [ -n "$AF" ] && kill $AF 2>/dev/null; kill $SW 2>/dev/null; sleep .3; kill $(jobs -p) 2>/dev/null
+for i in $(seq 25); do [ -z "$(motor)" ] && break; sleep .1; done; [ -z "$(motor)" ] || echo "MAL   el motor no terminó"
+[ -e "$R/tero-$N.sock" ] || [ -e "$R/tero-copias-$N" ] && echo "MAL   el motor dejó cosas sin borrar"
+for f in "$T"/san.*; do [ -s "$f" ] && { echo "MAL   sanitizer: $(grep -m1 -E 'ERROR|WARNING|runtime error' "$f")"; head -40 "$f"; }; done
 echo "== avisos de la interfaz"; grep -vE 'INFO|DEBUG' "$T/interfaz.log" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-230 | sort | uniq -c | sort -rn | head -25
 rm -rf "$R"

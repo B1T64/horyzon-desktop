@@ -12,7 +12,7 @@ namespace tero {
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
 
-std::vector<Archivo> recorrer(const fs::path &raiz, size_t tope, int hondo, std::stop_token parar) {
+std::vector<Archivo> recorrer(const fs::path &raiz, size_t tope, int hondo, const std::stop_token &parar) {
     // Carpetas que solo tienen cosas generadas: nadie las busca y son miles de archivos.
     static constexpr std::array generadas{"node_modules", "target", "build", "dist", "venv", "__pycache__", "vendor", "obj", "snap"};
     std::vector<Archivo> r;
@@ -74,7 +74,7 @@ void Archivos::refrescar() {
     if (cuando_ != std::chrono::steady_clock::time_point{} && std::chrono::steady_clock::now() - cuando_ < 2min) return;
     cuando_ = std::chrono::steady_clock::now();
     proyectos_ = proyectosDeCode(casa_ / ".config/Code/User/workspaceStorage");
-    hilo_ = std::jthread([this](std::stop_token p) { auto l = recorrer(casa_, 60'000, 7, p); { std::scoped_lock k(llave_); if (p.stop_requested()) return; lista_ = std::move(l); } if (write(tubo_[1], "x", 1) < 0) {} });
+    hilo_ = std::jthread([this](const std::stop_token &p) { auto l = recorrer(casa_, 60'000, 7, p); { std::scoped_lock k(llave_); if (p.stop_requested()) return; lista_ = std::move(l); } if (write(tubo_[1], "x", 1) < 0) {} });
 }
 void Archivos::soltar() {
     if (cuando_ == std::chrono::steady_clock::time_point{}) return;
@@ -96,6 +96,7 @@ std::vector<Archivo> Archivos::buscar(const Consulta &c, size_t maximo) {
     const size_t n = std::min(maximo, v.size());
     std::partial_sort(v.begin(), v.begin() + n, v.end(), [](auto &a, auto &b) { return a.first > b.first; });
     std::vector<Archivo> r;
+    r.reserve(n);
     for (size_t i = 0; i < n; ++i) r.push_back(*v[i].second);
     return r;
 }
