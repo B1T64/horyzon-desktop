@@ -21,6 +21,6 @@ pulsa 1600 446; es "elegir otro micrófono" 'wpctl inspect @DEFAULT_AUDIO_SOURCE
 es "y no te saca del panel" panel sonido; foto 2-sonido; cerrar
 pulsa 1738 27 der; es "clic derecho calla todo" 'wpctl get-volume @DEFAULT_AUDIO_SINK@' '*MUTED*'; pulsa 1750 27 der
 pw-record "$T/x.wav" >/dev/null 2>&1 & R1=$!; sleep .8; pulsa 1744 27; abre "micrófono en uso" sonido; foto 3-micro; cerrar; kill $R1; sleep .5
-horyzon mostrar tiempo; sleep .4; pulsa 1696 80; cerrar; pulsa 1755 27; abre "cuenta regresiva" tiempo; foto 4-tiempo; cerrar
+horyzon mostrar tiempo; sleep .6; pulsa 1738 382; sleep .3; cerrar; pulsa 1755 27; abre "cuenta regresiva" tiempo; foto 4-tiempo; cerrar
 horyzon mostrar control; sleep .5; foto 5-control; cerrar
 echo "fallas: $FALLAS"; kill $PL $WP $PW

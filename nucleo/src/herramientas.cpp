@@ -1,67 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Texto desde una captura: IDEA de Text Extractor / Frog y de end-4. Color: IDEA de hyprpicker; niri ya trae el selector.
+// Texto desde una captura: IDEA de Text Extractor / Frog y de end-4. La captura la hace Captura.qml.
 // Tesseract se carga solo cuando se usa, así no ocupa memoria ni es obligatorio tenerlo.
 #include "herramientas.hpp"
-#include "enchufe.hpp"
-#include <cmath>
-#include <csignal>
 #include <cstdio>
 #include <dlfcn.h>
-#include <filesystem>
-#include <initializer_list>
 #include <memory>
-#include <poll.h>
-#include <spawn.h>
-#include <sys/wait.h>
-#include <vector>
 
 namespace horyzon {
 using nlohmann::json;
-namespace fs = std::filesystem;
 namespace {
-json pedirNiri(int s, const json &que) {
-    if (!escribir(s, que.dump() + "\n")) return {};
-    std::string r;
-    for (char c; read(s, &c, 1) == 1 && c != '\n';) r += c;
-    return json::parse(r, nullptr, false);
-}
 bool nota(const Mandar &m, const char *titulo, const std::string &texto, const char *icono) { return m({{"hace", "nota"}, {"titulo", titulo}, {"texto", texto}, {"icono", icono}}); }
 
-// Sin std::system: los datos van como argumentos y nunca se mezclan con el texto de una orden.
-int correr(std::initializer_list<const char *> orden) {
-    std::signal(SIGCHLD, SIG_DFL); // con SIG_IGN (ver main) no se puede saber cómo terminó
-    std::vector<char *> a;
-    for (const char *x : orden) a.push_back(const_cast<char *>(x));
-    a.push_back(nullptr);
-    pid_t p = 0;
-    int r = 0;
-    if (posix_spawnp(&p, a[0], nullptr, nullptr, a.data(), environ)) return -1;
-    while (waitpid(p, &r, 0) < 0) if (errno != EINTR) return -1;
-    return WIFEXITED(r) ? WEXITSTATUS(r) : -1;
-}
-
-// Deja elegir un pedazo de pantalla y lo guarda. false = se canceló o tardó mucho.
-bool recortar(const std::string &ruta) {
-    const int ev = conectar(entorno("NIRI_SOCKET")), s = conectar(entorno("NIRI_SOCKET"));
-    if (ev < 0 || s < 0) { // Hyprland: con las herramientas de siempre
-        return correr({"sh", "-c", R"(g=$(slurp) && grim -g "$g" "$1")", "horyzon", ruta.c_str()}) == 0;
-    }
-    escribir(ev, "\"EventStream\"\n");
-    const json r = pedirNiri(s, {{"Action", {{"Screenshot", {{"show_pointer", false}, {"send_notification", false}, {"path", ruta}}}}}});
-    if (!r.is_object() || !r.contains("Ok")) { std::fprintf(stderr, "horyzon: niri no abrió la captura: %s\n", r.dump().c_str()); return false; }
-    Lineas l;
-    bool listo = false;
-    for (int seg = 0; !listo && seg < 120; ++seg) {
-        pollfd p{ev, POLLIN, 0};
-        if (poll(&p, 1, 1000) > 0 && !l.leer(ev, [&](std::string_view t) {
-                const json e = json::parse(t, nullptr, false);
-                if (e.is_object() && e.contains("ScreenshotCaptured")) listo = e["ScreenshotCaptured"].value("path", json()) == ruta;
-            })) break;
-    }
-    close(ev); close(s);
-    for (int i = 0; listo && !fs::exists(ruta) && i < 50; ++i) usleep(20'000); // niri avisa un instante antes de terminar de escribir
-    return listo;
-}
 }
 
 // IDEA de "screen-toolkit" (Noctalia): el mismo recorte sirve para un código QR. zbar también se carga solo al usarlo.
@@ -128,34 +77,13 @@ std::string leerTexto(const std::string &imagen, std::string &error) {
     return r;
 }
 
-int textoDePantalla(const Mandar &mandar) {
-    const std::string ruta = entorno("XDG_RUNTIME_DIR") + "/horyzon-texto-" + std::to_string(getpid()) + ".png"; // en memoria, se borra enseguida
-    mandar({{"hace", "sinImagen"}, {"dato", "si"}}); // la captura no tiene que quedar en el copiado
-    const bool hay = recortar(ruta);
-    std::string error, t;
-    const bool qr = hay && !(t = leerQr(ruta)).empty();
-    if (hay && !qr) t = leerTexto(ruta, error);
-    std::error_code e;
-    fs::remove(ruta, e);
-    mandar({{"hace", "sinImagen"}, {"dato", "no"}});
-    if (!hay) return 1;
+int copiarTexto(const Mandar &mandar, const std::string &ruta) {
+    std::string error, t = leerQr(ruta);
+    const bool qr = !t.empty();
+    if (!qr) t = leerTexto(ruta, error);
     if (t.empty()) { nota(mandar, "Sin texto", error, "dialog-warning"); return 1; }
     mandar({{"hace", "copiar"}, {"texto", t}});
     nota(mandar, qr ? "Código QR copiado" : "Texto copiado", t.substr(0, 200), "edit-copy");
     return 0;
-}
-
-int colorDePantalla(const Mandar &mandar) {
-    const int s = conectar(entorno("NIRI_SOCKET"));
-    if (s < 0) return correr({"hyprpicker", "-a"}) == 0 ? 0 : 1;
-    const json r = pedirNiri(s, "PickColor");
-    try {
-        const auto &c = r.at("Ok").at("PickedColor").at("rgb");
-        char t[8];
-        std::snprintf(t, sizeof t, "#%02x%02x%02x", int(std::lround(c[0].get<double>() * 255)), int(std::lround(c[1].get<double>() * 255)), int(std::lround(c[2].get<double>() * 255)));
-        mandar({{"hace", "copiar"}, {"texto", t}});
-        nota(mandar, "Color copiado", t, "color-select-symbolic");
-        return 0;
-    } catch (const json::exception &) { return 1; } // se canceló
 }
 }

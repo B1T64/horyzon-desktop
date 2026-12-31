@@ -5,7 +5,7 @@ import Quickshell
 
 ShellRoot {
     Variants { model: Quickshell.screens; Fondo {} }
-    Variants { model: Quickshell.screens; RelojFondo {} }
+    Variants { model: [...Quickshell.screens].reduce((l, p) => [...l, ...Diseno.sueltas.map(s => p.name + "|" + s.id)], []); Suelta {} }
     Variants { model: Quickshell.screens; Barra {} }
     Variants { model: Quickshell.screens; Dock {} }
     Variants { model: Motor.imagenes; Fijada {} }
@@ -16,6 +16,10 @@ ShellRoot {
     Emergentes {}
     Control {}
     PanelSonido {}
+    PanelPieza {}
+    Edicion {}
+    Captura {}
+    Atajos {}
     PanelTiempo {}
     Notas {}
     Ajustes {}

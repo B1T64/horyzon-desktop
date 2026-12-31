@@ -17,13 +17,14 @@ public:
     Retratista(const Retratista &) = delete;
     Retratista &operator=(const Retratista &) = delete;
     int fd() const { return fd_; } // avisa cuando están
-    void pedir(std::vector<Id> ids); // vacío = borrarlas todas
+    void pedir(std::vector<Id> ids, int maxAncho, int maxAlto); // vacío = borrarlas todas
     std::optional<std::vector<Miniatura>> buscar();
 private:
     void empezar();
     void borrar() const;
     std::filesystem::path carpeta_;
     std::vector<Id> ids_;
+    int ancho_ = 240, alto_ = 150;
     bool otra_ = false; // cambió el pedido mientras trabajaba
     std::vector<Miniatura> hechas_;
     int fd_;

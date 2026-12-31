@@ -18,6 +18,9 @@
 | ↑ | Permiso de administrador | Idea de GNOME Shell (GPL-2.0+), Dux y end-4 | Usa el agente de Quickshell |
 | ↑ | Panel de control | Idea de GNOME, y de las extensiones Sound Device Chooser, Removable Drive Menu y Caffeine | Todo en un panel; no molestar y no apagar son automáticos al jugar |
 | ↑ | Texto y color desde la pantalla | Idea de PowerToys/end-4; Tesseract (Apache-2.0) hace la lectura | Se carga solo al usarlo |
+| ↑ | Editar el escritorio con el mouse | Idea del modo de edición de KDE Plasma 6.1, y de las piezas de Noctalia | Propio. Además deja sacar una parte de un menú y ponerla suelta o en la barra |
+| ↑ | Captura con recuadro que se ajusta | Idea de GNOME Shell (GPL-2.0+); los números y tapar, de Flameshot | Propia. Suma lupa, video de una zona, texto y color en la misma pantalla |
+| ★ | Fondo de pantalla | Propio (`fondo/horizonte.cpp`). La luz del cielo es el modelo de Nishita; la curva, la de Hable | Seis horas del mismo mar |
 | ↑ | Imágenes en el copiado | Idea de Clipboard Indicator (GNOME) | Quedan en memoria, nunca en el disco; 12 como máximo |
 | ↑ | Luz nocturna | Idea de GNOME y wlsunset (MIT). Protocolo wlr-gamma-control; fórmula de Tanner Helland | En el motor, sin otro programa |
 | ↑ | Efecto "Brasas" | Idea de Burn My Windows (GPL-3.0) | Escrito de cero para niri |

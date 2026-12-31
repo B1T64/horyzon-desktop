@@ -12,9 +12,9 @@ fi
 [ -n "$HORYZON_LENTO" ] && sleep() { command sleep "$(awk "BEGIN{print $1*$HORYZON_LENTO}")"; }
 # Sin placa de video, sway dibuja con el procesador.
 P=${PLACA:-/dev/dri/renderD129}; [ -e "$P" ] && export WLR_RENDER_DRM_DEVICE=$P
-export XDG_RUNTIME_DIR=$R WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 XDG_CURRENT_DESKTOP=niri GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_HOME=$T/config HORYZON_VIDEOS=$T/videos HORYZON_PAM=$T/pam XDG_STATE_HOME=$T/estado XDG_CACHE_HOME=$T/cache PULSE_SERVER=none
+export XDG_RUNTIME_DIR=$R WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 XDG_CURRENT_DESKTOP=niri GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_HOME=$T/config HORYZON_VIDEOS=$T/videos HORYZON_IMAGENES=$T/imagenes HORYZON_PAM=$T/pam XDG_STATE_HOME=$T/estado XDG_CACHE_HOME=$T/cache PULSE_SERVER=none
 unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
-rm -rf "$T/config" "$T/datos/horyzon" "$T/videos"; mkdir -p "$T/config/horyzon" "$T/pam" "$T/videos"
+rm -rf "$T/config" "$T/datos/horyzon" "$T/videos" "$T/imagenes"; mkdir -p "$T/config/horyzon" "$T/pam" "$T/videos" "$T/imagenes"
 # Contraseña de mentira: "prueba". Nunca se toca la cuenta real.
 printf '#!/bin/sh\nread -r c || [ -n "$c" ]; [ "$c" = prueba ]\n' > "$T/pam/ver.sh"; chmod +x "$T/pam/ver.sh"
 printf 'auth required pam_exec.so quiet expose_authtok %s/ver.sh\n' "$T/pam" > "$T/pam/horyzon"
@@ -41,8 +41,10 @@ printf 'output HEADLESS-1 resolution 1920x1080\ndefault_border none\nseat seat0 
 sway --unsupported-gpu -c "$T/sway.conf" > "$T/sway.log" 2>&1 & SW=$!
 for i in $(seq 40); do H=$(ls "$R" | grep -m1 -E '^wayland-[0-9]+$'); [ -n "$H" ] && break; sleep .1; done
 export SWAYSOCK=$(ls "$R"/sway-ipc*.sock | head -1)
-# En máquinas lentas, además: el mouse queda conectado y el teclado espera un poco antes de la primera tecla.
-if [ -n "$HORYZON_LENTO" ]; then WAYLAND_DISPLAY=$H .trabajo/obra/simulador quieto > /dev/null 2>&1 & wtype() { local x p= a=(); for x; do [ "$p" = -s ] && x=$((x * HORYZON_LENTO)); a+=("$x"); p=$x; done; command wtype -s 400 "${a[@]}"; }; fi
+# Un mouse queda siempre conectado: si no, cada vez que se va uno niri suelta las teclas apretadas.
+WAYLAND_DISPLAY=$H .trabajo/obra/simulador quieto > /dev/null 2>&1 &
+# En máquinas lentas, además, el teclado espera un poco antes de la primera tecla.
+if [ -n "$HORYZON_LENTO" ]; then wtype() { local x p= a=(); for x; do [ "$p" = -s ] && x=$((x * HORYZON_LENTO)); a+=("$x"); p=$x; done; command wtype -s 400 "${a[@]}"; }; fi
 if grep -q '^# motor: hyprland' "$1"; then
   sed -e '/^source\|^exec-once/d' -e "s|~/.local/bin/horyzon|$PWD/.trabajo/${OBRA:-obra}/horyzon|" hyprland/horyzon.conf > "$T/hypr.conf"; printf 'monitor = ,1920x1080,0x0,1\nanimations {\n enabled = false\n}\n' >> "$T/hypr.conf"
   # Hyprland necesita un protocolo más nuevo que el de sway: va como ventana adentro de otro niri.

@@ -37,7 +37,6 @@ public:
     std::vector<int> lecturas() const; // tuberías que se están leyendo
     void leer(int fd);
     void poner(const std::string &texto, const std::string &tipo = "");
-    bool sinImagen = false; // mientras se lee el texto de una captura
     Historial historial;
 private:
     struct Dentro;

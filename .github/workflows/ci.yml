@@ -100,8 +100,8 @@ jobs:
           - { grupo: dock, guiones: p1 p2 p3 p4 p5 p6 p7 }
           - { grupo: paneles, guiones: bloqueo permiso herramientas ajustes clima extras }
           - { grupo: sonido, guiones: novedades rayas musica iconos sincaida }
-          - { grupo: ventanas, guiones: comodidad captura reabrir cerrar vista guardar }
-          - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura acercar escritorios }
+          - { grupo: ventanas, guiones: comodidad captura recorte reabrir cerrar vista guardar }
+          - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura acercar escritorios editar catalogo horizonte }
           - { grupo: instalado, guiones: instalado }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

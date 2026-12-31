@@ -13,13 +13,17 @@ Singleton {
     property int segundos: 0
     readonly property string texto: Math.floor(segundos / 60) + ":" + String(segundos % 60).padStart(2, "0")
     property string archivo: ""
-    function alternar(): void {
-        if (grabando) { proceso.signal(15); return; } // cierra bien el archivo
+    property var zona: null // el pedazo de pantalla que se graba; null = entera
+    function alternar(): void { if (grabando) proceso.signal(15); else empezar(null); } // la señal cierra bien el archivo
+    function empezar(recorte: var): void {
+        if (grabando) return;
         if (!existe) { Avisos.nota("Falta wf-recorder", "sudo apt install wf-recorder", "dialog-warning", false); return; }
         segundos = 0;
         const sonido = Pipewire.defaultAudioSink?.name ?? "";
         const carpeta = Quickshell.env("HORYZON_VIDEOS") ?? "";
-        proceso.command = [Quickshell.shellPath("grabar.sh"), carpeta, sonido];
+        // Los videos llevan medidas pares.
+        zona = recorte ? Qt.rect(recorte.x, recorte.y, Math.max(16, recorte.width & ~1), Math.max(16, recorte.height & ~1)) : null;
+        proceso.command = [Quickshell.shellPath("grabar.sh"), carpeta, sonido, zona ? zona.x + "," + zona.y + " " + zona.width + "x" + zona.height : ""];
         proceso.running = true;
     }
     Process {

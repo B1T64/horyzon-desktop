@@ -8,12 +8,15 @@ Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jug
 
 ![Rayas del sonido y panel de música](vista%20previa%20novedades.png)
 
+![El fondo propio, a seis horas del día](vista%20previa%20fondos.jpg)
+
 ## Partes
 
 - `nucleo/`: motor en **C++23**. Escucha a niri o Hyprland, busca, calcula, guarda lo copiado y maneja el cajón. Duerme hasta que pasa algo.
 - `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia.
 - `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
 - `parches/`: arreglos a niri y al traductor de programas X11, que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
+- `fondo/`: el fondo de pantalla propio y el programa que lo dibuja (`./fondo/crear.sh`, unos 6 minutos).
 - `COPIADO.md`: qué salió de dónde. `referencias/`: código que no se pudo juntar.
 
 ## Uso
@@ -26,17 +29,18 @@ Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jug
 | Título de la ventana | Windows+O (cuadros) | Acomodar: ancho, plantillas para todas, que flote, llevarla a otro grupo. La rueda pasa de ventana; clic del medio la cierra |
 | Íconos de cada grupo | Windows+1 a 4 | Clic va a la ventana; arrastrar el ícono la lleva a otro grupo; la rueda cambia de grupo |
 | Acomodar → Ordenar todo | Windows+Shift+O | Un grupo por tipo: programar, internet, multimedia, juegos. Se puede deshacer |
-| Clic derecho en el fondo | | Volver a abrir lo cerrado, acomodar, otro fondo, terminal, archivos, captura, ajustes |
+| Clic derecho en el fondo | | Editar el escritorio, volver a abrir lo cerrado, acomodar, otro fondo, terminal, archivos, captura, ajustes |
+| Clic derecho → Editar el escritorio | Windows+Shift+E | Se van las ventanas y se mueve todo con el mouse: la barra (arriba, abajo o donde sea), cada ícono, y las partes de cada menú, que se abren con un clic. Clic derecho en un lugar vacío agrega cosas, por categoría. La rueda agranda, el tacho saca, Ctrl+Z deshace y Esc sale |
 | Volver a abrir | Windows+Z | El último programa que cerraste |
 | Botón minimizar | Windows+G | Guarda la ventana; vuelve desde el dock |
 | Portapapeles | Windows+C | Lo último copiado |
-| Reloj | Windows+N | Avisos, calendario, clima y cuenta regresiva |
+| Reloj | Windows+N | Avisos, calendario y clima |
 | Parlante | | Sonido: volumen, por dónde sale, cada programa y micrófono. Rueda: volumen. Clic derecho: callar |
 | Engranaje | Windows+A | Panel de control: red, bluetooth, volumen, música, USB, luz nocturna, no molestar, energía |
 | Panel → Ajustes | | Fondo, colores (también sacados del fondo), efectos, dock, bloqueo, clima |
 | Panel → Bloquear | Windows+L | Bloquea; solo, a los 5 minutos (jugando, no) |
 | Panel → Copiar texto / color | Windows+Shift+T / C | Copia letras de cualquier parte de la pantalla, o un color |
-| Panel → Grabar | Windows+Shift+R | Graba la pantalla en Videos |
+| Panel → Grabar | Windows+Shift+R | Graba en Videos la zona, ventana o pantalla que elijas |
 | Panel → Notas | Windows+W | Bloc de notas que se guarda solo |
 | Clic derecho en el dock | | Fijar, quitar, poner en el cajón, ventana nueva |
 | Panel → Atajos | Windows+F1 | Lista de atajos |
@@ -50,12 +54,13 @@ Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jug
 | Procesador, memoria y grados | Windows+X | Qué gasta la PC, y cerrar lo que sobra |
 | Quedarse sobre un ícono del dock | | Vista previa de sus ventanas; la rueda pasa de una a otra |
 | | Windows+S | La ventana te sigue a todos los espacios. El video flotante del navegador lo hace solo |
-| Aviso de una captura | ImprPant | Marcar (flecha, texto, tapar…) o Fijar en pantalla |
+| | ImprPant | Captura: el recuadro se mueve y se cambia de tamaño desde las puntas y los lados. Zona, ventana o pantalla; foto, video, texto o color. Enter saca, Ctrl+C solo copia. Con Shift, toda la pantalla; con Alt, la ventana |
+| Aviso de una captura | | Dibujar (flecha, lápiz, números, texto, tapar…), Fijar en pantalla o verla en la carpeta |
 | | Windows+coma, Windows+J | Juntar ventanas y verlas como pestañas |
 
 El buscador también encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
 
-Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas si escribís una (nunca el monto), y la letra de una canción si la pedís (manda título y artista). Está todo en `interfaz/Red.qml`.
+Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas si escribís una (nunca el monto) o si agregás la pieza Dólar, y la letra de una canción si la pedís (manda título y artista). Está todo en `interfaz/Red.qml`.
 
 `./construir.sh` compila y prueba; `./instalar.sh` lo deja listo para tu usuario y `./instalar.sh sacar` lo quita. `bash pruebas/todas.sh` corre todo en una pantalla invisible con programas falsos.
 
@@ -93,6 +98,12 @@ bash pruebas/todas.sh
 
 ## Aprendido
 
+- Editar el escritorio: cada cosa es una pieza de `Catalogo.qml` y `Diseno.qml` guarda dónde está (`barra` y `sueltas` en los ajustes). Los paneles se arman con las mismas piezas, por eso se les puede sacar una parte. Un panel se abre al lado de su ícono, esté donde esté.
+- La captura es propia y no la de niri: la de niri no deja mover el recuadro desde las puntas. La pantalla se congela con `ScreencopyView` y se recorta con `ShaderEffectSource.sourceRect`, que da el tamaño exacto.
+- En QML: una fila o columna escondida mide 0, así que de su tamaño no puede depender si se muestra; y no se acomoda hasta dibujarse, así que antes de mostrar una ventana chica va `forceLayout()`. Un `id` igual a una propiedad (`mesa: mesa`) se apunta a sí mismo adentro de un componente. `Canvas` no siempre carga una imagen: el color se lee de un PPM.
+- La lista de atajos se lee de `niri/horyzon.kdl`: `// == Nombre` abre un grupo, y el nombre es el `hotkey-overlay-title` o el comentario del final.
+- Fondo: es un cálculo de la luz del sol en el aire (Rayleigh, Mie y ozono) y su reflejo en olas, no una foto ni una imagen de IA. El que toca sale de la altura del sol, con la hora y la ciudad de la zona horaria; no usa internet.
+- En las pruebas, si se desconecta el mouse de mentira niri suelta las teclas apretadas: queda uno conectado siempre.
 - Acercarse (`src/desktop_zoom.rs` en `parches/niri.patch`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.
 - Ese atajo no es una acción de la configuración a propósito: con una acción que no conoce, el niri del sistema rechazaría todo el archivo y arrancaría sin nada de Horyzon.
 - Las ventanas se achican para entrar todas (`Grupos::revisar`). Los avisos de niri llegan de a uno y con el motor ocupado quedan viejos: antes de acomodar se le pregunta cómo está todo, y si mientras tanto se abrió otra ventana no se le saca el foco.

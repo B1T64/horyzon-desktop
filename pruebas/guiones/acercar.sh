@@ -8,7 +8,7 @@ ventana b B; quedo "dos: la mitad cada una" "A:1.1/942 B:2.1/942 "
 ventana c C; quedo "tres" "A:1.1/942 B:2.1/942 C:2.2/942 "
 ventana d D; quedo "cuatro: en cuadros" "A:1.1/942 B:1.2/942 C:2.1/942 D:2.2/942 "; espero "y seguís en la nueva" "*D:1\* | 1 *"; sleep .4; foto 1-cuatro
 # El teclado simulado sostiene Ctrl+Súper mientras el mouse hace lo suyo.
-con_ctrl_super() { wtype -s 60 -M ctrl -P Control_L -M logo -P Super_L -s "$1" -m logo -p Super_L -m ctrl -p Control_L & local w=$!; sleep .2; shift; "$@"; wait $w; }
+con_ctrl_super() { wtype -s 60 -M ctrl -P Control_L -M logo -P Super_L -s $(($1 + 400)) -m logo -p Super_L -m ctrl -p Control_L & local w=$!; sleep .5 ${HORYZON_LENTO:+.5}; shift; "$@"; wait $w; }
 # Cuánto se parecen dos fotos, y qué se ve: el color del borde del foco dice dónde está cada ventana.
 igual() { python3 - "$T/$1.png" "$T/$2.png" <<'P'
 import sys

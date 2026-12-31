@@ -48,65 +48,68 @@ window-rule {
 spawn-at-startup "~/.local/bin/horyzon-escritorio"
 // El traductor de programas X11 (Brave, Steam), con el arrastre y los botones de la ventana arreglados: parches/.
 xwayland-satellite { path "~/.local/bin/horyzon-x11"; }
-// Cambiador de ventanas con vista previa (Alt+Tab): solo las de este escritorio. Con el cambiador abierto, la A muestra todas.
+// == Cambiar de ventana
+// Con vista previa (Alt+Tab): solo las de este escritorio. Con el cambiador abierto, la A muestra todas.
 recent-windows {
     open-delay-ms 90
     highlight { active-color "#b48cff"; corner-radius 14; }
     binds {
-        Alt+Tab         { next-window     scope="workspace"; }
-        Alt+Shift+Tab   { previous-window scope="workspace"; }
-        Alt+grave       { next-window     scope="workspace" filter="app-id"; }
+        Alt+Tab         { next-window     scope="workspace"; } // A la siguiente, sin soltar Alt
+        Alt+Shift+Tab   { previous-window scope="workspace"; } // A la anterior
+        Alt+grave       { next-window     scope="workspace" filter="app-id"; } // Entre las del mismo programa
         Alt+Shift+grave { previous-window scope="workspace" filter="app-id"; }
     }
 }
 binds {
-    Mod hotkey-overlay-title="Ver todas las ventanas" { release { toggle-overview; }; }
-    Mod+Space hotkey-overlay-title="Buscar" { spawn "~/.local/bin/horyzon" "mostrar" "buscador"; }
-    Mod+Return hotkey-overlay-title="Terminal" { spawn "ptyxis" "--new-window"; }
-    Mod+E hotkey-overlay-title="Archivos" { spawn "nautilus" "--new-window"; }
-    Mod+B hotkey-overlay-title="Navegador" { spawn-sh "gtk-launch $(xdg-settings get default-web-browser)"; }
-    Mod+C hotkey-overlay-title="Lo copiado" { spawn "~/.local/bin/horyzon" "mostrar" "copiado"; }
-    Mod+N hotkey-overlay-title="Avisos y calendario" { spawn "~/.local/bin/horyzon" "mostrar" "avisos"; }
-    Mod+D hotkey-overlay-title="Discord" { spawn "~/.local/bin/horyzon" "cajon" "discord"; }
-    Mod+M hotkey-overlay-title="Música" { spawn "~/.local/bin/horyzon" "cajon" "musica"; }
-    Mod+T hotkey-overlay-title="Terminal que baja" { spawn "~/.local/bin/horyzon" "cajon" "terminal"; }
+    // == Ventanas
     Mod+G hotkey-overlay-title="Guardar o traer la ventana" { spawn "~/.local/bin/horyzon" "guardar"; }
-    Mod+Escape hotkey-overlay-title="Apagar o salir" { spawn "~/.local/bin/horyzon" "mostrar" "sesion"; }
-    Mod+A hotkey-overlay-title="Panel de control" { spawn "~/.local/bin/horyzon" "mostrar" "control"; }
-    Mod+L hotkey-overlay-title="Bloquear" { spawn "~/.local/bin/horyzon" "mostrar" "bloqueo"; }
-    Mod+W hotkey-overlay-title="Notas" { spawn "~/.local/bin/horyzon" "mostrar" "notas"; }
-    Mod+F1 hotkey-overlay-title="Esta lista" { show-hotkey-overlay; }
-    Mod+Shift+T hotkey-overlay-title="Copiar texto de la pantalla" { spawn "~/.local/bin/horyzon" "texto"; }
-    Mod+Shift+C hotkey-overlay-title="Copiar un color" { spawn "~/.local/bin/horyzon" "color"; }
-    Mod+Shift+R hotkey-overlay-title="Grabar la pantalla" { spawn "~/.local/bin/horyzon" "mostrar" "grabar"; }
     Mod+Q repeat=false hotkey-overlay-title="Cerrar" { close-window; }
-    Alt+F4 repeat=false { close-window; }
+    Alt+F4 repeat=false hotkey-overlay-title="Cerrar (como siempre)" { close-window; }
     Mod+Left  hotkey-overlay-title="Ventana de la izquierda" { focus-column-left; }
     Mod+Right hotkey-overlay-title="Ventana de la derecha" { focus-column-right; }
-    Mod+Up    { focus-window-or-workspace-up; }
-    Mod+Down  { focus-window-or-workspace-down; }
+    Mod+Up    hotkey-overlay-title="Ventana o escritorio de arriba" { focus-window-or-workspace-up; }
+    Mod+Down  hotkey-overlay-title="Ventana o escritorio de abajo" { focus-window-or-workspace-down; }
     Mod+Shift+Left  hotkey-overlay-title="Mover a la izquierda" { move-column-left; }
     Mod+Shift+Right hotkey-overlay-title="Mover a la derecha" { move-column-right; }
-    Mod+Shift+Up    { move-window-up-or-to-workspace-up; }
-    Mod+Shift+Down  { move-window-down-or-to-workspace-down; }
+    Mod+Shift+Up    hotkey-overlay-title="Mover para arriba" { move-window-up-or-to-workspace-up; }
+    Mod+Shift+Down  hotkey-overlay-title="Mover para abajo" { move-window-down-or-to-workspace-down; }
     Mod+F hotkey-overlay-title="Agrandar" { maximize-column; }
     Mod+Shift+F hotkey-overlay-title="Pantalla completa" { fullscreen-window; }
     Mod+V hotkey-overlay-title="Soltar la ventana" { toggle-window-floating; }
     Mod+S hotkey-overlay-title="Que esta ventana me siga" { spawn "~/.local/bin/horyzon" "seguir"; }
-    Mod+Comma hotkey-overlay-title="Juntar con la de al lado, o separar" { consume-or-expel-window-left; }
-    Mod+Period { consume-or-expel-window-right; }
+    Mod+Comma hotkey-overlay-title="Juntar con la de la izquierda, o separar" { consume-or-expel-window-left; }
+    Mod+Period hotkey-overlay-title="Juntar con la de la derecha, o separar" { consume-or-expel-window-right; }
     Mod+J hotkey-overlay-title="Juntas: en pestañas o a la vista" { toggle-column-tabbed-display; }
-    Mod+X hotkey-overlay-title="Qué gasta la PC" { spawn "~/.local/bin/horyzon" "mostrar" "sistema"; }
-    Mod+P hotkey-overlay-title="Lo que suena" { spawn "~/.local/bin/horyzon" "mostrar" "musica"; }
-    Mod+O hotkey-overlay-title="Acomodar en cuadros" { spawn "~/.local/bin/horyzon" "acomodar" "grilla"; }
-    Mod+Shift+O hotkey-overlay-title="Ordenar todo por tipo" { spawn "~/.local/bin/horyzon" "ordenar"; }
     Mod+Z hotkey-overlay-title="Volver a abrir lo que cerraste" { spawn "~/.local/bin/horyzon" "reabrir"; }
     Mod+R hotkey-overlay-title="Cambiar el ancho" { switch-preset-column-width; }
-    Mod+1 { focus-workspace 1; }
+    // == Abrir
+    Mod+Space hotkey-overlay-title="Buscar" { spawn "~/.local/bin/horyzon" "mostrar" "buscador"; }
+    Mod+Return hotkey-overlay-title="Terminal" { spawn "ptyxis" "--new-window"; }
+    Mod+E hotkey-overlay-title="Archivos" { spawn "nautilus" "--new-window"; }
+    Mod+B hotkey-overlay-title="Navegador" { spawn-sh "gtk-launch $(xdg-settings get default-web-browser)"; }
+    Mod+D hotkey-overlay-title="Discord" { spawn "~/.local/bin/horyzon" "cajon" "discord"; }
+    Mod+M hotkey-overlay-title="Música" { spawn "~/.local/bin/horyzon" "cajon" "musica"; }
+    Mod+T hotkey-overlay-title="Terminal que baja" { spawn "~/.local/bin/horyzon" "cajon" "terminal"; }
+    // == Menús
+    Mod+C hotkey-overlay-title="Lo copiado" { spawn "~/.local/bin/horyzon" "mostrar" "copiado"; }
+    Mod+Shift+E hotkey-overlay-title="Editar el escritorio" { spawn "~/.local/bin/horyzon" "mostrar" "editar"; }
+    Mod+N hotkey-overlay-title="Avisos y calendario" { spawn "~/.local/bin/horyzon" "mostrar" "avisos"; }
+    Mod+Escape hotkey-overlay-title="Apagar o salir" { spawn "~/.local/bin/horyzon" "mostrar" "sesion"; }
+    Mod+A hotkey-overlay-title="Panel de control" { spawn "~/.local/bin/horyzon" "mostrar" "control"; }
+    Mod+W hotkey-overlay-title="Notas" { spawn "~/.local/bin/horyzon" "mostrar" "notas"; }
+    Mod+F1 hotkey-overlay-title="Esta lista" { spawn "~/.local/bin/horyzon" "mostrar" "atajos"; }
+    Mod+X hotkey-overlay-title="Qué gasta la PC" { spawn "~/.local/bin/horyzon" "mostrar" "sistema"; }
+    Mod+P hotkey-overlay-title="Lo que suena" { spawn "~/.local/bin/horyzon" "mostrar" "musica"; }
+    Ctrl+Alt+Delete hotkey-overlay-title="Salir" { quit; }
+    // == Escritorios
+    Mod hotkey-overlay-title="Ver todas las ventanas" { release { toggle-overview; }; }
+    Mod+O hotkey-overlay-title="Acomodar en cuadros" { spawn "~/.local/bin/horyzon" "acomodar" "grilla"; }
+    Mod+Shift+O hotkey-overlay-title="Ordenar todo por tipo" { spawn "~/.local/bin/horyzon" "ordenar"; }
+    Mod+1 hotkey-overlay-title="Ir al escritorio 1 (y así 2, 3 y 4)" { focus-workspace 1; }
     Mod+2 { focus-workspace 2; }
     Mod+3 { focus-workspace 3; }
     Mod+4 { focus-workspace 4; }
-    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+1 hotkey-overlay-title="Llevar la ventana al escritorio 1" { move-column-to-workspace 1; }
     Mod+Shift+2 { move-column-to-workspace 2; }
     Mod+Shift+3 { move-column-to-workspace 3; }
     Mod+Shift+4 { move-column-to-workspace 4; }
@@ -114,11 +117,19 @@ binds {
     Ctrl+Alt+Right hotkey-overlay-title="Escritorio siguiente" { focus-workspace-down; }
     Ctrl+Alt+Left  hotkey-overlay-title="Escritorio anterior" { focus-workspace-up; }
     // Esto lo hace el niri de parches/ antes de mirar los atajos. Acá está solo para que salga en la lista: con el niri del sistema no hace nada.
-    Mod+Ctrl+MouseLeft hotkey-overlay-title="Acercarse; mantenido, mover el escritorio" { spawn "true"; }
+    Mod+Ctrl+MouseLeft hotkey-overlay-title="Acercarse, y moverse" { spawn "true"; }
     Mod+Ctrl+WheelScrollUp hotkey-overlay-title="Más cerca o más lejos" { spawn "true"; }
-    Mod+WheelScrollDown cooldown-ms=150 hotkey-overlay-title="Espacio siguiente" { focus-workspace-down; }
-    Mod+WheelScrollUp   cooldown-ms=150 hotkey-overlay-title="Espacio anterior" { focus-workspace-up; }
-    Print hotkey-overlay-title="Captura" { screenshot; }
+    Mod+WheelScrollDown cooldown-ms=150 hotkey-overlay-title="Escritorio siguiente" { focus-workspace-down; }
+    Mod+WheelScrollUp   cooldown-ms=150 hotkey-overlay-title="Escritorio anterior" { focus-workspace-up; }
+    // == Pantalla
+    Mod+L hotkey-overlay-title="Bloquear" { spawn "~/.local/bin/horyzon" "mostrar" "bloqueo"; }
+    Mod+Shift+T hotkey-overlay-title="Copiar texto de la pantalla" { spawn "~/.local/bin/horyzon" "texto"; }
+    Mod+Shift+C hotkey-overlay-title="Copiar un color" { spawn "~/.local/bin/horyzon" "color"; }
+    Mod+Shift+R hotkey-overlay-title="Grabar la pantalla" { spawn "~/.local/bin/horyzon" "mostrar" "grabar"; }
+    Print hotkey-overlay-title="Captura" { spawn "~/.local/bin/horyzon" "captura"; }
+    Shift+Print hotkey-overlay-title="Captura de toda la pantalla" { screenshot-screen; }
+    Alt+Print hotkey-overlay-title="Captura de esta ventana" { screenshot-window; }
+    // == Teclas de sonido
     XF86AudioRaiseVolume { spawn "wpctl" "set-volume" "-l" "1" "@DEFAULT_AUDIO_SINK@" "5%+"; }
     XF86AudioLowerVolume { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
     XF86AudioMicMute { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
@@ -126,7 +137,6 @@ binds {
     XF86AudioNext { spawn "~/.local/bin/horyzon" "mostrar" "musica" "siguiente"; }
     XF86AudioPrev { spawn "~/.local/bin/horyzon" "mostrar" "musica" "anterior"; }
     XF86AudioMute { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
-    Ctrl+Alt+Delete hotkey-overlay-title="Salir" { quit; }
 }
 // Lo que se elige en Ajustes, y lo de cada PC (pantalla, teclado, cursor). Van al final para que ganen.
 include optional=true "~/.config/horyzon/niri.kdl"

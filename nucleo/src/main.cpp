@@ -153,7 +153,7 @@ private:
         try {
             const std::string &t = e.begin().key();
             if (t == "ScreenshotCaptured") {
-                // Las propias (copiar texto) van a la carpeta de la sesión y no se anuncian.
+                // Las que van a la carpeta de la sesión son de uso propio y no se anuncian.
                 const auto &r = e.begin().value().at("path");
                 if (const std::string ruta = r.is_string() ? r.get<std::string>() : ""; !ruta.starts_with(entorno("XDG_RUNTIME_DIR", "/run/"))) decir({{"tipo", "captura"}, {"ruta", ruta}});
                 return;
@@ -318,7 +318,10 @@ private:
                 if (a) lanzar(*a);
             }
             else if (h == "minimizar") cajon_.minimizar(p.value("id", Id{})); // lo pide parches/satelite cuando un programa aprieta su botón
-            else if (h == "captura") ordenar(ordenes::accion("Screenshot", {{"show_pointer", false}, {"send_notification", false}, {"path", json()}}));
+            else if (h == "captura") { // de una ventana, aunque esté tapada; lo demás lo saca Captura.qml
+                if (p.contains("id")) ordenar(ordenes::accion("ScreenshotWindow", {{"id", p["id"]}, {"write_to_disk", true}, {"show_pointer", false}, {"send_notification", false}, {"path", p.at("ruta")}}));
+                else decir({{"tipo", "mostrar"}, {"que", "captura " + p.value("dato", "")}});
+            }
             else if (h == "dock") { estado_.anchoDock = p.at("ancho"); estado_.altoDock = p.at("alto"); cambio_ = true; }
             else if (h == "medir") { if (!sistema_) sistema_ = std::make_unique<Sistema>(); json r = sistema_->medir();
                 if (p.value("detalle", false)) {
@@ -328,7 +331,7 @@ private:
                 decir(r); }
             else if (h == "terminar") decir({{"tipo", "terminado"}, {"nombre", p.at("nombre")}, {"cuantos", Sistema::cerrar(p.at("nombre"), p.at("procesos"), p.value("fuerza", false))}});
             else if (h == "oir") { if (p.at("dato") != "si") oido_.reset(); else if (!oido_) oido_ = std::make_unique<Oido>(); }
-            else if (h == "miniaturas") { if (!retratista_) retratista_ = std::make_unique<Retratista>(copias_); retratista_->pedir(p.at("ids")); }
+            else if (h == "miniaturas") { if (!retratista_) retratista_ = std::make_unique<Retratista>(copias_); retratista_->pedir(p.at("ids"), p.value("ancho", 240), p.value("alto", 150)); }
             else if (h == "seguir") {
                 const auto *f = estado_.ventanaEnfocada();
                 const Id id = p.contains("id") ? p["id"].get<Id>() : f && !estado_.escondida(*f) ? f->id : 0;
@@ -348,12 +351,10 @@ private:
             }
             else if (h == "copiar") copiado_.poner(p.at("texto"));
             else if (h == "pegar") { if (const auto *c = copiado_.historial.por(p.at("id"))) copiado_.poner(std::string(c->texto), std::string(c->tipo)); }
-            else if (h == "sinImagen") copiado_.sinImagen = p.at("dato") == "si";
             else if (h == "ajustar") { if (!ajustes_.cambiar(p.at("parche"))) decir({{"tipo", "nota"}, {"titulo", "No pude guardar los ajustes"}, {"texto", (config_ / "ajustes.json").string()}, {"icono", "dialog-error"}}); aplicarAjustes(); decirAjustes(); }
             else if (h == "luz") { if (!luz_) luz_ = std::make_unique<Luz>(); const int k = p.at("kelvin"); if (!luz_->poner(k) && k < 6500) decir({{"tipo", "sinLuz"}}); if (k >= 6500) luz_.reset(); }
             else if (h == "lanzar") ordenar(ordenes::lanzar(p.at("comando")));
             else if (h == "apagarPantallas") ordenar(ordenes::accion("PowerOffMonitors"));
-            else if (h == "atajos") ordenar(ordenes::accion("ShowHotkeyOverlay"));
             else if (h == "salir") ordenar(ordenes::accion("Quit", {{"skip_confirmation", true}}));
             else if (h == "nota") decir({{"tipo", "nota"}, {"titulo", p.at("titulo")}, {"texto", p.at("texto")}, {"icono", p.at("icono")}});
             else if (h == "fijar") cambioCopiado_ |= copiado_.historial.fijar(p.at("id"));
@@ -407,12 +408,13 @@ int main(int n, char **v) {
         std::fprintf(t.empty() ? stderr : stdout, "%s\n", t.empty() ? error.c_str() : t.c_str());
         return t.empty();
     }
-    if (n < 2) { std::puts("horyzon motor <ajustes.json> | leer <imagen>\nhoryzon texto | color\nhoryzon cajon <nombre> | guardar | minimizar | seguir | captura | acomodar <lado|grilla|principal|pestanas> | ordenar | deshacer | reabrir | mostrar <buscador|copiado|avisos|control|sonido|tiempo|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
+    if (n < 2) { std::puts("horyzon motor <ajustes.json> | leer <imagen>\nhoryzon texto | color\nhoryzon cajon <nombre> | guardar | minimizar | seguir | captura | acomodar <lado|grilla|principal|pestanas> | ordenar | deshacer | reabrir | mostrar <editar|buscador|copiado|avisos|control|sonido|tiempo|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
     const int s = conectar(rutaPropia());
     if (s < 0) { std::fputs("horyzon: el escritorio no está corriendo\n", stderr); return 1; }
     const Mandar mandar = [s](const json &j) { return escribir(s, j.dump(-1, ' ', false, json::error_handler_t::replace) + "\n"); };
-    if (std::string_view(v[1]) == "texto") return textoDePantalla(mandar);
-    if (std::string_view(v[1]) == "color") return colorDePantalla(mandar);
+    const std::string_view que = v[1];
+    if (que == "texto" && n == 3) return copiarTexto(mandar, v[2]);
+    if (que == "texto" || que == "color") return mandar({{"hace", "mostrar"}, {"dato", "captura " + std::string(que)}}) ? 0 : 1;
     json p{{"hace", v[1]}};
     std::string dato;
     for (int i = 2; i < n; ++i) dato += (i > 2 ? " " : "") + std::string(v[i]);

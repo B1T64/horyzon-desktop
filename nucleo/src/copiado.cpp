@@ -52,14 +52,13 @@ struct Copiado::Dentro {
     std::map<ext_data_control_offer_v1 *, std::vector<std::string>> ofertas;
     struct Lectura { std::string datos, tipo; };
     std::map<int, Lectura> tuberias;
-    const bool *sinImagen;
     std::string propio;
     ext_data_control_source_v1 *fuente = nullptr;
 
     void recibir(ext_data_control_offer_v1 *o) {
         const auto tipos = ofertas[o];
         std::string tipo = tipoDeTexto(tipos);
-        const std::string imagen = tipo.empty() && !*sinImagen ? tipoDeImagen(tipos) : "";
+        const std::string imagen = tipo.empty() ? tipoDeImagen(tipos) : "";
         if (tipo.empty()) tipo = imagen;
         if (tipo.empty() || esSecreto(tipos)) return;
         int p[2];
@@ -77,7 +76,6 @@ struct Copiado::Dentro {
 Copiado::Copiado(std::function<void()> alCambiar) : d_(std::make_unique<Dentro>()) {
     d_->aviso = std::move(alCambiar);
     d_->historial = &historial;
-    d_->sinImagen = &sinImagen;
     d_->pantalla = wl_display_connect(nullptr);
     if (!d_->pantalla) return;
     static const wl_registry_listener reg{

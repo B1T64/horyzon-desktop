@@ -10,7 +10,7 @@ LazyLoader {
     required property string nombre
     property int ancho: 640
     property int lado: Qt.AlignHCenter // o Qt.AlignRight, o Qt.AlignLeft
-    property int arriba: 52
+    property int arriba: -1 // -1: pegado a la barra, del lado de su ícono. Con un valor: a esa altura, al medio
     property bool abierto: Motor.panel === nombre
     property var alCerrar: () => { Motor.panel = ""; }
     default property Component contenido
@@ -30,9 +30,17 @@ LazyLoader {
         Vidrio {
             id: caja
             width: cargador.ancho
-            height: Math.min(adentro.implicitHeight, ventana.height - y - 60)
-            y: cargador.arriba
-            x: cargador.lado === Qt.AlignRight ? ventana.width - width - 12 : cargador.lado === Qt.AlignLeft ? 12 : (ventana.width - width) / 2
+            // Sigue a la pieza que lo abre: del lado de la barra donde esté, o junto a ella si está suelta.
+            readonly property string zona: cargador.arriba >= 0 ? "" : Diseno.lugar(Motor.panel)
+            readonly property var pieza: zona === "suelta" ? Diseno.caja(Motor.panel) : null
+            readonly property int lado: ({ izquierda: Qt.AlignLeft, medio: Qt.AlignHCenter, derecha: Qt.AlignRight })[zona] ?? cargador.lado
+            readonly property real bordeBarra: Diseno.abajo ? ventana.height - Diseno.barra.lejos - Diseno.alto : Diseno.barra.lejos
+            readonly property rect junto: pieza ?? Qt.rect(0, bordeBarra, 0, Diseno.alto)
+            readonly property bool encima: junto.y + junto.height / 2 > ventana.height / 2 // se abre para arriba
+            readonly property bool fijo: cargador.arriba >= 0
+            height: Math.min(adentro.implicitHeight, fijo ? ventana.height - y - 60 : encima ? junto.y - 18 : ventana.height - junto.y - junto.height - 66)
+            y: fijo ? cargador.arriba : encima ? junto.y - 6 - height : junto.y + junto.height + 6
+            x: pieza ? Math.max(12, Math.min(ventana.width - width - 12, pieza.x + (pieza.width - width) / 2)) : lado === Qt.AlignRight ? ventana.width - width - 12 : lado === Qt.AlignLeft ? 12 : (ventana.width - width) / 2
             clip: true
             focus: true
             Keys.onEscapePressed: cargador.alCerrar()

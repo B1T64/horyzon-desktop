@@ -165,14 +165,15 @@ void Retratista::borrar() const {
     std::error_code e;
     for (const auto &a : std::filesystem::directory_iterator(carpeta_, e)) if (a.path().extension() == ".ppm") std::filesystem::remove(a.path(), e);
 }
-void Retratista::pedir(std::vector<Id> ids) {
+void Retratista::pedir(std::vector<Id> ids, int maxAncho, int maxAlto) {
+    ancho_ = maxAncho; alto_ = maxAlto;
     ids_ = std::move(ids);
     if (hilo_.joinable()) otra_ = true; else empezar();
 }
 void Retratista::empezar() {
     otra_ = false;
     borrar();
-    if (!ids_.empty()) hilo_ = std::thread([this, ids = ids_] { hechas_ = miniaturas(ids, carpeta_, 240, 150); eventfd_write(fd_, 1); });
+    if (!ids_.empty()) hilo_ = std::thread([this, ids = ids_, w = ancho_, h = alto_] { hechas_ = miniaturas(ids, carpeta_, w, h); eventfd_write(fd_, 1); });
 }
 std::optional<std::vector<Miniatura>> Retratista::buscar() {
     eventfd_t n;

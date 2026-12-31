@@ -23,8 +23,8 @@ Singleton {
         sacar(n);
     }
     // Cartelito propio: no pasa por el sistema de avisos ni queda guardado.
-    function nota(titulo: string, texto: string, icono: string, largo: bool, alTocar: var, botones: var): void {
-        const n = { summary: titulo, body: texto, appIcon: icono, desktopEntry: "", image: "", actions: botones ?? [], urgency: 1, expireTimeout: largo ? 20000 : 4500, dismiss: () => sacar(n), alTocar };
+    function nota(titulo: string, texto: string, icono: string, largo: bool, alTocar: var, botones: var, imagen: var): void {
+        const n = { summary: titulo, body: texto, appIcon: icono, desktopEntry: "", image: imagen ? "file://" + encodeURI(imagen) : "", actions: botones ?? [], urgency: 1, expireTimeout: largo ? 20000 : 4500, dismiss: () => sacar(n), alTocar };
         emergentes = [n, ...emergentes].slice(0, 4);
     }
     function vaciar(): void { emergentes = []; for (const n of servidor.trackedNotifications.values.slice()) n.dismiss(); }

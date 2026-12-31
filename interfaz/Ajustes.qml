@@ -50,7 +50,8 @@ Panel {
                 clip: true
                 model: Fondos.lista
                 Component.onCompleted: Fondos.leer(() => Qt.callLater(() => fondos.positionViewAtIndex(Math.max(0, Fondos.lista.indexOf(todo.a.fondo)), ListView.Center)))
-                WheelHandler { onWheel: e => { fondos.contentX = Math.max(0, Math.min(fondos.contentWidth - fondos.width, fondos.contentX - e.angleDelta.y)); } }
+                // Encima de todo: un WheelHandler acá no se entera, la rueda se la queda el panel.
+                MouseArea { parent: fondos; z: 1; anchors.fill: parent; acceptedButtons: Qt.NoButton; onWheel: e => { fondos.contentX = Math.max(fondos.originX, Math.min(fondos.originX + fondos.contentWidth - fondos.width, fondos.contentX - e.angleDelta.y)); } }
                 delegate: Rectangle {
                     id: muestra
                     required property string modelData
@@ -58,7 +59,8 @@ Panel {
                     width: 170; height: 100; radius: 10
                     color: Tema.superficie
                     border { width: puesto ? 3 : 0; color: Tema.acento }
-                    Image { anchors { fill: parent; margins: 5 } source: "file://" + muestra.modelData; asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize { width: 200; height: 112 } }
+                    Image { anchors { fill: parent; margins: 5 } source: Fondos.imagen(muestra.modelData); asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize { width: 200; height: 112 } }
+                    Rectangle { visible: muestra.modelData === "horizonte"; anchors { left: parent.left; bottom: parent.bottom; margins: 10 } width: sigue.width + 16; height: 22; radius: 11; color: Tema.vidrio; Letra { id: sigue; anchors.centerIn: parent; text: "Sigue la hora"; tamano: 12 } }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Motor.ajustar({ fondo: muestra.modelData, fondoUltimo: Date.now() }); } }
                 }
             }
@@ -70,10 +72,11 @@ Panel {
                 Opciones { lista: [{ t: "No", v: 0 }, { t: "Cada hora", v: 60 }, { t: "Cada día", v: 1440 }]; valor: todo.a.fondoCada ?? 0; onElegido: v => Motor.ajustar({ fondoCada: v, fondoUltimo: Date.now() }) }
             }
 
+            Titulo { text: "ESCRITORIO" }
             Renglon {
-                texto: "Reloj en el fondo"
-                detalle: "Con la fecha, y las rayas del sonido cuando suena algo"
-                Opciones { lista: [{ t: "Sí", v: true }, { t: "No", v: false }]; valor: todo.a.relojFondo ?? true; onElegido: v => Motor.ajustar({ relojFondo: v }) }
+                texto: "Acomodarlo con el mouse"
+                detalle: "Mover la barra y los íconos, y agregar relojes, notas, medidores…"
+                Boton { implicitHeight: 32; activo: true; onTocado: Motor.panel = "editar"; Letra { text: "Editar el escritorio" } }
             }
 
             Titulo { text: "COLORES" }

@@ -30,6 +30,8 @@ PanelWindow {
     anchors { bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     implicitHeight: icono + 76
+    readonly property int sube: Diseno.abajo && Diseno.reserva ? Diseno.barra.lejos + Diseno.alto : 0 // la barra está abajo: el dock va encima de ella
+    margins.bottom: sube
     color: "transparent"
     WlrLayershell.namespace: "horyzon-dock"
     WlrLayershell.layer: WlrLayer.Top
@@ -46,7 +48,8 @@ PanelWindow {
         const ya = c.some(g => g.apps.includes(a.id));
         Motor.ajustar({ cajon: ya ? c.filter(g => !g.apps.includes(a.id)) : [...c, { nombre: a.id, titulo: a.nombre, apps: [a.id, ...a.ventanas.map(v => v.app).filter(x => x !== a.id)], alto: 0.8 }] });
     }
-    function avisarTamano(): void { Motor.pedir("dock", { ancho: fondo.width, alto: fondo.height + 10 }); }
+    function avisarTamano(): void { Motor.pedir("dock", { ancho: fondo.width, alto: fondo.height + 10 + sube }); }
+    onSubeChanged: avisarTamano()
     Component.onCompleted: avisarTamano()
 
     function rodar(e: var, paso: int): void {
