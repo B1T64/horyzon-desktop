@@ -86,6 +86,12 @@ jobs:
       HORYZON_LENTO: "2" # los runners dibujan sin placa de video
       HORYZON_TOPE: "240"
       HORYZON_PARALELO: "1"
+    # NO corren acá (en una PC con placa de video sí, con pruebas/todas.sh):
+    #   hypr      Hyprland no arranca sin placa. Con sway por software pide linux-dmabuf 4 y hay 3; con la placa de
+    #             mentira (vgem) no se puede pedir memoria por el nodo de dibujo (DRM_IOCTL_MODE_CREATE_DUMB).
+    #   brave     Brave abre y dibuja, pero sin placa aparecen además ventanas sin app_id y los guiones fallan.
+    #   dialogo   Usa el mismo Brave y falla: la ventana no responde como la prueba espera.
+    #   bravegpu  Prueba justamente Brave con placa de video.
     strategy:
       fail-fast: false
       matrix:
@@ -95,25 +101,18 @@ jobs:
           - { grupo: sonido, guiones: novedades rayas musica iconos sincaida }
           - { grupo: ventanas, guiones: comodidad captura reabrir cerrar vista guardar }
           - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura }
-          - { grupo: programas, guiones: instalado brave bravegpu dialogo, extra: brave }
-          - { grupo: hyprland, guiones: hypr, vgem: true }
+          - { grupo: instalado, guiones: instalado }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: motor
           path: bin
-      # Una placa de video de mentira, en el anfitrión: Hyprland no arranca sin ninguna.
-      - name: Placa de mentira (vgem)
-        if: matrix.vgem
-        run: |
-          sudo modprobe vgem
-          ls -l /dev/dri
       # El contenedor es el mismo sistema donde se desarrolla. Privilegiado: bwrap arma sus propios espacios de nombres.
       - name: Escenarios
         run: |
           docker run --rm --privileged -v "$PWD:/repo" -e HORYZON_LENTO -e HORYZON_TOPE -e HORYZON_PARALELO \
-            ubuntu:26.04 /repo/.github/ci/contenedor.sh "${{ matrix.extra }}" ${{ matrix.guiones }}
+            ubuntu:26.04 /repo/.github/ci/contenedor.sh ${{ matrix.guiones }}
       - name: Mostrar lo que falló
         if: failure()
         run: |
