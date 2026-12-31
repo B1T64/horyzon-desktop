@@ -27,26 +27,28 @@ if [ "${1:-}" = brave ]; then
 fi
 
 # Los guiones esperan tener estos programas en el menú. Alcanza con la ficha: probar.sh les cambia el Exec por una terminal vacía.
-while IFS='|' read -r id nombre icono; do
+while IFS='|' read -r id nombre icono categorias; do
   f=/usr/share/applications/$id.desktop
-  [ -e "$f" ] || printf '[Desktop Entry]\nType=Application\nName=%s\nExec=foot\nIcon=%s\nStartupWMClass=%s\n' "$nombre" "$icono" "$id" > "$f"
+  [ -e "$f" ] || printf '[Desktop Entry]\nType=Application\nName=%s\nExec=foot\nIcon=%s\nStartupWMClass=%s\nCategories=%s\n' "$nombre" "$icono" "$id" "$categorias" > "$f"
 done <<'F'
-brave-browser|Brave|brave-browser
-org.gnome.Nautilus|Archivos|org.gnome.Nautilus
-org.gnome.Ptyxis|Terminal|org.gnome.Ptyxis
-com.anthropic.Claude|Claude|utilities-terminal
-steam|Steam|steam
-org.vinegarhq.Sober|Sober|applications-games
-com.modrinth.ModrinthApp|Modrinth App|applications-games
-com.discordapp.Discord|Discord|discord
-spotify|Spotify|spotify
-code|Visual Studio Code|text-editor
-org.gnome.Calculator|Calculadora|accessories-calculator
-org.gnome.TextEditor|Editor de texto|text-editor
-org.gnome.Characters|Caracteres|accessories-character-map
-tuxblox-roblox-studio|Roblox Studio|applications-games
+brave-browser|Brave|brave-browser|Network;WebBrowser;
+org.gnome.Nautilus|Archivos|org.gnome.Nautilus|Utility;Core;FileManager;
+org.gnome.Ptyxis|Terminal|org.gnome.Ptyxis|System;TerminalEmulator;
+com.anthropic.Claude|Claude|utilities-terminal|Utility;Development;
+steam|Steam|steam|Network;FileTransfer;Game;
+org.vinegarhq.Sober|Sober|applications-games|GTK;Game;
+com.modrinth.ModrinthApp|Modrinth App|applications-games|Game;
+com.discordapp.Discord|Discord|discord|Network;InstantMessaging;
+spotify|Spotify|spotify|Audio;Music;Player;AudioVideo;
+code|Visual Studio Code|text-editor|TextEditor;Development;IDE;
+org.gnome.Calculator|Calculadora|accessories-calculator|Utility;
+org.gnome.TextEditor|Editor de texto|text-editor|Utility;TextEditor;
+org.gnome.Characters|Caracteres|accessories-character-map|Utility;
+tuxblox-roblox-studio|Roblox Studio|applications-games|Development;
 F
 
+# Acá niri corre sin /tmp/.X11-unix de nadie: hay que crearla para que los programas X11 (Brave) abran.
+install -d -m 1777 /tmp/.X11-unix
 # bwrap y los guiones van con un usuario común.
 id prueba >/dev/null 2>&1 || useradd -m -s /bin/bash prueba
 install -d -m 700 -o prueba -g prueba "/run/user/$(id -u prueba)"

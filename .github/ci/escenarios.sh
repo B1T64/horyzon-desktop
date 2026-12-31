@@ -11,4 +11,6 @@ ln -sfn /usr/share/tesseract-ocr/5/tessdata .trabajo/extra/usr/share/tesseract-o
 case " $* " in *" instalado "*) ./instalar.sh ;; esac
 # Sin placa de video: todo se dibuja con el procesador.
 export LIBGL_ALWAYS_SOFTWARE=1
+# Si el anfitrión puso una placa de mentira (vgem), sway la usa: Hyprland la necesita.
+[ -e /dev/dri/renderD128 ] && export PLACA=/dev/dri/renderD128
 exec bash pruebas/todas.sh "$@"

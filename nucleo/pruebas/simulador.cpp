@@ -32,6 +32,12 @@ int main(int n, char **v) {
         if (n >= 5) for (int e = 1; e >= 0; --e) { zwlr_virtual_pointer_v1_button(p, 2, v[4][0] == 'd' ? 0x111 : v[4][0] == 'm' ? 0x112 : 0x110, e); zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(40ms); }
         return 0;
     }
+    // Un puntero conectado y quieto: sin él, con el compositor lento, el mouse "aparece" en cada orden y los movimientos se pierden.
+    if (std::string(v[1]) == "quieto" && punteros) {
+        zwlr_virtual_pointer_manager_v1_create_virtual_pointer(punteros, asiento);
+        while (wl_display_dispatch(d) != -1) {}
+        return 0;
+    }
     if ((std::string(v[1]) == "tipos" || std::string(v[1]) == "pegar") && copias) {
         static ext_data_control_offer_v1 *actual = nullptr;
         static const ext_data_control_offer_v1_listener o{[](void *, ext_data_control_offer_v1 *, const char *t) { texto += std::string(t) + " "; }};

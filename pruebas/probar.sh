@@ -41,6 +41,8 @@ printf 'output HEADLESS-1 resolution 1920x1080\ndefault_border none\nseat seat0 
 sway --unsupported-gpu -c "$T/sway.conf" > "$T/sway.log" 2>&1 & SW=$!
 for i in $(seq 40); do H=$(ls "$R" | grep -m1 -E '^wayland-[0-9]+$'); [ -n "$H" ] && break; sleep .1; done
 export SWAYSOCK=$(ls "$R"/sway-ipc*.sock | head -1)
+# En máquinas lentas, además: el mouse queda conectado y el teclado espera un poco antes de la primera tecla.
+if [ -n "$HORYZON_LENTO" ]; then WAYLAND_DISPLAY=$H .trabajo/obra/simulador quieto > /dev/null 2>&1 & wtype() { local x p= a=(); for x; do [ "$p" = -s ] && x=$((x * HORYZON_LENTO)); a+=("$x"); p=$x; done; command wtype -s 400 "${a[@]}"; }; fi
 if grep -q '^# motor: hyprland' "$1"; then
   sed -e '/^source\|^exec-once/d' -e "s|~/.local/bin/horyzon|$PWD/.trabajo/${OBRA:-obra}/horyzon|" hyprland/horyzon.conf > "$T/hypr.conf"; printf 'monitor = ,1920x1080,0x0,1\nanimations {\n enabled = false\n}\n' >> "$T/hypr.conf"
   # Hyprland necesita un protocolo más nuevo que el de sway: va como ventana adentro de otro niri.
