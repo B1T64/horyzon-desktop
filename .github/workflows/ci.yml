@@ -106,8 +106,6 @@ jobs:
       - name: Placa de mentira (vgem)
         if: matrix.vgem
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq "linux-modules-extra-$(uname -r)"
           sudo modprobe vgem
           ls -l /dev/dri
       # El contenedor es el mismo sistema donde se desarrolla. Privilegiado: bwrap arma sus propios espacios de nombres.
