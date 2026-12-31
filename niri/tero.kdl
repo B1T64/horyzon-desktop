@@ -37,6 +37,14 @@ window-rule {
     default-window-height { fixed 270; }
     default-floating-position x=16 y=16 relative-to="bottom-right"
 }
+// Los cuadros que abre otro programa en nombre del tuyo (guardar, abrir, permisos): flotan en el medio. Mientras están, el que los pidió no responde.
+window-rule {
+    match app-id="^xdg-desktop-portal-(gnome|gtk)$"
+    match app-id="^org.gnome.Nautilus$" title="(?i)(desea|quiere|wants to) (guardar|abrir|save|open)"
+    open-floating true
+    default-column-width { fixed 960; }
+    default-window-height { fixed 680; }
+}
 spawn-at-startup "~/.local/bin/tero-escritorio"
 // El traductor de programas X11 (Brave, Steam), con el arrastre y los botones de la ventana arreglados: parches/.
 xwayland-satellite { path "~/.local/bin/tero-x11"; }

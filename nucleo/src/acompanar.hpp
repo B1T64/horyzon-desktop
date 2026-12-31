@@ -23,6 +23,22 @@ private:
     std::set<Id> ids_, vistas_;
 };
 
+// Los cuadros de guardar o abrir que el portal abre en nombre de otro programa. Mientras están, ese programa no responde:
+// por eso van siempre con él, y tocarlo te lleva al cuadro. IDEA de los diálogos pegados de GNOME.
+class Cuadros {
+public:
+    using Enviar = std::function<void(const json &)>;
+    Cuadros(const Estado &e, Enviar enviar) : estado_(e), enviar_(std::move(enviar)) {}
+    void alAbrir(const Ventana &v);
+    void revisar(); // después de cada novedad del motor de ventanas
+private:
+    const Estado &estado_;
+    Enviar enviar_;
+    std::map<Id, Id> duenos_; // cuadro -> ventana que lo pidió
+    std::optional<Id> foco_;
+    Id ultima_ = 0; // la última usada que no es un cuadro
+};
+
 // Qué programas había abiertos y en qué espacio, para poder reabrirlos al entrar.
 class Reabrir {
 public:

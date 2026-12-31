@@ -414,6 +414,38 @@ TEST_CASE("pegadas: el video flotante te sigue y el resto no") {
     CHECK_FALSE(p.tiene(8));
 }
 
+TEST_CASE("cuadros: van con el programa que los pidió, y tocarlo te lleva al cuadro") {
+    Estado e = dosEspacios();
+    std::vector<json> hechas;
+    Cuadros c(e, [&](const json &o) { hechas.push_back(o); });
+    const auto foco = [&](Id id) { for (auto &[k, v] : e.ventanas) v.foco = k == id; c.revisar(); };
+    foco(8); foco(7);
+    e.ventanas[9] = {.id = 9, .escritorio = 2, .app = "org.gnome.Nautilus", .titulo = "x desea guardar", .flotante = true};
+    c.alAbrir(e.ventanas[9]); foco(9);
+    CHECK(hechas.empty()); // recién abierto está donde tiene que estar
+    foco(8);
+    CHECK(hechas.empty()); // las demás ventanas siguen andando
+    foco(7);
+    REQUIRE(hechas.size() == 1); CHECK(hechas[0] == ordenes::enfocar(9));
+    c.revisar();
+    CHECK(hechas.size() == 1); // una sola vez por toque
+    foco(9); hechas.clear();
+    e.ventanas[7].escritorio = 3; c.revisar();
+    REQUIRE(hechas.size() == 1); CHECK(hechas[0] == ordenes::mover(9, 3, false));
+    e.ventanas[9].escritorio = 3; hechas.clear();
+    e.ventanas[7].escritorio = 1; c.revisar();
+    CHECK(hechas.empty()); // no se mete en el cajón
+    e.ventanas[7].escritorio = 3; e.ventanas[9].escritorio = 1; c.revisar();
+    CHECK(hechas.empty()); // si guardaste el cuadro, queda guardado hasta que toques el programa
+    foco(7);
+    REQUIRE(hechas.size() == 2); CHECK(hechas[0] == ordenes::mover(9, 3, false)); CHECK(hechas[1] == ordenes::enfocar(9));
+    e.ventanas.erase(9); foco(8); hechas.clear(); foco(7);
+    CHECK(hechas.empty()); // cerrado el cuadro, el programa vuelve a ser común
+    e.ventanas[10] = {.id = 10, .escritorio = 2, .app = "org.gnome.Nautilus", .titulo = "Descargas"};
+    c.alAbrir(e.ventanas[10]); foco(10); foco(7);
+    CHECK(hechas.empty()); // una ventana común de Archivos no es un cuadro
+}
+
 TEST_CASE("reabrir: guarda lo estable, no lo que queda al apagar") {
     const auto dir = std::filesystem::temp_directory_path() / ("tero-reabrir-" + std::to_string(getpid()));
     const auto t = Reabrir::Reloj::now();

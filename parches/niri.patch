@@ -1,8 +1,16 @@
 diff --git a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
-index d553e3b..e579396 100644
+index d553e3b..5f24c02 100644
 --- a/src/handlers/xdg_shell.rs
 +++ b/src/handlers/xdg_shell.rs
-@@ -158,7 +158,9 @@ impl XdgShellHandler for State {
+@@ -29,6 +29,7 @@ use smithay::wayland::input_method::InputMethodSeat;
+ use smithay::wayland::shell::kde::decoration::{KdeDecorationHandler, KdeDecorationState};
+ use smithay::wayland::shell::wlr_layer::{self, Layer};
+ use smithay::wayland::shell::xdg::decoration::XdgDecorationHandler;
++use smithay::wayland::shell::xdg::dialog::XdgDialogHandler;
+ use smithay::wayland::shell::xdg::{
+     PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+     XdgToplevelSurfaceData,
+@@ -158,7 +159,9 @@ impl XdgShellHandler for State {
  
          match &start_data {
              AnyStartData::Pointer(_) => {
@@ -13,3 +21,58 @@ index d553e3b..e579396 100644
                      pointer.set_grab(self, grab, serial, Focus::Clear);
                  }
              }
+@@ -982,6 +985,9 @@ impl XdgShellHandler for State {
+     }
+ }
+ 
++// tero: the hint is only read when the window opens, in compute_open_floating().
++impl XdgDialogHandler for State {}
++
+ impl XdgDecorationHandler for State {
+     fn new_decoration(&mut self, toplevel: ToplevelSurface) {
+         // If we want CSD, we hide this global altogether.
+diff --git a/src/niri.rs b/src/niri.rs
+index d89cfd2..b9a68bc 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -108,6 +108,7 @@ use smithay::wayland::session_lock::{LockSurface, SessionLockManagerState, Sessi
+ use smithay::wayland::shell::kde::decoration::KdeDecorationState;
+ use smithay::wayland::shell::wlr_layer::{self, Layer, WlrLayerShellState};
+ use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
++use smithay::wayland::shell::xdg::dialog::XdgDialogState;
+ use smithay::wayland::shell::xdg::XdgShellState;
+ use smithay::wayland::shm::ShmState;
+ #[cfg(test)]
+@@ -2728,6 +2729,7 @@ impl Niri {
+             &display_handle,
+             [WmCapabilities::Fullscreen, WmCapabilities::Maximize],
+         );
++        XdgDialogState::new::<State>(&display_handle);
+         let xdg_decoration_state =
+             XdgDecorationState::new_with_filter::<State, _>(&display_handle, |client| {
+                 client
+diff --git a/src/window/mod.rs b/src/window/mod.rs
+index dfb5850..cfd6678 100644
+--- a/src/window/mod.rs
++++ b/src/window/mod.rs
+@@ -10,6 +10,7 @@ use niri_ipc::ColumnDisplay;
+ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
+ use smithay::utils::{Logical, Size};
+ use smithay::wayland::compositor::with_states;
++use smithay::wayland::shell::xdg::dialog::ToplevelDialogHint;
+ use smithay::wayland::shell::xdg::{
+     SurfaceCachedState, ToplevelSurface, XdgToplevelSurfaceRoleAttributes,
+ };
+@@ -397,6 +398,12 @@ impl ResolvedWindowRules {
+             return true;
+         }
+ 
++        // tero: so do modal dialogs that couldn't name their parent, like the file chooser that a
++        // portal opens for an X11 app. That app ignores all input until the dialog is closed.
++        if with_toplevel_role(toplevel, |role| role.dialog_hint == ToplevelDialogHint::Modal) {
++            return true;
++        }
++
+         let (min_size, max_size) = with_states(toplevel.wl_surface(), |state| {
+             let mut guard = state.cached_state.get::<SurfaceCachedState>();
+             let current = guard.current();

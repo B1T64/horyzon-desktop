@@ -35,7 +35,7 @@ public:
     Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
         : config_(entorno("XDG_CONFIG_HOME", entorno("HOME") + "/.config") + "/tero"), ajustes_(std::move(fabrica), config_ / "ajustes.json"), ventanas_(std::move(ventanas)), archivos_(entorno("HOME")),
           apps_(Aplicaciones::carpetasDelSistema(), fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/uso", entorno("LANG", "es").substr(0, 2)),
-          cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
+          cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), cuadros_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "tero/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
         apps_.importarGnome(fs::path(entorno("HOME")) / ".local/share/gnome-shell/application_state");
         aplicarAjustes();
         copias_ = fs::path(entorno("XDG_RUNTIME_DIR", "/tmp")) / ("tero-copias-" + entorno("WAYLAND_DISPLAY", "0"));
@@ -159,6 +159,7 @@ private:
             if (t == "WindowOpenedOrChanged" || (t == "WindowsChanged" && conocidas_))
                 for (const auto &[k, v] : estado_.ventanas) if (!antes.contains(k)) {
                     cajon_.alAbrir(v);
+                    cuadros_.alAbrir(v);
                     const auto *a = apps_.porVentana(v.app);
                     if (const auto n = a ? reabrir_.alAbrir(a->id) : std::nullopt) ordenar(ordenes::accion("MoveWindowToWorkspace", {{"window_id", k}, {"reference", {{"Index", *n}}}, {"focus", false}}));
                 }
@@ -168,6 +169,7 @@ private:
                     for (const auto &[id, n] : reabrir_.empezar(Reabrir::Reloj::now())) if (const auto *a = apps_.porId(id)) lanzar(*a);
             }
             pegadas_.revisar();
+            cuadros_.revisar();
             if (conocidas_ && ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
             if (conocidas_) cajon_.ordenar();
         } catch (const json::exception &x) { std::fprintf(stderr, "tero: evento que no entiendo: %s\n", x.what()); }
@@ -359,6 +361,7 @@ private:
     Aplicaciones apps_;
     Cajon cajon_;
     Pegadas pegadas_;
+    Cuadros cuadros_;
     Grupos grupos_;
     std::vector<std::string> cerradas_; // programas que cerraste, el último al final
     Reabrir reabrir_;

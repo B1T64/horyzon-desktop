@@ -29,6 +29,24 @@ void Pegadas::revisar() {
     }
 }
 
+// Archivos solo abre flotando cuando es un cuadro: sus ventanas comunes van acomodadas.
+void Cuadros::alAbrir(const Ventana &v) {
+    if (v.flotante && ultima_ && (v.app == "org.gnome.Nautilus" || v.app.starts_with("xdg-desktop-portal"))) duenos_[v.id] = ultima_;
+}
+void Cuadros::revisar() {
+    std::erase_if(duenos_, [&](const auto &c) { return !estado_.ventanas.contains(c.first) || !estado_.ventanas.contains(c.second); });
+    const auto *f = estado_.ventanaEnfocada();
+    const bool llego = f && foco_ != f->id;
+    foco_ = f ? std::optional(f->id) : std::nullopt;
+    if (f && !duenos_.contains(f->id)) ultima_ = f->id;
+    for (const auto &[id, dueno] : duenos_) {
+        const auto &c = estado_.ventanas.at(id), &d = estado_.ventanas.at(dueno);
+        const bool tocado = llego && f->id == dueno;
+        if (c.escritorio != d.escritorio && !estado_.escondida(d) && (tocado || !estado_.escondida(c))) enviar_(ordenes::mover(id, d.escritorio, false));
+        if (tocado) enviar_(ordenes::enfocar(id));
+    }
+}
+
 Reabrir::Lista Reabrir::mirar(const Estado &e, const Aplicaciones &apps, const Pegadas &p) {
     std::vector<std::tuple<int, int, Id, std::string>> l;
     for (const auto &[k, v] : e.ventanas) {
