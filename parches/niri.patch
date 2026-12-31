@@ -1,3 +1,385 @@
+diff --git a/src/backend/tty.rs b/src/backend/tty.rs
+index efaf3c9..ddd5e86 100644
+--- a/src/backend/tty.rs
++++ b/src/backend/tty.rs
+@@ -1927,6 +1927,7 @@ impl Tty {
+             let output_state = niri.output_state.get_mut(output).unwrap();
+             draw_damage(&mut output_state.debug_damage_tracker, &mut elements);
+         }
++        let elements = niri.desktop_zoom.apply(output, elements);
+ 
+         // Overlay planes are disabled by default as they cause weird performance issues on my
+         // system.
+diff --git a/src/backend/winit.rs b/src/backend/winit.rs
+index 75a8648..f37f4fb 100644
+--- a/src/backend/winit.rs
++++ b/src/backend/winit.rs
+@@ -344,6 +344,7 @@ impl Winit {
+             let output_state = niri.output_state.get_mut(output).unwrap();
+             draw_damage(&mut output_state.debug_damage_tracker, &mut elements);
+         }
++        let elements = niri.desktop_zoom.apply(output, elements);
+ 
+         // Hand them over to winit.
+         let res = {
+diff --git a/src/desktop_zoom.rs b/src/desktop_zoom.rs
+new file mode 100644
+index 0000000..44bd1eb
+--- /dev/null
++++ b/src/desktop_zoom.rs
+@@ -0,0 +1,352 @@
++//! Horyzon: getting closer to a part of the desktop, and moving around it.
++//!
++//! The finished picture is scaled as a whole, like the zoom in Hyprland and KWin. Everything else,
++//! including the pointer, stays in regular desktop coordinates, so clicks, drags and menus don't
++//! need to know about it. It is one camera on one output: its position is described by a point of
++//! the desktop (`anchor`) and the place on the screen where that point is seen (`on_screen`).
++
++use smithay::backend::renderer::element::utils::{
++    Relocate, RelocateRenderElement, RescaleRenderElement,
++};
++use smithay::output::Output;
++use smithay::utils::{Logical, Point, Rectangle, Size};
++
++use crate::animation::{Animation, Clock, Curve};
++use crate::layout::workspace::WorkspaceId;
++use crate::niri::OutputRenderElements;
++use crate::niri_render_elements;
++use crate::render_helpers::renderer::NiriRenderer;
++use crate::window::mapped::MappedId;
++
++const MAX_LEVEL: f64 = 6.;
++const CLICK_LEVEL: f64 = 2.;
++const DURATION_MS: u64 = 180;
++/// A press that moves less than this on the screen is a click.
++const CLICK_DISTANCE: f64 = 6.;
++
++niri_render_elements! {
++    ZoomRenderElement<R> => {
++        Plain = OutputRenderElements<R>,
++        Zoomed = RelocateRenderElement<RescaleRenderElement<OutputRenderElements<R>>>,
++    }
++}
++
++#[derive(Debug)]
++struct Camera {
++    output: Output,
++    size: Size<f64, Logical>,
++    workspace: WorkspaceId,
++    window: Option<MappedId>,
++    anchor: Point<f64, Logical>,
++    on_screen: Point<f64, Logical>,
++    level: Animation,
++    /// What is left of the way to where the camera was sent.
++    slide: Option<(Animation, Point<f64, Logical>)>,
++}
++
++#[derive(Debug)]
++struct Press {
++    button: u32,
++    distance: f64,
++    zoomed_in: bool,
++}
++
++#[derive(Debug, Default)]
++pub struct DesktopZoom {
++    camera: Option<Camera>,
++    press: Option<Press>,
++}
++
++impl Camera {
++    /// Top-left corner of what is seen, without the slide.
++    fn origin(&self) -> Point<f64, Logical> {
++        let level = self.level.value();
++        let max = self.size.downscale(level);
++        let origin = self.anchor - self.on_screen.downscale(level);
++        Point::from((
++            origin.x.clamp(0., (self.size.w - max.w).max(0.)),
++            origin.y.clamp(0., (self.size.h - max.h).max(0.)),
++        ))
++    }
++
++    fn view(&self) -> Rectangle<f64, Logical> {
++        Rectangle::new(self.origin(), self.size.downscale(self.level.value()))
++    }
++
++    fn seen_origin(&self) -> Point<f64, Logical> {
++        let slide = self.slide.as_ref();
++        self.origin() + slide.map_or(Point::default(), |(anim, by)| by.upscale(anim.value()))
++    }
++
++    /// Moves the view, stopping at the edges of the desktop.
++    fn shift(&mut self, by: Point<f64, Logical>) {
++        let level = self.level.value();
++        self.on_screen -= by.upscale(level);
++        self.on_screen = (self.anchor - self.origin()).upscale(level);
++    }
++
++    fn animate(&mut self, clock: &Clock, to: f64) {
++        let from = self.level.value();
++        self.level = Animation::ease(clock.clone(), from, to, 0., DURATION_MS, Curve::EaseOutCubic);
++    }
++}
++
++impl DesktopZoom {
++    pub fn output(&self) -> Option<&Output> {
++        self.camera.as_ref().map(|c| &c.output)
++    }
++
++    pub fn level_on(&self, output: Option<&Output>) -> f64 {
++        let camera = self.camera.as_ref().filter(|c| Some(&c.output) == output);
++        camera.map_or(1., |c| c.level.value())
++    }
++
++    pub fn is_dragging(&self) -> bool {
++        self.press.is_some()
++    }
++
++    /// Converts a place on the screen to a place on the desktop, both relative to the output.
++    pub fn from_screen(&self, output: &Output, pos: Point<f64, Logical>) -> Point<f64, Logical> {
++        match self.camera.as_ref().filter(|c| c.output == *output) {
++            Some(camera) => camera.seen_origin() + pos.downscale(camera.level.value()),
++            None => pos,
++        }
++    }
++
++    /// Multiplies the zoom, keeping `pos` in the same place on the screen.
++    pub fn zoom_by(
++        &mut self,
++        clock: &Clock,
++        output: &Output,
++        size: Size<f64, Logical>,
++        workspace: WorkspaceId,
++        window: Option<MappedId>,
++        pos: Point<f64, Logical>,
++        factor: f64,
++    ) {
++        if self.camera.as_ref().is_some_and(|c| c.output != *output) {
++            self.camera = None;
++        }
++        if self.camera.is_none() && factor <= 1. {
++            return;
++        }
++
++        let camera = self.camera.get_or_insert_with(|| Camera {
++            output: output.clone(),
++            size,
++            workspace,
++            window,
++            anchor: pos,
++            on_screen: pos,
++            level: Animation::ease(clock.clone(), 1., 1., 0., 0, Curve::EaseOutCubic),
++            slide: None,
++        });
++
++        camera.on_screen = (pos - camera.origin()).upscale(camera.level.value());
++        camera.anchor = pos;
++        let mut to = (camera.level.to() * factor).min(MAX_LEVEL);
++        if to < 1.05 {
++            to = 1.;
++        }
++        camera.animate(clock, to);
++    }
++
++    /// Goes back to seeing the whole desktop.
++    pub fn leave(&mut self, clock: &Clock) {
++        self.press = None;
++        if let Some(camera) = self.camera.as_mut().filter(|c| c.level.to() != 1.) {
++            camera.animate(clock, 1.);
++        }
++    }
++
++    pub fn clear(&mut self) {
++        *self = Self::default();
++    }
++
++    /// Starts moving the desktop with the mouse. Returns how much to zoom in, if it wasn't yet.
++    pub fn press(&mut self, button: u32) -> Option<f64> {
++        let zoomed_in = self.camera.as_ref().is_none_or(|c| c.level.to() == 1.);
++        self.press = Some(Press {
++            button,
++            distance: 0.,
++            zoomed_in,
++        });
++        zoomed_in.then_some(CLICK_LEVEL)
++    }
++
++    /// Returns whether the button was the one moving the desktop.
++    pub fn release(&mut self, clock: &Clock, button: u32) -> bool {
++        let Some(press) = self.press.take_if(|p| p.button == button) else {
++            return false;
++        };
++        if !press.zoomed_in && press.distance < CLICK_DISTANCE {
++            self.leave(clock);
++        }
++        true
++    }
++
++    /// Moves the desktop along with the mouse; `delta` is in desktop coordinates.
++    pub fn drag(&mut self, delta: Point<f64, Logical>) {
++        let Some(camera) = &mut self.camera else {
++            return;
++        };
++        if let Some(press) = &mut self.press {
++            press.distance += delta.x.hypot(delta.y) * camera.level.value();
++        }
++        camera.shift(Point::default() - delta);
++    }
++
++    /// Makes the view follow the pointer when it goes past the edge.
++    pub fn follow(&mut self, pos: Point<f64, Logical>) {
++        let Some(camera) = &mut self.camera else {
++            return;
++        };
++        let view = camera.view();
++        let past = |pos: f64, start: f64, len: f64| (pos - start).min(0.) + (pos - start - len).max(0.);
++        let by = Point::from((
++            past(pos.x, view.loc.x, view.size.w),
++            past(pos.y, view.loc.y, view.size.h),
++        ));
++        if by != Point::default() {
++            camera.shift(by);
++        }
++    }
++
++    /// Whether the desktop in front of the camera is still the same.
++    pub fn is_on(&self, workspace: WorkspaceId) -> bool {
++        self.camera.as_ref().is_some_and(|c| c.workspace == workspace)
++    }
++
++    /// Goes to a window that got the focus from the keyboard. Returns how much the view moved.
++    pub fn go_to(
++        &mut self,
++        clock: &Clock,
++        window: Option<MappedId>,
++        rect: Option<Rectangle<f64, Logical>>,
++        pos: Point<f64, Logical>,
++    ) -> Option<Point<f64, Logical>> {
++        let camera = self.camera.as_mut()?;
++        if camera.window == window {
++            return None;
++        }
++        camera.window = window;
++
++        let rect = rect?;
++        if camera.level.to() == 1. || rect.contains(pos) || camera.view().contains_rect(rect) {
++            return None;
++        }
++
++        let seen = camera.seen_origin();
++        let before = camera.origin();
++        let center = |r: Rectangle<f64, Logical>| r.loc + r.size.downscale(2.).to_point();
++        camera.shift(center(rect) - center(camera.view()));
++        let anim = Animation::ease(clock.clone(), 1., 0., 0., DURATION_MS, Curve::EaseOutCubic);
++        camera.slide = Some((anim, seen - camera.origin()));
++        Some(camera.origin() - before)
++    }
++
++    pub fn are_animations_ongoing(&self) -> bool {
++        self.camera.as_ref().is_some_and(|c| {
++            !c.level.is_done() || c.slide.as_ref().is_some_and(|(anim, _)| !anim.is_done())
++        })
++    }
++
++    pub fn advance_animations(&mut self) {
++        if let Some(camera) = &mut self.camera {
++            camera.slide.take_if(|(anim, _)| anim.is_done());
++            if camera.level.is_done() && camera.level.to() == 1. {
++                self.camera = None;
++            }
++        }
++    }
++
++    pub fn apply<R: NiriRenderer>(
++        &self,
++        output: &Output,
++        elements: Vec<OutputRenderElements<R>>,
++    ) -> Vec<ZoomRenderElement<R>> {
++        let Some(camera) = self.camera.as_ref().filter(|c| c.output == *output) else {
++            return elements.into_iter().map(Into::into).collect();
++        };
++
++        let level = camera.level.value();
++        let scale = output.current_scale().fractional_scale();
++        let offset = (Point::default() - camera.seen_origin())
++            .upscale(level)
++            .to_physical_precise_round(scale);
++        elements
++            .into_iter()
++            .map(|elem| {
++                let elem = RescaleRenderElement::from_element(elem, Point::from((0, 0)), level);
++                RelocateRenderElement::from_element(elem, offset, Relocate::Relative).into()
++            })
++            .collect()
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use std::time::Duration;
++
++    use smithay::output::{PhysicalProperties, Subpixel};
++
++    use super::*;
++
++    fn output() -> Output {
++        let props = PhysicalProperties {
++            size: (0, 0).into(),
++            subpixel: Subpixel::Unknown,
++            make: String::new(),
++            model: String::new(),
++            serial_number: String::new(),
++        };
++        Output::new(String::from("test"), props)
++    }
++
++    fn at(clock: &mut Clock, ms: u64) {
++        clock.set_unadjusted(Duration::from_millis(ms));
++    }
++
++    #[test]
++    fn stays_inside_the_desktop_and_under_the_pointer() {
++        let mut clock = Clock::with_time(Duration::ZERO);
++        let output = output();
++        let size = Size::from((1920., 1080.));
++        let ws = WorkspaceId::specific(1);
++        let mut zoom = DesktopZoom::default();
++        let by = |zoom: &mut DesktopZoom, clock: &Clock, pos: (f64, f64), factor| {
++            zoom.zoom_by(clock, &output, size, ws, None, pos.into(), factor)
++        };
++
++        by(&mut zoom, &clock, (100., 100.), 0.5);
++        assert!(zoom.output().is_none());
++
++        // Halfway through, the pointer still sees what it was pointing at.
++        by(&mut zoom, &clock, (400., 300.), 2.);
++        for ms in [0, 60, 120, 1000] {
++            at(&mut clock, ms);
++            let pos = zoom.from_screen(&output, (400., 300.).into());
++            assert!((pos.x - 400.).abs() < 0.001 && (pos.y - 300.).abs() < 0.001);
++        }
++
++        zoom.follow((1919., 1079.).into());
++        let corner = zoom.from_screen(&output, (1920., 1080.).into());
++        assert!((corner.x - 1919.).abs() < 0.001 && (corner.y - 1079.).abs() < 0.001);
++
++        zoom.press(1);
++        zoom.drag((5000., 5000.).into());
++        assert_eq!(zoom.from_screen(&output, (0., 0.).into()), (0., 0.).into());
++        // The edge doesn't store the extra way.
++        zoom.drag((-10., 0.).into());
++        assert_eq!(zoom.from_screen(&output, (0., 0.).into()), (10., 0.).into());
++        assert!(zoom.release(&clock, 1));
++        assert_eq!(zoom.level_on(Some(&output)), 2.);
++
++        // A click without moving goes back.
++        assert!(zoom.press(1).is_none());
++        assert!(zoom.release(&clock, 1));
++        at(&mut clock, 2000);
++        zoom.advance_animations();
++        assert!(zoom.output().is_none());
++    }
++}
 diff --git a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
 index d553e3b..5f24c02 100644
 --- a/src/handlers/xdg_shell.rs
@@ -15,7 +397,7 @@ index d553e3b..5f24c02 100644
          match &start_data {
              AnyStartData::Pointer(_) => {
 -                if let Some(grab) = MoveGrab::new(self, start_data, window.clone(), true, None) {
-+                // Horyzon: dragging a titlebar sideways with the mouse moves the window, like in any
++                // tero: dragging a titlebar sideways with the mouse moves the window, like in any
 +                // other desktop, instead of scrolling the view and hiding the other windows.
 +                if let Some(grab) = MoveGrab::new(self, start_data, window.clone(), false, None) {
                      pointer.set_grab(self, grab, serial, Focus::Clear);
@@ -25,14 +407,162 @@ index d553e3b..5f24c02 100644
      }
  }
  
-+// Horyzon: the hint is only read when the window opens, in compute_open_floating().
++// tero: the hint is only read when the window opens, in compute_open_floating().
 +impl XdgDialogHandler for State {}
 +
  impl XdgDecorationHandler for State {
      fn new_decoration(&mut self, toplevel: ToplevelSurface) {
          // If we want CSD, we hide this global altogether.
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index f7660b6..6b6a925 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -3092,8 +3092,20 @@ impl State {
+ 
+         let pos = pointer.current_location();
+ 
++        // Horyzon: when zoomed in, the pointer keeps its speed on the screen.
++        let zoom = self
++            .niri
++            .desktop_zoom
++            .level_on(self.niri.output_under_cursor().as_ref());
++        let delta = event.delta().downscale(zoom);
++        if self.niri.desktop_zoom.is_dragging() {
++            self.niri.desktop_zoom.drag(delta);
++            self.niri.queue_redraw_all();
++            return;
++        }
++
+         // We have an output, so we can compute the new location and focus.
+-        let mut new_pos = pos + event.delta();
++        let mut new_pos = pos + delta;
+ 
+         // We received an event for the regular pointer, so show it now.
+         self.niri.pointer_visibility = PointerVisibility::Visible;
+@@ -3343,11 +3355,18 @@ impl State {
+         }) else {
+             return;
+         };
++        let pos = self.zoomed_location(pos);
+ 
+         let serial = SERIAL_COUNTER.next_serial();
+ 
+         let pointer = self.niri.seat.get_pointer().unwrap();
+ 
++        if self.niri.desktop_zoom.is_dragging() {
++            self.niri.desktop_zoom.drag(pos - pointer.current_location());
++            self.niri.queue_redraw_all();
++            return;
++        }
++
+         if let Some(output) = self.niri.screenshot_ui.selection_output() {
+             let geom = self.niri.global_space.output_geometry(output).unwrap();
+             let point = (pos - geom.loc.to_f64())
+@@ -3468,6 +3487,15 @@ impl State {
+         let mod_down = modifiers.contains(mod_key.to_modifiers());
+ 
+         if ButtonState::Released == button_state {
++            if self
++                .niri
++                .desktop_zoom
++                .release(&self.niri.clock, button_code)
++            {
++                self.niri.queue_redraw_all();
++                return;
++            }
++
+             if let Some(bind) = self.niri.pending_mouse_release_binds.remove(&button_code) {
+                 self.niri.suppressed_buttons.remove(&button_code);
+                 self.handle_bind(bind, false, event.time());
+@@ -3482,6 +3510,18 @@ impl State {
+         if ButtonState::Pressed == button_state {
+             self.niri.cancel_interrupted_release_binds();
+ 
++            // Horyzon: Ctrl+Mod and the mouse move around the desktop. It is not a regular action so
++            // that the same config also works in a niri without this.
++            if button == Some(MouseButton::Left)
++                && modifiers == mod_key.to_modifiers() | Modifiers::CTRL
++                && !self.niri.is_locked()
++            {
++                if let Some(factor) = self.niri.desktop_zoom.press(button_code) {
++                    self.zoom_desktop(factor);
++                }
++                return;
++            }
++
+             let mut is_mru_open = false;
+             if let Some(mru_output) = self.niri.window_mru_ui.output() {
+                 is_mru_open = true;
+@@ -3828,6 +3868,15 @@ impl State {
+             vertical_amount_v120.unwrap_or(0.0) / 120. * 15.
+         });
+ 
++        // Horyzon: Ctrl+Mod+wheel gets closer or further.
++        let mods = self.niri.seat.get_keyboard().unwrap().modifier_state();
++        if modifiers_from_state(mods) == mod_key.to_modifiers() | Modifiers::CTRL
++            && !self.niri.is_locked()
++        {
++            self.zoom_desktop(1.25_f64.powf(-vertical_amount / 15.));
++            return;
++        }
++
+         // Check the contents before updating them as pointer binds are supposed to act on the
+         // previous focus.
+         //
+@@ -4972,6 +5021,39 @@ impl State {
+         evt: &impl AbsolutePositionEvent<I>,
+     ) -> Option<Point<f64, Logical>> {
+         self.compute_absolute_location(evt, self.niri.output_for_touch())
++            .map(|pos| self.zoomed_location(pos))
++    }
++
++    /// Horyzon: what is seen at a place on the screen when the desktop is zoomed in.
++    fn zoomed_location(&self, pos: Point<f64, Logical>) -> Point<f64, Logical> {
++        let Some((output, pos_within_output)) = self.niri.output_under(pos) else {
++            return pos;
++        };
++        let output_loc = pos - pos_within_output;
++        output_loc + self.niri.desktop_zoom.from_screen(output, pos_within_output)
++    }
++
++    /// Horyzon: zooms towards the pointer.
++    fn zoom_desktop(&mut self, factor: f64) {
++        let pointer = self.niri.seat.get_pointer().unwrap().current_location();
++        let Some((output, pos)) = self.niri.output_under(pointer) else {
++            return;
++        };
++        let output = output.clone();
++        let Some(monitor) = self.niri.layout.monitor_for_output(&output) else {
++            return;
++        };
++        let size = self.niri.global_space.output_geometry(&output).unwrap().size;
++        self.niri.desktop_zoom.zoom_by(
++            &self.niri.clock,
++            &output,
++            size.to_f64(),
++            monitor.active_workspace_ref().id(),
++            self.niri.layout.focus().map(|mapped| mapped.id()),
++            pos,
++            factor,
++        );
++        self.niri.queue_redraw_all();
+     }
+ 
+     fn on_touch_down<I: InputBackend>(&mut self, evt: I::TouchDownEvent) {
+diff --git a/src/lib.rs b/src/lib.rs
+index d516838..ffa7d01 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -9,6 +9,7 @@ pub mod cli;
+ pub mod cursor;
+ #[cfg(feature = "dbus")]
+ pub mod dbus;
++pub mod desktop_zoom;
+ pub mod frame_clock;
+ pub mod handlers;
+ pub mod input;
 diff --git a/src/niri.rs b/src/niri.rs
-index d89cfd2..b9a68bc 100644
+index d89cfd2..b2c7b0e 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
 @@ -108,6 +108,7 @@ use smithay::wayland::session_lock::{LockSurface, SessionLockManagerState, Sessi
@@ -43,7 +573,79 @@ index d89cfd2..b9a68bc 100644
  use smithay::wayland::shell::xdg::XdgShellState;
  use smithay::wayland::shm::ShmState;
  #[cfg(test)]
-@@ -2728,6 +2729,7 @@ impl Niri {
+@@ -138,6 +139,7 @@ use crate::dbus::gnome_shell::{GlobalShortcutsPortalBinds, ShellToNiri};
+ use crate::dbus::gnome_shell_introspect::{self, IntrospectToNiri, NiriToIntrospect};
+ #[cfg(feature = "dbus")]
+ use crate::dbus::gnome_shell_screenshot::{NiriToScreenshot, ScreenshotToNiri};
++use crate::desktop_zoom::DesktopZoom;
+ use crate::frame_clock::FrameClock;
+ use crate::handlers::image_copy_capture::{
+     self as image_copy_capture_impl, CursorCaptureGeometry, ImageCopyCursorSession,
+@@ -464,6 +466,7 @@ pub struct Niri {
+     pub config_error_notification: ConfigErrorNotification,
+     pub hotkey_overlay: HotkeyOverlay,
+     pub exit_confirm_dialog: ExitConfirmDialog,
++    pub desktop_zoom: DesktopZoom,
+     #[cfg(feature = "dbus")]
+     pub global_shortcuts_portal_binds: GlobalShortcutsPortalBinds,
+ 
+@@ -913,6 +916,7 @@ impl State {
+         self.niri.refresh_pointer_outputs();
+         self.niri.global_space.refresh();
+         self.niri.refresh_idle_inhibit();
++        self.refresh_desktop_zoom();
+         self.refresh_pointer_contents();
+         foreign_toplevel::refresh(self);
+         ext_workspace::refresh(self);
+@@ -937,6 +941,47 @@ impl State {
+         self.niri.refresh_a11y();
+     }
+ 
++    /// Horyzon: the zoom is for moving around one workspace, anything else needs the whole screen.
++    fn refresh_desktop_zoom(&mut self) {
++        let Some(output) = self.niri.desktop_zoom.output().cloned() else {
++            return;
++        };
++
++        let niri = &mut self.niri;
++        let Some(monitor) = niri.layout.monitor_for_output(&output) else {
++            niri.desktop_zoom.clear();
++            return;
++        };
++        if niri.is_locked() || niri.screenshot_ui.is_open() {
++            niri.desktop_zoom.clear();
++            niri.queue_redraw_all();
++            return;
++        }
++
++        if !niri.desktop_zoom.is_on(monitor.active_workspace_ref().id())
++            || !niri.keyboard_focus.is_layout()
++            || niri.layout.is_overview_open()
++            || niri.window_mru_ui.is_open()
++            || niri.exit_confirm_dialog.is_open()
++        {
++            niri.desktop_zoom.leave(&niri.clock);
++            niri.queue_redraw(&output);
++            return;
++        }
++
++        let pointer = niri.seat.get_pointer().unwrap().current_location();
++        let output_loc = niri.global_space.output_geometry(&output).unwrap().loc;
++        let pos = pointer - output_loc.to_f64();
++        let window = niri.layout.focus().map(|mapped| mapped.id());
++        let rect = monitor.active_window_visual_rectangle();
++        if let Some(by) = niri.desktop_zoom.go_to(&niri.clock, window, rect, pos) {
++            self.move_cursor(pointer + by);
++            self.niri.queue_redraw(&output);
++        } else if niri.output_under_cursor().as_ref() == Some(&output) {
++            niri.desktop_zoom.follow(pos);
++        }
++    }
++
+     /// Stop sessions whose source is gone and sync buffer constraints. Runs as
+     /// part of every refresh so constraints are correct before redrawing and so
+     /// missing sources aren't missed.
+@@ -2728,6 +2773,7 @@ impl Niri {
              &display_handle,
              [WmCapabilities::Fullscreen, WmCapabilities::Maximize],
          );
@@ -51,6 +653,31 @@ index d89cfd2..b9a68bc 100644
          let xdg_decoration_state =
              XdgDecorationState::new_with_filter::<State, _>(&display_handle, |client| {
                  client
+@@ -3159,6 +3205,7 @@ impl Niri {
+             config_error_notification,
+             hotkey_overlay,
+             exit_confirm_dialog,
++            desktop_zoom: DesktopZoom::default(),
+             #[cfg(feature = "dbus")]
+             global_shortcuts_portal_binds: global_shortcuts,
+ 
+@@ -4768,6 +4815,7 @@ impl Niri {
+     }
+ 
+     pub fn advance_animations(&mut self) {
++        self.desktop_zoom.advance_animations();
+         let _span = tracy_client::span!("Niri::advance_animations");
+ 
+         self.layout.advance_animations();
+@@ -5390,6 +5438,8 @@ impl Niri {
+             state.unfinished_animations_remain |= self.exit_confirm_dialog.are_animations_ongoing();
+             state.unfinished_animations_remain |= self.screenshot_ui.are_animations_ongoing();
+             state.unfinished_animations_remain |= self.window_mru_ui.are_animations_ongoing();
++            state.unfinished_animations_remain |= self.desktop_zoom.output() == Some(output)
++                && self.desktop_zoom.are_animations_ongoing();
+             state.unfinished_animations_remain |= state.screen_transition.is_some();
+ 
+             // Also keep redrawing if the current cursor is animated.
 diff --git a/src/window/mod.rs b/src/window/mod.rs
 index dfb5850..cfd6678 100644
 --- a/src/window/mod.rs
@@ -67,7 +694,7 @@ index dfb5850..cfd6678 100644
              return true;
          }
  
-+        // Horyzon: so do modal dialogs that couldn't name their parent, like the file chooser that a
++        // tero: so do modal dialogs that couldn't name their parent, like the file chooser that a
 +        // portal opens for an X11 app. That app ignores all input until the dialog is closed.
 +        if with_toplevel_role(toplevel, |role| role.dialog_hint == ToplevelDialogHint::Modal) {
 +            return true;

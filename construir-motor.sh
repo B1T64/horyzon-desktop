@@ -22,7 +22,9 @@ if [ "$(cat "$r/paquetes" 2>/dev/null)" != "$paquetes" ]; then
 fi
 export PATH=$u/bin:$PATH CARGO_HOME=$r/cargo LD_LIBRARY_PATH=$l${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} RUSTFLAGS="-L $l"
 export PKG_CONFIG_PATH=$l/pkgconfig:$u/share/pkgconfig PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1
-export BINDGEN_EXTRA_CLANG_ARGS="-I$u/include -I$u/include/x86_64-linux-gnu -I$(echo "$u"/lib/llvm-*/lib/clang/*/include)"
+# Los encabezados propios de clang van solo si el sistema no los tiene: con las dos copias se tapan entre sí.
+clang=; ls -d /usr/lib/llvm-*/lib/clang/*/include >/dev/null 2>&1 || clang=" -I$(echo "$u"/lib/llvm-*/lib/clang/*/include)"
+export BINDGEN_EXTRA_CLANG_ARGS="-I$u/include -I$u/include/x86_64-linux-gnu$clang"
 export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_DEBUG=false
 compilar() { # nombre versión dirección
   local f=$PWD/.trabajo/fuentes/$1

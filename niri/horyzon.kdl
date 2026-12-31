@@ -48,8 +48,17 @@ window-rule {
 spawn-at-startup "~/.local/bin/horyzon-escritorio"
 // El traductor de programas X11 (Brave, Steam), con el arrastre y los botones de la ventana arreglados: parches/.
 xwayland-satellite { path "~/.local/bin/horyzon-x11"; }
-// Cambiador de ventanas con vista previa (Alt+Tab).
-recent-windows { open-delay-ms 90; highlight { active-color "#b48cff"; corner-radius 14; }; }
+// Cambiador de ventanas con vista previa (Alt+Tab): solo las de este escritorio. Con el cambiador abierto, la A muestra todas.
+recent-windows {
+    open-delay-ms 90
+    highlight { active-color "#b48cff"; corner-radius 14; }
+    binds {
+        Alt+Tab         { next-window     scope="workspace"; }
+        Alt+Shift+Tab   { previous-window scope="workspace"; }
+        Alt+grave       { next-window     scope="workspace" filter="app-id"; }
+        Alt+Shift+grave { previous-window scope="workspace" filter="app-id"; }
+    }
+}
 binds {
     Mod hotkey-overlay-title="Ver todas las ventanas" { release { toggle-overview; }; }
     Mod+Space hotkey-overlay-title="Buscar" { spawn "~/.local/bin/horyzon" "mostrar" "buscador"; }
@@ -101,6 +110,12 @@ binds {
     Mod+Shift+2 { move-column-to-workspace 2; }
     Mod+Shift+3 { move-column-to-workspace 3; }
     Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Tab repeat=false hotkey-overlay-title="Ir y volver al último escritorio" { focus-workspace-previous; }
+    Ctrl+Alt+Right hotkey-overlay-title="Escritorio siguiente" { focus-workspace-down; }
+    Ctrl+Alt+Left  hotkey-overlay-title="Escritorio anterior" { focus-workspace-up; }
+    // Esto lo hace el niri de parches/ antes de mirar los atajos. Acá está solo para que salga en la lista: con el niri del sistema no hace nada.
+    Mod+Ctrl+MouseLeft hotkey-overlay-title="Acercarse; mantenido, mover el escritorio" { spawn "true"; }
+    Mod+Ctrl+WheelScrollUp hotkey-overlay-title="Más cerca o más lejos" { spawn "true"; }
     Mod+WheelScrollDown cooldown-ms=150 hotkey-overlay-title="Espacio siguiente" { focus-workspace-down; }
     Mod+WheelScrollUp   cooldown-ms=150 hotkey-overlay-title="Espacio anterior" { focus-workspace-up; }
     Print hotkey-overlay-title="Captura" { screenshot; }

@@ -35,6 +35,7 @@ public:
     const Escritorio *enfocado() const;
     const Escritorio *porNombre(std::string_view n) const;
     const Ventana *ventanaEnfocada() const;
+    bool cubre(const Ventana &v) const; // ocupa toda la pantalla, sin barra ni márgenes
     bool pantallaCompleta() const; // la ventana enfocada ocupa toda la pantalla
     bool tapaDock() const;
     double altoDock = 76, anchoDock = 700;

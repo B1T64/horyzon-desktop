@@ -123,6 +123,11 @@ Panel {
                 Opciones { lista: [{ t: "Sí", v: true }, { t: "No", v: false }]; valor: todo.a.rayas ?? true; onElegido: v => Motor.ajustar({ rayas: v }) }
             }
             Renglon {
+                texto: "Achicar las ventanas para que entren todas"
+                detalle: "Si no, las que sobran van para el costado"
+                Opciones { lista: [{ t: "Sí", v: true }, { t: "No", v: false }]; valor: todo.a.achicar ?? true; onElegido: v => Motor.ajustar({ achicar: v }) }
+            }
+            Renglon {
                 texto: "Reabrir lo que tenías al entrar"
                 detalle: "Los programas y en qué espacio estaban. Los juegos no"
                 Opciones { lista: [{ t: "Sí", v: true }, { t: "No", v: false }]; valor: todo.a.reabrir ?? false; onElegido: v => Motor.ajustar({ reabrir: v }) }

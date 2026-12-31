@@ -371,10 +371,10 @@ TEST_CASE("rayas: graves a la izquierda, agudos a la derecha, silencio en cero")
     Rayas::Valores v{};
     for (int k = 0; k < 28; ++k) v = r.sumar(nada);
     CHECK(v == Rayas::Valores{});
-    rc::check("siempre entre 0 y 1, aunque llegue basura", [](std::vector<float> m) {
+    CHECK(rc::check("siempre entre 0 y 1, aunque llegue basura", [](std::vector<float> m) {
         Rayas x;
         for (int k = 0; k < 3; ++k) for (const float y : x.sumar(m)) RC_ASSERT(y >= 0.f && y <= 1.f);
-    });
+    }));
 }
 
 static Estado dosEspacios() {
@@ -493,13 +493,13 @@ TEST_CASE("grupos: cada plantilla usa todas las ventanas") {
     CHECK(Grupos::columnas("lado", 3) == std::vector{1, 1, 1});
     CHECK(Grupos::columnas("pestanas", 3) == std::vector{3});
     CHECK(Grupos::columnas("grilla", 0).empty());
-    rc::check("suman n, y ninguna columna queda vacía", [] {
+    CHECK(rc::check("suman n, y ninguna columna queda vacía", [] {
         const int n = *rc::gen::inRange(1, 40);
         const std::string f = *rc::gen::element<std::string>("lado", "grilla", "principal", "pestanas");
         int suma = 0;
         for (const int c : Grupos::columnas(f, n)) { RC_ASSERT(c > 0); suma += c; }
         RC_ASSERT(suma == n);
-    });
+    }));
 }
 
 TEST_CASE("grupos: ordenar por tipo no pierde ventanas y se deshace") {
@@ -509,7 +509,7 @@ TEST_CASE("grupos: ordenar por tipo no pierde ventanas y se deshace") {
     CHECK(tipoDe("System;Utility;PackageManager;Network;Settings;") == "Varios");
     CHECK(tipoDe("Audio;Music;Player;AudioVideo;") == "Multimedia");
     CHECK(tipoDe("") == "Varios");
-    rc::check("un niri de mentira", [] {
+    CHECK(rc::check("un niri de mentira", [] {
         Estado e;
         const int n = *rc::gen::inRange(1, 4), cuantas = *rc::gen::inRange(1, 12);
         for (int i = 1; i <= n + 1; ++i) e.escritorios[i] = {Id(i), i, "", "A", i == 1, i == 1}; // el último, vacío
@@ -552,5 +552,96 @@ TEST_CASE("grupos: ordenar por tipo no pierde ventanas y se deshace") {
         viejo = e;
         if (movidas) { RC_ASSERT(g.deshacer()); RC_ASSERT(grupos(e) == antes); }
         RC_ASSERT(!g.deshacer());
-    });
+    }));
+}
+
+TEST_CASE("grupos: al abrir y cerrar, las ventanas entran todas") {
+    CHECK(rc::check("un niri de mentira con columnas", [] {
+        Estado e;
+        e.escritorios[1] = {1, 1, "", "A", true, true};
+        e.escritorios[2] = {2, 2, "", "A"};
+        std::vector<std::vector<Id>> columnas;
+        std::map<Id, double> ancho;
+        int ordenes = 0;
+        const auto anotar = [&] {
+            for (size_t c = 0; c < columnas.size(); ++c) for (size_t f = 0; f < columnas[c].size(); ++f) { auto &v = e.ventanas.at(columnas[c][f]); v.columna = int(c) + 1; v.fila = int(f) + 1; }
+        };
+        const auto donde = [&](Id v) { for (size_t c = 0; c < columnas.size(); ++c) if (std::ranges::contains(columnas[c], v)) return c; RC_FAIL("ventana que no está"); return size_t(0); };
+        Grupos g(e, [&](const json &o) -> json {
+            if (o.is_string()) return {};
+            ++ordenes;
+            const auto &a = o["Action"].begin();
+            const Id v = a.value().value("id", Id{});
+            if (a.key() == "FocusWindow") e.escritorios[1].ventana = v;
+            else if (a.key() == "SetWindowWidth") ancho[v] = a.value()["change"]["SetProportion"];
+            else if (a.key().starts_with("ConsumeOrExpel")) { // el estado cambia después, cuando llegan los avisos
+                const size_t c = donde(v);
+                const bool sola = columnas[c].size() == 1, izquierda = a.key().ends_with("Left");
+                if (sola && izquierda && c == 0) return {};
+                std::erase(columnas[c], v);
+                if (sola) { columnas[izquierda ? c - 1 : c + 1].push_back(v); columnas.erase(columnas.begin() + long(c)); }
+                else columnas.insert(columnas.begin() + long(izquierda ? c : c + 1), std::vector<Id>{v});
+            }
+            return {{"Ok", "Handled"}};
+        });
+        Id ultima = 100;
+        for (const bool abre : *rc::gen::container<std::vector<bool>>(rc::gen::weightedElement<bool>({{3, true}, {1, false}}))) {
+            const Id foco = e.escritorios[1].ventana.value_or(0);
+            std::vector<Id> orden;
+            for (const auto &c : columnas) orden.insert(orden.end(), c.begin(), c.end());
+            if (abre) {
+                ++ultima;
+                e.ventanas[ultima] = {.id = ultima, .escritorio = 1};
+                columnas.insert(columnas.begin() + (columnas.empty() ? 0 : long(donde(foco)) + 1), std::vector<Id>{ultima});
+                e.escritorios[1].ventana = ultima;
+            } else if (!orden.empty()) {
+                const Id v = *rc::gen::elementOf(orden);
+                std::erase(columnas[donde(v)], v);
+                std::erase_if(columnas, [](const auto &c) { return c.empty(); });
+                e.ventanas.erase(v);
+                if (foco == v) e.escritorios[1].ventana = columnas.empty() ? std::nullopt : std::optional(columnas[0][0]);
+            }
+            const auto quien = e.escritorios[1].ventana;
+            anotar();
+            g.revisar();
+            anotar();
+            std::vector<int> forma;
+            double suma = 0;
+            for (const auto &c : columnas) { forma.push_back(int(c.size())); suma += ancho.at(c[0]); }
+            RC_ASSERT(forma == Grupos::columnas("grilla", int(e.ventanas.size())));
+            RC_ASSERT(columnas.empty() || std::abs(suma - 100) < .01);
+            RC_ASSERT(e.escritorios[1].ventana == quien); // el foco vuelve a donde estaba
+            const int antes = ordenes;
+            g.revisar();
+            RC_ASSERT(ordenes == antes); // si no entró ni salió ninguna, no toca nada
+        }
+    }));
+}
+
+TEST_CASE("grupos: lo que no hay que acomodar solo") {
+    Estado e;
+    e.escritorios[1] = {1, 1, "", "A", true, true};
+    std::vector<std::string> pedidas;
+    Grupos g(e, [&](const json &o) -> json { if (o.is_string()) return {}; pedidas.push_back(o["Action"].begin().key()); return {{"Ok", "Handled"}}; });
+    e.ventanas[5] = {.id = 5, .escritorio = 1, .columna = 1, .fila = 1};
+    g.yaEstaban();
+    g.revisar();
+    CHECK(pedidas.empty()); // al arrancar queda todo como estaba
+    e.ventanas[6] = {.id = 6, .escritorio = 1, .flotante = true};
+    g.revisar();
+    CHECK(pedidas.empty()); // un cuadro flotante no achica nada
+    e.ventanas[7] = {.id = 7, .escritorio = 1, .columna = 2, .fila = 1, .ancho = 1920, .alto = 1080};
+    g.revisar();
+    CHECK(pedidas.empty()); // un juego en pantalla completa no se toca
+    e.ventanas[7].ancho = 900;
+    g.revisar();
+    CHECK(!pedidas.empty()); // y al salir de ella, sí
+    CHECK(std::ranges::count(pedidas, "SetColumnDisplay") == 0);
+    pedidas.clear();
+    g.acomodar("lado", 5);
+    g.revisar();
+    pedidas.clear();
+    e.ventanas[8] = {.id = 8, .escritorio = 1, .columna = 3, .fila = 1};
+    g.revisar();
+    CHECK(std::ranges::count(pedidas, "ConsumeOrExpelWindowLeft") == 0); // sigue la forma elegida a mano: una al lado de la otra
 }

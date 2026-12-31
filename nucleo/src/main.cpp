@@ -131,6 +131,10 @@ private:
         } catch (const json::exception &e) { std::fprintf(stderr, "horyzon: salteo una entrada del cajón mal escrita: %s\n", e.what()); }
         pegadas_.titulos.clear();
         for (const auto &t : ajustes_.todos().value("pegadas", json::array())) if (t.is_string()) pegadas_.titulos.push_back(normalizar(t.get<std::string>()));
+        // Hyprland ya las reparte solo.
+        const bool achicar = std::string_view(ventanas_->nombre()) == "niri" && ajustes_.todos().value("achicar", true);
+        if (achicar && !achicar_ && conocidas_) grupos_.olvidar(); // recién prendido: se acomodan ya
+        achicar_ = achicar;
         ajustes_.escribirNiri(config_ / "niri.kdl", fs::path(entorno("HORYZON_CARPETA")) / "niri/efectos");
         cambio_ = true;
     }
@@ -172,6 +176,7 @@ private:
                 }
             if (t == "WindowsChanged" && !conocidas_) {
                 conocidas_ = true;
+                grupos_.yaEstaban();
                 if (estado_.ventanas.empty() && ajustes_.todos().value("reabrir", false))
                     for (const auto &[id, n] : reabrir_.empezar(Reabrir::Reloj::now())) if (const auto *a = apps_.porId(id)) lanzar(*a);
             }
@@ -197,6 +202,8 @@ private:
 
     void avisar() {
         if (cambio_) {
+            // Acá ya llegaron todos los avisos de esta vuelta: recién ahora se sabe en qué columna quedó cada una.
+            if (conocidas_ && achicar_) grupos_.revisar();
             cambio_ = false;
             json e = estado_.resumen();
             for (auto &v : e["ventanas"]) {
@@ -371,6 +378,7 @@ private:
     Pegadas pegadas_;
     Cuadros cuadros_;
     Grupos grupos_;
+    bool achicar_ = false; // que las ventanas se achiquen para entrar todas
     std::vector<std::string> cerradas_; // programas que cerraste, el último al final
     Reabrir reabrir_;
     std::unique_ptr<Oido> oido_;

@@ -73,10 +73,8 @@ const Escritorio *Estado::enfocado() const { for (const auto &[k, e] : escritori
 const Escritorio *Estado::porNombre(std::string_view n) const { for (const auto &[k, e] : escritorios) if (e.nombre == n) return &e; return nullptr; }
 const Ventana *Estado::ventanaEnfocada() const { for (const auto &[k, v] : ventanas) if (v.foco) return &v; return nullptr; }
 bool Estado::escondida(const Ventana &v) const { const auto i = escritorios.find(v.escritorio); return i != escritorios.end() && i->second.nombre == cajon; }
-bool Estado::pantallaCompleta() const {
-    const auto *v = ventanaEnfocada();
-    return v && v->ancho >= anchoPantalla - .5 && v->alto >= altoPantalla - .5;
-}
+bool Estado::cubre(const Ventana &v) const { return v.ancho >= anchoPantalla - .5 && v.alto >= altoPantalla - .5; }
+bool Estado::pantallaCompleta() const { const auto *v = ventanaEnfocada(); return v && cubre(*v); }
 bool Estado::tapaDock() const {
     const auto *e = enfocado();
     if (!e || vista) return false;

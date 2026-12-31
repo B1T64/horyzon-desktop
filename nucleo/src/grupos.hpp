@@ -14,17 +14,27 @@ public:
     // Cómo quedan n ventanas: cuántas lleva cada columna, de izquierda a derecha.
     static std::vector<int> columnas(const std::string &forma, int n);
     bool acomodar(const std::string &forma, Id principal); // lado, grilla, principal, pestanas
+    // Si en el escritorio de adelante entró o salió una ventana, se achican o agrandan para que se vean todas, con la
+    // última forma elegida ahí. Moverlas o cambiarles el ancho a mano no lo dispara.
+    void revisar();
+    void olvidar() { vistas_.clear(); }
+    void yaEstaban(); // lo que hay ahora queda como está
     // Cada tipo a su escritorio, en el orden en que vienen. Devuelve cuántas ventanas cambió de lugar.
     int porTipo(const std::vector<std::string> &orden, const std::function<std::string(const Ventana &)> &tipo, const std::set<Id> &quietas);
     bool deshacer();
     void llevar(Id v, std::optional<Id> escritorio); // sin escritorio: a uno nuevo
 
 private:
+    struct Vista { std::set<Id> ventanas; std::string forma = "grilla"; };
+    static std::vector<const Ventana *> enMosaico(const Estado &e, Id escritorio);
+    Estado ahora() const; // las ventanas como están en este momento, no como dijo el último aviso
+    void repartirColumnas(std::vector<const Ventana *> vs, const std::string &forma, Id principal, bool aMano);
     std::optional<Id> vacio();
     Lista comoEstan(const std::set<Id> &quietas) const;
     int repartir(const Lista &l);
     const Estado &estado_;
     Pedir pedir_;
     Lista antes_;
+    std::map<Id, Vista> vistas_;
 };
 }

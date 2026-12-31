@@ -8,6 +8,7 @@
   "juegos": ["steam_app_", "Minecraft", "com.pokemmo", "org.vinegarhq.Sober"],
   "noSonJuegos": ["robloxstudiobeta", "tuxblox"],
   "pegadas": ["Picture in picture", "Picture-in-Picture", "Imagen en imagen", "Imagen dentro de imagen", "Imagen con imagen incrustada", "Pantalla en pantalla"],
+  "achicar": true,
   "reabrir": false,
   "fondo": "",
   "fondoCada": 0,

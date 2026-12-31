@@ -3,9 +3,9 @@
 . pruebas/comun.sh
 sleep .6; ventana org.gnome.Nautilus A; sleep .4; ventana code B; sleep .4; ventana brave-browser C; sleep .4; ventana steam D; sleep 1
 abrir() { pulsa $(($(boton 3 4 0)+40)) 26; sleep .45; }
-abrir; pulsa 77 147; quedo "un tercio" "*D:4.1/62? "
-abrir; pulsa 271 147; quedo "dos tercios" "*D:4.1/126? "
-abrir; pulsa 368 147; quedo "entera" "*D:4.1/1896 "
+abrir; pulsa 77 147; quedo "un tercio" "*D:2.2/62? "
+abrir; pulsa 271 147; quedo "dos tercios" "*D:2.2/126? "
+abrir; pulsa 368 147; quedo "entera" "*D:2.2/1896 "
 abrir; pulsa 174 400; quedo "cuadros" "A:1.1/942 B:1.2/942 C:2.1/942 D:2.2/942 "; sleep .5; foto 1-cuadros; espero "sigue en la misma" "*D:1\* *"
 abrir; pulsa 271 400; quedo "una grande: la que estabas usando" "A:2.1/75* B:2.2/75* C:2.3/75* D:1.1/11* "; sleep .5; foto 2-grande
 abrir; pulsa 77 400; quedo "al lado" "A:2.1/465 B:3.1/465 C:4.1/465 D:1.1/465 "; sleep .5; foto 3-lado

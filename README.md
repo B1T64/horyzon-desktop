@@ -39,6 +39,10 @@ Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jug
 | Clic derecho en el dock | | Fijar, quitar, poner en el cajón, ventana nueva |
 | Panel → Atajos | Súper+F1 | Lista de atajos |
 | Cuadraditos | Súper | Todas las ventanas. Si escribís ahí, busca |
+| Ctrl+Súper y clic | | Acercarse a lo que apuntás; otro clic, alejarse. Mantenido, mueve el escritorio. Con la rueda, más o menos. Ya cerca, Súper+flechas va a la ventana de al lado |
+| | Alt+Tab | Cambiar de ventana, solo entre las de este escritorio. Con la A, entre todas |
+| | Súper+Tab | Ir al escritorio anterior y volver |
+| | Ctrl+Alt+flechas | Escritorio de al lado |
 | Nombre de la canción | Súper+P | Lo que suena: tapa, avanzar, letra. Clic del medio pausa, derecho pasa a la siguiente |
 | Rayas al lado del volumen | | Dibujan lo que suena; aparecen y se van solas |
 | Procesador, memoria y grados | Súper+X | Qué gasta la PC, y cerrar lo que sobra |
@@ -74,6 +78,13 @@ Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --targ
 - Las órdenes con datos los pasan como argumentos, nunca pegados al texto del shell. `basura` le manda 1500 pedidos rotos al socket.
 
 ## Aprendido
+
+- Acercarse (`src/desktop_zoom.rs` en `parches/niri.patch`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.
+- Ese atajo no es una acción de la configuración a propósito: con una acción que no conoce, el niri del sistema rechazaría todo el archivo y arrancaría sin nada de Horyzon.
+- Las ventanas se achican para entrar todas (`Grupos::revisar`). Los avisos de niri llegan de a uno y con el motor ocupado quedan viejos: antes de acomodar se le pregunta cómo está todo, y si mientras tanto se abrió otra ventana no se le saca el foco.
+- En otro escritorio, los programas Wayland ya dejaban de dibujar; los X11 no (Brave seguía a 57 cuadros por segundo). `parches/xwayland-satellite.patch` les avisa que están escondidos: de 29 % de un núcleo a 0 %, y el sonido sigue. A los que están en pantalla completa no, porque algunos juegos no vuelven bien.
+- Con clang instalado en el sistema, compilar niri fallaba: sus encabezados y los de `.trabajo/rust` se tapaban entre sí.
+- `rc::check` solo avisa por pantalla: va siempre adentro de un `CHECK`. Había tres sueltos, que podían fallar sin que nadie se enterara.
 
 - `QEasingCurve` (Qt 6.10) se cae con más de 10 tramos Bézier. Hay una prueba que lo vigila.
 - El JavaScript de Qt no anda bien con `a?.(b)` ni tiene `Object.fromEntries` ni `flatMap`.

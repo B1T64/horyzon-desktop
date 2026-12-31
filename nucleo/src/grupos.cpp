@@ -18,19 +18,64 @@ std::vector<int> Grupos::columnas(const std::string &forma, int n) {
     return r;
 }
 
+namespace {
+// La del escritorio, no la que tiene el teclado: con un panel abierto no lo tiene ninguna.
+Id activa(const Estado &e) { const auto *f = e.enfocado(); return f ? f->ventana.value_or(0) : 0; }
+}
+
+Estado Grupos::ahora() const {
+    Estado e = estado_;
+    for (const auto &[pregunta, aviso, clave] : {std::tuple("Workspaces", "WorkspacesChanged", "workspaces"), std::tuple("Windows", "WindowsChanged", "windows")})
+        if (const json r = pedir_(pregunta); r.is_object() && r.contains("Ok") && r["Ok"].is_object() && r["Ok"].contains(pregunta)) e.leer({{aviso, {{clave, r["Ok"][pregunta]}}}});
+    return e;
+}
+
+std::vector<const Ventana *> Grupos::enMosaico(const Estado &e, Id escritorio) {
+    std::vector<const Ventana *> vs;
+    for (const auto &[k, v] : e.ventanas) if (v.escritorio == escritorio && !v.flotante) vs.push_back(&v);
+    std::ranges::sort(vs, {}, [](const Ventana *v) { return std::tuple(v->columna, v->fila, v->id); });
+    return vs;
+}
+
 bool Grupos::acomodar(const std::string &forma, Id principal) {
     const auto *e = estado_.enfocado();
     if (!e) return false;
-    std::vector<const Ventana *> vs;
-    for (const auto &[k, v] : estado_.ventanas) if (v.escritorio == e->id && !v.flotante) vs.push_back(&v);
+    vistas_[e->id].forma = forma;
+    const Estado fresco = ahora();
+    const auto vs = enMosaico(fresco, e->id);
     if (vs.empty()) return false;
-    std::ranges::sort(vs, {}, [](const Ventana *v) { return std::pair(v->columna, v->fila); });
+    repartirColumnas(vs, forma, principal, true);
+    return true;
+}
+
+void Grupos::yaEstaban() {
+    for (const auto &[k, v] : estado_.ventanas) if (!v.flotante) vistas_[v.escritorio].ventanas.insert(k);
+}
+
+void Grupos::revisar() {
+    std::erase_if(vistas_, [&](const auto &x) { return !estado_.escritorios.contains(x.first); });
+    const auto *e = estado_.enfocado();
+    if (!e || e->nombre == Estado::cajon) return;
+    const auto cuales = [](const auto &vs) { std::set<Id> s; for (const auto *v : vs) s.insert(v->id); return s; };
+    auto &vista = vistas_[e->id];
+    if (vista.ventanas == cuales(enMosaico(estado_, e->id))) return;
+    // Los avisos de una misma ventana llegan de a uno: el de que se abrió, antes que los de dónde quedó y el foco.
+    const Estado fresco = ahora();
+    const auto vs = enMosaico(fresco, e->id);
+    // Acomodar saca de pantalla completa: con un juego o un video así, se espera a que termine.
+    if (std::ranges::any_of(vs, [&](auto *v) { return estado_.cubre(*v); })) return;
+    vista.ventanas = cuales(vs);
+    if (vs.empty()) vista.forma = "grilla";
+    else repartirColumnas(vs, vista.forma, activa(fresco), false);
+}
+
+void Grupos::repartirColumnas(std::vector<const Ventana *> vs, const std::string &forma, Id principal, bool aMano) {
     if (std::ranges::none_of(vs, [&](auto *v) { return v->id == principal; })) principal = vs[0]->id;
     const auto con = [&](const char *que, Id id) { pedir_(ordenes::accion(que, {{"id", id}})); };
     for (const auto *v : vs) con("UnsetWindowMaximizedToEdges", v->id);
     // Primero cada una en su columna: de abajo hacia arriba, así quedan en el mismo orden.
     for (const auto *v : vs | std::views::reverse) if (v->fila > 1) con("ConsumeOrExpelWindowRight", v->id);
-    if (forma == "principal") {
+    if (forma == "principal" && aMano) {
         con("FocusWindow", principal);
         pedir_(ordenes::accion("MoveColumnToFirst"));
         std::ranges::stable_partition(vs, [&](auto *v) { return v->id == principal; });
@@ -41,15 +86,21 @@ bool Grupos::acomodar(const std::string &forma, Id principal) {
         const Id primera = vs[i]->id;
         for (int f = 1; f < cs[c]; ++f) con("ConsumeOrExpelWindowLeft", vs[i + f]->id);
         i += cs[c];
-        const double ancho = forma == "principal" && cs.size() > 1 ? (c ? 40 : 60) : std::max(20., 100. / double(cs.size()));
+        const double ancho = forma == "principal" && cs.size() > 1 ? (c ? 40 : 60) : std::max(forma == "lado" ? 20. : 0., 100. / double(cs.size()));
         pedir_(ordenes::accion("SetWindowWidth", {{"id", primera}, {"change", {{"SetProportion", ancho}}}}));
+        if (!aMano) continue; // sin esto, el foco pasaría por todas cada vez que se abre algo
         con("FocusWindow", primera);
         pedir_(ordenes::accion("SetColumnDisplay", {{"display", forma == "pestanas" ? "Tabbed" : "Normal"}}));
     }
     for (const auto *v : vs) con("ResetWindowHeight", v->id);
+    if (!aMano) {
+        const Estado e = ahora();
+        // Mientras se acomodaba pudo abrirse otra, o elegiste otra: esa se queda con el foco.
+        if (activa(e) != principal) return;
+        if (const auto i = e.ventanas.find(vs[0]->id); i == e.ventanas.end() || (i->second.x > 0 && i->second.x < 100)) return; // ya está en el borde; afuera de la vista, x es 0
+    }
     con("FocusWindow", vs[0]->id); // la vista arranca en la primera: así entran todas
     con("FocusWindow", principal);
-    return true;
 }
 
 std::optional<Id> Grupos::vacio() {

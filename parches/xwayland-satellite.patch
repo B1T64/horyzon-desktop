@@ -1,5 +1,5 @@
 diff --git a/src/lib.rs b/src/lib.rs
-index d3bf003..e71769e 100644
+index d3bf003..a15b732 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -18,7 +18,7 @@ pub trait XConnection: Sized + 'static {
@@ -7,15 +7,15 @@ index d3bf003..e71769e 100644
  
      fn set_window_dims(&mut self, window: x::Window, dims: PendingSurfaceState) -> bool;
 -    fn set_fullscreen(&mut self, window: x::Window, fullscreen: bool);
-+    fn set_fullscreen(&mut self, window: x::Window, fullscreen: bool, maximized: bool);
++    fn set_fullscreen(&mut self, window: x::Window, fullscreen: bool, maximized: bool, hidden: bool);
      fn focus_window(&mut self, window: x::Window, output_name: Option<String>);
      fn send_take_focus(&mut self, window: x::Window);
      fn close_window(&mut self, window: x::Window);
 diff --git a/src/server/event.rs b/src/server/event.rs
-index acf51d9..e86f471 100644
+index acf51d9..588c266 100644
 --- a/src/server/event.rs
 +++ b/src/server/event.rs
-@@ -388,13 +388,19 @@ impl SurfaceEvents {
+@@ -388,13 +388,29 @@ impl SurfaceEvents {
                  let mut role = data.get::<&mut SurfaceRole>().unwrap();
                  if let SurfaceRole::Toplevel(Some(toplevel)) = &mut *role {
                      let prev_fs = toplevel.fullscreen;
@@ -25,11 +25,21 @@ index acf51d9..e86f471 100644
                      toplevel.fullscreen =
                          states.contains(&(u32::from(xdg_toplevel::State::Fullscreen) as u8));
 -                    if toplevel.fullscreen != prev_fs {
-+                    if toplevel.fullscreen != prev_fs || toplevel.maximized != prev_max {
++                    // Out of sight, like on another workspace: X11 apps only stop drawing when told
++                    // that they are hidden. Their sound and timers keep going. Not in fullscreen: some
++                    // games take it as being minimized and don't come back well.
++                    let prev_hidden = toplevel.hidden;
++                    toplevel.hidden = !toplevel.fullscreen
++                        && states.contains(&(u32::from(xdg_toplevel::State::Suspended) as u8));
++                    if toplevel.fullscreen != prev_fs
++                        || toplevel.maximized != prev_max
++                        || toplevel.hidden != prev_hidden
++                    {
                          state.connection.set_fullscreen(
                              *data.get::<&x::Window>().unwrap(),
                              toplevel.fullscreen,
 +                            toplevel.maximized,
++                            toplevel.hidden,
                          );
 +                    }
 +                    if toplevel.fullscreen != prev_fs {
@@ -37,27 +47,28 @@ index acf51d9..e86f471 100644
                              decorations.handle_fullscreen(toplevel.fullscreen);
                          }
 diff --git a/src/server/mod.rs b/src/server/mod.rs
-index a436331..cabe0c1 100644
+index a436331..dd9c7c4 100644
 --- a/src/server/mod.rs
 +++ b/src/server/mod.rs
-@@ -240,6 +240,7 @@ struct ToplevelData {
+@@ -240,6 +240,8 @@ struct ToplevelData {
      toplevel: XdgToplevel,
      xdg: XdgSurfaceData,
      fullscreen: bool,
 +    maximized: bool,
++    hidden: bool,
      decoration: decoration::DecorationsData,
  }
  
-@@ -436,7 +437,7 @@ impl<S: X11Selection> XConnection for NoConnection<S> {
+@@ -436,7 +438,7 @@ impl<S: X11Selection> XConnection for NoConnection<S> {
      fn raise_to_top(&mut self, _: x::Window) {
          debug!("could not raise window to top without XWayland initialized");
      }
 -    fn set_fullscreen(&mut self, _: x::Window, _: bool) {
-+    fn set_fullscreen(&mut self, _: x::Window, _: bool, _: bool) {
++    fn set_fullscreen(&mut self, _: x::Window, _: bool, _: bool, _: bool) {
          debug!("could not toggle fullscreen without XWayland initialized");
      }
      fn set_window_dims(&mut self, _: x::Window, _: crate::server::PendingSurfaceState) -> bool {
-@@ -1228,6 +1229,53 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1228,6 +1230,53 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
          }
      }
  
@@ -111,16 +122,17 @@ index a436331..cabe0c1 100644
      pub fn set_transient_for(&mut self, window: x::Window, parent: x::Window) {
          let Some(mut win) = self
              .windows
-@@ -1589,6 +1637,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1589,6 +1638,8 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
              },
              toplevel,
              fullscreen: false,
 +            maximized: false,
++            hidden: false,
              decoration: DecorationsData {
                  wl: wl_decoration,
                  satellite: sat_decoration,
 diff --git a/src/server/tests.rs b/src/server/tests.rs
-index fa70c7d..55dc19e 100644
+index fa70c7d..eb75f94 100644
 --- a/src/server/tests.rs
 +++ b/src/server/tests.rs
 @@ -210,7 +210,7 @@ impl super::XConnection for FakeXConnection {
@@ -128,24 +140,25 @@ index fa70c7d..55dc19e 100644
  
      #[track_caller]
 -    fn set_fullscreen(&mut self, window: xcb::x::Window, fullscreen: bool) {
-+    fn set_fullscreen(&mut self, window: xcb::x::Window, fullscreen: bool, _: bool) {
++    fn set_fullscreen(&mut self, window: xcb::x::Window, fullscreen: bool, _: bool, _: bool) {
          self.window_mut(window).fullscreen = fullscreen;
      }
  
 diff --git a/src/xstate/mod.rs b/src/xstate/mod.rs
-index 6f08eb9..6dda43b 100644
+index 6f08eb9..cbd73b5 100644
 --- a/src/xstate/mod.rs
 +++ b/src/xstate/mod.rs
-@@ -293,6 +293,8 @@ impl XState {
+@@ -293,6 +293,9 @@ impl XState {
                  self.atoms.motif_wm_hints,
                  self.atoms.net_wm_state,
                  self.atoms.wm_fullscreen,
 +                self.atoms.wm_maximized_vert,
 +                self.atoms.wm_maximized_horz,
++                self.atoms.wm_hidden,
                  self.atoms.moveresize,
              ],
          );
-@@ -559,6 +561,19 @@ impl XState {
+@@ -559,6 +562,19 @@ impl XState {
                          _ => {}
                      }
                  }
@@ -165,7 +178,7 @@ index 6f08eb9..6dda43b 100644
              }
              x if x == self.atoms.active_win => {
                  server_state.activate_window(e.window());
-@@ -576,7 +591,8 @@ impl XState {
+@@ -576,7 +592,8 @@ impl XState {
                  let button = data[3];
                  // XXX: This can technically be driven by keyboard events and other mouse buttons as well,
                  // but I haven't found an application that does this yet. We'll cross that bridge when we get to it.
@@ -175,17 +188,18 @@ index 6f08eb9..6dda43b 100644
                      warn!(
                          "Attempted move/resize of {:?} with non left click button ({button})",
                          e.window()
-@@ -905,6 +921,9 @@ xcb::atoms_struct! {
+@@ -905,6 +922,10 @@ xcb::atoms_struct! {
          wm_pid => b"_NET_WM_PID" only_if_exists = false,
          net_wm_state => b"_NET_WM_STATE" only_if_exists = false,
          wm_fullscreen => b"_NET_WM_STATE_FULLSCREEN" only_if_exists = false,
 +        wm_maximized_vert => b"_NET_WM_STATE_MAXIMIZED_VERT" only_if_exists = false,
 +        wm_maximized_horz => b"_NET_WM_STATE_MAXIMIZED_HORZ" only_if_exists = false,
++        wm_hidden => b"_NET_WM_STATE_HIDDEN" only_if_exists = false,
 +        wm_change_state => b"WM_CHANGE_STATE" only_if_exists = false,
          active_win => b"_NET_ACTIVE_WINDOW" only_if_exists = false,
          client_list => b"_NET_CLIENT_LIST" only_if_exists = false,
          supported => b"_NET_SUPPORTED" only_if_exists = false,
-@@ -1357,12 +1376,14 @@ impl XConnection for RealConnection {
+@@ -1357,12 +1378,23 @@ impl XConnection for RealConnection {
          true
      }
  
@@ -195,7 +209,13 @@ index 6f08eb9..6dda43b 100644
 -        } else {
 -            &[]
 -        };
-+    fn set_fullscreen(&mut self, window: x::Window, fullscreen: bool, maximized: bool) {
++    fn set_fullscreen(
++        &mut self,
++        window: x::Window,
++        fullscreen: bool,
++        maximized: bool,
++        hidden: bool,
++    ) {
 +        let mut data = Vec::new();
 +        if fullscreen {
 +            data.push(self.atoms.wm_fullscreen);
@@ -203,10 +223,13 @@ index 6f08eb9..6dda43b 100644
 +        if maximized {
 +            data.extend([self.atoms.wm_maximized_vert, self.atoms.wm_maximized_horz]);
 +        }
++        if hidden {
++            data.push(self.atoms.wm_hidden);
++        }
  
          if let Err(e) = self
              .connection
-@@ -1371,7 +1392,7 @@ impl XConnection for RealConnection {
+@@ -1371,7 +1403,7 @@ impl XConnection for RealConnection {
                  window,
                  property: self.atoms.net_wm_state,
                  r#type: x::ATOM_ATOM,

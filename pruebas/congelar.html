@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>0 0 0</title><canvas id="c" width="900" height="700"></canvas>
+<script>
+// Cuenta dibujos, pasos de reloj y avance del sonido: dice qué se frena cuando la ventana no se ve.
+let d = 0, r = 0; const k = c.getContext("2d");
+(function dibujar() { d++; for (let i = 0; i < 400; i++) { k.fillStyle = `hsl(${d + i} 80% 60%)`; k.fillRect((d * 3 + i * 37) % 900, (i * 53) % 700, 40, 40); } requestAnimationFrame(dibujar); })();
+const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); g.gain.value = .0001; o.connect(g).connect(a.destination); o.start();
+setInterval(() => { r++; document.title = `${d} ${r} ${Math.round(a.currentTime * 10)}`; }, 200);
+</script>
