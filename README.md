@@ -18,38 +18,38 @@ Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jug
 
 | Mouse | Teclado | Hace |
 |---|---|---|
-| Lupa | Súper+Espacio | Abrir, calcular, convertir |
-| Íconos de Discord, Spotify y Terminal | Súper+D, M, T | Bajan y se esconden |
+| Lupa | Windows+Espacio | Abrir, calcular, convertir |
+| Íconos de Discord, Spotify y Terminal | Windows+D, M, T | Bajan y se esconden |
 | Botones al lado de los grupos | | Minimizar, agrandar y cerrar la ventana actual |
-| Título de la ventana | Súper+O (cuadros) | Acomodar: ancho, plantillas para todas, que flote, llevarla a otro grupo. La rueda pasa de ventana; clic del medio la cierra |
-| Íconos de cada grupo | Súper+1 a 4 | Clic va a la ventana; arrastrar el ícono la lleva a otro grupo; la rueda cambia de grupo |
-| Acomodar → Ordenar todo | Súper+Shift+O | Un grupo por tipo: programar, internet, multimedia, juegos. Se puede deshacer |
+| Título de la ventana | Windows+O (cuadros) | Acomodar: ancho, plantillas para todas, que flote, llevarla a otro grupo. La rueda pasa de ventana; clic del medio la cierra |
+| Íconos de cada grupo | Windows+1 a 4 | Clic va a la ventana; arrastrar el ícono la lleva a otro grupo; la rueda cambia de grupo |
+| Acomodar → Ordenar todo | Windows+Shift+O | Un grupo por tipo: programar, internet, multimedia, juegos. Se puede deshacer |
 | Clic derecho en el fondo | | Volver a abrir lo cerrado, acomodar, otro fondo, terminal, archivos, captura, ajustes |
-| Volver a abrir | Súper+Z | El último programa que cerraste |
-| Botón minimizar | Súper+G | Guarda la ventana; vuelve desde el dock |
-| Portapapeles | Súper+C | Lo último copiado |
-| Reloj | Súper+N | Avisos, calendario, clima y cuenta regresiva |
+| Volver a abrir | Windows+Z | El último programa que cerraste |
+| Botón minimizar | Windows+G | Guarda la ventana; vuelve desde el dock |
+| Portapapeles | Windows+C | Lo último copiado |
+| Reloj | Windows+N | Avisos, calendario, clima y cuenta regresiva |
 | Parlante | | Sonido: volumen, por dónde sale, cada programa y micrófono. Rueda: volumen. Clic derecho: callar |
-| Engranaje | Súper+A | Panel de control: red, bluetooth, volumen, música, USB, luz nocturna, no molestar, energía |
+| Engranaje | Windows+A | Panel de control: red, bluetooth, volumen, música, USB, luz nocturna, no molestar, energía |
 | Panel → Ajustes | | Fondo, colores (también sacados del fondo), efectos, dock, bloqueo, clima |
-| Panel → Bloquear | Súper+L | Bloquea; solo, a los 5 minutos (jugando, no) |
-| Panel → Copiar texto / color | Súper+Shift+T / C | Copia letras de cualquier parte de la pantalla, o un color |
-| Panel → Grabar | Súper+Shift+R | Graba la pantalla en Videos |
-| Panel → Notas | Súper+W | Bloc de notas que se guarda solo |
+| Panel → Bloquear | Windows+L | Bloquea; solo, a los 5 minutos (jugando, no) |
+| Panel → Copiar texto / color | Windows+Shift+T / C | Copia letras de cualquier parte de la pantalla, o un color |
+| Panel → Grabar | Windows+Shift+R | Graba la pantalla en Videos |
+| Panel → Notas | Windows+W | Bloc de notas que se guarda solo |
 | Clic derecho en el dock | | Fijar, quitar, poner en el cajón, ventana nueva |
-| Panel → Atajos | Súper+F1 | Lista de atajos |
-| Cuadraditos | Súper | Todas las ventanas. Si escribís ahí, busca |
-| Ctrl+Súper y clic | | Acercarse a lo que apuntás; otro clic, alejarse. Mantenido, mueve el escritorio. Con la rueda, más o menos. Ya cerca, Súper+flechas va a la ventana de al lado |
+| Panel → Atajos | Windows+F1 | Lista de atajos |
+| Cuadraditos | Windows | Todas las ventanas. Si escribís ahí, busca |
+| Ctrl+Windows y clic | | Acercarse a lo que apuntás; otro clic, alejarse. Mantenido, mueve el escritorio. Con la rueda, más o menos. Ya cerca, Windows+flechas va a la ventana de al lado |
 | | Alt+Tab | Cambiar de ventana, solo entre las de este escritorio. Con la A, entre todas |
-| | Súper+Tab | Ir al escritorio anterior y volver |
+| | Windows+Tab | Ir al escritorio anterior y volver |
 | | Ctrl+Alt+flechas | Escritorio de al lado |
-| Nombre de la canción | Súper+P | Lo que suena: tapa, avanzar, letra. Clic del medio pausa, derecho pasa a la siguiente |
+| Nombre de la canción | Windows+P | Lo que suena: tapa, avanzar, letra. Clic del medio pausa, derecho pasa a la siguiente |
 | Rayas al lado del volumen | | Dibujan lo que suena; aparecen y se van solas |
-| Procesador, memoria y grados | Súper+X | Qué gasta la PC, y cerrar lo que sobra |
+| Procesador, memoria y grados | Windows+X | Qué gasta la PC, y cerrar lo que sobra |
 | Quedarse sobre un ícono del dock | | Vista previa de sus ventanas; la rueda pasa de una a otra |
-| | Súper+S | La ventana te sigue a todos los espacios. El video flotante del navegador lo hace solo |
+| | Windows+S | La ventana te sigue a todos los espacios. El video flotante del navegador lo hace solo |
 | Aviso de una captura | ImprPant | Marcar (flecha, texto, tapar…) o Fijar en pantalla |
-| | Súper+coma, Súper+J | Juntar ventanas y verlas como pestañas |
+| | Windows+coma, Windows+J | Juntar ventanas y verlas como pestañas |
 
 El buscador también encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
 
@@ -110,7 +110,7 @@ Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --targ
 - El menú del fondo va en una capa de arriba: un `PopupWindow` del fondo quedaría debajo de las ventanas.
 - El reloj del fondo es una ventana chica aparte; con las rayas adentro del fondo se redibujaba la pantalla entera.
 - El foco cambia con clic. Que siga al mouse, como en Hyprland, confunde cuando hay ventanas encimadas.
-- El primer movimiento de un mouse virtual recién conectado a sway se pierde, y `wtype` por afuera no manda Súper: las dos cosas daban fallas falsas. Ver `pruebas/comun.sh`.
+- El primer movimiento de un mouse virtual recién conectado a sway se pierde, y `wtype` por afuera no manda Windows: las dos cosas daban fallas falsas. Ver `pruebas/comun.sh`.
 - Las pruebas con órdenes (`niri msg`) daban bien y en la sesión real no se podía arrastrar nada: `vista`, `guardar` y `brave` usan mouse y teclado, y un Brave de verdad.
 - Un programa lanzado con `&` desde un script ignora Ctrl+C (INT), y lo heredan sus hijos: el grabador no cerraba el archivo. Se arregla con `env --default-signal=INT`.
 - Para grabar en esta PC solo sirven `h264_nvenc` y `libx264`; por VAAPI la AMD se cuelga y la Nvidia falla. `grabar.sh` prueba en orden y descarta lo que no arranca en 3 segundos.
@@ -143,4 +143,4 @@ Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando 
 - Con Hyprland se comprobó el cajón y las ventanas, pero no cómo se ve.
 - Instalar en el sistema Quickshell, wf-recorder y el español de Tesseract; hoy se usan copias en `.trabajo/`, que no van en el repo.
 - No se agregó, a propósito: GSConnect (necesita emparejar un celular), íconos en el escritorio y selector de emojis (ensucian), traductor (manda lo que leés afuera), congelar juegos (los de internet te echan), agrandar el puntero al sacudir el mouse (niri no avisa dónde está), aviso de actualizaciones.
-- En Hyprland no hay plantillas ni ordenar por tipo (sí los botones de la ventana), ni vistas previas ni video que te sigue solo; Súper+S fija la ventana.
+- En Hyprland no hay plantillas ni ordenar por tipo (sí los botones de la ventana), ni vistas previas ni video que te sigue solo; Windows+S fija la ventana.
