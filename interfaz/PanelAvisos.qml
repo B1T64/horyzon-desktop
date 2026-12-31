@@ -38,16 +38,7 @@ Panel {
                 }
             }
             Boton { visible: Clima.lugar === null; onTocado: Motor.panel = "ajustes"; Letra { text: "Elegir ciudad para ver el clima"; color: Tema.tenue } }
-            Row {
-                spacing: 4
-                Simbolo { nombre: "alarm-symbolic"; tinta: Tema.tenue; anchors.verticalCenter: parent.verticalCenter }
-                Repeater {
-                    model: Cuenta.falta > 0 ? [] : [5, 15, 25, 60]
-                    Boton { required property int modelData; onTocado: Cuenta.empezar(modelData); Letra { text: parent.parent.modelData + " min" } }
-                }
-                Letra { visible: Cuenta.falta > 0; leftPadding: 6; anchors.verticalCenter: parent.verticalCenter; text: "Faltan " + Cuenta.texto; fuerte: true }
-                Boton { visible: Cuenta.falta > 0; onTocado: Cuenta.parar(); Letra { text: "Parar"; color: Tema.tenue } }
-            }
+            Tiempo {}
         }
         Rectangle { width: 1; height: izquierda.height; color: Tema.borde }
         Item {

@@ -155,7 +155,8 @@ PanelWindow {
                 }
             }
             Boton {
-                onTocado: b => { if (b === Qt.LeftButton) Motor.alternarPanel("control"); else if (barra.parlante?.audio) barra.parlante.audio.muted = !barra.parlante.audio.muted; }
+                activo: Motor.panel === "sonido"
+                onTocado: b => { if (b === Qt.LeftButton) Motor.alternarPanel("sonido"); else if (barra.parlante?.audio) barra.parlante.audio.muted = !barra.parlante.audio.muted; }
                 onRueda: p => { if (barra.parlante?.audio) barra.parlante.audio.volume = Math.max(0, Math.min(1, barra.parlante.audio.volume + p * 0.05)); }
                 Row {
                     spacing: 6
@@ -167,8 +168,8 @@ PanelWindow {
                 }
             }
             Boton { visible: Grabadora.grabando; activo: true; fondoActivo: Qt.alpha(Tema.alerta, 0.3); onTocado: Grabadora.alternar(); Row { spacing: 6; Simbolo { nombre: "media-record-symbolic"; tinta: Tema.alerta } Dato { text: Grabadora.texto } } }
-            Boton { visible: Cuenta.falta > 0; onTocado: Motor.alternarPanel("avisos"); Row { spacing: 6; Simbolo { nombre: "alarm-symbolic"; tinta: Tema.segundo } Dato { text: Cuenta.texto } } }
-            Boton { visible: barra.escuchan.length > 0; onTocado: Motor.alternarPanel("control"); Simbolo { nombre: "audio-input-microphone-symbolic"; tinta: Tema.alerta } }
+            Boton { visible: Cuenta.falta > 0; activo: Motor.panel === "tiempo"; onTocado: Motor.alternarPanel("tiempo"); Row { spacing: 6; Simbolo { nombre: "alarm-symbolic"; tinta: Tema.segundo } Dato { text: Cuenta.texto } } }
+            Boton { visible: barra.escuchan.length > 0; onTocado: Motor.alternarPanel("sonido"); Simbolo { nombre: "audio-input-microphone-symbolic"; tinta: Tema.alerta } }
             Boton { visible: Motor.miran && !Grabadora.grabando; Simbolo { nombre: "screen-shared-symbolic"; tinta: Tema.alerta } }
             Boton { visible: Motor.cafe; onTocado: Motor.cafe = false; Simbolo { nombre: "preferences-desktop-screensaver-symbolic"; tinta: Tema.acento } }
             Boton { activo: Motor.panel === "copiado"; onTocado: Motor.alternarPanel("copiado"); Simbolo { nombre: "edit-paste-symbolic" } }

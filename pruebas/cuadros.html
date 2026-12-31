@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset=utf-8><title>cuadros</title><style>*{margin:0}body{background:#123;overflow:hidden}canvas{position:fixed;left:0;top:0;width:100vw;height:100vh}</style><canvas id=c></canvas><script>
+const c=document.getElementById('c');c.width=innerWidth;c.height=innerHeight;const g=c.getContext('webgl',{antialias:false,alpha:false});
+const s=(t,x)=>{const o=g.createShader(t);g.shaderSource(o,x);g.compileShader(o);return o};const p=g.createProgram();
+g.attachShader(p,s(g.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'));
+g.attachShader(p,s(g.FRAGMENT_SHADER,`precision highp float;uniform float n;uniform vec2 r;uniform float carga;void main(){vec2 u=gl_FragCoord.xy/r;float x=0.;for(int i=0;i<20000;i++){if(float(i)>=carga)break;x+=sin(x*1.3+u.x*7.+float(i));}
+float b=floor(u.x*16.);float v=mod(floor(n/pow(2.,b)),2.);gl_FragColor=vec4(v,v,v+x*1e-6,1.);}`));
+g.linkProgram(p);g.useProgram(p);const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+const N=g.getUniformLocation(p,'n');const R=g.getUniformLocation(p,'r');g.uniform2f(R,c.width,c.height);g.uniform1f(g.getUniformLocation(p,'carga'),+(location.hash.slice(1)||60));
+// Clic: pantalla completa, como el botón de YouTube. El título cuenta teclas y clics.
+let k=0,q=0;const tt=()=>{document.title='t'+k+' c'+q+' '+innerWidth+'x'+innerHeight};onkeydown=()=>{k++;tt()};onclick=()=>{q++;tt();document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()};onresize=()=>{c.width=innerWidth;c.height=innerHeight;g.viewport(0,0,c.width,c.height);g.uniform2f(R,c.width,c.height);tt()};
+let n=0;(function f(){n++;g.uniform1f(N,n%65536);g.drawArrays(g.TRIANGLES,0,3);requestAnimationFrame(f)})()</script>

@@ -9,7 +9,7 @@ Singleton {
     property int falta: 0 // segundos
     readonly property string texto: Math.floor(falta / 60) + ":" + String(falta % 60).padStart(2, "0")
     property double _fin: 0
-    function empezar(minutos: real): void { _fin = Date.now() + minutos * 60000; falta = Math.round(minutos * 60); }
+    function sumar(minutos: real): void { _fin = (falta > 0 ? _fin : Date.now()) + minutos * 60000; falta = Math.round((_fin - Date.now()) / 1000); }
     function parar(): void { falta = 0; }
     Timer {
         interval: 1000; repeat: true; running: raiz.falta > 0

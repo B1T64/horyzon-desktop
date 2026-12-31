@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Panel de control. IDEA de los ajustes rápidos de GNOME y de las extensiones Sound Device Chooser, Removable Drive Menu, Caffeine y Clean Uptime.
+// Panel de control. IDEA de los ajustes rápidos de GNOME y de las extensiones Removable Drive Menu, Caffeine y Clean Uptime.
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Mpris
-import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import qs.componentes
 
@@ -21,12 +20,8 @@ Panel {
         clip: true
         Column {
             id: todo
-            property string abierto: "" // red, bluetooth, salida
+            property string abierto: "" // red, bluetooth
             readonly property real util: 380
-            readonly property var parlante: Pipewire.defaultAudioSink
-            readonly property var micro: Pipewire.defaultAudioSource
-            readonly property var nodos: Pipewire.nodes.values.filter(n => n.audio)
-            readonly property var programas: nodos.filter(n => n.isStream && n.isSink)
             readonly property var aparatos: Networking.devices.values
             readonly property var cable: aparatos.find(d => d.type === DeviceType.Wired && d.connected) ?? null
             readonly property var wifi: aparatos.find(d => d.type === DeviceType.Wifi) ?? null
@@ -35,36 +30,7 @@ Panel {
             readonly property var musica: Mpris.players.values.find(m => m.isPlaying) ?? Mpris.players.values[0] ?? null
             padding: 16
             spacing: 14
-            function nombreDe(n: var): string { return n?.description || n?.nickname || n?.name || ""; }
             function abrir(que: string): void { abierto = abierto === que ? "" : que; }
-            PwObjectTracker { objects: todo.nodos }
-
-            component Fila: Boton {
-                id: fila
-                property string icono
-                property string texto
-                property string detalle
-                width: todo.util
-                implicitHeight: 34
-                radius: 10
-                Item {
-                    width: todo.util - 20; height: 20
-                    Simbolo { id: fi; nombre: fila.icono; implicitSize: 16; anchors.verticalCenter: parent.verticalCenter; tinta: fila.activo ? Tema.acento : Tema.texto }
-                    Letra { anchors { left: fi.right; leftMargin: 10; right: fd.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: fila.texto }
-                    Letra { id: fd; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: fila.detalle; color: Tema.tenue; tamano: 12 }
-                }
-            }
-            component Volumen: Row {
-                id: vol
-                property var nodo
-                property string icono
-                property bool flecha
-                spacing: 10
-                Boton { width: 32; height: 32; onTocado: if (vol.nodo?.audio) vol.nodo.audio.muted = !vol.nodo.audio.muted; Simbolo { nombre: vol.nodo?.audio?.muted ? "audio-volume-muted-symbolic" : vol.icono } }
-                Deslizador { width: todo.util - (vol.flecha ? 126 : 84); anchors.verticalCenter: parent.verticalCenter; valor: vol.nodo?.audio?.volume ?? 0; opacity: vol.nodo?.audio?.muted ? 0.4 : 1; onCambiado: v => { if (vol.nodo?.audio) vol.nodo.audio.volume = v; } }
-                Letra { width: 30; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; text: Math.round((vol.nodo?.audio?.volume ?? 0) * 100) }
-                Boton { visible: vol.flecha; width: 32; height: 32; activo: todo.abierto === "salida"; onTocado: todo.abrir("salida"); Simbolo { nombre: "go-down-symbolic"; implicitSize: 14 } }
-            }
 
             Grid {
                 columns: 2
@@ -143,35 +109,7 @@ Panel {
                 }
             }
 
-            Column {
-                spacing: 6
-                Volumen { nodo: todo.parlante; icono: "audio-volume-high-symbolic"; flecha: true }
-                Volumen { visible: todo.micro !== null; nodo: todo.micro; icono: "audio-input-microphone-symbolic" }
-                Column {
-                    visible: todo.abierto === "salida"
-                    spacing: 2
-                    Letra { text: "Dónde se escucha"; color: Tema.tenue; tamano: 12; leftPadding: 10 }
-                    Repeater {
-                        model: todo.nodos.filter(n => !n.isStream && n.isSink)
-                        Fila { required property var modelData; icono: "audio-speakers-symbolic"; texto: todo.nombreDe(modelData); activo: modelData === todo.parlante; onTocado: Pipewire.preferredDefaultAudioSink = modelData }
-                    }
-                    Letra { visible: micros.count > 1; text: "Micrófono"; color: Tema.tenue; tamano: 12; leftPadding: 10; topPadding: 6 }
-                    Repeater {
-                        id: micros
-                        model: todo.nodos.filter(n => !n.isStream && !n.isSink)
-                        Fila { required property var modelData; visible: micros.count > 1; icono: "audio-input-microphone-symbolic"; texto: todo.nombreDe(modelData); activo: modelData === todo.micro; onTocado: Pipewire.preferredDefaultAudioSource = modelData }
-                    }
-                    Letra { visible: todo.programas.length > 0; text: "Cada programa"; color: Tema.tenue; tamano: 12; leftPadding: 10; topPadding: 6 }
-                    Repeater {
-                        model: todo.programas
-                        Column {
-                            required property var modelData
-                            Letra { leftPadding: 42; width: todo.util; text: modelData.properties["application.name"] || todo.nombreDe(modelData); tamano: 12 }
-                            Volumen { nodo: parent.modelData; icono: "audio-volume-high-symbolic" }
-                        }
-                    }
-                }
-            }
+            Volumen { nodo: Sonido.parlante; largo: todo.util; masDe: "sonido" }
 
             Rectangle {
                 visible: todo.musica !== null

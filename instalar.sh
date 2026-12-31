@@ -25,6 +25,8 @@ mkdir -p "$conf/tero"
 if [ ! -e "$conf/tero/pc.kdl" ]; then
   teclado=$(localectl status 2>/dev/null | awk -F': *' '/X11 Layout/{print $2}')
   printf '// Lo propio de esta PC: pantalla, teclado, cursor y atajos. tero no lo vuelve a tocar.\ninput { keyboard { xkb { layout "%s"; }; }; }\n' "${teclado:-us}" > "$conf/tero/pc.kdl"
+  # Con NVIDIA, los programas hechos con Chromium parpadean si niri no espera a que el cuadro esté terminado.
+  [ -e /proc/driver/nvidia/version ] && echo 'debug { wait-for-frame-completion-before-queueing; }' >> "$conf/tero/pc.kdl"
 fi
 touch "$conf/tero/hyprland-pc.conf"
 if [ -e "$conf/niri/config.kdl" ] && [ "$(readlink -f "$conf/niri/config.kdl")" != "$aca/niri/tero.kdl" ]; then

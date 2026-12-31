@@ -15,6 +15,8 @@ ShellRoot {
     PanelAvisos {}
     Emergentes {}
     Control {}
+    PanelSonido {}
+    PanelTiempo {}
     Notas {}
     Ajustes {}
     Musica {}

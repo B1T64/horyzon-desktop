@@ -387,7 +387,7 @@ int main(int n, char **v) {
         std::fprintf(t.empty() ? stderr : stdout, "%s\n", t.empty() ? error.c_str() : t.c_str());
         return t.empty();
     }
-    if (n < 2) { std::puts("tero motor <ajustes.json> | leer <imagen>\ntero texto | color\ntero cajon <nombre> | guardar | minimizar | seguir | captura | acomodar <lado|grilla|principal|pestanas> | ordenar | deshacer | reabrir | mostrar <buscador|copiado|avisos|control|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
+    if (n < 2) { std::puts("tero motor <ajustes.json> | leer <imagen>\ntero texto | color\ntero cajon <nombre> | guardar | minimizar | seguir | captura | acomodar <lado|grilla|principal|pestanas> | ordenar | deshacer | reabrir | mostrar <buscador|copiado|avisos|control|sonido|tiempo|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
     const int s = conectar(rutaPropia());
     if (s < 0) { std::fputs("tero: el escritorio no está corriendo\n", stderr); return 1; }
     const Mandar mandar = [s](const json &j) { return escribir(s, j.dump(-1, ' ', false, json::error_handler_t::replace) + "\n"); };

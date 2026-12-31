@@ -30,7 +30,8 @@ Nombre provisorio.
 | Botón minimizar | Súper+G | Guarda la ventana; vuelve desde el dock |
 | Portapapeles | Súper+C | Lo último copiado |
 | Reloj | Súper+N | Avisos, calendario, clima y cuenta regresiva |
-| Engranaje | Súper+A | Panel de control: red, bluetooth, sonido por programa, música, USB, luz nocturna, no molestar, energía |
+| Parlante | | Sonido: volumen, por dónde sale, cada programa y micrófono. Rueda: volumen. Clic derecho: callar |
+| Engranaje | Súper+A | Panel de control: red, bluetooth, volumen, música, USB, luz nocturna, no molestar, energía |
 | Panel → Ajustes | | Fondo, colores (también sacados del fondo), efectos, dock, bloqueo, clima |
 | Panel → Bloquear | Súper+L | Bloquea; solo, a los 5 minutos (jugando, no) |
 | Panel → Copiar texto / color | Súper+Shift+T / C | Copia letras de cualquier parte de la pantalla, o un color |
@@ -63,6 +64,10 @@ Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas
 - Chromium (Brave, Discord) pide mover su ventana con "botón 0" y xwayland-satellite lo descartaba: la barra no arrastraba. Tampoco pasaba agrandar ni minimizar. Se arregla en `parches/xwayland-satellite.patch`.
 - En niri, arrastrar una ventana de costado por su barra desliza el escritorio entero y esconde las demás. No hay opción para apagarlo: `parches/niri.patch`.
 - Brave va por X11 a propósito: en modo nativo hay un cuelgue de niri conocido con esta placa y driver.
+- Con NVIDIA dibujando, los programas hechos con Chromium parpadean o muestran pedazos viejos si niri no espera a que el cuadro esté terminado ([niri 2477](https://github.com/niri-wm/niri/issues/2477), [3777](https://github.com/niri-wm/niri/discussions/3777)). Se arregla con `wait-for-frame-completion-before-queueing` en `pc.kdl`, y `instalar.sh` lo pone solo. En la pantalla invisible no se puede reproducir: esa parte solo existe en la real.
+- La pantalla se configura por nombre de monitor y no por conector: al pasar el cable de la GTX a la placa madre se perdieron los 75 Hz sin ningún aviso.
+- La prueba `brave` usa `--disable-gpu`, así que no ve fallas de la placa: para eso está `bravegpu`. F11 mandado con `wtype` no le llega bien a un programa X11; la pantalla completa se prueba con un clic.
+- Cada ícono de la barra abre lo suyo y nunca un panel general (`iconos` lo prueba uno por uno).
 - Al ordenar por tipo, los eventos de niri llegan después de mandar todo: el escritorio vacío donde va cada grupo se pregunta en el momento (`Grupos::vacio`).
 - Un panel con teclado le saca el foco a la ventana: la barra recuerda la última usada en `Motor.actual`.
 - El menú del fondo va en una capa de arriba: un `PopupWindow` del fondo quedaría debajo de las ventanas.
