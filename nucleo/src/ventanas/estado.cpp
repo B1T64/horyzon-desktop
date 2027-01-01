@@ -97,7 +97,7 @@ json Estado::resumen() const {
     for (const auto *e : orden)
         es.push_back({{"id", e->id}, {"nombre", e->nombre}, {"salida", e->salida}, {"activo", e->activo}, {"foco", e->foco}, {"urgente", e->urgente}, {"ventanas", cuantas[e->id]}, {"tapaDock", e->activo && tapaDock(*e)}});
     const auto *f = ventanaEnfocada();
-    return {{"tipo", "estado"}, {"ventanas", vs}, {"escritorios", es}, {"vista", vista}, {"tapaDock", tapaDock()}, {"completa", pantallaCompleta()}, {"miran", std::ranges::any_of(capturas, [](const auto &c) { return c.second; })},
+    return {{"tipo", "estado"}, {"ventanas", vs}, {"escritorios", es}, {"vista", vista}, {"completa", pantallaCompleta()}, {"miran", std::ranges::any_of(capturas, [](const auto &c) { return c.second; })},
         {"foco", f && !escondida(*f) ? json(f->id) : json()}};
 }
 

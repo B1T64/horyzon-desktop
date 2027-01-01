@@ -19,15 +19,15 @@ static void preparar(Estado &e, json ventanas) {
 TEST_CASE("estado: ventanas, dock y pantalla completa") {
     Estado e;
     preparar(e, {ventana(10, "a", 2, true, true, 100, 100, 300, 300), ventana(11, "b", 1)});
-    CHECK_FALSE(e.tapaDock());
+    CHECK_FALSE(e.tapaDock(*e.enfocado()));
     CHECK(e.resumen()["escritorios"].size() == 2); // el cajón no se ve
     CHECK(e.escondida(e.ventanas[11]));
     e.leer({{"WindowOpenedOrChanged", {{"window", ventana(10, "a", 2, true, true, 800, 900, 300, 300)}}}});
-    CHECK(e.tapaDock());
+    CHECK(e.tapaDock(*e.enfocado()));
     e.leer({{"WindowOpenedOrChanged", {{"window", ventana(12, "c", 2, true, false, 0, 0, 1920, 1080)}}}});
     CHECK(e.pantallaCompleta()); CHECK_FALSE(e.ventanas[10].foco);
     e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}});
-    CHECK(e.enfocado()->id == 3); CHECK_FALSE(e.tapaDock());
+    CHECK(e.enfocado()->id == 3); CHECK_FALSE(e.tapaDock(*e.enfocado()));
     // Dos monitores: el dock de cada uno depende de lo que tiene a la vista ese, no del que tiene el foco.
     auto otro = escritorio(4, 1, nullptr, true); otro["output"] = "Y"; otro["is_focused"] = false;
     auto este = escritorio(3, 3, nullptr, true);
