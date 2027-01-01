@@ -13,6 +13,7 @@ public:
     ~Sistema();
     nlohmann::json medir();
     nlohmann::json detalle(); // red y programas que más gastan; solo con el panel abierto
+    static nlohmann::json masPesado(); // el programa que más memoria ocupa de los que se pueden cerrar; null si no hay
     static int cerrar(const std::string &programa, const std::vector<int> &procesos, bool aLaFuerza); // cuántos cerró
 private:
     void red(nlohmann::json &r, double seg);

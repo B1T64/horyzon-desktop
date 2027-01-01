@@ -33,6 +33,16 @@ bool leerProceso(int pid, Proceso &p, bool memoria) {
     if (memoria) { double t, todo = 0, junto = 0; std::ifstream m(c + "/statm"); m >> t >> todo >> junto; p.mb = std::max(0., todo - junto) * double(sysconf(_SC_PAGESIZE)) / 1048576; }
     return true;
 }
+bool propio(const std::string &n) { // del escritorio: cerrarlo sería cerrar todo
+    static const std::set<std::string> propios{"niri", "Hyprland", "horyzon", "quickshell", ".quickshell-wra", "systemd", "pipewire", "pipewire-pulse", "wireplumber", "dbus-daemon", "dbus-broker", "Xwayland", "xwayland-satell", "gnome-shell", "bash", "iniciar"};
+    return propios.contains(n);
+}
+double ocupa(int pid) { // MB que se liberan al cerrarlo, también lo que ya fue a parar al disco
+    std::ifstream f("/proc/" + std::to_string(pid) + "/status");
+    double kb = 0;
+    for (std::string l; std::getline(f, l);) if (l.starts_with("RssAnon:") || l.starts_with("VmSwap:")) kb += std::strtod(l.c_str() + l.find(':') + 1, nullptr);
+    return kb / 1024;
+}
 }
 Sistema::Sistema() {
     std::error_code e;
@@ -113,9 +123,8 @@ void Sistema::programas(nlohmann::json &r, double seg) {
     // Pesa lo que más molesta: 1 % de procesador vale como 60 MB.
     std::ranges::partial_sort(l, l.begin() + std::min<size_t>(6, l.size()), [](const auto &a, const auto &b) { return a.second.cpu * 6000 + a.second.mb > b.second.cpu * 6000 + b.second.mb; });
     l.resize(std::min<size_t>(6, l.size()));
-    static const std::set<std::string> propios{"niri", "Hyprland", "horyzon", "quickshell", ".quickshell-wra", "systemd", "pipewire", "pipewire-pulse", "wireplumber", "dbus-daemon", "dbus-broker", "Xwayland", "xwayland-satell", "gnome-shell", "bash", "iniciar"};
     r["programas"] = nlohmann::json::array();
-    for (const auto &[n, g] : l) r["programas"].push_back({{"nombre", n}, {"cpu", g.cpu}, {"mb", g.mb}, {"procesos", g.pids}, {"cerrable", !propios.contains(n)}});
+    for (const auto &[n, g] : l) r["programas"].push_back({{"nombre", n}, {"cpu", g.cpu}, {"mb", g.mb}, {"procesos", g.pids}, {"cerrable", !propio(n)}});
 }
 
 nlohmann::json Sistema::detalle() {
@@ -127,6 +136,23 @@ nlohmann::json Sistema::detalle() {
     red(r, seg);
     programas(r, seg);
     return r;
+}
+
+nlohmann::json Sistema::masPesado() {
+    struct Grupo { double mb = 0; std::vector<int> pids; };
+    std::map<std::string, Grupo> grupos;
+    std::error_code e;
+    for (const auto &d : std::filesystem::directory_iterator("/proc", e)) {
+        const int pid = int(std::strtol(d.path().filename().c_str(), nullptr, 10));
+        Proceso p;
+        if (pid <= 0 || !leerProceso(pid, p, false) || propio(p.nombre)) continue;
+        auto &g = grupos[p.nombre];
+        g.mb += ocupa(pid);
+        g.pids.push_back(pid);
+    }
+    const auto m = std::ranges::max_element(grupos, {}, [](const auto &x) { return x.second.mb; });
+    if (m == grupos.end()) return nullptr;
+    return {{"nombre", m->first}, {"mb", m->second.mb}, {"procesos", m->second.pids}};
 }
 
 int Sistema::cerrar(const std::string &programa, const std::vector<int> &pids, bool fuerte) {

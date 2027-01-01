@@ -104,6 +104,20 @@ void Motor::llegaronMiniaturas() {
     decir({{"tipo", "miniaturas"}, {"lista", r}});
 }
 
+void Motor::faltaMemoria() {
+    if (!apuro_->atender()) { apuro_.reset(); return; }
+    if (juego()) return; // jugando no se interrumpe; si sigue faltando al salir, el núcleo vuelve a avisar
+    const auto quedan = apuro_->poca(Reloj::now());
+    if (!quedan) return;
+    json p = Sistema::masPesado();
+    if (p.is_object()) {
+        const auto *a = apps_.porProceso(p["nombre"]);
+        p["titulo"] = a ? a->nombre : p["nombre"].get<std::string>();
+        p["icono"] = a ? a->icono : "";
+    }
+    decir({{"tipo", "memoria"}, {"quedan", *quedan}, {"programa", p}});
+}
+
 // Todo lo que puede despertar al motor y qué se hace. La interfaz va primera: correr() la mira aparte.
 std::vector<Motor::Aviso> Motor::avisos(int puerta) {
     std::vector<Aviso> r{
@@ -113,7 +127,8 @@ std::vector<Motor::Aviso> Motor::avisos(int puerta) {
         {copiado_.activo() ? copiado_.fd() : -1, [this] { if (!copiado_.atender()) copiado_.~Copiado(), new (&copiado_) Copiado([this] { cambioCopiado_ = true; }); }},
         {archivos_.aviso(), [this] { llegaronArchivos(); }},
         {oido_ ? oido_->fd() : -1, [this] { llegaronRayas(); }},
-        {retratista_ ? retratista_->fd() : -1, [this] { llegaronMiniaturas(); }}};
+        {retratista_ ? retratista_->fd() : -1, [this] { llegaronMiniaturas(); }},
+        {apuro_ ? apuro_->fd() : -1, [this] { faltaMemoria(); }, POLLPRI}};
     for (const auto &[c, l] : clientes_) r.push_back({c, [this, c] { leerCliente(c); }});
     for (const int t : copiado_.lecturas()) r.push_back({t, [this, t] { copiado_.leer(t); }});
     return r;
@@ -125,13 +140,14 @@ int Motor::correr() {
     if (puerta < 0) return 1;
     const pid_t interfaz = getppid();
     salidaSinTrabar();
+    apuro_ = std::make_unique<Apuro>(entorno("HORYZON_PRESION", "/proc/pressure/memory"), entorno("HORYZON_MEMINFO", "/proc/meminfo")); // las pruebas ponen los suyos
     decirAjustes();
     sinCaerse([&] { ventanas_->empezar([this](const json &e) { evento(e); }); avisar(); });
     while (!cerrada_) {
         const auto quienes = avisos(puerta);
         std::vector<pollfd> p;
         p.reserve(quienes.size());
-        for (const auto &a : quienes) p.push_back({a.fd, POLLIN, 0});
+        for (const auto &a : quienes) p.push_back({a.fd, a.que, 0});
         if (poll(p.data(), p.size(), espera()) < 0 && errno != EINTR) break;
         if (buscando_ && Reloj::now() >= buscado_ + olvidarArchivos) { archivos_.soltar(); buscando_ = false; }
         if (callada() && !p[0].revents) break;

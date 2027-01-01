@@ -2,6 +2,7 @@
 #include "comun.hpp"
 #include "equipo/copiado.hpp"
 #include "equipo/luz.hpp"
+#include "equipo/memoria.hpp"
 #include "equipo/sistema.hpp"
 #include "equipo/sonido.hpp"
 #include <csignal>
@@ -72,6 +73,30 @@ TEST_CASE("rayas: graves a la izquierda, agudos a la derecha, silencio en cero")
         Rayas x;
         for (int k = 0; k < 3; ++k) for (const float y : x.sumar(m)) RC_ASSERT(y >= 0.f && y <= 1.f);
     }));
+}
+
+TEST_CASE("memoria: avisa si queda menos de la décima parte, y no insiste") {
+    using namespace std::chrono_literals;
+    Carpeta c;
+    const auto queda = [&](int kb) { c.escribir("m", "MemTotal:       10485760 kB\nMemFree:  1 kB\nMemAvailable:   " + std::to_string(kb) + " kB\nBuffers: 5 kB\n"); };
+    Apuro a("/no/esta", c.r / "m");
+    CHECK(a.fd() == -1);
+    const auto t = Apuro::Reloj::now();
+    queda(1048577); CHECK_FALSE(a.poca(t));
+    queda(524288); REQUIRE(a.poca(t)); CHECK_FALSE(a.poca(t + 1min)); CHECK_FALSE(a.poca(t + 4min));
+    CHECK(*a.poca(t + 5min) == Approx(.5));
+    queda(0); CHECK(a.poca(t + 20min) == 0.);
+    for (const char *roto : {"", "MemTotal:", "MemTotal: x kB\n", "MemAvailable: 1 kB\n"}) { c.escribir("m", roto); CHECK_FALSE(a.poca(t + 90min)); }
+    CHECK_FALSE(Apuro("/no/esta", "/tampoco").poca(t));
+    Apuro basura("/dev/null", c.r / "m"); // se abre y se escribe, pero no avisa nada
+    CHECK(Apuro("/proc/self/stat").fd() == -1);
+}
+TEST_CASE("memoria: el que más ocupa no es nunca del escritorio") {
+    std::vector<char> mucho(40 << 20, 1);
+    const auto p = Sistema::masPesado();
+    REQUIRE(p.is_object());
+    CHECK(p["mb"].get<double>() >= 30 * double(mucho[5])); CHECK(p["procesos"].size() > 0);
+    for (const char *n : {"niri", "horyzon", "quickshell", "bash"}) CHECK(p["nombre"] != n);
 }
 
 TEST_CASE("programas: junta procesos y solo cierra el que corresponde") {
