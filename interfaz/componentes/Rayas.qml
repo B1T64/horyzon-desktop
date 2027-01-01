@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
-import qs
+import qs.servicios
+import qs.servicios.equipo
 
 Row {
     id: raiz

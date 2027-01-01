@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Horyzon: motor de datos del escritorio. Duerme en poll() hasta que pasa algo; no tiene relojes propios.
 // Entrada y salida: una línea JSON por mensaje. "horyzon <orden> [dato]" le habla al que ya está corriendo.
-#include "herramientas.hpp"
+#include "equipo/herramientas.hpp"
 #include "motor.hpp"
 #include <csignal>
 #include <cstdio>

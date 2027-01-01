@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Tiempo de una letra en el buscador: el comparador de KRunner y el nuestro, con las mismas aplicaciones.
-#include "aplicaciones.hpp"
+#include "buscar/aplicaciones.hpp"
 #include "original_krunner.hpp"
-#include "texto.hpp"
+#include "base/texto.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>

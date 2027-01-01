@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Acomodar las ventanas de un escritorio con un clic, y repartirlas entre escritorios.
+#pragma once
+#include "ventanas/estado.hpp"
+#include <set>
+#include <string>
+#include <vector>
+
+namespace horyzon {
+class Grupos {
+public:
+    using Pedir = std::function<json(const json &)>; // manda una orden y devuelve lo que contestó el motor
+    using Lista = std::vector<std::vector<Id>>;
+    Grupos(const Estado &e, Pedir pedir) : estado_(e), pedir_(std::move(pedir)) {}
+    // Cómo quedan n ventanas: cuántas lleva cada columna, de izquierda a derecha.
+    static std::vector<int> columnas(const std::string &forma, int n);
+    bool acomodar(const std::string &forma, Id principal = 0); // espiral, lado, grilla, principal, pestanas; 0: la que está en uso
+    // Si en el escritorio de adelante entró o salió una ventana, se achican o agrandan para que se vean todas, con la
+    // última forma elegida ahí. Moverlas o cambiarles el ancho a mano no lo dispara.
+    void revisar();
+    void olvidar() { vistas_.clear(); }
+    // Los cuadros y la espiral los hace niri mismo si es el de parches/: entran todas siempre, también la que no acepta ser
+    // tan chica, que se dibuja achicada. Esto averigua qué sabe hacer; si no, los cuadros se arman acá con columnas.
+    void verFormas(bool solas = true); // solas: lo que se abre entra a los cuadros sin pedirlo
+    void yaEstaban(); // lo que hay ahora queda como está
+    // Cada tipo a su escritorio, en el orden en que vienen. Devuelve cuántas ventanas cambió de lugar.
+    int porTipo(const std::vector<std::string> &orden, const std::function<std::string(const Ventana &)> &tipo, const std::set<Id> &quietas);
+    bool deshacer();
+    void llevar(Id v, std::optional<Id> escritorio); // sin escritorio: a uno nuevo
+
+private:
+    struct Vista { std::set<Id> ventanas; std::string forma; }; // sin forma: en cuadros
+    static std::vector<const Ventana *> enMosaico(const Estado &e, Id escritorio);
+    Estado ahora() const; // las ventanas como están en este momento, no como dijo el último aviso
+    std::string cual(const std::string &forma) const;
+    void abrirEn(const std::string &forma);
+    bool junta(const std::string &forma) const; // si niri la hace con todas en una sola columna
+    void juntar(const std::vector<const Ventana *> &vs, const std::string &forma);
+    void repartirColumnas(std::vector<const Ventana *> vs, const std::string &forma, Id principal, bool aMano);
+    std::optional<Id> vacio();
+    Lista comoEstan(const std::set<Id> &quietas) const;
+    int repartir(const Lista &l);
+    const Estado &estado_;
+    Pedir pedir_;
+    Lista antes_;
+    std::map<Id, Vista> vistas_;
+    bool cuadros_ = false, espiral_ = false; // qué sabe hacer niri
+    std::string abre_; // cómo abre ahora lo que es nuevo
+};
+}

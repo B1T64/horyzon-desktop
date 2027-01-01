@@ -3,9 +3,9 @@
 // DIFUSO dice qué se prueba: motor, archivos, cuentas o hyprland. Se compila de dos formas:
 //  - con libFuzzer (target "difuso"): busca solo, guiado por qué código todavía no recorrió;
 //  - sin él (repaso-*, adentro de ctest): repasa los ejemplos guardados y unas mutaciones de cada uno, siempre las mismas.
-#include "calculo.hpp"
+#include "buscar/calculo.hpp"
 #include "motor.hpp"
-#include "texto.hpp"
+#include "base/texto.hpp"
 #include <fcntl.h>
 #include <fstream>
 #include <iterator>

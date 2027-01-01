@@ -4,7 +4,7 @@
 poner() { python3 - "$T/config/horyzon/ajustes.json" "$1" "$2" <<'P'
 import json,os,re,sys
 f,donde,parte=sys.argv[1],sys.argv[2],int(sys.argv[3])
-s=open('interfaz/Catalogo.qml').read()
+s=open('interfaz/servicios/Catalogo.qml').read()
 ids=re.findall(r'^        ([a-z]+): \{ c: "',s,re.M)
 solo=lambda k: {i for i in ids if re.search(r'^        %s: .*\b%s: true'%(i,k),s,re.M)}
 # "dolar" sale a internet; las pruebas no.

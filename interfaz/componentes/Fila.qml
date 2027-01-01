@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Un renglón de una lista: ícono, nombre y, a la derecha, cómo está.
 import QtQuick
-import qs
+import qs.servicios
 
 Boton {
     id: fila

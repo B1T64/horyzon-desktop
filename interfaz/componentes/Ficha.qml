@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Un botón con el ícono arriba y el nombre abajo: para elegir una herramienta de un vistazo.
 import QtQuick
-import qs
+import qs.servicios
 
 Rectangle {
     id: raiz

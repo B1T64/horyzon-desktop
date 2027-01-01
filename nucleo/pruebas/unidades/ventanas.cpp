@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "comun.hpp"
+#include "ventanas/acompanar.hpp"
+#include "ventanas/cajon.hpp"
+#include "ventanas/compositor.hpp"
+#include "ventanas/estado.hpp"
+using namespace horyzon;
+
+static json ventana(int id, const char *app, int esc, bool foco = false, bool flot = false, double x = 0, double y = 0, int w = 900, int h = 900) {
+    return {{"id", id}, {"app_id", app}, {"title", app}, {"workspace_id", esc}, {"is_focused", foco}, {"is_floating", flot}, {"is_urgent", false},
+        {"layout", {{"pos_in_scrolling_layout", flot ? json() : json{1, 1}}, {"tile_size", {w, h}}, {"window_size", {w, h}}, {"tile_pos_in_workspace_view", flot ? json{x, y} : json()}, {"window_offset_in_tile", {0, 0}}}}};
+}
+static json escritorio(int id, int idx, json nombre, bool foco) { return {{"id", id}, {"idx", idx}, {"name", nombre}, {"output", "X"}, {"is_active", foco}, {"is_focused", foco}, {"is_urgent", false}, {"active_window_id", nullptr}}; }
+static void preparar(Estado &e, json ventanas) {
+    e.leer({{"WorkspacesChanged", {{"workspaces", {escritorio(1, 1, "cajon", false), escritorio(2, 2, nullptr, true), escritorio(3, 3, nullptr, false)}}}}});
+    e.leer({{"WindowsChanged", {{"windows", ventanas}}}});
+}
+
+TEST_CASE("estado: ventanas, dock y pantalla completa") {
+    Estado e;
+    preparar(e, {ventana(10, "a", 2, true, true, 100, 100, 300, 300), ventana(11, "b", 1)});
+    CHECK_FALSE(e.tapaDock());
+    CHECK(e.resumen()["escritorios"].size() == 2); // el cajón no se ve
+    CHECK(e.escondida(e.ventanas[11]));
+    e.leer({{"WindowOpenedOrChanged", {{"window", ventana(10, "a", 2, true, true, 800, 900, 300, 300)}}}});
+    CHECK(e.tapaDock());
+    e.leer({{"WindowOpenedOrChanged", {{"window", ventana(12, "c", 2, true, false, 0, 0, 1920, 1080)}}}});
+    CHECK(e.pantallaCompleta()); CHECK_FALSE(e.ventanas[10].foco);
+    e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}});
+    CHECK(e.enfocado()->id == 3); CHECK_FALSE(e.tapaDock());
+    e.leer({{"WindowClosed", {{"id", 12}}}});
+    CHECK_FALSE(e.pantallaCompleta()); CHECK_FALSE(e.leer({{"AlgoNuevo", {{"x", 1}}}}));
+}
+
+TEST_CASE("cajón: abre, muestra, esconde y no se lleva ventanas ajenas") {
+    Estado e;
+    std::vector<std::string> hechos;
+    std::vector<json> todo;
+    Cajon c(e, [&](const json &o) { hechos.push_back(o["Action"].begin().key()); todo.push_back(o["Action"].begin().value()); });
+    c.gavetas = {{"chat", "Chat", "", {"discord"}, {"discord"}, .6, .7, false, {}}, {"term", "Terminal", "", {"ptyxis"}, {"ptyxis"}, .6, .5, true, {}}};
+    preparar(e, {ventana(10, "ptyxis", 2, true)});
+    c.alternar("chat");
+    CHECK(hechos == std::vector<std::string>{"Spawn"});
+    c.alternar("chat");
+    CHECK(hechos.size() == 1); // no lo abre dos veces
+    e.leer({{"WindowOpenedOrChanged", {{"window", ventana(20, "discord", 2, true)}}}});
+    c.alAbrir(e.ventanas[20]);
+    CHECK(hechos.back() == "FocusWindow");
+    e.leer({{"WindowOpenedOrChanged", {{"window", ventana(20, "discord", 2, true, true, 300, 14)}}}});
+    CHECK(c.resumen()[0]["visible"]);
+    hechos.clear(); todo.clear();
+    c.alternar("chat");
+    CHECK(hechos == std::vector<std::string>{"MoveFloatingWindow"});
+    REQUIRE(c.pendiente());
+    c.tic(*c.pendiente());
+    CHECK(hechos.back() == "MoveWindowToWorkspace"); CHECK(todo.back()["reference"]["Id"] == 1);
+    CHECK_FALSE(c.pendiente());
+    hechos.clear();
+    c.alternar("term"); // hay un ptyxis abierto, pero es del usuario: abre otro
+    CHECK(hechos == std::vector<std::string>{"Spawn"});
+}
+
+TEST_CASE("cajón: el escritorio oculto nace, se saltea y desaparece") {
+    Estado e;
+    std::vector<std::pair<std::string, json>> h;
+    Cajon c(e, [&](const json &o) { h.emplace_back(o["Action"].begin().key(), o["Action"].begin().value()); });
+    const auto espacios = [&](json l) { e.leer({{"WorkspacesChanged", {{"workspaces", l}}}}); };
+    const auto abierta = [&](json v) { e.leer({{"WindowOpenedOrChanged", {{"window", v}}}}); };
+    espacios({escritorio(2, 1, nullptr, true), escritorio(3, 2, nullptr, false)});
+    e.leer({{"WindowsChanged", {{"windows", {ventana(10, "a", 2, true), ventana(11, "b", 2)}}}}});
+    c.ordenar();
+    CHECK(h.empty());
+    c.minimizar(); // le pone nombre al último, que está vacío
+    REQUIRE(h.size() == 2);
+    CHECK(h[0].first == "SetWorkspaceName"); CHECK(h[0].second["workspace"]["Id"] == 3);
+    CHECK(h[1].second == json{{"window_id", 10}, {"reference", {{"Name", "cajon"}}}, {"focus", false}});
+    h.clear();
+    espacios({escritorio(2, 1, nullptr, true), escritorio(3, 2, "cajon", false), escritorio(4, 3, nullptr, false)});
+    c.ordenar();
+    CHECK(h.empty()); // vacío, pero la ventana está en camino
+    abierta(ventana(10, "a", 3));
+    c.ordenar();
+    CHECK(h.empty()); CHECK_FALSE(c.deGaveta(10));
+    SECTION("con la rueda o Súper+2 se saltea, para los dos lados") {
+        e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}});
+        c.ordenar();
+        REQUIRE(h.size() == 1); CHECK(h[0].first == "FocusWorkspace"); CHECK(h[0].second["reference"]["Id"] == 4);
+        e.leer({{"WorkspaceActivated", {{"id", 4}, {"focused", true}}}}); c.ordenar();
+        e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}}); c.ordenar();
+        CHECK(h.back().second["reference"]["Id"] == 2);
+    }
+    SECTION("elegido en la vista pasa a ser uno más") {
+        e.vista = true;
+        e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}}); c.ordenar();
+        CHECK(h.empty());
+        e.vista = false; c.ordenar();
+        REQUIRE(h.size() == 1); CHECK(h[0].first == "UnsetWorkspaceName");
+    }
+    SECTION("una ventana llevada abajo sigue de largo; soltada ahí en la vista, se guarda") {
+        abierta(ventana(11, "b", 3)); c.ordenar();
+        REQUIRE(h.size() == 1); CHECK(h[0].first == "MoveWindowToWorkspace"); CHECK(h[0].second["window_id"] == 11); CHECK(h[0].second["reference"]["Id"] == 2);
+        h.clear(); e.vista = true; c.ordenar(); e.vista = false; c.ordenar();
+        CHECK(h.empty());
+    }
+    SECTION("siempre último, y se va al vaciarse") {
+        espacios({escritorio(2, 1, nullptr, true), escritorio(3, 2, "cajon", false), escritorio(4, 3, nullptr, false), escritorio(5, 4, nullptr, false)});
+        c.ordenar();
+        REQUIRE(h.size() == 1); CHECK(h[0].first == "MoveWorkspaceToIndex"); CHECK(h[0].second["index"] == 3);
+        c.traer(10);
+        CHECK(h.back().first == "FocusWindow"); CHECK(h[h.size() - 2].second["reference"]["Id"] == 2); // acomodada, sin flotar
+        abierta(ventana(10, "a", 2)); c.ordenar();
+        CHECK(h.back().first == "UnsetWorkspaceName");
+    }
+}
+
+TEST_CASE("Hyprland: se ve igual que niri y las órdenes se traducen") {
+    const json monitores = json::parse(R"([{"id":0,"name":"DP-1","x":100,"y":0,"width":1920,"height":1080,"scale":1.0,"focused":true,"reserved":[0,46,0,0],"activeWorkspace":{"id":2,"name":"2"}}])");
+    const json escritorios = json::parse(R"([{"id":2,"name":"2","monitor":"DP-1"},{"id":1,"name":"1","monitor":"DP-1"},{"id":-98,"name":"special:cajon","monitor":"DP-1"}])");
+    const json ventanas = json::parse(R"([{"address":"0x5a","mapped":true,"at":[150,96],"size":[800,600],"workspace":{"id":2,"name":"2"},"floating":true,"monitor":0,"class":"foot","title":"uno"},
+        {"address":"0x5b","mapped":true,"at":[0,0],"size":[10,10],"workspace":{"id":-98,"name":"special:cajon"},"floating":true,"monitor":0,"class":"discord","title":"dos"}])");
+    Estado e;
+    for (const auto &x : hyprland::eventos(ventanas, escritorios, monitores, {{"address", "0x5a"}})) CHECK(e.leer(x));
+    CHECK(e.enfocado()->id == 2); CHECK(e.ventanaEnfocada()->titulo == "uno");
+    CHECK(e.ventanas.at(0x5a).x == 50); CHECK(e.ventanas.at(0x5a).y == 50);
+    CHECK(e.escondida(e.ventanas.at(0x5b))); CHECK(e.resumen()["escritorios"].size() == 2);
+    hyprland::Traductor t; t.x = 100; t.y = 46;
+    // Las dos las encontró el fuzzing: reabrir los programas en su espacio y acomodar se cortaban por la mitad.
+    CHECK(t.ordenes(ordenes::accion("MoveWindowToWorkspace", {{"window_id", 0x55}, {"reference", {{"Index", 3}}}, {"focus", false}})) == std::vector<std::string>{"dispatch movetoworkspacesilent 3,address:0x55"});
+    CHECK(t.ordenes(ordenes::accion("SetWindowWidth", {{"id", 0x55}, {"change", {{"SetProportion", 50.}}}})).empty());
+    using V = std::vector<std::string>;
+    CHECK(t.ordenes(ordenes::enfocar(0x5a)) == V{"dispatch focuswindow address:0x5a"});
+    CHECK(t.ordenes(ordenes::mover(0x5a, hyprland::idCajon, false)) == V{"dispatch movetoworkspacesilent special:cajon,address:0x5a"});
+    CHECK(t.ordenes(ordenes::mover(0x5a, 2, true)) == V{"dispatch movetoworkspace 2,address:0x5a"});
+    CHECK(t.ordenes(ordenes::posicion(0x5a, 10, -20)) == V{"dispatch movewindowpixel exact 110 26,address:0x5a"});
+    const auto tam = ordenes::tamano(0x5a, 640, 480);
+    CHECK(t.ordenes(tam[0]).empty()); CHECK(t.ordenes(tam[1]) == V{"dispatch resizewindowpixel exact 640 480,address:0x5a"});
+    CHECK(t.ordenes(ordenes::lanzar({"foot", "-T", "it's; rm"})) == V{"dispatch exec 'foot' '-T' 'it'\\''s; rm'"});
+}
+
+static Estado dosEspacios() {
+    Estado e;
+    e.escritorios[1] = {.id = 1, .indice = 1, .nombre = "cajon", .salida = "A"};
+    e.escritorios[2] = {.id = 2, .indice = 2, .salida = "A", .activo = true, .foco = true};
+    e.escritorios[3] = {.id = 3, .indice = 3, .salida = "A"};
+    e.ventanas[7] = {.id = 7, .escritorio = 2, .app = "brave-browser", .titulo = "Pantalla en Pantalla"};
+    e.ventanas[8] = {.id = 8, .escritorio = 2, .app = "code", .titulo = "x"};
+    return e;
+}
+TEST_CASE("pegadas: el video flotante te sigue y el resto no") {
+    Estado e = dosEspacios();
+    std::vector<json> hechas;
+    Pegadas p(e, [&](const json &o) { hechas.push_back(o); });
+    p.titulos = {"pantalla en pantalla"};
+    p.revisar();
+    CHECK(p.tiene(7)); CHECK_FALSE(p.tiene(8));
+    hechas.clear();
+    p.revisar();
+    CHECK(hechas.empty()); // sin cambios no manda nada
+    e.escritorios[2].foco = false; e.escritorios[3].foco = true;
+    p.revisar();
+    REQUIRE(hechas.size() == 1);
+    CHECK(hechas[0] == ordenes::mover(7, 3, false));
+    e.ventanas[7].escritorio = 3; hechas.clear();
+    CHECK_FALSE(p.alternar(7)); // si la soltás, no se vuelve a pegar sola
+    e.escritorios[3].foco = false; e.escritorios[2].foco = true;
+    p.revisar();
+    CHECK(hechas.empty());
+    p.alternar(8);
+    e.escritorios[2].foco = false; e.escritorios[1].foco = true; hechas.clear();
+    p.revisar();
+    CHECK(hechas.empty()); // nunca se mete en el cajón
+    e.ventanas.clear();
+    p.revisar();
+    CHECK_FALSE(p.tiene(8));
+}
+
+TEST_CASE("cuadros: van con el programa que los pidió, y tocarlo te lleva al cuadro") {
+    Estado e = dosEspacios();
+    std::vector<json> hechas;
+    Cuadros c(e, [&](const json &o) { hechas.push_back(o); });
+    const auto foco = [&](Id id) { for (auto &[k, v] : e.ventanas) v.foco = k == id; c.revisar(); };
+    foco(8); foco(7);
+    e.ventanas[9] = {.id = 9, .escritorio = 2, .app = "org.gnome.Nautilus", .titulo = "x desea guardar", .flotante = true};
+    c.alAbrir(e.ventanas[9]); foco(9);
+    CHECK(hechas.empty()); // recién abierto está donde tiene que estar
+    foco(8);
+    CHECK(hechas.empty()); // las demás ventanas siguen andando
+    foco(7);
+    REQUIRE(hechas.size() == 1); CHECK(hechas[0] == ordenes::enfocar(9));
+    c.revisar();
+    CHECK(hechas.size() == 1); // una sola vez por toque
+    foco(9); hechas.clear();
+    e.ventanas[7].escritorio = 3; c.revisar();
+    REQUIRE(hechas.size() == 1); CHECK(hechas[0] == ordenes::mover(9, 3, false));
+    e.ventanas[9].escritorio = 3; hechas.clear();
+    e.ventanas[7].escritorio = 1; c.revisar();
+    CHECK(hechas.empty()); // no se mete en el cajón
+    e.ventanas[7].escritorio = 3; e.ventanas[9].escritorio = 1; c.revisar();
+    CHECK(hechas.empty()); // si guardaste el cuadro, queda guardado hasta que toques el programa
+    foco(7);
+    REQUIRE(hechas.size() == 2); CHECK(hechas[0] == ordenes::mover(9, 3, false)); CHECK(hechas[1] == ordenes::enfocar(9));
+    e.ventanas.erase(9); foco(8); hechas.clear(); foco(7);
+    CHECK(hechas.empty()); // cerrado el cuadro, el programa vuelve a ser común
+    e.ventanas[10] = {.id = 10, .escritorio = 2, .app = "org.gnome.Nautilus", .titulo = "Descargas"};
+    c.alAbrir(e.ventanas[10]); foco(10); foco(7);
+    CHECK(hechas.empty()); // una ventana común de Archivos no es un cuadro
+}
+
+TEST_CASE("reabrir: guarda lo estable, no lo que queda al apagar") {
+    const auto dir = std::filesystem::temp_directory_path() / ("horyzon-reabrir-" + std::to_string(getpid()));
+    const auto t = Reabrir::Reloj::now();
+    {
+        Reabrir r(dir / "sesion.json");
+        CHECK(r.empezar(t).empty());
+        r.anotar({{"code", 2}, {"brave", 3}}, t);
+        REQUIRE(r.pendiente());
+        r.tic(t + std::chrono::seconds(11));
+        r.anotar({{"code", 2}}, t + std::chrono::seconds(20)); // se está apagando
+    }
+    Reabrir r(dir / "sesion.json");
+    CHECK(r.empezar(t) == Reabrir::Lista{{"code", 2}, {"brave", 3}});
+    CHECK_FALSE(r.alAbrir("otro"));
+    CHECK(r.alAbrir("brave") == 3);
+    CHECK_FALSE(r.alAbrir("brave")); // la segunda ventana queda donde se abrió
+    { std::ofstream(dir / "roto.json") << "[[1,2],\"x\",[\"a\"]"; }
+    CHECK(Reabrir(dir / "roto.json").empezar(t).empty());
+    std::filesystem::remove_all(dir);
+}

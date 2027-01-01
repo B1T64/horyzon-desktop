@@ -3,7 +3,7 @@
 // Clic en un ícono va a esa ventana; arrastrarlo a otro grupo la lleva; clic derecho abre "Acomodar".
 import QtQuick
 import Quickshell
-import qs
+import qs.servicios
 
 Rectangle {
     id: raiz

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Línea de los últimos minutos. valores: de 0 a 1.
 import QtQuick
-import qs
+import qs.servicios
 
 Canvas {
     property var valores: []

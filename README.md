@@ -27,8 +27,15 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 
 ## Partes
 
-- `nucleo/`: motor en **C++23**. Escucha a niri o Hyprland, busca, calcula, guarda lo copiado y maneja el cajón. Duerme hasta que pasa algo.
-- `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia.
+- `nucleo/`: motor en **C++23**. Escucha a niri o Hyprland, busca, calcula, guarda lo copiado y maneja el cajón. Duerme hasta que pasa algo. En `src/`, el motor y los ajustes, y adentro:
+  - `ventanas/`: qué hay abierto y dónde, las órdenes a niri o Hyprland, acomodar, el cajón y las miniaturas.
+  - `buscar/`: programas, archivos y cuentas. `equipo/`: sonido, luz nocturna, copiado y lo que gasta la PC. `base/`: lo que usan todos.
+  - `pruebas/unidades/` tiene una prueba por cada una de esas carpetas.
+- `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia. Adentro:
+  - `pantalla/`: lo que está siempre (barra, dock, fondo) y la edición. `paneles/`: lo que se abre y se cierra. `captura/`. `seguridad/`: bloqueo, permisos y salir.
+  - `piezas/barra/` y `piezas/tarjetas/`: lo que se agrega a la barra y al escritorio. `componentes/`: botones, letras y demás para armar lo anterior.
+  - `servicios/`: los datos de los que tira todo (el motor, los colores, el catálogo de piezas); en `servicios/equipo/`, batería, red, sonido, clima.
+- Ningún archivo pasa de 500 líneas. Uno nuevo va en la carpeta de su tema; si no hay, se crea una.
 - `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
 - `parches/`: arreglos a niri y al traductor de programas X11 (lo nuevo entero en `parches/niri/`, lo que se toca de ellos en los `.patch`; `parches/guardar` trae lo editado en `.trabajo/fuentes`), que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
 - `fondo/`: el fondo de pantalla propio. `lugar.hpp` decide qué lugar, qué clima y hacia dónde se mira (con los astros de `astros.hpp`), `erosion.hpp` gasta las montañas con lluvia, `placa.hpp` maneja la placa, `horizonte.cpp` saca la foto e `imagen.hpp` la guarda; `dibujo/` son los sombreadores (`escena.glsl` suma a los otros con `//+ nombre`); `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
@@ -76,7 +83,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 
 El buscador también encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
 
-Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas si escribís una (nunca el monto) o si agregás la pieza Dólar, y la letra de una canción si la pedís (manda título y artista). Está todo en `interfaz/Red.qml`.
+Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas si escribís una (nunca el monto) o si agregás la pieza Dólar, y la letra de una canción si la pedís (manda título y artista). Está todo en `interfaz/servicios/equipo/Red.qml`.
 
 `./construir.sh` compila y prueba; `./instalar.sh` lo deja listo para tu usuario y `./instalar.sh sacar` lo quita. `bash pruebas/todas.sh` corre todo en una pantalla invisible con programas falsos.
 

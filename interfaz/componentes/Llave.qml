@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Botón grande de encendido y apagado, con un renglón que cuenta cómo está.
 import QtQuick
-import qs
+import qs.servicios
 
 Rectangle {
     id: raiz

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import Quickshell
-import qs
+import qs.servicios
 
 Column {
     id: raiz

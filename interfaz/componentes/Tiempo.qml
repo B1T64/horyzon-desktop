@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // La cuenta regresiva: empezarla, ver cuánto falta y pararla.
 import QtQuick
-import qs
+import qs.servicios
+import qs.servicios.equipo
 
 Row {
     spacing: 4

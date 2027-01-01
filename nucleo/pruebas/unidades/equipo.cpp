@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "comun.hpp"
+#include "equipo/copiado.hpp"
+#include "equipo/luz.hpp"
+#include "equipo/sistema.hpp"
+#include "equipo/sonido.hpp"
+#include <csignal>
+#include <sys/wait.h>
+using namespace horyzon;
+
+TEST_CASE("copiado: sin repetidos, con tope, y sin contraseñas") {
+    Historial h; h.maximo = 3;
+    CHECK(h.agregar("a")); CHECK_FALSE(h.agregar("a")); CHECK_FALSE(h.agregar("  \n"));
+    h.fijar(h.todas()[0].id);
+    for (const char *t : {"b", "c", "d", "e"}) h.agregar(t);
+    CHECK(h.todas().size() == 3); CHECK(h.todas().back().texto == "a"); // la fija queda
+    h.agregar("a"); CHECK(h.todas().front().fija);
+    h.vaciar(); CHECK(h.todas().size() == 1);
+    CHECK(esSecreto({"text/plain", "x-kde-passwordManagerHint"})); CHECK_FALSE(esSecreto({"text/plain"}));
+    CHECK(tipoDeTexto({"image/png"}).empty());
+}
+
+TEST_CASE("copiado: imágenes con su propio tope") {
+    Historial h; h.maximoImagenes = 2; h.largoImagen = 10;
+    h.agregar("texto");
+    for (const char *t : {"img1", "img2", "img3"}) CHECK(h.agregar(t, "image/png"));
+    CHECK(h.todas().size() == 3); CHECK(h.todas().back().texto == "texto"); CHECK(h.todas()[1].texto == "img2");
+    CHECK_FALSE(h.agregar("mucho más larga que diez", "image/png"));
+    CHECK(tipoDeImagen({"text/html", "image/jpeg", "image/png"}) == "image/png");
+}
+
+TEST_CASE("luz nocturna: nunca inventa luz y baja el azul") {
+    CHECK(blanco(6500) == std::array<double, 3>{1, 1, 1});
+    double azul = 1;
+    for (int k = 6400; k >= 1500; k -= 100) {
+        const auto c = blanco(k);
+        for (double x : c) { CHECK(x >= 0); CHECK(x <= 1); }
+        CHECK(c[2] <= azul); CHECK(c[0] >= c[1]); CHECK(c[1] >= c[2]);
+        azul = c[2];
+    }
+    CHECK(blanco(6400)[2] > .97); // sin salto al empezar
+}
+
+static Rayas::Valores tono(double hz, double volumen, int pasos = 60) {
+    Rayas r;
+    std::vector<float> b(Rayas::paso);
+    Rayas::Valores v{};
+    for (int k = 0; k < pasos; ++k) {
+        for (int i = 0; i < Rayas::paso; ++i) b[i] = float(volumen * std::sin(2 * M_PI * hz * (k * Rayas::paso + i) / Rayas::ritmo));
+        v = r.sumar(b);
+    }
+    return v;
+}
+TEST_CASE("rayas: graves a la izquierda, agudos a la derecha, silencio en cero") {
+    const auto mayor = [](const auto &v) { return std::ranges::max_element(v) - v.begin(); };
+    CHECK(mayor(tono(60, .5)) == 0);
+    CHECK(mayor(tono(9000, .5)) == Rayas::cuantas - 1);
+    CHECK(mayor(tono(700, .5)) > 2);
+    CHECK(mayor(tono(700, .5)) < 7);
+    // Se ve parecido con el volumen alto o bajo.
+    CHECK(tono(700, .05)[mayor(tono(700, .5))] == Approx(tono(700, .5)[mayor(tono(700, .5))]).margin(.15));
+    CHECK(tono(700, 0) == Rayas::Valores{});
+    // Al callarse baja a cero en menos de un segundo.
+    Rayas r;
+    std::vector<float> fuerte(Rayas::paso), nada(Rayas::paso);
+    for (int i = 0; i < Rayas::paso; ++i) fuerte[i] = i % 40 < 20 ? .8f : -.8f;
+    for (int k = 0; k < 20; ++k) r.sumar(fuerte);
+    Rayas::Valores v{};
+    for (int k = 0; k < 28; ++k) v = r.sumar(nada);
+    CHECK(v == Rayas::Valores{});
+    CHECK(rc::check("siempre entre 0 y 1, aunque llegue basura", [](std::vector<float> m) {
+        Rayas x;
+        for (int k = 0; k < 3; ++k) for (const float y : x.sumar(m)) RC_ASSERT(y >= 0.f && y <= 1.f);
+    }));
+}
+
+TEST_CASE("programas: junta procesos y solo cierra el que corresponde") {
+    const pid_t h = fork();
+    if (!h) { execlp("sleep", "sleep", "30", nullptr); _exit(1); }
+    usleep(100'000);
+    Sistema s;
+    s.detalle(); usleep(50'000);
+    const auto d = s.detalle();
+    CHECK(d["programas"].size() <= 6);
+    CHECK(d["programas"].size() > 0);
+    for (const auto &x : d["programas"]) { CHECK(x["cpu"].get<double>() >= 0); CHECK(x["cpu"].get<double>() <= 1.5); }
+    CHECK(Sistema::cerrar("otro-nombre", {h}, true) == 0);
+    CHECK(Sistema::cerrar("sleep", {1, -1, 0, getpid()}, true) == 0);
+    CHECK(Sistema::cerrar("sleep", {h}, false) == 1);
+    int e = 0;
+    waitpid(h, &e, 0);
+    CHECK(WTERMSIG(e) == SIGTERM);
+}

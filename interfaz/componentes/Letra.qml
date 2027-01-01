@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
-import qs
+import qs.servicios
 
 Text {
     property int tamano: 13

@@ -4,7 +4,7 @@ import QtQuick
 import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Widgets
-import qs
+import qs.servicios
 
 IconImage {
     id: raiz

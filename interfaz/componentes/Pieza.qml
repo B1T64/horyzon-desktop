@@ -2,7 +2,7 @@
 // Una pieza del catálogo, dibujada según dónde está: en la barra, suelta en el escritorio (con recuadro) o adentro de un menú.
 import QtQuick
 import Quickshell
-import qs
+import qs.servicios
 
 Item {
     id: raiz
@@ -32,7 +32,7 @@ Item {
         id: adentro
         x: raiz.borde; y: raiz.borde
         visible: raiz.llena
-        source: raiz.archivo ? "../piezas/" + raiz.archivo + ".qml" : ""
+        source: raiz.archivo ? "../piezas/" + (/^B(arra|otonB)/.test(raiz.archivo) ? "barra/" : "tarjetas/") + raiz.archivo + ".qml" : ""
         onLoaded: {
             const i = item;
             if ("pid" in i) i.pid = Qt.binding(() => raiz.pid);

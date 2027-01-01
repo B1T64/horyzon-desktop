@@ -37,7 +37,7 @@ add_custom_target(difuso
   USES_TERMINAL VERBATIM)
 
 # Las pruebas no: cppcheck no entiende las funciones que llenan una lista por referencia, y Catch2 hace lentísimo a clang-tidy.
-file(GLOB HORYZON_FUENTES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp ${CMAKE_SOURCE_DIR}/../fondo/*.cpp)
+file(GLOB_RECURSE HORYZON_FUENTES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp ${CMAKE_SOURCE_DIR}/../fondo/*.cpp)
 function(horyzon_analizador nombre programa)
   find_program(HORYZON_${nombre} ${programa})
   if(HORYZON_${nombre})

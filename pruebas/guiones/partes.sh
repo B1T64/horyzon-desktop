@@ -1,4 +1,4 @@
-# antes: export HORYZON_INTERFAZ=$T/rota/interfaz; rm -rf "$T/rota"; mkdir -p "$T/rota"; cp -r interfaz "$T/rota/"; for d in fondo datos bin; do ln -sfn "$PWD/$d" "$T/rota/$d"; done; for f in Notas Dock Bloqueo piezas/BarraHora; do sed -i '0,/^import QtQuick/s//import QtQuick\nimport NoExiste/' "$T/rota/interfaz/$f.qml"; done
+# antes: export HORYZON_INTERFAZ=$T/rota/interfaz; rm -rf "$T/rota"; mkdir -p "$T/rota"; cp -r interfaz "$T/rota/"; for d in fondo datos bin; do ln -sfn "$PWD/$d" "$T/rota/$d"; done; for f in paneles/Notas pantalla/Dock seguridad/Bloqueo piezas/barra/BarraHora; do sed -i '0,/^import QtQuick/s//import QtQuick\nimport NoExiste/' "$T/rota/interfaz/$f.qml"; done
 # SPDX-License-Identifier: GPL-3.0-only
 # Un panel, el dock, el bloqueo y una pieza de la barra que no abren: el resto tiene que andar igual.
 . pruebas/comun.sh

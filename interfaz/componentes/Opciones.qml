@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Una fila de opciones: se elige una.
 import QtQuick
-import qs
+import qs.servicios
 
 Row {
     id: raiz

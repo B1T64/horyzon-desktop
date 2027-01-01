@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Animación con el mismo resorte que usa niri para las ventanas (la curva la calcula nucleo/src/resorte.hpp).
+// Animación con el mismo resorte que usa niri para las ventanas (la curva la calcula nucleo/src/base/resorte.hpp).
 import QtQuick
-import qs
+import qs.servicios
 
 NumberAnimation {
     property string tipo: "mover"

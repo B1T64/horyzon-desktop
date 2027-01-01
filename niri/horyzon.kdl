@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// niri con el escritorio Horyzon. El cajón de ventanas escondidas lo crea el motor (nucleo/src/cajon.cpp) solo mientras guarda algo.
+// niri con el escritorio Horyzon. El cajón de ventanas escondidas lo crea el motor (nucleo/src/ventanas/cajon.cpp) solo mientras guarda algo.
 input {
     keyboard {
         numlock

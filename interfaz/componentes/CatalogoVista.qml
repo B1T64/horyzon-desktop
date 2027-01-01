@@ -2,7 +2,7 @@
 // Todo lo que se puede agregar, por categoría o buscando. Un clic lo pone donde hiciste clic derecho; también se arrastra.
 import QtQuick
 import Quickshell
-import qs
+import qs.servicios
 
 Vidrio {
     id: raiz

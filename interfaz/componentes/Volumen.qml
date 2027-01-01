@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // El volumen de una salida, un micrófono o un programa: el ícono lo calla, la barra lo sube y la rueda también.
 import QtQuick
-import qs
+import qs.servicios
 
 Row {
     id: vol

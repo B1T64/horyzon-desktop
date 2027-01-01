@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Todo lo que se le puede pedir al motor: una línea JSON con "hace" y sus datos.
-#include "calculo.hpp"
+#include "buscar/calculo.hpp"
 #include "motor.hpp"
-#include "texto.hpp"
+#include "base/texto.hpp"
 #include <csignal>
 #include <cstdio>
 #include <fcntl.h>

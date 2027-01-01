@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "motor.hpp"
-#include "resorte.hpp"
-#include "texto.hpp"
+#include "base/resorte.hpp"
+#include "base/texto.hpp"
 #include <csignal>
 #include <cstdio>
 #include <fcntl.h>

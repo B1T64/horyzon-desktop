@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // El motor del escritorio: junta las partes y habla con la interfaz. Lo que se le puede pedir está en pedidos.cpp.
 #pragma once
-#include "acompanar.hpp"
+#include "ventanas/acompanar.hpp"
 #include "ajustes.hpp"
-#include "aplicaciones.hpp"
-#include "archivos.hpp"
-#include "cajon.hpp"
-#include "compositor.hpp"
-#include "copiado.hpp"
-#include "grupos.hpp"
-#include "luz.hpp"
-#include "miniaturas.hpp"
-#include "sistema.hpp"
-#include "sonido.hpp"
+#include "buscar/aplicaciones.hpp"
+#include "buscar/archivos.hpp"
+#include "ventanas/cajon.hpp"
+#include "ventanas/compositor.hpp"
+#include "equipo/copiado.hpp"
+#include "ventanas/grupos.hpp"
+#include "equipo/luz.hpp"
+#include "ventanas/miniaturas.hpp"
+#include "equipo/sistema.hpp"
+#include "equipo/sonido.hpp"
 #include <chrono>
 
 namespace horyzon {

@@ -6,7 +6,7 @@
 |---|---|---|---|
 | ★ | Ventanas en fila, vista general, espacios automáticos, desenfoque | niri (GPL-3.0) | Se usa niri entero como motor, con arreglos propios (`parches/`) |
 | ★ | Cada ventana nueva se queda con la mitad de otra | Idea de Hyprland, `DwindleAlgorithm.cpp` (BSD-3) | Propio, adentro de niri: `src/layout/dwindle.rs` del parche. Ahí las ventanas no bajan de un tamaño legible: se dibujan más chicas |
-| ★ | Resorte de las animaciones | niri, `src/animation/spring.rs` (deriva de libadwaita, LGPL-2.1+, y RBBAnimation, MIT) | Es la solución exacta de la ecuación. Pasado de Rust a C++ en `nucleo/src/resorte.hpp`. Agregado: se convierte en curva para que la interfaz se mueva igual que las ventanas |
+| ★ | Resorte de las animaciones | niri, `src/animation/spring.rs` (deriva de libadwaita, LGPL-2.1+, y RBBAnimation, MIT) | Es la solución exacta de la ecuación. Pasado de Rust a C++ en `nucleo/src/base/resorte.hpp`. Agregado: se convierte en curva para que la interfaz se mueva igual que las ventanas |
 | ★ | No guardar contraseñas en el copiado | Klipper (KDE, GPL-2.0+) y Dux (MIT) | Misma regla: `x-kde-passwordManagerHint` |
 | ↑ | Comparador del buscador | KRunner, `bitap.h` (LGPL-3.0) | 5,6 veces más rápido (3,5 µs contra 19,5 µs por letra, 75 programas). Tabla de 2 KB en vez de 512 KB. Suma: ignora acentos, iniciales, pesa el uso. A simple vista no se nota: los dos son instantáneos |
 | ↑ | Orden por uso | Caelestia, `appdb.cpp` (GPL-3.0); Dux, `Scorer.js` (MIT) | Lo viejo pesa la mitad cada 14 días. Sin base de datos |
@@ -35,7 +35,7 @@
 | ↑ | Vista previa en el dock | Idea de Dash to Panel (GPL-2.0+) y Windows | Las saca el motor en memoria y se borran al cerrar |
 | ↑ | Botones de la ventana en la barra | Idea de Unite (GNOME) y Unity | Propio. Sobre la última ventana usada |
 | ↑ | Íconos de cada grupo en la barra | Idea de Space Bar (GNOME) y Caelestia | Propio. Además se arrastran de un grupo a otro |
-| ↑ | Plantillas para acomodar | Idea de Tiling Shell (GNOME), KWin y Windows 11 | Propio, con órdenes de niri: `nucleo/src/grupos.cpp` |
+| ↑ | Plantillas para acomodar | Idea de Tiling Shell (GNOME), KWin y Windows 11 | Propio, con órdenes de niri: `nucleo/src/ventanas/grupos.cpp` |
 | ↑ | Ordenar por tipo | Idea de Auto Move Windows (GNOME) | Propio. Usa las categorías de cada programa y se deshace |
 | ↑ | Clic derecho en el fondo y reloj en el fondo | Idea de KDE, Caelestia y end-4 | Propio |
 | ↑ | Globito de avisos, rueda y forzar cierre en el dock | Idea de Dash to Dock (GPL-2.0+) y Force Quit | |

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Tapa una pieza en el modo de edición: los clics no la usan, la agarran. Avisa a la mesa (Edicion.qml).
 import QtQuick
-import qs
+import qs.servicios
 
 Item {
     id: raiz

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Botón con el dibujo de cómo van a quedar las ventanas. Cada parte es [x, y, ancho, alto], de 0 a 1.
 import QtQuick
-import qs
+import qs.servicios
 
 Boton {
     id: raiz

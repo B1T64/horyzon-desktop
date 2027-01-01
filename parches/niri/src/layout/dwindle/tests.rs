@@ -1,4 +1,5 @@
 use proptest::prelude::*;
+use smithay::utils::Point;
 
 use super::*;
 

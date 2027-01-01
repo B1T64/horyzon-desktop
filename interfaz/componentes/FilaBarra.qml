@@ -2,7 +2,7 @@
 // Lo que va adentro de la barra: tres zonas con sus piezas. La usan la barra de verdad y la del modo de edición.
 import QtQuick
 import Quickshell
-import qs
+import qs.servicios
 
 Item {
     id: raiz
