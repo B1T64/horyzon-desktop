@@ -1,0 +1,12 @@
+d[Desktop Entry]
+Type=Application
+Name=Equis
+Name[es]=Equis
+GenericName=Algo
+Exec=env A=1 "equis \" b" %U --n %c %i %%
+Icon=x
+Categories=Development;Game;
+Keywords=a;b;
+StartupWMClass=x
+Terminal=false
+NoDisplay=false

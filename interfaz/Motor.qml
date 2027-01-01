@@ -42,9 +42,21 @@ Singleton {
     property bool cafe: false
     // Si la interfaz se cayó con la pantalla bloqueada, arranca bloqueada (ver "iniciar").
     property bool bloqueado: Quickshell.env("HORYZON_BLOQUEADO") === "1"
+    onEmpezo: if (seguro) Avisos.nota("Modo seguro", "La interfaz se cayó varias veces seguidas: quedó lo indispensable y tus ventanas siguen igual.", "dialog-warning-symbolic", true, null,
+        [{ identifier: "volver", text: "Volver a la normal", invoke: () => Qt.exit(3) }])
+    // Arrancó en modo seguro (ver "iniciar").
+    readonly property bool seguro: Quickshell.env("HORYZON_SEGURO") === "1"
+    property bool sinBloqueo: false
+    function rota(parte: string): void { // la llama shell.qml
+        if (parte === "Bloqueo") sinBloqueo = true;
+        Qt.callLater(() => Avisos.nota("Una parte no abrió: " + parte, "Lo demás sigue funcionando.", "dialog-warning-symbolic", true));
+    }
     property var alBloquear: null // comando para cuando ya está tapada: suspender
     readonly property string marca: Quickshell.env("XDG_RUNTIME_DIR") + "/horyzon-bloqueado-" + Quickshell.env("WAYLAND_DISPLAY")
-    onBloqueadoChanged: { panel = ""; menu = null; Quickshell.execDetached(bloqueado ? ["touch", marca] : ["rm", "-f", marca]); }
+    onBloqueadoChanged: {
+        // Sin la pantalla de bloqueo no se puede hacer de cuenta que está bloqueada.
+        if (bloqueado && sinBloqueo) { bloqueado = false; Avisos.nota("No pude bloquear la pantalla", "La pantalla de bloqueo no abrió. Cerrá la sesión si te vas.", "dialog-error-symbolic", true); return; }
+        panel = ""; menu = null; Quickshell.execDetached(bloqueado ? ["touch", marca] : ["rm", "-f", marca]); }
     signal empezo
 
     property string alCapturar: "" // qué hacer con la captura que está por llegar: guardar o marcar
@@ -122,12 +134,19 @@ Singleton {
         stdinEnabled: true
         command: [Quickshell.env("HORYZON_MOTOR") ?? "horyzon", "motor", Quickshell.env("HORYZON_AJUSTES") ?? Quickshell.shellPath("../datos/ajustes.json")]
         stdout: SplitParser {
-            onRead: linea => raiz.leer(JSON.parse(linea))
+            onRead: linea => { raiz.sinRespuesta = 0; raiz.leer(JSON.parse(linea)); }
         }
         stderr: SplitParser { onRead: linea => console.warn(linea) }
+        onRunningChanged: raiz.sinRespuesta = 0
         onExited: revivir.start()
     }
     Timer { id: revivir; interval: 1500; onTriggered: proceso.running = true }
+    // Se vigilan entre los dos: si el motor se congela se lo cierra acá, y si se congela la interfaz la cierra él (motor.cpp).
+    property int sinRespuesta: 0
+    Timer {
+        interval: (Number(Quickshell.env("HORYZON_PACIENCIA")) || 30) * 1000 / 6; repeat: true; running: proceso.running
+        onTriggered: { if (raiz.sinRespuesta++ >= 6) proceso.signal(9); else raiz.pedir("vivo"); }
+    }
     // Con un juego en pantalla completa no se mide nada.
     Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: proceso.running && !raiz.completa && !raiz.bloqueado && raiz.panel !== "sistema"; onTriggered: raiz.pedir("medir", raiz.detallan > 0 ? { detalle: true } : {}) }
 }

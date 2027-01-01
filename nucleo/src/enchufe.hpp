@@ -4,6 +4,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <poll.h>
 #include <string>
 #include <string_view>
 #include <sys/socket.h>
@@ -26,6 +27,11 @@ inline bool escribir(int fd, std::string_view t) {
     while (!t.empty()) {
         const ssize_t n = write(fd, t.data(), t.size());
         if (n < 0 && errno == EINTR) continue;
+        if (n < 0 && errno == EAGAIN) { // está lleno: el otro dejó de leer. Se lo espera un rato, no para siempre
+            pollfd p{fd, POLLOUT, 0};
+            if (poll(&p, 1, 30'000) > 0) continue;
+            return false;
+        }
         if (n <= 0) return false;
         t.remove_prefix(n);
     }

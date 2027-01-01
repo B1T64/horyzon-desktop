@@ -296,6 +296,16 @@ TEST_CASE("ajustes: los de fábrica no se tocan y uno roto no se pierde") {
     CHECK(c.leer("niri.kdl").find("include") == std::string::npos);
 }
 
+TEST_CASE("ajustes: un valor mal escrito se saltea y el resto vale") {
+    const auto f = std::filesystem::temp_directory_path() / ("horyzon-tipos-" + std::to_string(getpid()) + ".json");
+    guardarArchivo(f, R"({"lista":5,"tema":{"radio":"grande","letra":"Otra"},"juegos":["a",3],"numero":2.5,"mio":[1]})");
+    Ajustes a(json::parse(R"({"lista":["x"],"tema":{"radio":16,"letra":"Una"},"juegos":["b"],"numero":1})"), f);
+    CHECK(a.todos() == json::parse(R"({"lista":["x"],"tema":{"radio":16,"letra":"Otra"},"juegos":["a"],"numero":2.5,"mio":[1]})"));
+    CHECK(a.cambiar({{"lista", {"y"}}})); // corregirlo desde la interfaz alcanza
+    CHECK(a.todos()["lista"] == json({"y"}));
+    std::filesystem::remove(f);
+}
+
 TEST_CASE("archivos: encuentra lo propio y saltea lo generado y lo oculto") {
     Carpeta c;
     for (const char *n : {"Documentos/Apunte de Física.pdf", "proy/src/main.cpp", "proy/node_modules/x/main.js", "proy/build/main.o", ".oculto/main.txt"}) c.escribir(n, "x");
@@ -338,6 +348,9 @@ TEST_CASE("Hyprland: se ve igual que niri y las órdenes se traducen") {
     CHECK(e.ventanas.at(0x5a).x == 50); CHECK(e.ventanas.at(0x5a).y == 50);
     CHECK(e.escondida(e.ventanas.at(0x5b))); CHECK(e.resumen()["escritorios"].size() == 2);
     hyprland::Traductor t; t.x = 100; t.y = 46;
+    // Las dos las encontró el fuzzing: reabrir los programas en su espacio y acomodar se cortaban por la mitad.
+    CHECK(t.ordenes(ordenes::accion("MoveWindowToWorkspace", {{"window_id", 0x55}, {"reference", {{"Index", 3}}}, {"focus", false}})) == std::vector<std::string>{"dispatch movetoworkspacesilent 3,address:0x55"});
+    CHECK(t.ordenes(ordenes::accion("SetWindowWidth", {{"id", 0x55}, {"change", {{"SetProportion", 50.}}}})).empty());
     using V = std::vector<std::string>;
     CHECK(t.ordenes(ordenes::enfocar(0x5a)) == V{"dispatch focuswindow address:0x5a"});
     CHECK(t.ordenes(ordenes::mover(0x5a, hyprland::idCajon, false)) == V{"dispatch movetoworkspacesilent special:cajon,address:0x5a"});

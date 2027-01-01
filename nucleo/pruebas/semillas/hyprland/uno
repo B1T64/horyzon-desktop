@@ -1,0 +1,4 @@
+[{"address":"0x55","mapped":true,"at":[10,20],"size":[800,600],"workspace":{"id":1,"name":"1"},"floating":false,"monitor":0,"class":"a","title":"A","pid":5},{"address":"0x66","mapped":true,"at":[0,0],"size":[8,6],"workspace":{"id":-98,"name":"special:cajon"},"floating":true,"monitor":0,"class":"b","title":"B","pid":6}]
+[{"id":1,"name":"1","monitor":"DP-1"},{"id":-98,"name":"special:cajon","monitor":"DP-1"}]
+[{"id":0,"name":"DP-1","x":0,"y":0,"width":1920,"height":1080,"scale":1.0,"reserved":[0,46,0,0],"focused":true,"activeWorkspace":{"id":1,"name":"1"}}]
+{"address":"0x55"}

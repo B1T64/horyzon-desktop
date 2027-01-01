@@ -13,6 +13,7 @@ public:
     // Lo que tiene que saber niri (color del borde, efecto al abrir y cerrar). Solo escribe si cambió.
     bool escribirNiri(const std::filesystem::path &destino, const std::filesystem::path &efectos) const;
 private:
+    void juntar();
     nlohmann::json fabrica_, propios_ = nlohmann::json::object(), todos_;
     std::filesystem::path ruta_;
 };

@@ -50,10 +50,23 @@ if(HORYZON_SANITIZAR)
   add_compile_options(-fsanitize=${HORYZON_SANITIZAR} -fno-omit-frame-pointer -fno-sanitize-recover=all)
   add_link_options(-fsanitize=${HORYZON_SANITIZAR})
 endif()
+set(HORYZON_DIFUSO 0 CACHE STRING "Segundos de fuzzing por programa (solo con clang; lo usa el target difuso)")
+if(HORYZON_DIFUSO)
+  # Convertir 1e308 a entero no está definido, pero lo hace la biblioteca de JSON y acá solo da un número cualquiera.
+  add_compile_options(-fsanitize=fuzzer-no-link -fno-sanitize=float-cast-overflow)
+endif()
+# Los programas de fuzzing, con libFuzzer o sin él. Ver pruebas/difuso.cpp.
+function(horyzon_difuso prefijo)
+  foreach(q motor archivos cuentas hyprland)
+    add_executable(${prefijo}-${q} pruebas/difuso.cpp)
+    target_compile_definitions(${prefijo}-${q} PRIVATE DIFUSO=${q} HORYZON_FABRICA="${CMAKE_CURRENT_SOURCE_DIR}/../datos/ajustes.json")
+    target_link_libraries(${prefijo}-${q} PRIVATE nucleo)
+  endforeach()
+endfunction()
 
 add_library(nucleo STATIC src/busqueda.cpp src/calculo.cpp src/aplicaciones.cpp src/estado.cpp src/cajon.cpp
   src/copiado.cpp src/sistema.cpp src/compositor.cpp src/ajustes.cpp src/archivos.cpp src/herramientas.cpp src/luz.cpp
-  src/sonido.cpp src/miniaturas.cpp src/acompanar.cpp src/grupos.cpp ${GENERADOS})
+  src/sonido.cpp src/miniaturas.cpp src/acompanar.cpp src/grupos.cpp src/motor.cpp src/pedidos.cpp ${GENERADOS})
 target_include_directories(nucleo PUBLIC src PRIVATE ${GEN})
 target_include_directories(nucleo SYSTEM PRIVATE ${WL_INC})
 target_link_libraries(nucleo PUBLIC nlohmann_json::nlohmann_json PRIVATE ${WL_LIB} ${CMAKE_DL_LIBS})
@@ -72,7 +85,17 @@ target_include_directories(horyzon-fondo SYSTEM PRIVATE ${glvnd_SOURCE_DIR}/incl
 target_compile_definitions(horyzon-fondo PRIVATE GL_GLES_PROTOTYPES=1 EGL_NO_X11)
 target_link_libraries(horyzon-fondo PRIVATE ${CMAKE_DL_LIBS})
 
-if(HORYZON_PRUEBAS)
+if(HORYZON_DIFUSO)
+  enable_testing()
+  horyzon_difuso(difuso)
+  foreach(q motor archivos cuentas hyprland)
+    target_link_options(difuso-${q} PRIVATE -fsanitize=fuzzer)
+    # Lo que va descubriendo queda en hallado/ y sirve para la próxima. Si algo se rompe, deja acá el dato que lo rompió.
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/hallado/${q})
+    add_test(NAME difuso-${q} COMMAND difuso-${q} -max_total_time=${HORYZON_DIFUSO} -timeout=10 -rss_limit_mb=1500 -max_len=16384 -close_fd_mask=3 -print_final_stats=1
+      -artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/roto-${q}- ${CMAKE_CURRENT_BINARY_DIR}/hallado/${q} ${CMAKE_CURRENT_SOURCE_DIR}/pruebas/semillas/${q})
+  endforeach()
+elseif(HORYZON_PRUEBAS)
   FetchContent_Declare(Catch2 GIT_REPOSITORY https://github.com/catchorg/Catch2 GIT_TAG v3.8.1 GIT_SHALLOW ON)
   FetchContent_Declare(rapidcheck GIT_REPOSITORY https://github.com/emil-e/rapidcheck GIT_TAG 2c3c4365aca21ef4e612768fdc95b1ce8b39a651)
   FetchContent_MakeAvailable(Catch2 rapidcheck)
@@ -90,6 +113,11 @@ if(HORYZON_PRUEBAS)
   target_link_libraries(simulador PRIVATE nucleo ${WL_LIB})
   enable_testing()
   add_test(NAME pruebas COMMAND pruebas)
+  horyzon_difuso(repaso)
+  foreach(q motor archivos cuentas hyprland)
+    target_compile_definitions(repaso-${q} PRIVATE DIFUSO_REPASO)
+    add_test(NAME repaso-${q} COMMAND repaso-${q} ${CMAKE_CURRENT_SOURCE_DIR}/pruebas/semillas/${q})
+  endforeach()
   if(NOT HORYZON_SANITIZAR)
     if(NOT CMAKE_TEST_LAUNCHER) # adentro de valgrind no: sería revisar a Mesa
       # Dibuja con el procesador, chiquito: alcanza para saber que los sombreadores compilan. Sin Mesa se saltea.

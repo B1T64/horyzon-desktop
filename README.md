@@ -88,12 +88,31 @@ Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --targ
 | `memcheck` | memoria sin inicializar, que ASan no ve, y fugas (valgrind). Helgrind no: hace lo mismo que `tsan`, más lento |
 | `tidy` | clang-tidy, con lo apagado explicado en `nucleo/.clang-tidy` |
 | `cppcheck` | cppcheck |
+| `difuso` | fuzzing con libFuzzer: datos rotos al azar al motor, un minuto por programa (`-DHORYZON_DIFUSO_SEGUNDOS=`). Necesita clang y `libclang-rt-dev`, y no va en `calidad` |
 
-`OBRA=obra/asan bash pruebas/todas.sh` (u `obra/tsan`) usa esos motores en el escritorio de prueba. Con ASan los escenarios también buscan fugas. Se compila con GCC 15, CMake 3.29 o más y Ninja; clang solo hace falta para `tidy`.
+`OBRA=obra/asan bash pruebas/todas.sh` (u `obra/tsan`) usa esos motores en el escritorio de prueba. Con ASan los escenarios también buscan fugas. Se compila con GCC 15, CMake 3.29 o más y Ninja; clang solo hace falta para `tidy` y `difuso`.
+
+Fuzzing hay en dos niveles:
+
+- **El motor** (`nucleo/pruebas/difuso.cpp`): pedidos, avisos de niri y de Hyprland, cada archivo guardado y la calculadora. Parte de ejemplos reales (`nucleo/pruebas/semillas`) y les cambia el sentido sin romperles la forma. Adentro, cerrar y abrir programas está anulado. `repaso-*`, en `ctest`, repite esos ejemplos con 150 cambios fijos cada uno, sin necesitar clang, y por eso también pasa por ASan, TSan y valgrind. Lo que rompa algo se guarda como ejemplo nuevo.
+- **La interfaz** (`pruebas/guiones/azar.sh`): clics, teclas, arrastres y paneles al azar. `SEMILLA=7 SEGUNDOS=60` cambia qué y cuánto. Corre encerrado con bwrap: ve la PC en solo lectura, sin red y sin llegar a ningún programa de verdad.
+
+## Si algo falla
+
+Son cuatro programas separados: el motor de ventanas (niri), el motor de Horyzon, la interfaz y el que dibuja el fondo. `romper` y `partes` rompen cada cosa a propósito y miran que el resto siga.
+
+| Qué falla | Qué pasa |
+|---|---|
+| El motor se cae o se congela | La interfaz lo levanta: en 1,5 s si se cayó, en 30 s si se congeló |
+| La interfaz se cae o se congela | `iniciar` la levanta: enseguida si se cayó, en 30 s si se congeló (la cierra el motor). Las ventanas siguen |
+| La interfaz se cae tres veces seguidas | Modo seguro: barra, dock, buscador, sesión, permisos y bloqueo. Sigue intentando siempre, cada vez más espaciado |
+| Un panel o una pieza no abre | Falta esa parte y avisa; lo demás anda. Si es el bloqueo, no finge que bloqueó |
+| El fondo no se puede dibujar | Queda una foto |
+| niri se cae | **Se cierra la sesión con todo lo abierto.** En Wayland las ventanas viven en él; pasa igual en GNOME, KDE e Hyprland. La próxima vez arranca el niri del sistema si el propio no llegó a mostrar la barra |
 
 ## CI
 
-En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los cinco controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. `hypr`, `brave`, `bravegpu`, `dialogo`, `congelar*` y `recorte` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
+En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los seis controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. `hypr`, `brave`, `bravegpu`, `dialogo`, `congelar*` y `recorte` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
 
 ```sh
 ./construir.sh && ./construir-motor.sh
@@ -113,6 +132,10 @@ bash pruebas/todas.sh
 
 ## Aprendido
 
+- El motor y la interfaz se vigilan con un "vivo" cada 5 s. Se cuentan avisos sin respuesta y no la hora, porque al volver de suspender la hora salta y parecería congelado. El motor solo cierra a la interfaz si sigue siendo su padre: si ya murió, el padre pasa a ser systemd.
+- Un valor de otro tipo en `ajustes.json` tiraba al motor en cada arranque; ahora se saltea ese valor. Lo encontró el fuzzing, igual que dos órdenes que en Hyprland se cortaban a la mitad.
+- `Qt.createComponent` necesita un padre: sin él, el recolector se lo puede llevar. Con una parte escrita directo en `shell.qml`, un solo archivo que no carga dejaba el escritorio entero sin interfaz.
+- En un sandbox de solo lectura el bus no anda si no puede escribir en `/sys/kernel/security/apparmor`.
 - Editar el escritorio: cada cosa es una pieza de `Catalogo.qml` y `Diseno.qml` guarda dónde está (`barra` y `sueltas` en los ajustes). Los paneles se arman con las mismas piezas, por eso se les puede sacar una parte. Un panel se abre al lado de su ícono, esté donde esté.
 - La captura es propia y no la de niri: la de niri no deja mover el recuadro desde las puntas. La pantalla se congela con `ScreencopyView` y se recorta con `ShaderEffectSource.sourceRect`, que da el tamaño exacto.
 - En QML: una fila o columna escondida mide 0, así que de su tamaño no puede depender si se muestra; y no se acomoda hasta dibujarse, así que antes de mostrar una ventana chica va `forceLayout()`. Un `id` igual a una propiedad (`mesa: mesa`) se apunta a sí mismo adentro de un componente. `Canvas` no siempre carga una imagen: el color se lee de un PPM.

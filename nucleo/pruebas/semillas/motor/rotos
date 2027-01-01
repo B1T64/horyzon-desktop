@@ -1,0 +1,5 @@
+{"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"winit","is_active":true,"is_focused":true}]}}
+{"WindowsChanged":{"windows":[{"id":2,"title":"A","app_id":"a","pid":1,"workspace_id":1,"is_focused":true,"layout":{"pos_in_scrolling_layout":[2147483647,2147483647],"window_size":[942,1010],"tile_pos_in_workspace_view":[12,58]}}]}}
+{"WindowLayoutsChanged":{"changes":[[],[2],[2,{"pos_in_scrolling_layout":[],"window_size":[],"tile_pos_in_workspace_view":[1]}]]}}
+{"hace":"acomodar","dato":"grilla","id":99}
+{"hace":"vivo"}

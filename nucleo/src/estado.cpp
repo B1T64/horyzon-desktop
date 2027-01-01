@@ -12,11 +12,11 @@ std::optional<Id> numero(const json &j, const char *k) { const auto i = j.find(k
 
 void lugar(Ventana &v, const json &l) {
     const auto &p = l.at("pos_in_scrolling_layout"), &q = l.at("tile_pos_in_workspace_view"), &t = l.at("window_size");
-    v.columna = p.is_array() ? p[0].get<int>() : 0;
-    v.fila = p.is_array() ? p[1].get<int>() : 0;
-    v.x = q.is_array() ? q[0].get<double>() : 0;
-    v.y = q.is_array() ? q[1].get<double>() : 0;
-    v.ancho = t[0]; v.alto = t[1];
+    v.columna = p.is_array() ? p.at(0).get<int>() : 0;
+    v.fila = p.is_array() ? p.at(1).get<int>() : 0;
+    v.x = q.is_array() ? q.at(0).get<double>() : 0;
+    v.y = q.is_array() ? q.at(1).get<double>() : 0;
+    v.ancho = t.at(0); v.alto = t.at(1);
 }
 Ventana ventana(const json &j) {
     Ventana v;
@@ -44,7 +44,7 @@ bool Estado::leer(const json &ev) {
     else if (t == "WindowFocusChanged") foco(numero(d, "id"));
     else if (t == "WindowUrgencyChanged") { if (auto i = ventanas.find(d.at("id")); i != ventanas.end()) i->second.urgente = d.at("urgent"); }
     else if (t == "WindowLayoutsChanged") {
-        for (const auto &c : d.at("changes")) if (auto i = ventanas.find(c[0]); i != ventanas.end()) lugar(i->second, c[1]);
+        for (const auto &c : d.at("changes")) if (auto i = ventanas.find(c.at(0)); i != ventanas.end()) lugar(i->second, c.at(1));
     } else if (t == "WorkspacesChanged") {
         escritorios.clear();
         for (const auto &j : d.at("workspaces")) {
@@ -90,7 +90,7 @@ json Estado::resumen() const {
     for (const auto &[k, v] : ventanas) {
         ++cuantas[v.escritorio];
         vs.push_back({{"id", v.id}, {"app", v.app}, {"titulo", v.titulo}, {"escritorio", v.escritorio}, {"foco", v.foco}, {"urgente", v.urgente},
-            {"flotante", v.flotante}, {"escondida", escondida(v)}, {"orden", v.columna * 100 + v.fila}});
+            {"flotante", v.flotante}, {"escondida", escondida(v)}, {"orden", std::int64_t{v.columna} * 100 + v.fila}});
     }
     std::vector<const Escritorio *> orden;
     for (const auto &[k, e] : escritorios) if (e.nombre != cajon) orden.push_back(&e);

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
 # Arranca el escritorio (barra, dock, buscador, avisos) dentro de niri o Hyprland. Si la interfaz se cae, la levanta de nuevo.
+# No se rinde nunca: a la tercera caída seguida entra en modo seguro (solo lo indispensable) y va esperando cada vez más, hasta 30 segundos.
 aca=$(dirname "$(readlink -f "$0")")
 export HORYZON_CARPETA=$aca PATH="${HORYZON_MOTOR:+$(dirname "$HORYZON_MOTOR"):}$aca/bin:$PATH"
 # Lo que no esté instalado en el sistema se usa de la copia local, si está.
@@ -18,14 +19,17 @@ marca=$XDG_RUNTIME_DIR/horyzon-bloqueado-$WAYLAND_DISPLAY; rm -f "$marca"
 trap 'kill $p 2>/dev/null; exit 0' TERM INT
 rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/horyzon/niri-arrancando" # niri arrancó bien (parches/niri-horyzon)
 caidas=0
-while [ $caidas -lt 6 ]; do
+while :; do
   empezo=$SECONDS
   # Con "&", bash hace que se ignore Ctrl+C, y lo heredarían los programas que abre la barra. Se devuelve a lo normal.
-  HORYZON_BLOQUEADO=$([ -e "$marca" ] && echo 1) env --default-signal=INT,QUIT quickshell -p "${HORYZON_INTERFAZ:-$aca/interfaz}" & p=$!
+  HORYZON_SEGURO=$([ $caidas -ge 3 ] && echo 1) HORYZON_BLOQUEADO=$([ -e "$marca" ] && echo 1) env --default-signal=INT,QUIT quickshell -p "${HORYZON_INTERFAZ:-$aca/interfaz}" & p=$!
   wait $p; c=$?
   g=$XDG_RUNTIME_DIR/horyzon-grabando-$WAYLAND_DISPLAY; [ -e "$g" ] && kill "$(cat "$g")" 2>/dev/null
   [ $c = 0 ] && exit 0
+  timeout 5 "${HORYZON_MOTOR:-horyzon}" hay || exit 0 # se fue el motor de ventanas: terminó la sesión
+  [ $c = 3 ] && { caidas=0; continue; }             # "Volver a la normal"
   echo "horyzon: la interfaz se cerró con código $c; la levanto de nuevo" >&2
-  [ $((SECONDS - empezo)) -gt 60 ] && caidas=0
-  caidas=$((caidas + 1)); sleep .5
+  # En modo seguro que dure no alcanza para salir: lo normal seguiría cayéndose.
+  [ $((SECONDS - empezo)) -gt 60 ] && [ $caidas -lt 3 ] && caidas=0
+  caidas=$((caidas + 1)); sleep "$([ $caidas -le 4 ] && echo .5 || echo $((caidas < 10 ? 1 << (caidas - 5) : 30)))"
 done

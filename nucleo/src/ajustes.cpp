@@ -18,6 +18,25 @@ bool guardarArchivo(const fs::path &ruta, const std::string &t) {
     return !e;
 }
 
+namespace {
+// Lo que el usuario puso con otra forma que lo de fábrica (un número donde va una lista) se saltea: un solo valor
+// mal escrito dejaba al motor cayéndose en cada arranque.
+bool mismaForma(const json &a, const json &b) { return a.type() == b.type() || (a.is_number() && b.is_number()); }
+json conForma(const json &fabrica, const json &propio, const std::string &donde = "") {
+    json r = propio;
+    if (r.is_object()) {
+        for (auto i = r.begin(); i != r.end();) {
+            const auto f = fabrica.find(i.key());
+            if (f == fabrica.end() || i->is_null()) { ++i; continue; }
+            if (!mismaForma(*f, *i)) { std::fprintf(stderr, "horyzon: salteo el ajuste %s%s: no es del tipo que va\n", donde.c_str(), i.key().c_str()); i = r.erase(i); continue; }
+            *i = conForma(*f, *i, donde + i.key() + "."); ++i;
+        }
+    } else if (r.is_array() && !fabrica.empty() && std::ranges::all_of(fabrica, [&](const json &x) { return mismaForma(x, fabrica[0]); }))
+        r.erase(std::remove_if(r.begin(), r.end(), [&](const json &x) { return !mismaForma(x, fabrica[0]); }), r.end());
+    return r;
+}
+}
+
 Ajustes::Ajustes(json fabrica, fs::path propio) : fabrica_(std::move(fabrica)), ruta_(std::move(propio)) {
     if (std::ifstream f(ruta_); f) {
         propios_ = json::parse(f, nullptr, false, true);
@@ -29,15 +48,18 @@ Ajustes::Ajustes(json fabrica, fs::path propio) : fabrica_(std::move(fabrica)), 
             propios_ = json::object();
         }
     }
+    juntar();
+}
+
+void Ajustes::juntar() {
     todos_ = fabrica_;
-    todos_.merge_patch(propios_);
+    todos_.merge_patch(conForma(fabrica_, propios_));
 }
 
 bool Ajustes::cambiar(const json &p) {
     if (!p.is_object()) return false;
     propios_.merge_patch(p);
-    todos_ = fabrica_;
-    todos_.merge_patch(propios_);
+    juntar();
     return guardarArchivo(ruta_, propios_.dump(2) + "\n");
 }
 

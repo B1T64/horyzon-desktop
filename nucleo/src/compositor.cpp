@@ -75,7 +75,7 @@ private:
 
 std::string dir(Id v) { char b[32]; std::snprintf(b, sizeof b, "address:0x%llx", static_cast<unsigned long long>(v)); return b; }
 std::string comillas(const std::string &s) { std::string r = "'"; for (char c : s) if (c == '\'') r += "'\\''"; else r += c; return r + "'"; }
-std::string lugarDe(const json &ref) { const Id e = ref.at("Id"); return e == hyprland::idCajon ? "special:cajon" : std::to_string(static_cast<std::int64_t>(e)); }
+std::string lugarDe(const json &ref) { if (ref.contains("Index")) return std::to_string(ref["Index"].get<int>()); const Id e = ref.at("Id"); return e == hyprland::idCajon ? "special:cajon" : std::to_string(static_cast<std::int64_t>(e)); }
 }
 
 std::unique_ptr<Compositor> Compositor::elegir() {
@@ -114,7 +114,7 @@ std::vector<json> eventos(const json &ventanas, const json &escritorios, const j
         const bool guardada = v.at("workspace").at("name").get<std::string>().starts_with("special"), flota = v.value("floating", false);
         vs.push_back({{"id", std::stoull(d, nullptr, 16)}, {"title", v.value("title", "")}, {"app_id", v.value("class", "")}, {"pid", v.value("pid", 0)},
             {"workspace_id", guardada ? idCajon : static_cast<Id>(v.at("workspace").at("id").get<std::int64_t>())}, {"is_focused", d == foco}, {"is_floating", flota}, {"is_urgent", false},
-            {"layout", {{"pos_in_scrolling_layout", flota ? json() : json({1, 1})}, {"tile_pos_in_workspace_view", {v.at("at")[0].get<double>() - x0, v.at("at")[1].get<double>() - y0}}, {"window_size", v.at("size")}}}});
+            {"layout", {{"pos_in_scrolling_layout", flota ? json() : json({1, 1})}, {"tile_pos_in_workspace_view", {v.at("at").at(0).get<double>() - x0, v.at("at").at(1).get<double>() - y0}}, {"window_size", v.at("size")}}}});
     }
     return {{{"WorkspacesChanged", {{"workspaces", es}}}}, {{"WindowsChanged", {{"windows", vs}}}}};
 }
@@ -132,6 +132,7 @@ std::vector<std::string> Traductor::ordenes(const json &o) {
     if (a == "MaximizeWindowToEdges") return {"dispatch focuswindow " + v(), "dispatch fullscreen 1"};
     if (a == "FullscreenWindow") return {"dispatch focuswindow " + v(), "dispatch fullscreen 0"};
     if (a == "MoveWindowToWorkspace") return {std::string("dispatch movetoworkspace") + (d.at("focus") ? " " : "silent ") + lugarDe(d.at("reference")) + "," + v("window_id")};
+    if ((a == "SetWindowWidth" || a == "SetWindowHeight") && !d.at("change").contains("SetFixed")) return {}; // las proporciones son de las columnas de niri
     if (a == "SetWindowWidth") { ancho[d.at("id")] = d.at("change").at("SetFixed"); return {}; }
     if (a == "SetWindowHeight") return {"dispatch resizewindowpixel exact " + std::to_string(ancho[d.at("id")]) + " " + std::to_string(d.at("change").at("SetFixed").get<int>()) + "," + v()};
     if (a == "MoveFloatingWindow") return {"dispatch movewindowpixel exact " + px(x + d.at("x").at("SetFixed").get<double>()) + " " + px(y + d.at("y").at("SetFixed").get<double>()) + "," + v()};

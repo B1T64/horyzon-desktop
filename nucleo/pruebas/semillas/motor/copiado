@@ -1,0 +1,11 @@
+{"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"winit","is_urgent":false,"is_active":true,"is_focused":true,"active_window_id":2},{"id":2,"idx":2,"name":null,"output":"winit","is_urgent":false,"is_active":false,"is_focused":false,"active_window_id":null},{"id":9,"idx":3,"name":"cajon","output":"winit","is_urgent":false,"is_active":false,"is_focused":false,"active_window_id":null}]}}
+{"WindowsChanged":{"windows":[]}}
+{"WindowOpenedOrChanged":{"window":{"id":2,"title":"A","app_id":"org.gnome.Nautilus","pid":4002,"workspace_id":1,"is_focused":true,"is_floating":false,"is_urgent":false,"layout":{"pos_in_scrolling_layout":[1,1],"window_size":[942,1010],"tile_pos_in_workspace_view":[12.0,58.0]}}}}
+{"WindowOpenedOrChanged":{"window":{"id":3,"title":"B","app_id":"com.discordapp.Discord","pid":4003,"workspace_id":1,"is_focused":true,"is_floating":false,"is_urgent":false,"layout":{"pos_in_scrolling_layout":[2,1],"window_size":[942,1010],"tile_pos_in_workspace_view":[12.0,58.0]}}}}
+{"WindowOpenedOrChanged":{"window":{"id":4,"title":"Picture-in-Picture","app_id":"brave-browser","pid":4004,"workspace_id":1,"is_focused":true,"is_floating":true,"is_urgent":false,"layout":{"pos_in_scrolling_layout":null,"window_size":[942,1010],"tile_pos_in_workspace_view":[12.0,58.0]}}}}
+{"hace":"copiar","texto":"hola"}
+{"hace":"pegar","id":1}
+{"hace":"fijar","id":1}
+{"hace":"borrar","id":1}
+{"hace":"vaciar"}
+{"hace":"copiarImagen","ruta":"nada.png"}

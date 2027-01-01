@@ -30,6 +30,7 @@ jobs:
           - { control: memcheck, extra: valgrind libc6-dbg }
           - { control: tidy, extra: clang-tidy }
           - { control: cppcheck, extra: cppcheck }
+          - { control: difuso, extra: clang libclang-rt-dev } # un minuto de datos rotos al azar por programa
     steps:
       - name: Instalar dependencias
         run: |
@@ -43,10 +44,14 @@ jobs:
         if: matrix.control == 'pruebas'
         run: |
           cmake --build build
-          ctest --test-dir build --output-on-failure
+          ctest --test-dir build --output-on-failure -j 4
       - name: ${{ matrix.control }}
         if: matrix.control != 'pruebas'
         run: cmake --build build --target ${{ matrix.control }}
+      - name: Guardar lo que lo rompió
+        if: failure() && matrix.control == 'difuso'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: difuso, path: build/difuso/roto-*, retention-days: 30 }
 
   limpia:
     name: instalar en un Ubuntu limpio
@@ -112,6 +117,7 @@ jobs:
           - { grupo: sonido, guiones: novedades rayas musica iconos sincaida }
           - { grupo: ventanas, guiones: comodidad captura reabrir cerrar vista guardar }
           - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura acercar escritorios editar catalogo horizonte }
+          - { grupo: fallas, guiones: romper partes azar }
           - { grupo: instalado, guiones: instalado }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -6,7 +6,15 @@ cd "$(dirname "$(readlink -f "$0")")/.." || exit 1; T=$PWD/.trabajo/prueba/$(bas
 if [ -z "$HORYZON_BUS" ]; then
   R=$(mktemp -d "/run/user/$(id -u)/tXXXX") || exit 1; export R HORYZON_BUS=1
   printf '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd"><busconfig><type>session</type><listen>unix:dir=%s</listen><policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>' "$R" > "$T/bus.conf"
-  XDG_RUNTIME_DIR=$R exec $(grep -q bwrap "$1" && echo bwrap --dev-bind / / --unshare-pid --die-with-parent --proc /proc --) dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"
+  J=()
+  grep -q '^[^#]*bwrap' "$1" && J=(bwrap --dev-bind / / --unshare-pid --die-with-parent --proc /proc --)
+  # "# encerrado": toca cualquier cosa al azar. Ve todo en solo lectura y no llega a los programas, la red ni los servicios de verdad.
+  C=$(readlink -f .trabajo/prueba)
+  grep -q '^# encerrado' "$1" && J=(bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --dev-bind-try /sys/kernel/security /sys/kernel/security --tmpfs "/run/user/$(id -u)" --bind "$R" "$R" --tmpfs /tmp
+    $(for d in /run/dbus /run/systemd "$HOME/.cache"; do [ -d "$d" ] && echo --tmpfs "$d"; done) --bind "$C" "$C" --unshare-pid --unshare-net --unshare-ipc --die-with-parent --new-session --)
+  # Encerrada, la carpeta de la sesión es un montaje y no se puede borrar desde adentro.
+  grep -q '^# encerrado' "$1" && { XDG_RUNTIME_DIR=$R "${J[@]}" dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@" 2> >(grep -v "^rm: .*$R'" >&2); c=$?; rm -rf "$R"; exit $c; }
+  XDG_RUNTIME_DIR=$R exec "${J[@]}" dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"
 fi
 # HORYZON_LENTO=2 duplica todas las esperas, para máquinas lentas (la CI). Sin la variable no cambia nada.
 [ -n "$HORYZON_LENTO" ] && sleep() { command sleep "$(awk "BEGIN{print $1*$HORYZON_LENTO}")"; }

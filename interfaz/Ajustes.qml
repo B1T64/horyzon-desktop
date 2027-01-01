@@ -49,7 +49,7 @@ Panel {
                 spacing: 10
                 clip: true
                 model: Fondos.lista
-                Component.onCompleted: Fondos.leer(() => Qt.callLater(() => fondos.positionViewAtIndex(Math.max(0, Fondos.lista.indexOf(todo.a.fondo)), ListView.Center)))
+                Component.onCompleted: Fondos.leer(() => Qt.callLater(() => { if (todo) fondos.positionViewAtIndex(Math.max(0, Fondos.lista.indexOf(todo.a.fondo)), ListView.Center); }))
                 // Encima de todo: un WheelHandler acá no se entera, la rueda se la queda el panel.
                 MouseArea { parent: fondos; z: 1; anchors.fill: parent; acceptedButtons: Qt.NoButton; onWheel: e => { fondos.contentX = Math.max(fondos.originX, Math.min(fondos.originX + fondos.contentWidth - fondos.width, fondos.contentX - e.angleDelta.y)); } }
                 delegate: Rectangle {
