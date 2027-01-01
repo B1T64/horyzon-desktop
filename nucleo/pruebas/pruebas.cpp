@@ -50,6 +50,7 @@ TEST_CASE("buscador: orden que uno espera") {
     CHECK(p("dicsord", ficha("Discord")) > 0);   // letras dadas vuelta
     CHECK(p("discrd", ficha("Discord")) > 0);    // falta una
     CHECK(p("vsc", ficha("Visual Studio Code")) > 0);
+    CHECK(p("cadad", ficha("c a d a d")) > 0);   // lo encontró el azar: la prueba de abajo no contaba las iniciales
     CHECK(p("roblox stu", ficha("Roblox Studio")) > 0);
     CHECK(p("roblox xyz", ficha("Roblox Studio")) == 0); // todas las palabras
     CHECK(p("zz", ficha("Discord")) == 0);
@@ -64,7 +65,8 @@ TEST_CASE("buscador: el comparador rápido da lo mismo que el lento") {
         const auto letra = rc::gen::elementOf(std::string("abcd "));
         const auto t = *rc::gen::container<std::string>(letra);
         const auto q = *rc::gen::suchThat(rc::gen::container<std::string>(rc::gen::elementOf(std::string("abcd"))), [](const std::string &s) { return s.size() >= 5 && s.size() < 40; });
-        RC_ASSERT((Consulta(q).puntaje(ficha(t)) > 0) == (referencia(t, q) <= 1 && !t.empty()));
+        std::string iniciales; for (size_t i = 0; i < t.size(); ++i) if (t[i] != ' ' && (!i || t[i - 1] == ' ')) iniciales += t[i]; // también valen: "vsc"
+        RC_ASSERT((Consulta(q).puntaje(ficha(t)) > 0) == (iniciales.contains(q) || (referencia(t, q) <= 1 && !t.empty())));
     }));
     CHECK(rc::check("no se rompe con cualquier texto", [](const std::string &a, const std::string &b) { RC_ASSERT(Consulta(a).puntaje(ficha(b, a, b)) >= 0); }));
 }
