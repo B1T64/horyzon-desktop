@@ -3,6 +3,7 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pam
 import Quickshell.Wayland
 import qs.componentes
@@ -32,13 +33,36 @@ Scope {
         }
         onError: e => { raiz.clave = ""; raiz.mensaje = "No se pudo comprobar: " + PamError.toString(e); }
     }
-    IdleMonitor { enabled: raiz.minutos > 0 && !Motor.bloqueado; timeout: raiz.minutos * 60; respectInhibitors: true; onIsIdleChanged: if (isIdle) Motor.bloqueado = true }
+    // Uno nuevo por cada tiempo elegido: a Quickshell 0.3.2, si se le cambia, no avisa nunca más. Con un juego o "No apagar" se mira acá: niri no cuenta el freno de la barra si está tapada.
+    Variants {
+        model: raiz.minutos > 0 ? [raiz.minutos] : []
+        IdleMonitor { required property int modelData; enabled: !Motor.bloqueado && !Motor.juego && !Motor.cafe; timeout: modelData * 60; respectInhibitors: true; onIsIdleChanged: if (isIdle) Motor.bloqueado = true }
+    }
     IdleMonitor { enabled: Motor.bloqueado; timeout: 60; respectInhibitors: false; onIsIdleChanged: if (isIdle) Motor.pedir("apagarPantallas") }
     SystemClock { id: reloj; precision: SystemClock.Minutes }
 
+    // El botón de encendido, la tapa o "systemctl suspend" duermen la PC sin pasar por el menú: se los demora hasta que la pantalla esté tapada.
+    property bool durmiendo: false
+    function dejarDormir(): void { if (durmiendo && candado.secure) guardia.running = false; }
+    onDurmiendoChanged: if (durmiendo) { Motor.bloqueado = true; dejarDormir(); }
+    Process {
+        id: guardia
+        property bool sirve: false // si acá no hay logind, no se insiste
+        running: true
+        command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=sleep", "--mode=delay", "--who=Horyzon", "--why=Bloquear la pantalla antes de dormir",
+            "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"]
+        stdout: SplitParser { onRead: l => { if (l.includes(".PrepareForSleep (true")) raiz.durmiendo = true; else if (!raiz.durmiendo) guardia.sirve = true; } }
+        onExited: if (sirve) otraGuardia.start()
+    }
+    Timer { id: otraGuardia; interval: 5000; onTriggered: { raiz.durmiendo = false; guardia.running = true; } } // no corre con la PC dormida: es al despertar
+
     WlSessionLock {
+        id: candado
         locked: Motor.bloqueado
-        onSecureChanged: if (secure && Motor.alBloquear) { Quickshell.execDetached(Motor.alBloquear); Motor.alBloquear = null; }
+        onSecureChanged: {
+            if (secure && Motor.alBloquear) { Quickshell.execDetached(Motor.alBloquear); Motor.alBloquear = null; }
+            raiz.dejarDormir();
+        }
         WlSessionLockSurface {
             color: Tema.fondo
             Image { id: foto; anchors.fill: parent; source: Tema.fondoPantalla; fillMode: Image.PreserveAspectCrop; sourceSize { width: 960; height: 540 } visible: false }

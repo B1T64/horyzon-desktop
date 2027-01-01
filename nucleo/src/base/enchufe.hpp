@@ -37,6 +37,19 @@ inline bool escribir(int fd, std::string_view t) {
     }
     return true;
 }
+// Un JSON con miles de niveles agota la pila al recorrerlo y cierra al motor. Los de verdad no pasan de diez.
+inline bool muyHondo(std::string_view t, int tope = 64) {
+    int nivel = 0;
+    bool texto = false;
+    for (size_t i = 0; i < t.size(); ++i) {
+        const char c = t[i];
+        if (c == '"') texto = !texto;
+        else if (texto) i += c == '\\';
+        else if (c == '[' || c == '{') { if (++nivel > tope) return true; }
+        else if (c == ']' || c == '}') --nivel;
+    }
+    return false;
+}
 struct Lineas { // junta pedazos y entrega líneas enteras; false = se cerró
     std::string resto;
     template <class F> bool leer(int fd, F &&f) {
@@ -45,7 +58,8 @@ struct Lineas { // junta pedazos y entrega líneas enteras; false = se cerró
         if (n <= 0) return n < 0 && (errno == EINTR || errno == EAGAIN);
         resto.append(b, n);
         size_t i = 0;
-        for (size_t p; (p = resto.find('\n', i)) != std::string::npos; i = p + 1) f(std::string_view(resto).substr(i, p - i));
+        for (size_t p; (p = resto.find('\n', i)) != std::string::npos; i = p + 1)
+            if (const auto l = std::string_view(resto).substr(i, p - i); !muyHondo(l)) f(l);
         resto.erase(0, i);
         return resto.size() < (16u << 20);
     }
