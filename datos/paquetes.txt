@@ -9,3 +9,4 @@ wf-recorder libtesseract5 tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng libz
 xdg-utils xdg-user-dirs pipewire-bin zenity nautilus ptyxis fonts-ubuntu
 # Para compilar el motor
 build-essential cmake ninja-build git pkg-config libwayland-dev libwayland-bin wayland-protocols
+upower

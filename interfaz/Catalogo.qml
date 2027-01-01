@@ -77,7 +77,7 @@ Singleton {
         disco: { c: "pc", n: "Espacio en el disco", i: "drive-harddisk-symbolic", tarjeta: "Lugar", dato: () => Disco.total ? Disco.gb(Disco.libre) : "" },
         prendida: { c: "pc", n: "Hace cuánto está prendida", i: "computer-symbolic", tarjeta: "Prendida" },
         usb: { c: "pc", n: "Memorias USB", i: "drive-removable-media-symbolic", tarjeta: "Memorias" },
-        bateria: { c: "pc", n: "Batería", i: "battery-good-symbolic", si: () => UPower.displayDevice?.isLaptopBattery ?? false, dato: () => Math.round((UPower.displayDevice?.percentage ?? 0) * 100) + "%", f: () => { Motor.panel = "control"; } },
+        bateria: { c: "pc", n: "Batería", i: "battery-good-symbolic", si: () => Bateria.hay, barra: "BarraBateria", tarjeta: "Carga" },
 
         // Prender y apagar
         red: { c: "llaves", n: "Red", i: "network-wired-symbolic", icono: () => cable ? "network-wired-symbolic" : redWifi ? "network-wireless-symbolic" : "network-offline-symbolic", t: () => cable ? "Cable" : redWifi?.name ?? (wifi ? "Wifi" : "Red"), d: () => cable || redWifi ? (sinInternet ? "Sin internet" : "Conectado") : "Sin conexión", on: () => cable !== null || redWifi !== null, f: () => { Motor.panel = "control"; } },

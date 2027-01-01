@@ -7,6 +7,7 @@ import Quickshell
 
 ShellRoot {
     id: raiz
+    readonly property bool bateria: Bateria.hay // para que avise aunque su pieza no esté en la barra
     // Lo básico, y lo que se deja afuera un rato si la interfaz se cae varias veces seguidas (ver "iniciar").
     readonly property var partes: ["Buscador", "Emergentes", "Menu", "Sesion", "Permiso", "Bloqueo"].concat(Motor.basico ? [] : [
         "VistaBusca", "Copiado", "PanelAvisos", "Control", "PanelSonido", "PanelPieza", "Edicion", "Captura", "Atajos", "PanelTiempo",

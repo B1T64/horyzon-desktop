@@ -152,6 +152,7 @@ bash pruebas/todas.sh
 - Un valor de otro tipo en `ajustes.json` tiraba al motor en cada arranque; ahora se saltea ese valor. Lo encontró el fuzzing, igual que dos órdenes que en Hyprland se cortaban a la mitad.
 - `Qt.createComponent` necesita un padre: sin él, el recolector se lo puede llevar. Con una parte escrita directo en `shell.qml`, un solo archivo que no carga dejaba el escritorio entero sin interfaz.
 - En un sandbox de solo lectura el bus no anda si no puede escribir en `/sys/kernel/security/apparmor`.
+- Batería (`Bateria.qml`): se ve solo si UPower dice que es una notebook. Avisa una vez al bajar de 20, 10 y 5 %, y vuelve a avisar recién después de enchufarla. Probada con un UPower de mentira (`bateria.sh`); falta una notebook de verdad.
 - Editar el escritorio: cada cosa es una pieza de `Catalogo.qml` y `Diseno.qml` guarda dónde está (`barra` y `sueltas` en los ajustes). Los paneles se arman con las mismas piezas, por eso se les puede sacar una parte. Un panel se abre al lado de su ícono, esté donde esté.
 - Sin placa de video, abrir la captura cerraba la interfaz: Quickshell 0.3.2 pide `get_default_feedback` de linux-dmabuf sin mirar la versión, y sin placa niri ofrece la 3, que no lo tiene. Lo encontró `azar` en la CI. Ahora `iniciar` se da cuenta y la captura avisa en vez de abrir.
 - La captura es propia y no la de niri: la de niri no deja mover el recuadro desde las puntas. La pantalla se congela con `ScreencopyView` y se recorta con `ShaderEffectSource.sourceRect`, que da el tamaño exacto.

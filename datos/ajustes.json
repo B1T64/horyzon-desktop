@@ -17,7 +17,7 @@
     "borde": "arriba", "lejos": 8,
     "izquierda": ["vista", "grupos", "botones", "titulo"],
     "medio": ["hora"],
-    "derecha": ["musica", "cajon", "bandeja", "sistema", "sonido", "indicadores", "copiado", "buscador", "control", "sesion"]
+    "derecha": ["musica", "cajon", "bandeja", "sistema", "sonido", "indicadores", "copiado", "buscador", "bateria", "control", "sesion"]
   },
   "sueltas": [{ "id": "relojgrande", "x": 0.973, "y": 0.961 }],
   "efecto": "",

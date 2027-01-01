@@ -113,7 +113,7 @@ jobs:
       matrix:
         include:
           - { grupo: dock, guiones: p1 p2 p3 p4 p5 p6 p7 }
-          - { grupo: paneles, guiones: bloqueo permiso herramientas ajustes clima extras }
+          - { grupo: paneles, guiones: bloqueo permiso bateria herramientas ajustes clima extras }
           - { grupo: sonido, guiones: novedades rayas musica iconos sincaida }
           - { grupo: ventanas, guiones: comodidad captura reabrir cerrar vista guardar }
           - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura acercar escritorios editar catalogo horizonte }

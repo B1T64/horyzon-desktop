@@ -8,7 +8,7 @@ import Quickshell
 Singleton {
     id: raiz
     readonly property var zonas: ["izquierda", "medio", "derecha"]
-    readonly property var barra: Object.assign({ borde: "arriba", lejos: 8, izquierda: [], medio: [], derecha: [] }, (Motor.basico ? { izquierda: ["vista", "grupos", "botones", "titulo"], medio: ["hora"], derecha: ["buscador", "sesion"] } : Motor.ajustes.barra) ?? {})
+    readonly property var barra: Object.assign({ borde: "arriba", lejos: 8, izquierda: [], medio: [], derecha: [] }, (Motor.basico ? { izquierda: ["vista", "grupos", "botones", "titulo"], medio: ["hora"], derecha: ["buscador", "bateria", "sesion"] } : Motor.ajustes.barra) ?? {})
     readonly property var sueltas: Motor.basico ? [] : Motor.ajustes.sueltas ?? []
     readonly property var dock: Motor.ajustes.fijadas ?? []
     readonly property int alto: 38
