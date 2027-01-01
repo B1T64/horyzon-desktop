@@ -47,6 +47,9 @@ private:
     // La interfaz necesita un archivo para dibujarla. Va en la carpeta de la sesión: está en memoria, no en el disco.
     std::string verImagen(const Copia &c) const;
 
+    json lasVentanas() const;
+    json loCopiado() const;
+
     json ficha(const Aplicacion &a) const;
     void lanzar(const Aplicacion &a);
 

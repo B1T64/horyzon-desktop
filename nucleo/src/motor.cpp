@@ -251,41 +251,48 @@ std::string Motor::tipo(const Ventana &v) const {
     return !a ? "Varios" : a->juego ? "Programar" : a->tipo; // los que "no son juegos" son para hacerlos
 }
 
+json Motor::lasVentanas() const { // lo que dibujan la barra, el dock y la vista
+    json e = estado_.resumen();
+    for (auto &v : e["ventanas"]) {
+        const auto *a = apps_.porVentana(v["app"].get<std::string>());
+        v["icono"] = a ? a->icono : v["app"].get<std::string>();
+        v["aplicacion"] = a ? a->id : "";
+        v["pegada"] = pegadas_.tiene(v["id"]);
+        if (v["escondida"]) v["deGaveta"] = cajon_.deGaveta(v["id"]);
+        if (v["titulo"] == "") v["titulo"] = a ? a->nombre : v["app"].get<std::string>();
+    }
+    for (auto &x : e["escritorios"]) { // si todo lo del grupo es de un tipo, ese es su nombre
+        std::set<std::string> ts;
+        for (const auto &[k, v] : estado_.ventanas) if (v.escritorio == x["id"].get<Id>() && !pegadas_.tiene(k)) ts.insert(tipo(v));
+        x["tipo"] = ts.size() == 1 ? *ts.begin() : "";
+    }
+    const auto *cerrada = cerradas_.empty() ? nullptr : apps_.porId(cerradas_.back());
+    e["cerrada"] = cerrada ? cerrada->nombre : "";
+    e["cajon"] = cajon_.resumen();
+    e["juego"] = juego();
+    return e;
+}
+json Motor::loCopiado() const {
+    json c = json::array();
+    for (const auto &x : copiado_.historial.todas()) {
+        if (!x.tipo.empty()) { c.push_back({{"id", x.id}, {"texto", ""}, {"fija", x.fija}, {"largo", x.texto.size()}, {"imagen", verImagen(x)}}); continue; }
+        size_t fin = std::min<size_t>(x.texto.size(), 300);
+        while (fin && fin < x.texto.size() && (x.texto[fin] & 0xC0) == 0x80) --fin; // sin cortar una letra al medio
+        c.push_back({{"id", x.id}, {"texto", x.texto.substr(0, fin)}, {"fija", x.fija}, {"largo", x.texto.size()}});
+    }
+    return c;
+}
 void Motor::avisar() {
     if (cambio_) {
         // Acá ya llegaron todos los avisos de esta vuelta: recién ahora se sabe en qué columna quedó cada una.
         if (conocidas_ && achicar_) grupos_.revisar();
         cambio_ = false;
-        json e = estado_.resumen();
-        for (auto &v : e["ventanas"]) {
-            const auto *a = apps_.porVentana(v["app"].get<std::string>());
-            v["icono"] = a ? a->icono : v["app"].get<std::string>();
-            v["aplicacion"] = a ? a->id : "";
-            v["pegada"] = pegadas_.tiene(v["id"]);
-            if (v["escondida"]) v["deGaveta"] = cajon_.deGaveta(v["id"]);
-            if (v["titulo"] == "") v["titulo"] = a ? a->nombre : v["app"].get<std::string>();
-        }
-        for (auto &x : e["escritorios"]) { // si todo lo del grupo es de un tipo, ese es su nombre
-            std::set<std::string> ts;
-            for (const auto &[k, v] : estado_.ventanas) if (v.escritorio == x["id"].get<Id>() && !pegadas_.tiene(k)) ts.insert(tipo(v));
-            x["tipo"] = ts.size() == 1 ? *ts.begin() : "";
-        }
-        const auto *cerrada = cerradas_.empty() ? nullptr : apps_.porId(cerradas_.back());
-        e["cerrada"] = cerrada ? cerrada->nombre : "";
-        e["cajon"] = cajon_.resumen();
-        e["juego"] = juego();
-        if (e != ultimo_) decir(ultimo_ = std::move(e));
+        if (json e = lasVentanas(); e != ultimo_) decir(ultimo_ = std::move(e));
     }
     if (cambioCopiado_) {
         cambioCopiado_ = false;
-        json c = json::array();
-        for (const auto &x : copiado_.historial.todas()) {
-            if (!x.tipo.empty()) { c.push_back({{"id", x.id}, {"texto", ""}, {"fija", x.fija}, {"largo", x.texto.size()}, {"imagen", verImagen(x)}}); continue; }
-            size_t fin = std::min<size_t>(x.texto.size(), 300);
-            while (fin && fin < x.texto.size() && (x.texto[fin] & 0xC0) == 0x80) --fin;
-            c.push_back({{"id", x.id}, {"texto", x.texto.substr(0, fin)}, {"fija", x.fija}, {"largo", x.texto.size()}});
-        }
-        std::error_code e;
+        const json c = loCopiado();
+        std::error_code e; // las imágenes que ya no están en la lista se borran de la carpeta
         for (const auto &a : fs::directory_iterator(copias_, e)) if (!copiado_.historial.por(std::strtoul(a.path().stem().c_str(), nullptr, 10))) fs::remove(a.path(), e);
         decir({{"tipo", "copiado"}, {"copias", c}});
     }
