@@ -142,7 +142,7 @@ PanelWindow {
                         width: nombre.width + 18
                         height: 26
                         anchors { bottom: parent.top; bottomMargin: 10; horizontalCenter: parent.horizontalCenter }
-                        Text { id: nombre; anchors.centerIn: parent; text: parent.visible ? item.modelData.nombre.slice(0, 40) : ""; color: Tema.texto; font { family: Tema.letra; pixelSize: 13 } }
+                        Text { id: nombre; anchors.centerIn: parent; text: parent.visible ? item.modelData.nombre.slice(0, 40) : ""; textFormat: Text.PlainText; color: Tema.texto; font { family: Tema.letra; pixelSize: 13 } }
                     }
                 }
             }
@@ -182,7 +182,7 @@ PanelWindow {
                         height: 32
                         radius: 9
                         onTocado: { modelData.f(); opciones.visible = false; }
-                        Text { width: columna.width - 20; elide: Text.ElideRight; text: parent.parent.modelData.t; color: parent.parent.modelData.peligro ? Tema.alerta : Tema.texto; font { family: Tema.letra; pixelSize: 13 } }
+                        Text { width: columna.width - 20; elide: Text.ElideRight; text: parent.parent.modelData.t; textFormat: Text.PlainText; color: parent.parent.modelData.peligro ? Tema.alerta : Tema.texto; font { family: Tema.letra; pixelSize: 13 } }
                     }
                 }
             }

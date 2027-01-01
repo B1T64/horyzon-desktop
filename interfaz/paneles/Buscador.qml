@@ -62,8 +62,8 @@ Panel {
                 Icono { id: dibujo; nombre: fila.modelData.icono; implicitSize: 34; x: 8; anchors.verticalCenter: parent.verticalCenter }
                 Column {
                     anchors { left: dibujo.right; right: parent.right; margins: 12; verticalCenter: parent.verticalCenter }
-                    Text { width: parent.width; elide: Text.ElideRight; text: fila.modelData.nombre; color: fila.modelData.cuenta ? Tema.segundo : Tema.texto; font { family: Tema.letra; pixelSize: fila.modelData.cuenta ? 19 : 15; weight: Font.Medium } }
-                    Text { width: parent.width; elide: Text.ElideRight; visible: text; text: fila.modelData.detalle; color: Tema.tenue; font { family: Tema.letra; pixelSize: 12 } }
+                    Text { width: parent.width; elide: Text.ElideRight; text: fila.modelData.nombre; textFormat: Text.PlainText; color: fila.modelData.cuenta ? Tema.segundo : Tema.texto; font { family: Tema.letra; pixelSize: fila.modelData.cuenta ? 19 : 15; weight: Font.Medium } }
+                    Text { width: parent.width; elide: Text.ElideRight; visible: text; text: fila.modelData.detalle; textFormat: Text.PlainText; color: Tema.tenue; font { family: Tema.letra; pixelSize: 12 } }
                 }
                 MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton; onPositionChanged: raiz.elegido = fila.index; onClicked: e => { if (e.button === Qt.RightButton && fila.modelData.archivo) Motor.correr(["xdg-open", fila.modelData.archivo.replace(/\/[^/]*$/, "")]); else raiz.usar(fila.index); } }
             }
