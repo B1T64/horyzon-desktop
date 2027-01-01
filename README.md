@@ -31,7 +31,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 - `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia.
 - `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
 - `parches/`: arreglos a niri y al traductor de programas X11, que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
-- `fondo/`: el fondo de pantalla propio. `horizonte.cpp` maneja la placa y calcula dónde están los astros (`astros.hpp`); `dibujo/` son los sombreadores; `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
+- `fondo/`: el fondo de pantalla propio. `lugar.hpp` decide qué lugar, qué clima y hacia dónde se mira (con los astros de `astros.hpp`), `erosion.hpp` gasta las montañas con lluvia, `placa.hpp` maneja la placa y `horizonte.cpp` saca la foto; `dibujo/` son los sombreadores; `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
 - `COPIADO.md`: qué salió de dónde. `referencias/`: código que no se pudo juntar.
 
 ## Uso
@@ -117,10 +117,12 @@ bash pruebas/todas.sh
 - La captura es propia y no la de niri: la de niri no deja mover el recuadro desde las puntas. La pantalla se congela con `ScreencopyView` y se recorta con `ShaderEffectSource.sourceRect`, que da el tamaño exacto.
 - En QML: una fila o columna escondida mide 0, así que de su tamaño no puede depender si se muestra; y no se acomoda hasta dibujarse, así que antes de mostrar una ventana chica va `forceLayout()`. Un `id` igual a una propiedad (`mesa: mesa`) se apunta a sí mismo adentro de un componente. `Canvas` no siempre carga una imagen: el color se lee de un PPM.
 - La lista de atajos se lee de `niri/horyzon.kdl`: `// == Nombre` abre un grupo, y el nombre es el `hotkey-overlay-title` o el comentario del final.
-- Fondo: es un cálculo, no una foto ni una imagen de IA; lo único que no se calcula son las estrellas y el mapa de la luna. El lugar y el clima salen de un número al azar por sesión; el sol, la luna con su fase y las estrellas, de la hora y la ciudad de la zona horaria, sin internet. La luna se agranda unas 6 veces y el sol 2: a tamaño real casi no se ven.
-- El fondo lo dibuja otro programa (`horyzon-fondo`) y no la barra: si la placa se queja, no se cae nada. Va en franjas de pocos milisegundos con descansos y prioridad baja, y elige la placa que no está mostrando la pantalla. Se rehace cada 10 minutos (30 con batería), nunca con algo en pantalla completa. Guarda la última imagen en la carpeta de la sesión: por eso reiniciar la barra no cambia el lugar.
+- Fondo: es un cálculo, no una foto ni una imagen de IA; lo único que no se calcula son las estrellas y el mapa de la luna. El lugar y el clima salen de un número al azar, uno nuevo cada 3 horas (se cambia en Ajustes) y en cada sesión; el sol, la luna con su fase y las estrellas, de la hora y la ciudad de la zona horaria, sin internet. La luna se agranda unas 6 veces y el sol 2: a tamaño real casi no se ven.
+- El fondo lo dibuja otro programa (`horyzon-fondo`) y no la barra: si la placa se queja, no se cae nada. Va en franjas de pocos milisegundos con descansos y prioridad baja, y elige la placa que no está mostrando la pantalla. Nunca dibuja con algo en pantalla completa. Guarda la última imagen en la carpeta de la sesión: por eso reiniciar la barra no cambia el lugar.
 - De noche la luz es tan poca que los decimales cortos de la placa (16 bits) dejaban manchas de colores: toda la cuenta se hace con el sol más fuerte y se compensa al final.
 - Las constelaciones se marcan solo si entran enteras y sin nubes ni montañas adelante, hasta tres. Las líneas se apagan al llegar a la estrella: cortadas de golpe parecían rectángulos sueltos.
+- Erosión: empieza en un mapa de 64 o 128 puntos y afina de a doble, que es como salen los valles grandes sin esperar miles de vueltas. Con `cava` alto o `levanta` bajo se ven más surcos pero las montañas quedan petisas; se eligió lo que conserva las cumbres. Se usa la diferencia con el relieve original, así el detalle fino no se pierde.
+- El resplandor leía un `std::vector` ya movido de lugar y casi no se veía; arreglado, quemaba el sol, y por eso cada tamaño suma solo un cuarto. Los punteros a elementos de un `vector` no sobreviven a `push_back` ni a `reserve`.
 - Con el sol bajo el horizonte, las nubes altas que dispersan mucho hacia adelante arman una mancha que parece otro sol: ahí se reparte más la luz. Alrededor del sol y la luna las nubes se abren un poco.
 - La niebla cercana toma la luz de todo el cielo, no solo la del horizonte que tiene atrás: si no, al anochecer el suelo parecía prendido fuego.
 - La CI falló dos veces por módulos de Qt que en Ubuntu son paquetes aparte (`QtCore` en `Captura`, `QtQuick.Shapes` en `PanelTiempo`): sin ellos la interfaz no arranca. `preparar.sh` ahora lo revisa antes de correr nada; quien instale Horyzon necesita `qml6-module-qtquick-shapes`.
@@ -181,7 +183,7 @@ bash pruebas/todas.sh
 | Juego en pantalla completa | 0 ms | 0 ms | 10 ms |
 | Memoria | 18 MB | 162 MB | 129 MB |
 
-El fondo nuevo tarda entre 3 y 15 segundos según la placa y los descansos, y gasta entre medio segundo y un segundo de procesador, cada 10 minutos.
+El fondo nuevo tarda entre 3 y 15 segundos según la placa y los descansos, y gasta unos 3 segundos de un núcleo (2 son la erosión), una vez cada 3 horas.
 
 Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando o con la pantalla bloqueada se apagan. Se pueden sacar en Ajustes.
 

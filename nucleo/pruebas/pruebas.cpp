@@ -6,6 +6,8 @@
 #include "aplicaciones.hpp"
 #include "archivos.hpp"
 #include "astros.hpp"
+#include "erosion.hpp"
+#include "lugar.hpp"
 #include "cajon.hpp"
 #include "calculo.hpp"
 #include "compositor.hpp"
@@ -682,4 +684,33 @@ TEST_CASE("Astros: el sol, la luna y las estrellas están donde dicen los almana
         RC_PRE(altura(a) < 89 && altura(a) > -89); // justo arriba no hay rumbo
         RC_ASSERT(std::abs(altura(a) - altura(b)) < 1e-6); RC_ASSERT(std::abs(cose(rumbo(a) - r) - cose(rumbo(b))) < 1e-6);
     }));
+}
+
+TEST_CASE("Erosión: toda el agua llega al mar, nada explota y las cumbres quedan") {
+    CHECK(rc::check("con cualquier relieve", [](uint32_t semilla) {
+        constexpr int n = 64; constexpr double celda = .5; std::mt19937 g(semilla); erosion::Alturas piso(size_t(n * n));
+        const float mar = float(g() % 100) / 100.F; for (float &x : piso) x = float(g() % 10000) / 5000.F - mar;
+        erosion::Alturas h = piso; const erosion::Cuenca c = erosion::llenar(h, piso, n, celda);
+        RC_ASSERT(c.orden.size() == piso.size());
+        std::vector<int> turno(piso.size(), -1); for (size_t i = 0; i < c.orden.size(); ++i) turno[size_t(c.orden[i])] = int(i);
+        for (size_t i = 0; i < piso.size(); ++i) {
+            const int j = c.destino[i], x = int(i) % n, y = int(i) / n; const bool salida = piso[i] <= 0 || !x || !y || x == n - 1 || y == n - 1;
+            RC_ASSERT(turno[i] >= 0); RC_ASSERT(salida == (j < 0));
+            if (j >= 0) { RC_ASSERT(turno[size_t(j)] < turno[i]); RC_ASSERT(h[size_t(j)] <= h[i]); } // baja, y nunca da vueltas
+        }
+        const erosion::Alturas r = erosion::gastar(piso, n, n * celda);
+        for (size_t i = 0; i < r.size(); ++i) { RC_ASSERT(std::isfinite(r[i])); RC_ASSERT(r[i] <= 2.01F); if (piso[i] <= 0) RC_ASSERT(r[i] == piso[i]); }
+    }));
+    constexpr int n = 256; erosion::Alturas cono(size_t(n * n)); for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) cono[size_t(y * n + x)] = float(2 - std::hypot(x - 128, y - 128) * .018);
+    const erosion::Alturas r = erosion::gastar(cono, n, 64);
+    CHECK(*std::ranges::max_element(r) > 1.2F); // la montaña sigue ahí
+    double distinto = 0; for (size_t i = 0; i < r.size(); ++i) distinto = std::max(distinto, double(std::abs(r[i] - cono[i]))); CHECK(distinto > .1); // y el agua hizo algo
+    CHECK(r == erosion::gastar(cono, n, 64)); // la misma semilla da siempre el mismo lugar
+}
+
+TEST_CASE("Lugar: lo pedido manda, y la misma semilla da lo mismo") {
+    using namespace lugar;
+    const Lugar a(77, {}), b(77, {}), otro(78, {}); CHECK(a.x == b.x); CHECK(a.cubre == b.cubre); CHECK(a.x != otro.x);
+    const Lugar mar(77, Datos{{{"lugar", Mar}, {"nubes", Despejado}}}); CHECK(mar.forma == Mar); CHECK(mar.cubre == 0); CHECK(mar.x == a.x);
+    const Hora h(1797868320, -34.6, -58.4, a, {}, {}); CHECK(std::abs(std::remainder(astros::rumbo(Mirada(h.a.sideral, -34.6, 0)(h.a.sol)) - h.rumbo, 360)) < 31); // de día, el sol entra en la foto
 }

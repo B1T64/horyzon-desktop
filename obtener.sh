@@ -23,7 +23,7 @@ instalar() {
   grep -rqs duxlabs/dux-repo /etc/apt/sources.list.d || sudo add-apt-repository -y ppa:duxlabs/dux-repo < /dev/null
 
   echo "2/4  Horyzon, en $destino"
-  if [ -d "$destino/.git" ]; then git -C "$destino" pull -q --ff-only < /dev/null; else git clone -q "$origen" "$destino" < /dev/null; fi
+  if [ -d "$destino/.git" ]; then git -C "$destino" pull -q --ff-only origin HEAD < /dev/null; else git clone -q "$origen" "$destino" < /dev/null; fi
   # shellcheck disable=SC2046
   apt update && apt install $(grep -v '^#' "$destino/datos/paquetes.txt")
 

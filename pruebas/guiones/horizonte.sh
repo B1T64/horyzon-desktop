@@ -12,6 +12,11 @@ elegir 4-ajustes; esperar "$primera"; segunda=$(hechas); wtype -k Escape; sleep 
 kill $(interfaz); sleep 4; tercera=$(hechas); foto 6-reiniciada
 if [ $placa = no ] || { [ -n "$primera" ] && [ "${primera%-*}" != "${segunda%-*}" ] && [ "$segunda" = "$tercera" ]; }; then echo "bien  placa: $placa; un lugar, otro al pedirlo, y el mismo al reiniciar la barra: $primera $segunda $tercera"
 else echo "MAL   imágenes: $primera / $segunda / $tercera"; FALLAS=$((FALLAS+1)); fi
+# Pasadas las tres horas, otro lugar.
+if [ $placa = si ]; then
+  kill $(interfaz); mv "$XDG_RUNTIME_DIR/horyzon-fondo/$tercera" "$XDG_RUNTIME_DIR/horyzon-fondo/${tercera%-*}-$(($(date +%s) - 10900)).ppm"; vieja=$(hechas); sleep 3; esperar "$vieja"; cuarta=$(hechas)
+  if [ -n "$cuarta" ] && [ "${cuarta%-*}" != "${tercera%-*}" ]; then echo "bien  a las tres horas, otro lugar: $cuarta"; else echo "MAL   a las tres horas sigue $cuarta"; FALLAS=$((FALLAS+1)); fi
+fi
 python3 - "$T" $placa <<'P' || FALLAS=$((FALLAS+1))
 import glob, json, os, sys
 from PIL import Image
