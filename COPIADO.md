@@ -4,7 +4,8 @@
 
 | | Parte | De dónde | Qué se hizo |
 |---|---|---|---|
-| ★ | Ventanas en fila que no se achican, vista general, espacios automáticos, desenfoque | niri (GPL-3.0) | Se usa niri entero como motor, con un arreglo de una línea (`parches/`) |
+| ★ | Ventanas en fila, vista general, espacios automáticos, desenfoque | niri (GPL-3.0) | Se usa niri entero como motor, con arreglos propios (`parches/`) |
+| ★ | Cada ventana nueva se queda con la mitad de otra | Idea de Hyprland, `DwindleAlgorithm.cpp` (BSD-3) | Propio, adentro de niri: `src/layout/dwindle.rs` del parche. Ahí las ventanas no bajan de un tamaño legible: se dibujan más chicas |
 | ★ | Resorte de las animaciones | niri, `src/animation/spring.rs` (deriva de libadwaita, LGPL-2.1+, y RBBAnimation, MIT) | Es la solución exacta de la ecuación. Pasado de Rust a C++ en `nucleo/src/resorte.hpp`. Agregado: se convierte en curva para que la interfaz se mueva igual que las ventanas |
 | ★ | No guardar contraseñas en el copiado | Klipper (KDE, GPL-2.0+) y Dux (MIT) | Misma regla: `x-kde-passwordManagerHint` |
 | ↑ | Comparador del buscador | KRunner, `bitap.h` (LGPL-3.0) | 5,6 veces más rápido (3,5 µs contra 19,5 µs por letra, 75 programas). Tabla de 2 KB en vez de 512 KB. Suma: ignora acentos, iniciales, pesa el uso. A simple vista no se nota: los dos son instantáneos |
@@ -53,4 +54,4 @@
 
 `referencias/` conserva cada licencia y no se compila. El conjunto es GPL-3.0-only porque el comparador de KDE solo permite la versión 3.
 
-`parches/` cambia una línea de niri (GPL-3.0-or-later) y agrega arrastrar, agrandar y minimizar a xwayland-satellite (MPL-2.0). `construir-motor.sh` baja el código original y le aplica los parches; en el repo van solo los parches.
+`parches/` agrega a niri (GPL-3.0-or-later) acercarse y la espiral, y agrega arrastrar, agrandar y minimizar a xwayland-satellite (MPL-2.0). `construir-motor.sh` baja el código original y le aplica los parches; en el repo van solo los parches.

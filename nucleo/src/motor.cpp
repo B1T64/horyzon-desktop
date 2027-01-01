@@ -135,6 +135,7 @@ void Motor::aplicarAjustes() {
     const bool achicar = std::string_view(ventanas_->nombre()) == "niri" && ajustes_.todos().value("achicar", true);
     if (achicar && !achicar_ && conocidas_) grupos_.olvidar(); // recién prendido: se acomodan ya
     achicar_ = achicar;
+    grupos_.pedirEspiral(achicar_);
     ajustes_.escribirNiri(config_ / "niri.kdl", fs::path(entorno("HORYZON_CARPETA")) / "niri/efectos");
     cambio_ = true;
 }
@@ -160,6 +161,7 @@ void Motor::evento(const json &e) {
             if (const std::string ruta = r.is_string() ? r.get<std::string>() : ""; !ruta.starts_with(entorno("XDG_RUNTIME_DIR", "/run/"))) decir({{"tipo", "captura"}, {"ruta", ruta}});
             return;
         }
+        if (t == "ConfigLoaded") { grupos_.pedirEspiral(achicar_); return; } // al leer la configuración de nuevo se olvida
         // Hyprland manda siempre la lista entera; la primera vez no hay ventanas nuevas.
         std::set<Id> antes;
         for (const auto &[k, v] : estado_.ventanas) antes.insert(k);

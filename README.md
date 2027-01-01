@@ -22,7 +22,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 
 - El mismo comando lo actualiza. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
 - Qué hace: instala [estos paquetes](datos/paquetes.txt), agrega el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell, y compila Horyzon en tu carpeta. El guion entero está en [obtener.sh](obtener.sh).
-- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor.
+- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero las ventanas se acomodan en cuadros y no en espiral, no se puede acercar, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor.
 - Es nuevo y lo usa poca gente: lo que falta probar está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
 
 ## Partes
@@ -61,6 +61,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 | Panel → Atajos | Windows+F1 | Lista de atajos |
 | Cuadraditos | Windows | Todas las ventanas. Si escribís ahí, busca |
 | Ctrl+Windows y clic | | Acercarse a lo que apuntás; otro clic, alejarse. Mantenido, mueve el escritorio. Con la rueda, más o menos. Ya cerca, Windows+flechas va a la ventana de al lado |
+| Doble clic de la rueda en una ventana | Windows+Mayús+A | Acercarse a esa ventana hasta que se lea; otra vez, volver |
 | | Alt+Tab | Cambiar de ventana, solo entre las de este escritorio. Con la A, entre todas |
 | | Windows+Tab | Ir al escritorio anterior y volver |
 | | Ctrl+Alt+flechas | Escritorio de al lado |
@@ -178,6 +179,10 @@ bash pruebas/todas.sh
 - En las pruebas, si se desconecta el mouse de mentira niri suelta las teclas apretadas: queda uno conectado siempre.
 - Acercarse (`src/desktop_zoom.rs` en `parches/niri.patch`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.
 - Ese atajo no es una acción de la configuración a propósito: con una acción que no conoce, el niri del sistema rechazaría todo el archivo y arrancaría sin nada de Horyzon.
+- La espiral (`src/layout/dwindle.rs` del parche) es una columna de niri con otra forma de repartir el espacio, así sigue andando todo lo demás. Cada ventana nueva se queda con la mitad de la que estabas usando, sin límite. A ninguna se le pide menos de 640×360: más chica se dibuja achicada, y por eso al acercarse aparece entera y se lee. De cerca se le pide que dibuje a más resolución (las de X11 no saben).
+- Hyprland vuelve a elegir "al lado" o "abajo" cada vez que cambia un tamaño y las ventanas saltan. Acá se elige al abrir o cerrar, y con margen.
+- El doble clic de la rueda obliga a esperar un cuarto de segundo antes de darle el primer clic a la ventana: si no, pegaba texto o cerraba una pestaña. Solo donde acercarse serviría de algo.
+- Esas órdenes las pide el motor por el socket y no están en `niri/horyzon.kdl`: el niri del sistema rechazaría todo el archivo. Si contesta que no las conoce, el motor acomoda en cuadros.
 - Las ventanas se achican para entrar todas (`Grupos::revisar`). Los avisos de niri llegan de a uno y con el motor ocupado quedan viejos: antes de acomodar se le pregunta cómo está todo, y si mientras tanto se abrió otra ventana no se le saca el foco.
 - En otro escritorio, los programas Wayland ya dejaban de dibujar; los X11 no (Brave seguía a 57 cuadros por segundo). `parches/xwayland-satellite.patch` les avisa que están escondidos: de 29 % de un núcleo a 0 %, y el sonido sigue. A los que están en pantalla completa no, porque algunos juegos no vuelven bien.
 - Con clang instalado en el sistema, compilar niri fallaba: sus encabezados y los de `.trabajo/rust` se tapaban entre sí.

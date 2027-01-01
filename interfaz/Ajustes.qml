@@ -127,7 +127,7 @@ Panel {
             }
             Renglon {
                 texto: "Achicar las ventanas para que entren todas"
-                detalle: "Si no, las que sobran van para el costado"
+                detalle: "Cada una nueva se queda con la mitad de otra. Si no, las que sobran van para el costado"
                 Opciones { lista: [{ t: "Sí", v: true }, { t: "No", v: false }]; valor: todo.a.achicar ?? true; onElegido: v => Motor.ajustar({ achicar: v }) }
             }
             Renglon {

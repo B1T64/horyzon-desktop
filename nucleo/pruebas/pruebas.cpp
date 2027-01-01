@@ -688,6 +688,33 @@ TEST_CASE("grupos: lo que no hay que acomodar solo") {
     CHECK(std::ranges::count(pedidas, "ConsumeOrExpelWindowLeft") == 0); // sigue la forma elegida a mano: una al lado de la otra
 }
 
+TEST_CASE("grupos: en espiral, niri acomoda solo y acá se suma lo que quedó afuera") {
+    const bool sabe = GENERATE(true, false); // el niri del sistema no la conoce
+    Estado e;
+    e.escritorios[1] = {1, 1, "", "A", true, true};
+    std::vector<std::string> pedidas;
+    Grupos g(e, [&](const json &o) -> json {
+        if (o.is_string()) return {};
+        pedidas.push_back(o["Action"].begin().key());
+        return pedidas.back() != "SetDefaultColumnDisplay" || sabe ? json{{"Ok", "Handled"}} : json{{"Err", "error parsing request"}};
+    });
+    g.pedirEspiral(true);
+    const auto abrir = [&](Id id, int columna, int fila) { pedidas.clear(); e.ventanas[id] = {.id = id, .escritorio = 1, .columna = columna, .fila = fila}; e.escritorios[1].ventana = id; g.revisar(); };
+    const auto cuantas = [&](const char *q) { return std::ranges::count(pedidas, q); };
+    abrir(5, 1, 1);
+    CHECK(cuantas("SetColumnDisplay") == (sabe ? 1 : 0));
+    abrir(6, 1, 2);
+    CHECK(pedidas.empty() == sabe); // ya entró sola
+    if (!sabe) { CHECK(cuantas("ConsumeOrExpelWindowRight") == 1); return; } // en cuadros, como siempre
+    abrir(7, 2, 1);
+    CHECK(cuantas("ConsumeOrExpelWindowLeft") == 1);
+    CHECK(cuantas("ConsumeOrExpelWindowRight") == 0);
+    g.acomodar("lado", 5);
+    abrir(8, 4, 1);
+    CHECK(cuantas("ConsumeOrExpelWindowLeft") == 0); // la forma elegida a mano se respeta
+    CHECK(cuantas("SetWindowWidth") == 4);
+}
+
 TEST_CASE("Astros: el sol, la luna y las estrellas están donde dicen los almanaques") {
     using namespace astros;
     const auto separados = [](V a, V b) { return std::acos(std::clamp(punto(a, b), -1., 1.)) / grado; };

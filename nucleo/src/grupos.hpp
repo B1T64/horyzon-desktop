@@ -3,6 +3,7 @@
 #pragma once
 #include "estado.hpp"
 #include <set>
+#include <string>
 #include <vector>
 
 namespace horyzon {
@@ -13,11 +14,14 @@ public:
     Grupos(const Estado &e, Pedir pedir) : estado_(e), pedir_(std::move(pedir)) {}
     // Cómo quedan n ventanas: cuántas lleva cada columna, de izquierda a derecha.
     static std::vector<int> columnas(const std::string &forma, int n);
-    bool acomodar(const std::string &forma, Id principal = 0); // lado, grilla, principal, pestanas; 0: la que está en uso
+    bool acomodar(const std::string &forma, Id principal = 0); // espiral, lado, grilla, principal, pestanas; 0: la que está en uso
     // Si en el escritorio de adelante entró o salió una ventana, se achican o agrandan para que se vean todas, con la
     // última forma elegida ahí. Moverlas o cambiarles el ancho a mano no lo dispara.
     void revisar();
     void olvidar() { vistas_.clear(); }
+    // La espiral de Hyprland la hace niri mismo, si es el de parches/: cada ventana que se abre se queda con la mitad de otra.
+    // Sin ella, lo de siempre: en cuadros.
+    void pedirEspiral(bool usar);
     void yaEstaban(); // lo que hay ahora queda como está
     // Cada tipo a su escritorio, en el orden en que vienen. Devuelve cuántas ventanas cambió de lugar.
     int porTipo(const std::vector<std::string> &orden, const std::function<std::string(const Ventana &)> &tipo, const std::set<Id> &quietas);
@@ -25,9 +29,11 @@ public:
     void llevar(Id v, std::optional<Id> escritorio); // sin escritorio: a uno nuevo
 
 private:
-    struct Vista { std::set<Id> ventanas; std::string forma = "grilla"; };
+    struct Vista { std::set<Id> ventanas; std::string forma; }; // sin forma: la de fábrica
     static std::vector<const Ventana *> enMosaico(const Estado &e, Id escritorio);
     Estado ahora() const; // las ventanas como están en este momento, no como dijo el último aviso
+    std::string cual(const std::string &forma) const;
+    void enrollar(const std::vector<const Ventana *> &vs, Id principal);
     void repartirColumnas(std::vector<const Ventana *> vs, const std::string &forma, Id principal, bool aMano);
     std::optional<Id> vacio();
     Lista comoEstan(const std::set<Id> &quietas) const;
@@ -36,5 +42,6 @@ private:
     Pedir pedir_;
     Lista antes_;
     std::map<Id, Vista> vistas_;
+    bool espiral_ = false;
 };
 }

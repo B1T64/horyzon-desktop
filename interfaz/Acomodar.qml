@@ -74,11 +74,12 @@ Panel {
             spacing: 8
             Repeater {
                 model: [
+                    { t: "Espiral", d: "espiral", p: [[0, 0, .5, 1], [.5, 0, .5, .5], [.5, .5, .25, .5], [.75, .5, .25, .5]] },
                     { t: "Al lado", d: "lado", p: [[0, 0, 1 / 3, 1], [1 / 3, 0, 1 / 3, 1], [2 / 3, 0, 1 / 3, 1]] },
                     { t: "Cuadros", d: "grilla", p: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]] },
                     { t: "Una grande", d: "principal", p: [[0, 0, .6, 1], [.6, 0, .4, .5], [.6, .5, .4, .5]] },
                     { t: "Pestañas", d: "pestanas", p: [[0, .22, 1, .78], [0, 0, .3, .18], [.3, 0, .3, .18], [.6, 0, .3, .18]] }]
-                Plano { required property var modelData; width: (todo.util - 24) / 4; rotulo: modelData.t; partes: modelData.p; onTocado: todo.hacer("acomodar", { dato: modelData.d }) }
+                Plano { required property var modelData; width: (todo.util - 32) / 5; rotulo: modelData.t; partes: modelData.p; onTocado: todo.hacer("acomodar", { dato: modelData.d }) }
             }
         }
         Boton {

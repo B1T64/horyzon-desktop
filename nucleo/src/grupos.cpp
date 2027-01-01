@@ -9,7 +9,7 @@
 namespace horyzon {
 std::vector<int> Grupos::columnas(const std::string &forma, int n) {
     if (n <= 0) return {};
-    if (forma == "pestanas") return {n};
+    if (forma == "pestanas" || forma == "espiral") return {n};
     if (forma == "principal") return n == 1 ? std::vector{1} : std::vector{1, n - 1};
     if (forma != "grilla") return std::vector<int>(n, 1);
     const int c = int(std::ceil(std::sqrt(n)));
@@ -37,6 +37,16 @@ std::vector<const Ventana *> Grupos::enMosaico(const Estado &e, Id escritorio) {
     return vs;
 }
 
+void Grupos::pedirEspiral(bool usar) {
+    const json r = pedir_(ordenes::accion("SetDefaultColumnDisplay", {{"display", usar ? "Dwindle" : "Normal"}}));
+    espiral_ = usar && r.is_object() && r.contains("Ok"); // el niri del sistema no la conoce
+}
+
+std::string Grupos::cual(const std::string &forma) const {
+    if (forma.empty() || forma == "espiral") return espiral_ ? "espiral" : "grilla";
+    return forma;
+}
+
 bool Grupos::acomodar(const std::string &forma, Id principal) {
     const auto *e = estado_.enfocado();
     if (!e) return false;
@@ -44,7 +54,7 @@ bool Grupos::acomodar(const std::string &forma, Id principal) {
     const Estado fresco = ahora();
     const auto vs = enMosaico(fresco, e->id);
     if (vs.empty()) return false;
-    repartirColumnas(vs, forma, principal ? principal : activa(fresco), true); // la de este momento: la del último aviso puede ser otra
+    repartirColumnas(vs, cual(forma), principal ? principal : activa(fresco), true); // la de este momento: la del último aviso puede ser otra
     return true;
 }
 
@@ -65,14 +75,39 @@ void Grupos::revisar() {
     // Acomodar saca de pantalla completa: con un juego o un video así, se espera a que termine.
     if (std::ranges::any_of(vs, [&](auto *v) { return estado_.cubre(*v); })) return;
     vista.ventanas = cuales(vs);
-    if (vs.empty()) vista.forma = "grilla";
-    else repartirColumnas(vs, vista.forma, activa(fresco), false);
+    if (vs.empty()) vista.forma.clear();
+    else if (const auto forma = cual(vista.forma); forma == "espiral") enrollar(vs, activa(fresco));
+    else repartirColumnas(vs, forma, activa(fresco), false);
+}
+
+// Las que se abren entran solas a la espiral: acá se suman las que quedaron afuera, sin desarmarla.
+void Grupos::enrollar(const std::vector<const Ventana *> &vs, Id principal) {
+    if (vs.size() > 1 && std::ranges::all_of(vs, [&](auto *v) { return v->columna == vs[0]->columna; })) return;
+    const auto con = [&](const char *que, Id id) { pedir_(ordenes::accion(que, {{"id", id}})); };
+    for (const auto *v : vs) con("UnsetWindowMaximizedToEdges", v->id); // esas vuelven solas a su lugar
+    const Estado e = ahora();
+    const auto quedan = enMosaico(e, vs[0]->escritorio);
+    for (const auto *v : quedan) {
+        if (v->columna == quedan[0]->columna) continue;
+        if (v->fila > 1) con("ConsumeOrExpelWindowLeft", v->id); // sale de su pila
+        con("ConsumeOrExpelWindowLeft", v->id);
+    }
+    if (quedan.empty() || activa(e) != principal) return;
+    con("FocusWindow", quedan[0]->id);
+    pedir_(ordenes::accion("SetColumnDisplay", {{"display", "Dwindle"}}));
+    con("FocusWindow", principal);
 }
 
 void Grupos::repartirColumnas(std::vector<const Ventana *> vs, const std::string &forma, Id principal, bool aMano) {
     if (std::ranges::none_of(vs, [&](auto *v) { return v->id == principal; })) principal = vs[0]->id;
     const auto con = [&](const char *que, Id id) { pedir_(ordenes::accion(que, {{"id", id}})); };
     for (const auto *v : vs) con("UnsetWindowMaximizedToEdges", v->id);
+    // niri abre en espiral; si acá se eligió otra forma, se sale de ella.
+    if (espiral_ && !aMano && std::ranges::all_of(vs, [&](auto *v) { return v->columna == vs[0]->columna; })) {
+        con("FocusWindow", vs[0]->id);
+        pedir_(ordenes::accion("SetColumnDisplay", {{"display", "Normal"}}));
+        con("FocusWindow", principal);
+    }
     // Primero cada una en su columna: de abajo hacia arriba, así quedan en el mismo orden.
     for (const auto *v : vs | std::views::reverse) if (v->fila > 1) con("ConsumeOrExpelWindowRight", v->id);
     if (forma == "principal" && aMano) {
@@ -90,7 +125,7 @@ void Grupos::repartirColumnas(std::vector<const Ventana *> vs, const std::string
         pedir_(ordenes::accion("SetWindowWidth", {{"id", primera}, {"change", {{"SetProportion", ancho}}}}));
         if (!aMano) continue; // sin esto, el foco pasaría por todas cada vez que se abre algo
         con("FocusWindow", primera);
-        pedir_(ordenes::accion("SetColumnDisplay", {{"display", forma == "pestanas" ? "Tabbed" : "Normal"}}));
+        pedir_(ordenes::accion("SetColumnDisplay", {{"display", forma == "pestanas" ? "Tabbed" : forma == "espiral" ? "Dwindle" : "Normal"}}));
     }
     for (const auto *v : vs) con("ResetWindowHeight", v->id);
     if (!aMano) {

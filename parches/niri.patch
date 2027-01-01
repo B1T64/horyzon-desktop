@@ -1,3 +1,74 @@
+diff --git a/niri-config/src/binds.rs b/niri-config/src/binds.rs
+index bead904..5498999 100644
+--- a/niri-config/src/binds.rs
++++ b/niri-config/src/binds.rs
+@@ -377,6 +377,10 @@ pub enum Action {
+     SwapWindowRight(#[knuffel(property(name = "focus"), default = true)] bool),
+     ToggleColumnTabbedDisplay,
+     SetColumnDisplay(#[knuffel(argument, str)] ColumnDisplay),
++    SetDefaultColumnDisplay(#[knuffel(argument, str)] ColumnDisplay),
++    ToggleWindowZoom,
++    #[knuffel(skip)]
++    ToggleWindowZoomById(u64),
+     CenterColumn,
+     CenterWindow,
+     #[knuffel(skip)]
+@@ -751,6 +755,11 @@ impl From<niri_ipc::Action> for Action {
+             niri_ipc::Action::SwapWindowLeft { focus } => Self::SwapWindowLeft(focus),
+             niri_ipc::Action::ToggleColumnTabbedDisplay {} => Self::ToggleColumnTabbedDisplay,
+             niri_ipc::Action::SetColumnDisplay { display } => Self::SetColumnDisplay(display),
++            niri_ipc::Action::SetDefaultColumnDisplay { display } => {
++                Self::SetDefaultColumnDisplay(display)
++            }
++            niri_ipc::Action::ToggleWindowZoom { id: None } => Self::ToggleWindowZoom,
++            niri_ipc::Action::ToggleWindowZoom { id: Some(id) } => Self::ToggleWindowZoomById(id),
+             niri_ipc::Action::CenterColumn {} => Self::CenterColumn,
+             niri_ipc::Action::CenterWindow { id: None } => Self::CenterWindow,
+             niri_ipc::Action::CenterWindow { id: Some(id) } => Self::CenterWindowById(id),
+diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
+index c4ba9e5..bafbca6 100644
+--- a/niri-ipc/src/lib.rs
++++ b/niri-ipc/src/lib.rs
+@@ -635,6 +635,20 @@ pub enum Action {
+         #[cfg_attr(feature = "clap", arg())]
+         display: ColumnDisplay,
+     },
++    /// Horyzon: set the display mode of new columns until the config is reloaded.
++    SetDefaultColumnDisplay {
++        /// Display mode to set.
++        #[cfg_attr(feature = "clap", arg())]
++        display: ColumnDisplay,
++    },
++    /// Horyzon: get closer to a window so that it fills the screen, or go back.
++    ToggleWindowZoom {
++        /// Id of the window to get closer to.
++        ///
++        /// If `None`, uses the focused window.
++        #[cfg_attr(feature = "clap", arg(long))]
++        id: Option<u64>,
++    },
+     /// Center the focused column on the screen.
+     CenterColumn {},
+     /// Center a window on the screen.
+@@ -1301,6 +1315,8 @@ pub enum ColumnDisplay {
+     Normal,
+     /// Windows are in tabs.
+     Tabbed,
++    /// Horyzon: every new window takes half of the space of another one.
++    Dwindle,
+ }
+ 
+ /// Output actions that niri can perform.
+@@ -2223,7 +2239,8 @@ impl FromStr for ColumnDisplay {
+         match s {
+             "normal" => Ok(Self::Normal),
+             "tabbed" => Ok(Self::Tabbed),
+-            _ => Err(r#"invalid column display, can be "normal" or "tabbed""#),
++            "dwindle" => Ok(Self::Dwindle),
++            _ => Err(r#"invalid column display, can be "normal", "tabbed" or "dwindle""#),
+         }
+     }
+ }
 diff --git a/src/backend/tty.rs b/src/backend/tty.rs
 index efaf3c9..ddd5e86 100644
 --- a/src/backend/tty.rs
@@ -24,10 +95,10 @@ index 75a8648..f37f4fb 100644
          let res = {
 diff --git a/src/desktop_zoom.rs b/src/desktop_zoom.rs
 new file mode 100644
-index 0000000..44bd1eb
+index 0000000..239c3f0
 --- /dev/null
 +++ b/src/desktop_zoom.rs
-@@ -0,0 +1,352 @@
+@@ -0,0 +1,455 @@
 +//! Horyzon: getting closer to a part of the desktop, and moving around it.
 +//!
 +//! The finished picture is scaled as a whole, like the zoom in Hyprland and KWin. Everything else,
@@ -48,9 +119,13 @@ index 0000000..44bd1eb
 +use crate::render_helpers::renderer::NiriRenderer;
 +use crate::window::mapped::MappedId;
 +
-+const MAX_LEVEL: f64 = 6.;
++const MAX_LEVEL: f64 = 12.;
 +const CLICK_LEVEL: f64 = 2.;
 +const DURATION_MS: u64 = 180;
++/// To look at one window, no matter how small it is.
++const MAX_WINDOW_LEVEL: f64 = 40.;
++/// Part of the screen that the window takes then.
++const WINDOW_FILL: f64 = 0.97;
 +/// A press that moves less than this on the screen is a click.
 +const CLICK_DISTANCE: f64 = 6.;
 +
@@ -67,6 +142,8 @@ index 0000000..44bd1eb
 +    size: Size<f64, Logical>,
 +    workspace: WorkspaceId,
 +    window: Option<MappedId>,
++    /// Whether the camera is looking at only that window.
++    is_close: bool,
 +    anchor: Point<f64, Logical>,
 +    on_screen: Point<f64, Logical>,
 +    level: Animation,
@@ -85,6 +162,12 @@ index 0000000..44bd1eb
 +pub struct DesktopZoom {
 +    camera: Option<Camera>,
 +    press: Option<Press>,
++}
++
++/// How much closer a window of that size has to be to fill the screen, unless it already does.
++pub fn level_to_fit(screen: Size<f64, Logical>, window: Size<f64, Logical>) -> Option<f64> {
++    let level = f64::min(screen.w / window.w, screen.h / window.h) * WINDOW_FILL;
++    (level > 1.1).then_some(level.min(MAX_WINDOW_LEVEL))
 +}
 +
 +impl Camera {
@@ -115,6 +198,32 @@ index 0000000..44bd1eb
 +        self.on_screen = (self.anchor - self.origin()).upscale(level);
 +    }
 +
++    /// Goes to look at `rect` from up close, in a straight line.
++    fn fit(&mut self, clock: &Clock, rect: Rectangle<f64, Logical>, to: f64) {
++        let (from, start) = (self.level.value(), self.seen_origin());
++        self.slide = None;
++
++        let center = rect.loc + rect.size.downscale(2.).to_point();
++        let view = self.size.downscale(to);
++        let end = center - view.downscale(2.).to_point();
++        let end = Point::<f64, Logical>::from((
++            end.x.clamp(0., (self.size.w - view.w).max(0.)),
++            end.y.clamp(0., (self.size.h - view.h).max(0.)),
++        ));
++
++        if (from - to).abs() < 0.01 {
++            self.anchor = end;
++            self.on_screen = Point::default();
++            let anim = Animation::ease(clock.clone(), 1., 0., 0., DURATION_MS, Curve::EaseOutCubic);
++            self.slide = Some((anim, start - end));
++        } else {
++            // The point that is in the same place of the screen before and after.
++            self.anchor = (start.upscale(from) - end.upscale(to)).downscale(from - to);
++            self.on_screen = (self.anchor - start).upscale(from);
++        }
++        self.animate(clock, to);
++    }
++
 +    fn animate(&mut self, clock: &Clock, to: f64) {
 +        let from = self.level.value();
 +        self.level = Animation::ease(clock.clone(), from, to, 0., DURATION_MS, Curve::EaseOutCubic);
@@ -129,6 +238,57 @@ index 0000000..44bd1eb
 +    pub fn level_on(&self, output: Option<&Output>) -> f64 {
 +        let camera = self.camera.as_ref().filter(|c| Some(&c.output) == output);
 +        camera.map_or(1., |c| c.level.value())
++    }
++
++    pub fn level(&self) -> f64 {
++        self.camera.as_ref().map_or(1., |c| c.level.value())
++    }
++
++    pub fn is_close_to(&self, window: MappedId) -> bool {
++        self.close_window().is_some_and(|(id, _, _)| id == window)
++    }
++
++    /// The window that is being looked at from up close, and how close.
++    pub fn close_window(&self) -> Option<(MappedId, &Output, f64)> {
++        let camera = self.camera.as_ref()?;
++        let level = camera.level.to();
++        let id = camera.window.filter(|_| camera.is_close && level > 1.)?;
++        Some((id, &camera.output, level))
++    }
++
++    /// Gets closer to a window until it fills the screen, or goes back if it was already there.
++    /// Returns whether it got closer.
++    pub fn toggle_window(
++        &mut self,
++        clock: &Clock,
++        output: &Output,
++        size: Size<f64, Logical>,
++        workspace: WorkspaceId,
++        window: MappedId,
++        rect: Rectangle<f64, Logical>,
++    ) -> bool {
++        let level = level_to_fit(size, rect.size);
++        let Some(level) = level.filter(|_| !self.is_close_to(window)) else {
++            self.leave(clock);
++            return false;
++        };
++
++        self.camera.take_if(|c| c.output != *output);
++        let camera = self.camera.get_or_insert_with(|| Camera {
++            output: output.clone(),
++            size,
++            workspace,
++            window: None,
++            is_close: true,
++            anchor: Point::default(),
++            on_screen: Point::default(),
++            level: Animation::ease(clock.clone(), 1., 1., 0., 0, Curve::EaseOutCubic),
++            slide: None,
++        });
++        camera.window = Some(window);
++        camera.is_close = true;
++        camera.fit(clock, rect, level);
++        true
 +    }
 +
 +    pub fn is_dragging(&self) -> bool {
@@ -166,12 +326,14 @@ index 0000000..44bd1eb
 +            size,
 +            workspace,
 +            window,
++            is_close: false,
 +            anchor: pos,
 +            on_screen: pos,
 +            level: Animation::ease(clock.clone(), 1., 1., 0., 0, Curve::EaseOutCubic),
 +            slide: None,
 +        });
 +
++        camera.is_close = false;
 +        camera.on_screen = (pos - camera.origin()).upscale(camera.level.value());
 +        camera.anchor = pos;
 +        let mut to = (camera.level.to() * factor).min(MAX_LEVEL);
@@ -220,6 +382,7 @@ index 0000000..44bd1eb
 +        let Some(camera) = &mut self.camera else {
 +            return;
 +        };
++        camera.is_close = false;
 +        if let Some(press) = &mut self.press {
 +            press.distance += delta.x.hypot(delta.y) * camera.level.value();
 +        }
@@ -231,6 +394,10 @@ index 0000000..44bd1eb
 +        let Some(camera) = &mut self.camera else {
 +            return;
 +        };
++        if camera.is_close && !camera.level.is_done() {
++            // It is already going where the pointer is.
++            return;
++        }
 +        let view = camera.view();
 +        let past = |pos: f64, start: f64, len: f64| (pos - start).min(0.) + (pos - start - len).max(0.);
 +        let by = Point::from((
@@ -262,6 +429,13 @@ index 0000000..44bd1eb
 +        camera.window = window;
 +
 +        let rect = rect?;
++        if camera.is_close && camera.level.to() > 1. && !rect.contains(pos) {
++            match level_to_fit(camera.size, rect.size) {
++                Some(level) => camera.fit(clock, rect, level),
++                None => camera.animate(clock, 1.),
++            }
++            return Some(rect.loc + rect.size.downscale(2.).to_point() - pos);
++        }
 +        if camera.level.to() == 1. || rect.contains(pos) || camera.view().contains_rect(rect) {
 +            return None;
 +        }
@@ -414,10 +588,32 @@ index d553e3b..5f24c02 100644
      fn new_decoration(&mut self, toplevel: ToplevelSurface) {
          // If we want CSD, we hide this global altogether.
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index f7660b6..6b6a925 100644
+index f7660b6..5914180 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
-@@ -3092,8 +3092,20 @@ impl State {
+@@ -78,6 +78,7 @@ pub mod scroll_tracker;
+ pub mod spatial_movement_grab;
+ pub mod swipe_tracker;
+ pub mod touch_overview_grab;
++pub mod window_zoom;
+ 
+ use backend_ext::{NiriInputBackend as InputBackend, NiriInputDevice as _};
+ 
+@@ -2018,6 +2019,13 @@ impl State {
+                 // FIXME: granular
+                 self.niri.queue_redraw_all();
+             }
++            Action::SetDefaultColumnDisplay(display) => {
++                let mut config = self.niri.config.borrow_mut();
++                config.layout.default_column_display = display;
++                self.niri.layout.update_config(&config);
++            }
++            Action::ToggleWindowZoom => self.toggle_window_zoom(None),
++            Action::ToggleWindowZoomById(id) => self.toggle_window_zoom_by_id(id),
+             Action::SwitchPresetColumnWidth => {
+                 self.niri.layout.toggle_width(true);
+             }
+@@ -3092,8 +3100,21 @@ impl State {
  
          let pos = pointer.current_location();
  
@@ -436,14 +632,16 @@ index f7660b6..6b6a925 100644
          // We have an output, so we can compute the new location and focus.
 -        let mut new_pos = pos + event.delta();
 +        let mut new_pos = pos + delta;
++        self.wheel_click_moved(new_pos);
  
          // We received an event for the regular pointer, so show it now.
          self.niri.pointer_visibility = PointerVisibility::Visible;
-@@ -3343,11 +3355,18 @@ impl State {
+@@ -3343,11 +3364,19 @@ impl State {
          }) else {
              return;
          };
 +        let pos = self.zoomed_location(pos);
++        self.wheel_click_moved(pos);
  
          let serial = SERIAL_COUNTER.next_serial();
  
@@ -458,7 +656,20 @@ index f7660b6..6b6a925 100644
          if let Some(output) = self.niri.screenshot_ui.selection_output() {
              let geom = self.niri.global_space.output_geometry(output).unwrap();
              let point = (pos - geom.loc.to_f64())
-@@ -3468,6 +3487,15 @@ impl State {
+@@ -3460,6 +3489,12 @@ impl State {
+         let button_code = event.button_code();
+ 
+         let button_state = event.state();
++        let button_event = ButtonEvent {
++            button: button_code,
++            state: button_state,
++            serial,
++            time: event.time(),
++        };
+ 
+         let mod_key = self.backend.mod_key(&self.niri.config.borrow());
+ 
+@@ -3468,6 +3503,18 @@ impl State {
          let mod_down = modifiers.contains(mod_key.to_modifiers());
  
          if ButtonState::Released == button_state {
@@ -470,11 +681,14 @@ index f7660b6..6b6a925 100644
 +                self.niri.queue_redraw_all();
 +                return;
 +            }
++            if self.hold_wheel_release(button_event) {
++                return;
++            }
 +
              if let Some(bind) = self.niri.pending_mouse_release_binds.remove(&button_code) {
                  self.niri.suppressed_buttons.remove(&button_code);
                  self.handle_bind(bind, false, event.time());
-@@ -3482,6 +3510,18 @@ impl State {
+@@ -3482,6 +3529,18 @@ impl State {
          if ButtonState::Pressed == button_state {
              self.niri.cancel_interrupted_release_binds();
  
@@ -493,7 +707,21 @@ index f7660b6..6b6a925 100644
              let mut is_mru_open = false;
              if let Some(mru_output) = self.niri.window_mru_ui.output() {
                  is_mru_open = true;
-@@ -3828,6 +3868,15 @@ impl State {
+@@ -3538,6 +3597,13 @@ impl State {
+                 }
+             }
+ 
++            // Horyzon: two clicks of the wheel get closer to the window.
++            if button != Some(MouseButton::Middle) || !modifiers.is_empty() {
++                self.let_wheel_click_go();
++            } else if self.hold_wheel_click(button_event) {
++                return;
++            }
++
+             // We received an event for the regular pointer, so show it now.
+             self.niri.pointer_visibility = PointerVisibility::Visible;
+             self.niri.tablet_cursor_location = None;
+@@ -3828,6 +3894,15 @@ impl State {
              vertical_amount_v120.unwrap_or(0.0) / 120. * 15.
          });
  
@@ -509,7 +737,7 @@ index f7660b6..6b6a925 100644
          // Check the contents before updating them as pointer binds are supposed to act on the
          // previous focus.
          //
-@@ -4972,6 +5021,39 @@ impl State {
+@@ -4972,6 +5047,39 @@ impl State {
          evt: &impl AbsolutePositionEvent<I>,
      ) -> Option<Point<f64, Logical>> {
          self.compute_absolute_location(evt, self.niri.output_for_touch())
@@ -549,6 +777,2159 @@ index f7660b6..6b6a925 100644
      }
  
      fn on_touch_down<I: InputBackend>(&mut self, evt: I::TouchDownEvent) {
+diff --git a/src/input/window_zoom.rs b/src/input/window_zoom.rs
+new file mode 100644
+index 0000000..16bd052
+--- /dev/null
++++ b/src/input/window_zoom.rs
+@@ -0,0 +1,205 @@
++//! Horyzon: getting closer to one window, with a double click of the wheel or an action.
++//!
++//! The first click is held for a moment before the window gets it. Otherwise, getting closer to a
++//! terminal would also paste into it, and getting closer to a browser would close a tab.
++
++use std::time::Duration;
++
++use smithay::desktop::Window;
++use smithay::input::pointer::ButtonEvent;
++use smithay::output;
++use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
++use smithay::utils::{Logical, Point, SERIAL_COUNTER};
++
++use crate::layout::LayoutElement as _;
++use crate::niri::State;
++use crate::window::mapped::MappedId;
++
++const DOUBLE_CLICK: Duration = Duration::from_millis(250);
++/// Moving the mouse further than this means that it is not a click.
++const CLICK_DISTANCE: f64 = 6.;
++/// Contents are not rendered bigger than this, no matter how close the window is.
++const MAX_SCALE: f64 = 4.;
++
++/// A press of the wheel that the window didn't get yet.
++#[derive(Debug)]
++pub struct HeldClick {
++    window: Window,
++    press: ButtonEvent,
++    release: Option<ButtonEvent>,
++    pos: Point<f64, Logical>,
++}
++
++impl State {
++    /// Gets closer to a window until it fills the screen, or goes back if it already does.
++    pub fn toggle_window_zoom(&mut self, window: Option<&Window>) {
++        if let Some(window) = window {
++            self.niri.layout.activate_window(window);
++        }
++
++        let Some(output) = self.niri.layout.active_output().cloned() else {
++            return;
++        };
++        let Some(monitor) = self.niri.layout.monitor_for_output(&output) else {
++            return;
++        };
++        let Some(rect) = monitor.active_window_visual_rectangle() else {
++            return;
++        };
++        let workspace = monitor.active_workspace_ref().id();
++        let Some(id) = self.niri.layout.focus().map(|mapped| mapped.id()) else {
++            return;
++        };
++
++        let geo = self.niri.global_space.output_geometry(&output).unwrap().to_f64();
++        let pointer = self.niri.seat.get_pointer().unwrap().current_location();
++        let size = geo.size;
++        let zoom = &mut self.niri.desktop_zoom;
++        let is_closer = zoom.toggle_window(&self.niri.clock, &output, size, workspace, id, rect);
++        // What is seen follows the pointer, so it has to be there too.
++        if is_closer && !rect.contains(pointer - geo.loc) {
++            self.move_cursor(geo.loc + rect.loc + rect.size.downscale(2.).to_point());
++        }
++        self.niri.queue_redraw_all();
++    }
++
++    /// Whether getting closer to what is under the pointer would change anything.
++    fn can_zoom_under_cursor(&self) -> Option<Window> {
++        let niri = &self.niri;
++        let pointer = niri.seat.get_pointer().unwrap();
++        if pointer.is_grabbed()
++            || niri.is_locked()
++            || niri.screenshot_ui.is_open()
++            || niri.window_mru_ui.is_open()
++            || niri.layout.is_overview_open()
++        {
++            return None;
++        }
++
++        let mapped = niri.window_under_cursor()?;
++        let output = niri.output_under_cursor()?;
++        let size = niri.global_space.output_geometry(&output)?.size.to_f64();
++        let workspace = niri.layout.monitor_for_output(&output)?.active_workspace_ref();
++        let (tile, _, _) = workspace
++            .tiles_with_render_positions()
++            .find(|(tile, _, _)| tile.window().id() == mapped.id())?;
++        let can = niri.desktop_zoom.is_close_to(mapped.id())
++            || crate::desktop_zoom::level_to_fit(size, tile.visual_size()).is_some();
++        can.then(|| mapped.window.clone())
++    }
++
++    /// Takes a press of the wheel. Returns false if the window under the pointer should get it now.
++    pub(super) fn hold_wheel_click(&mut self, press: ButtonEvent) -> bool {
++        let window = self.can_zoom_under_cursor();
++        let held = self.niri.held_wheel_click.take();
++
++        if let Some(held) = held {
++            if window.as_ref() == Some(&held.window) {
++                self.niri.suppressed_buttons.insert(press.button);
++                self.toggle_window_zoom(Some(&held.window));
++                return true;
++            }
++            self.niri.held_wheel_click = Some(held);
++            self.let_wheel_click_go();
++        }
++
++        let Some(window) = window else {
++            return false;
++        };
++        self.niri.layout.activate_window(&window);
++        self.niri.queue_redraw_all();
++
++        let serial = press.serial;
++        self.niri.held_wheel_click = Some(HeldClick {
++            window,
++            press,
++            release: None,
++            pos: self.niri.seat.get_pointer().unwrap().current_location(),
++        });
++        let timer = Timer::from_duration(DOUBLE_CLICK);
++        let res = self.niri.event_loop.insert_source(timer, move |_, _, state| {
++            let held = state.niri.held_wheel_click.as_ref();
++            if held.is_some_and(|held| held.press.serial == serial) {
++                state.let_wheel_click_go();
++            }
++            TimeoutAction::Drop
++        });
++        if let Err(err) = res {
++            warn!("error waiting for a double click: {err:?}");
++            self.let_wheel_click_go();
++        }
++        true
++    }
++
++    /// Takes the release that goes with the press that is being held, if any.
++    pub(super) fn hold_wheel_release(&mut self, release: ButtonEvent) -> bool {
++        match &mut self.niri.held_wheel_click {
++            Some(held) if held.press.button == release.button => {
++                held.release = Some(release);
++                true
++            }
++            _ => false,
++        }
++    }
++
++    /// Dragging with the wheel has to start right away.
++    pub(super) fn wheel_click_moved(&mut self, pos: Point<f64, Logical>) {
++        let held = self.niri.held_wheel_click.as_ref();
++        let level = self.niri.desktop_zoom.level();
++        if held.is_some_and(|held| {
++            let off = pos - held.pos;
++            held.release.is_none() && off.x.hypot(off.y) * level > CLICK_DISTANCE
++        }) {
++            self.let_wheel_click_go();
++        }
++    }
++
++    /// Gives the click to the window: there was no second one.
++    pub(super) fn let_wheel_click_go(&mut self) {
++        let Some(held) = self.niri.held_wheel_click.take() else {
++            return;
++        };
++        self.update_pointer_contents();
++        let pointer = self.niri.seat.get_pointer().unwrap();
++        for mut event in [Some(held.press), held.release].into_iter().flatten() {
++            event.serial = SERIAL_COUNTER.next_serial();
++            pointer.button(self, &event);
++            pointer.frame(self);
++        }
++    }
++
++    /// Asks the window that is being looked at from up close to render its contents bigger, so
++    /// that they aren't blurry.
++    pub fn refresh_zoomed_window_scale(&mut self) {
++        let niri = &mut self.niri;
++        let wanted = niri.desktop_zoom.close_window().and_then(|(id, output, level)| {
++            let monitor = niri.layout.monitor_for_output(output)?;
++            let tiles = monitor.active_workspace_ref().tiles_with_render_positions();
++            let (tile, _, _) = { tiles }.find(|(tile, _, _)| tile.window().id() == id)?;
++            let base = output.current_scale().fractional_scale();
++            let scale = (base * level * tile.resting_scale()).clamp(base, f64::max(base, MAX_SCALE));
++            // In steps, so that it isn't rendered again for every small change.
++            let scale = f64::max(base, (scale * 4.).round() / 4.);
++            (scale != base).then_some((id, scale))
++        });
++        if niri.zoomed_window_scale == wanted {
++            return;
++        }
++
++        let old = std::mem::replace(&mut niri.zoomed_window_scale, wanted);
++        let old = old.map(|(id, _)| (id, None)).filter(|(id, _)| wanted.map(|w| w.0) != Some(*id));
++        for (id, scale) in [old, wanted.map(|(id, scale)| (id, Some(scale)))].into_iter().flatten() {
++            let Some((mapped, Some(output))) = niri.find_mapped_output_by_id(id) else {
++                continue;
++            };
++            let scale = scale.map_or(output.current_scale(), output::Scale::Fractional);
++            mapped.set_preferred_scale_transform(scale, output.current_transform());
++        }
++    }
++
++    pub(super) fn toggle_window_zoom_by_id(&mut self, id: u64) {
++        if let Some(window) = self.niri.find_window_by_id(MappedId::specific(id)) {
++            self.toggle_window_zoom(Some(&window));
++        }
++    }
++}
+diff --git a/src/layout/dwindle.rs b/src/layout/dwindle.rs
+new file mode 100644
+index 0000000..cf853d7
+--- /dev/null
++++ b/src/layout/dwindle.rs
+@@ -0,0 +1,583 @@
++//! Horyzon: the dwindle layout of Hyprland, where every new window takes half of another one.
++//!
++//! [`Tree`] splits the space and knows nothing about windows other than their ids. [`Slot`] is the
++//! place a window got: it keeps a readable size and is drawn smaller when the place is too small,
++//! so that getting closer to it shows all of its contents.
++
++use smithay::utils::{Logical, Point, Rectangle, Scale, Size};
++
++use crate::animation::{Animation, Clock};
++
++/// Windows are not asked to be smaller than this, they are drawn smaller instead.
++const READABLE: (f64, f64) = (640., 360.);
++
++const MIN_RATIO: f64 = 0.05;
++
++/// How much longer the other side must be to split a space the other way.
++const TURN: f64 = 1.3;
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum Side {
++    Left,
++    Right,
++    Up,
++    Down,
++}
++
++#[derive(Debug, Clone, PartialEq)]
++enum Node<I> {
++    Leaf(I),
++    Split {
++        /// Side by side, or one above the other. Decided when the space is given out.
++        wide: Option<bool>,
++        ratio: f64,
++        halves: Box<[Node<I>; 2]>,
++    },
++}
++
++#[derive(Debug, Clone, PartialEq)]
++pub struct Tree<I> {
++    root: Option<Node<I>>,
++    /// The space that was given out the last time.
++    area: Size<f64, Logical>,
++}
++
++fn is_wide(area: Rectangle<f64, Logical>) -> bool {
++    area.size.w > area.size.h
++}
++
++/// Length of the space along which it gets split, without the gap.
++fn length(area: Rectangle<f64, Logical>, wide: bool, gap: f64) -> f64 {
++    let len = if wide { area.size.w } else { area.size.h };
++    f64::max(2., len - gap)
++}
++
++fn split(
++    area: Rectangle<f64, Logical>,
++    wide: bool,
++    ratio: f64,
++    gap: f64,
++) -> [Rectangle<f64, Logical>; 2] {
++    let len = length(area, wide, gap);
++    let first = (len * ratio).clamp(1., len - 1.);
++    let (mut a, mut b) = (area, area);
++    if wide {
++        a.size.w = first;
++        b.size.w = len - first;
++        b.loc.x = f64::max(area.loc.x, area.loc.x + area.size.w - b.size.w);
++    } else {
++        a.size.h = first;
++        b.size.h = len - first;
++        b.loc.y = f64::max(area.loc.y, area.loc.y + area.size.h - b.size.h);
++    }
++    [a, b]
++}
++
++impl<I: Clone + PartialEq> Node<I> {
++    fn leaves(&self) -> usize {
++        match self {
++            Self::Leaf(_) => 1,
++            Self::Split { halves, .. } => halves.iter().map(Self::leaves).sum(),
++        }
++    }
++
++    fn for_each(&mut self, f: &mut impl FnMut(&mut I)) {
++        match self {
++            Self::Leaf(id) => f(id),
++            Self::Split { halves, .. } => halves.iter_mut().for_each(|half| half.for_each(f)),
++        }
++    }
++
++    /// Drops the leaves that are gone; the other half of their split takes all of its space.
++    fn retain(self, keep: &impl Fn(&I) -> bool) -> Option<Self> {
++        match self {
++            Self::Leaf(id) => keep(&id).then_some(Self::Leaf(id)),
++            Self::Split {
++                wide,
++                ratio,
++                halves,
++            } => {
++                let [a, b] = *halves;
++                match (a.retain(keep), b.retain(keep)) {
++                    (Some(a), Some(b)) => Some(Self::Split {
++                        wide,
++                        ratio,
++                        halves: Box::new([a, b]),
++                    }),
++                    (a, b) => a.or(b),
++                }
++            }
++        }
++    }
++
++    /// Splits the leaf `at` in two, with the new one after it, or before it.
++    fn insert(&mut self, at: &I, new: &I, before: bool) -> bool {
++        match self {
++            Self::Leaf(id) if id == at => {
++                let mut halves = [Self::Leaf(id.clone()), Self::Leaf(new.clone())];
++                if before {
++                    halves.reverse();
++                }
++                *self = Self::Split {
++                    wide: None,
++                    ratio: 0.5,
++                    halves: Box::new(halves),
++                };
++                true
++            }
++            Self::Leaf(_) => false,
++            Self::Split { halves, .. } => halves.iter_mut().any(|half| half.insert(at, new, before)),
++        }
++    }
++
++    /// Chooses how to split each space. One that was already split only turns when its proportions
++    /// are clearly other ones, so that resizing a bit doesn't rearrange the windows later.
++    fn orient(&mut self, area: Rectangle<f64, Logical>, gap: f64) {
++        if let Self::Split {
++            wide,
++            ratio,
++            halves,
++        } = self
++        {
++            let (w, h) = (area.size.w, area.size.h);
++            let wide = wide.insert(match *wide {
++                Some(true) => h <= w * TURN,
++                Some(false) => w > h * TURN,
++                None => is_wide(area),
++            });
++            for (half, area) in halves.iter_mut().zip(split(area, *wide, *ratio, gap)) {
++                half.orient(area, gap);
++            }
++        }
++    }
++
++    fn places(
++        &self,
++        area: Rectangle<f64, Logical>,
++        gap: f64,
++        out: &mut Vec<Rectangle<f64, Logical>>,
++    ) {
++        match self {
++            Self::Leaf(_) => out.push(area),
++            Self::Split {
++                wide,
++                ratio,
++                halves,
++            } => {
++                let wide = wide.unwrap_or_else(|| is_wide(area));
++                for (half, area) in halves.iter().zip(split(area, wide, *ratio, gap)) {
++                    half.places(area, gap, out);
++                }
++            }
++        }
++    }
++
++    fn drag(
++        &mut self,
++        area: Rectangle<f64, Logical>,
++        gap: f64,
++        idx: usize,
++        side: Side,
++        by: f64,
++    ) -> bool {
++        let Self::Split {
++            wide,
++            ratio,
++            halves,
++        } = self
++        else {
++            return false;
++        };
++
++        let wide = wide.unwrap_or_else(|| is_wide(area));
++        let areas = split(area, wide, *ratio, gap);
++        let first = halves[0].leaves();
++        let half = usize::from(idx >= first);
++        if halves[half].drag(areas[half], gap, idx - half * first, side, by) {
++            return true;
++        }
++
++        let sides = if wide {
++            [Side::Right, Side::Left]
++        } else {
++            [Side::Down, Side::Up]
++        };
++        if side != sides[half] {
++            return false;
++        }
++        *ratio = (*ratio + by / length(area, wide, gap)).clamp(MIN_RATIO, 1. - MIN_RATIO);
++        true
++    }
++
++    fn even(&mut self) {
++        if let Self::Split { ratio, halves, .. } = self {
++            *ratio = 0.5;
++            halves.iter_mut().for_each(Self::even);
++        }
++    }
++}
++
++impl<I> Default for Tree<I> {
++    fn default() -> Self {
++        Self {
++            root: None,
++            area: Size::default(),
++        }
++    }
++}
++
++impl<I: Clone + PartialEq> Tree<I> {
++    /// Makes the leaves be `ids`, in that order. A new one splits the one before it.
++    pub fn sync(&mut self, ids: &[I], area: Rectangle<f64, Logical>, gap: f64) {
++        let before = self.ids();
++        self.root = self.root.take().and_then(|root| root.retain(&|id| ids.contains(id)));
++
++        for (idx, id) in ids.iter().enumerate() {
++            let Some(root) = &mut self.root else {
++                self.root = Some(Node::Leaf(id.clone()));
++                continue;
++            };
++            let mut known = false;
++            root.for_each(&mut |leaf| known |= leaf == id);
++            if known {
++                continue;
++            }
++            if idx > 0 {
++                root.insert(&ids[idx - 1], id, false);
++            } else {
++                let mut first = None;
++                root.for_each(&mut |leaf| {
++                    first.get_or_insert_with(|| leaf.clone());
++                });
++                root.insert(&first.unwrap(), id, true);
++            }
++        }
++
++        // Windows that were only moved around keep the places and swap who is in them.
++        if let Some(root) = &mut self.root {
++            let mut ids = ids.iter();
++            root.for_each(&mut |leaf| leaf.clone_from(ids.next().unwrap()));
++        }
++
++        let same = before.len() == ids.len() && before.iter().all(|id| ids.contains(id));
++        if !same || self.area != area.size {
++            self.area = area.size;
++            if let Some(root) = &mut self.root {
++                root.orient(area, gap);
++            }
++        }
++    }
++
++    pub fn ids(&self) -> Vec<I> {
++        let mut ids = Vec::new();
++        if let Some(root) = &mut self.root.clone() {
++            root.for_each(&mut |leaf| ids.push(leaf.clone()));
++        }
++        ids
++    }
++
++    /// The place of every leaf, in order.
++    pub fn places(&self, area: Rectangle<f64, Logical>, gap: f64) -> Vec<Rectangle<f64, Logical>> {
++        let mut out = Vec::new();
++        if let Some(root) = &self.root {
++            root.places(area, gap, &mut out);
++        }
++        out
++    }
++
++    /// Where a new window would go if it split leaf `idx`.
++    pub fn place_after(
++        &self,
++        area: Rectangle<f64, Logical>,
++        gap: f64,
++        idx: usize,
++    ) -> Rectangle<f64, Logical> {
++        let places = self.places(area, gap);
++        places.get(idx).map_or(area, |place| {
++            split(*place, is_wide(*place), 0.5, gap)[1]
++        })
++    }
++
++    /// Moves the edge that leaf `idx` has on a `side`, if it is not the one of the screen.
++    pub fn drag(
++        &mut self,
++        area: Rectangle<f64, Logical>,
++        gap: f64,
++        idx: usize,
++        side: Side,
++        by: f64,
++    ) -> bool {
++        let root = self.root.as_mut();
++        root.is_some_and(|root| root.drag(area, gap, idx, side, by))
++    }
++
++    /// Back to halves.
++    pub fn even(&mut self) {
++        if let Some(root) = &mut self.root {
++            root.even();
++        }
++    }
++}
++
++/// The closest place on a side, out of those that share some of that edge.
++pub fn neighbor(
++    places: &[Option<Rectangle<f64, Logical>>],
++    from: usize,
++    side: Side,
++) -> Option<usize> {
++    // Turned so that the side is always to the right.
++    let turn = |r: Rectangle<f64, Logical>| {
++        let (x, y) = ((r.loc.x, r.loc.x + r.size.w), (r.loc.y, r.loc.y + r.size.h));
++        match side {
++            Side::Right => (x, y),
++            Side::Left => ((-x.1, -x.0), y),
++            Side::Down => (y, x),
++            Side::Up => ((-y.1, -y.0), x),
++        }
++    };
++    let (along, across) = turn(places[from]?);
++
++    let mut best: Option<(usize, f64, f64)> = None;
++    for (idx, place) in places.iter().enumerate() {
++        let Some((a, c)) = place.map(turn) else {
++            continue;
++        };
++        let distance = a.0 - along.1;
++        let shared = f64::min(c.1, across.1) - f64::max(c.0, across.0);
++        if idx == from || distance < -0.5 || shared <= 0. {
++            continue;
++        }
++        let closer = |(_, d, s): (usize, f64, f64)| {
++            distance < d - 0.5 || (distance < d + 0.5 && shared > s)
++        };
++        if best.is_none_or(closer) {
++            best = Some((idx, distance, shared));
++        }
++    }
++    best.map(|(idx, _, _)| idx)
++}
++
++/// Where a window is drawn, relative to its column.
++#[derive(Debug)]
++pub struct Slot {
++    place: Rectangle<f64, Logical>,
++    /// How many times bigger than its place the window is.
++    shrink: f64,
++    anim: Option<(Animation, Rectangle<f64, Logical>)>,
++}
++
++impl Slot {
++    pub fn new(place: Rectangle<f64, Logical>, min_size: Size<f64, Logical>, area: Size<f64, Logical>) -> Self {
++        // On a small screen, four windows still fit without shrinking them.
++        let need_w = f64::max(f64::min(READABLE.0, area.w / 2. - 20.), min_size.w);
++        let need_h = f64::max(f64::min(READABLE.1, area.h / 2. - 20.), min_size.h);
++        let shrink = f64::max(need_w / place.size.w, need_h / place.size.h);
++        Self {
++            place,
++            shrink: f64::max(1., shrink),
++            anim: None,
++        }
++    }
++
++    pub fn place(&self) -> Rectangle<f64, Logical> {
++        self.place
++    }
++
++    /// The size to ask the window for.
++    pub fn size(&self) -> Size<f64, Logical> {
++        self.place.size.upscale(self.shrink)
++    }
++
++    /// How much the contents are scaled when nothing moves.
++    pub fn scale(&self) -> f64 {
++        1. / self.shrink
++    }
++
++    pub fn is_same_place(&self, other: &Self) -> bool {
++        let (a, b) = (self.place, other.place);
++        (a.loc.x - b.loc.x).abs() < 0.01
++            && (a.loc.y - b.loc.y).abs() < 0.01
++            && (a.size.w - b.size.w).abs() < 0.01
++            && (a.size.h - b.size.h).abs() < 0.01
++    }
++
++    pub fn take_animation(&mut self, other: &mut Self) {
++        self.anim = other.anim.take();
++    }
++
++    pub fn animate_from(
++        &mut self,
++        from: Rectangle<f64, Logical>,
++        clock: Clock,
++        config: niri_config::Animation,
++    ) {
++        self.anim = Some((Animation::new(clock, 0., 1., 0., config), from));
++    }
++
++    pub fn is_animating(&self) -> bool {
++        self.anim.is_some()
++    }
++
++    pub fn advance_animations(&mut self) {
++        self.anim.take_if(|(anim, _)| anim.is_done());
++    }
++
++    /// The place on its way to where it goes.
++    pub fn current(&self) -> Rectangle<f64, Logical> {
++        let Some((anim, from)) = &self.anim else {
++            return self.place;
++        };
++        let (to, t) = (self.place, anim.value());
++        let mix = |a: f64, b: f64| a + (b - a) * t;
++        Rectangle::new(
++            Point::from((mix(from.loc.x, to.loc.x), mix(from.loc.y, to.loc.y))),
++            Size::from((
++                f64::max(1., mix(from.size.w, to.size.w)),
++                f64::max(1., mix(from.size.h, to.size.h)),
++            )),
++        )
++    }
++
++    /// Where the contents go and how much they are scaled. While a window is still `resizing` it
++    /// fills its place; after that it keeps its proportions, even if it ignored the size.
++    pub fn contents(
++        &self,
++        size: Size<f64, Logical>,
++        resizing: bool,
++    ) -> (Point<f64, Logical>, Scale<f64>) {
++        let now = self.current();
++        let mut fill = (1., 1.);
++        if !resizing {
++            let fit = f64::min(self.place.size.w / size.w, self.place.size.h / size.h);
++            let fit = f64::min(fit, 1. / self.shrink);
++            if self.anim.is_none() {
++                let free = now.size.to_point() - size.upscale(fit).to_point();
++                return (now.loc + free.downscale(2.), Scale::from(fit));
++            }
++            fill = (size.w * fit / self.place.size.w, size.h * fit / self.place.size.h);
++        }
++        let seen = Size::<f64, Logical>::from((now.size.w * fill.0, now.size.h * fill.1));
++        let loc = now.loc + (now.size.to_point() - seen.to_point()).downscale(2.);
++        (loc, Scale::from((seen.w / size.w, seen.h / size.h)))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use proptest::prelude::*;
++
++    use super::*;
++
++    fn area() -> Rectangle<f64, Logical> {
++        Rectangle::from_size(Size::new(1600., 900.))
++    }
++
++    fn tree(ids: &[u32]) -> Tree<u32> {
++        let mut tree = Tree::default();
++        for n in 1..=ids.len() {
++            tree.sync(&ids[..n], area(), 0.);
++        }
++        tree
++    }
++
++    fn rects(tree: &Tree<u32>) -> Vec<(f64, f64, f64, f64)> {
++        let places = tree.places(area(), 0.);
++        places.iter().map(|r| (r.loc.x, r.loc.y, r.size.w, r.size.h)).collect()
++    }
++
++    #[test]
++    fn each_new_window_takes_half_of_the_last_one() {
++        assert_eq!(
++            rects(&tree(&[1, 2, 3, 4, 5])),
++            [
++                (0., 0., 800., 900.),
++                (800., 0., 800., 450.),
++                (800., 450., 400., 450.),
++                (1200., 450., 400., 225.),
++                (1200., 675., 400., 225.),
++            ]
++        );
++    }
++
++    #[test]
++    fn closing_one_gives_its_space_back() {
++        let mut tree = tree(&[1, 2, 3]);
++        tree.sync(&[1, 3], area(), 0.);
++        assert_eq!(rects(&tree), [(0., 0., 800., 900.), (800., 0., 800., 900.)]);
++        tree.sync(&[3], area(), 0.);
++        assert_eq!(rects(&tree), [(0., 0., 1600., 900.)]);
++        tree.sync(&[], area(), 0.);
++        assert!(rects(&tree).is_empty());
++    }
++
++    #[test]
++    fn swapping_keeps_the_places() {
++        let mut tree = tree(&[1, 2, 3]);
++        let before = rects(&tree);
++        tree.sync(&[3, 2, 1], area(), 0.);
++        assert_eq!(rects(&tree), before);
++        assert_eq!(tree.ids(), [3, 2, 1]);
++    }
++
++    #[test]
++    fn edges_and_neighbors() {
++        let mut tree = tree(&[1, 2, 3]);
++        assert!(!tree.drag(area(), 0., 0, Side::Left, 100.));
++        assert!(tree.drag(area(), 0., 2, Side::Left, -160.));
++        assert!(tree.drag(area(), 0., 1, Side::Down, 90.));
++        assert_eq!(
++            rects(&tree),
++            [(0., 0., 640., 900.), (640., 0., 960., 540.), (640., 540., 960., 360.)]
++        );
++
++        let places: Vec<_> = tree.places(area(), 0.).into_iter().map(Some).collect();
++        assert_eq!(neighbor(&places, 0, Side::Right), Some(1));
++        assert_eq!(neighbor(&places, 2, Side::Left), Some(0));
++        assert_eq!(neighbor(&places, 2, Side::Up), Some(1));
++        assert_eq!(neighbor(&places, 2, Side::Down), None);
++        tree.even();
++        assert_eq!(rects(&tree)[0], (0., 0., 800., 900.));
++    }
++
++    #[test]
++    fn small_places_shrink_the_window_and_keep_its_proportions() {
++        let place = Rectangle::new(Point::new(10., 10.), Size::new(200., 100.));
++        let slot = Slot::new(place, Size::new(0., 0.), area().size);
++        assert_eq!(slot.size(), Size::new(720., 360.));
++        assert_eq!(slot.contents(slot.size(), false), (place.loc, Scale::from(1. / 3.6)));
++
++        // This one didn't obey.
++        let (loc, scale) = slot.contents(Size::new(1440., 360.), false);
++        assert_eq!(scale.x, scale.y);
++        assert_eq!(loc, Point::new(10., 35.));
++    }
++
++    proptest! {
++        #[test]
++        fn places_never_overlap(ids in proptest::collection::vec(0u32..40, 1..25), gap in 0f64..20.) {
++            let mut tree = Tree::default();
++            let mut open = Vec::new();
++            for id in ids {
++                // Opening one that is already open closes it.
++                match open.iter().position(|x| *x == id) {
++                    Some(idx) => { open.remove(idx); }
++                    None => open.insert(id as usize % (open.len() + 1), id),
++                }
++                tree.sync(&open, area(), gap);
++                prop_assert_eq!(&tree.ids(), &open);
++
++                let places = tree.places(area(), gap);
++                prop_assert_eq!(places.len(), open.len());
++                for (i, a) in places.iter().enumerate() {
++                    prop_assert!(a.size.w >= 1. && a.size.h >= 1.);
++                    // So deep that there is nothing left to share.
++                    if a.size.w < 30. || a.size.h < 30. {
++                        continue;
++                    }
++                    prop_assert!(area().contains_rect(*a));
++                    prop_assert!(places[..i].iter().all(|b| !a.overlaps(*b)));
++                }
++            }
++        }
++    }
++}
+diff --git a/src/layout/mod.rs b/src/layout/mod.rs
+index 52b9089..50f1c5f 100644
+--- a/src/layout/mod.rs
++++ b/src/layout/mod.rs
+@@ -76,6 +76,7 @@ use crate::utils::{
+ use crate::window::ResolvedWindowRules;
+ 
+ pub mod closing_window;
++pub mod dwindle;
+ pub mod floating;
+ pub mod focus_ring;
+ pub mod insert_hint_element;
+@@ -4010,13 +4011,13 @@ impl<W: LayoutElement> Layout<W> {
+             .tiles_with_render_positions()
+             .find(|(tile, _, _)| tile.window().id() == &window_id)
+             .unwrap();
+-        let window_offset = tile.window_loc();
++        let Rectangle { loc: window_offset, size: window_size } = tile.visual_window_rect();
+ 
+         let tile_pos = ws_geo.loc + tile_offset.upscale(zoom);
+ 
+         let pointer_offset_within_window =
+             start_pos_within_output - tile_pos - window_offset.upscale(zoom);
+-        let window_size = tile.window_size().upscale(zoom);
++        let window_size = window_size.upscale(zoom);
+         let pointer_ratio_within_window = (
+             f64::clamp(pointer_offset_within_window.x / window_size.w, 0., 1.),
+             f64::clamp(pointer_offset_within_window.y / window_size.h, 0., 1.),
+diff --git a/src/layout/scrolling.rs b/src/layout/scrolling.rs
+index 045722b..86c4c1e 100644
+--- a/src/layout/scrolling.rs
++++ b/src/layout/scrolling.rs
+@@ -7,10 +7,12 @@ use niri_config::utils::MergeWith as _;
+ use niri_config::{CenterFocusedColumn, PresetSize, Struts};
+ use niri_ipc::{ColumnDisplay, SizeChange, WindowLayout};
+ use ordered_float::NotNan;
++use smithay::backend::renderer::element::utils::RescaleRenderElement;
+ use smithay::backend::renderer::gles::GlesRenderer;
+ use smithay::utils::{Logical, Point, Rectangle, Scale, Serial, Size};
+ 
+ use super::closing_window::{ClosingWindow, ClosingWindowRenderElement};
++use super::dwindle::{self, Side, Slot};
+ use super::monitor::InsertPosition;
+ use super::tab_indicator::{TabIndicator, TabIndicatorRenderElement, TabInfo};
+ use super::tile::{Tile, TileRenderElement, TileRenderSnapshot};
+@@ -98,6 +100,7 @@ pub struct ScrollingSpace<W: LayoutElement> {
+ niri_render_elements! {
+     ScrollingSpaceRenderElement<R> => {
+         Tile = TileRenderElement<R>,
++        ScaledTile = RescaleRenderElement<TileRenderElement<R>>,
+         ClosingWindow = ClosingWindowRenderElement,
+         TabIndicator = TabIndicatorRenderElement,
+     }
+@@ -209,6 +212,15 @@ pub struct Column<W: LayoutElement> {
+     /// How this column displays and arranges windows.
+     display_mode: ColumnDisplay,
+ 
++    /// Who shares the space with whom in the dwindle display mode.
++    dwindle: dwindle::Tree<W::Id>,
++
++    /// The dwindle column to go back to after being fullscreen or maximized, as it was.
++    came_from: Option<dwindle::Tree<W::Id>>,
++
++    /// The dwindle layout when the current interactive resize began.
++    dwindle_before_resize: Option<dwindle::Tree<W::Id>>,
++
+     /// Tab indicator for the tabbed display mode.
+     tab_indicator: TabIndicator,
+ 
+@@ -255,6 +267,9 @@ struct TileData {
+ 
+     /// Cached whether the tile is being interactively resized by its left edge.
+     interactively_resizing_by_left_edge: bool,
++
++    /// Cached place of the tile in a dwindle column.
++    place: Option<Point<f64, Logical>>,
+ }
+ 
+ /// Width of a column.
+@@ -524,6 +539,27 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         let display_mode = rules
+             .default_column_display
+             .unwrap_or(self.options.layout.default_column_display);
++
++        let dwindle = self.dwindle_column_idx();
++        if dwindle.is_some() || (self.is_empty() && display_mode == ColumnDisplay::Dwindle) {
++            let gaps = self.options.layout.gaps;
++            let place = dwindle.map(|idx| {
++                let col = &self.columns[idx];
++                let area = col.dwindle_area();
++                let place = col.dwindle.place_after(area, gaps, col.active_tile_idx);
++                Slot::new(place, Size::default(), area.size).size()
++            });
++            let mut size = place.unwrap_or(Size::from((
++                self.working_area.size.w - gaps * 2.,
++                self.working_area.size.h - gaps * 2.,
++            )));
++            if !border.off {
++                size.w -= border.width * 2.;
++                size.h -= border.width * 2.;
++            }
++            return Size::from((max(size.w as i32, 1), max(size.h as i32, 1)));
++        }
++
+         let will_tab = display_mode == ColumnDisplay::Tabbed;
+         let extra = if will_tab {
+             TabIndicator::new(self.options.layout.tab_indicator).extra_size(1, self.scale)
+@@ -872,6 +908,19 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         // Find the closest gap between tiles.
+         let col = &self.columns[col_idx];
+ 
++        // In a dwindle column, it takes half of the closest tile.
++        if col.is_dwindle() {
++            let pos = Point::from((x - self.column_x(col_idx), y));
++            let distance = |place: Rectangle<f64, Logical>| {
++                let off = pos - pos.constrain(place);
++                NotNan::new(off.x.hypot(off.y)).unwrap()
++            };
++            let places = col.tiles.iter().filter_map(Tile::place).enumerate();
++            if let Some((idx, _)) = places.min_by_key(|(_, place)| distance(*place)) {
++                return InsertPosition::InColumn(col_idx, idx + 1);
++            }
++        }
++
+         let (closest_tile_idx, tile_y) = if col.display_mode == ColumnDisplay::Tabbed {
+             // In tabbed mode, there's only one tile visible, and we want to check its top and
+             // bottom.
+@@ -909,7 +958,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         is_full_width: bool,
+         anim: Option<niri_config::Animation>,
+     ) {
+-        let column = Column::new_with_tile(
++        let mut column = Column::new_with_tile(
+             tile,
+             self.view_size,
+             self.working_area,
+@@ -919,9 +968,53 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             is_full_width,
+         );
+ 
++        // It only makes sense to share the space when there is nothing else there yet.
++        if !self.columns.is_empty() && column.display_mode == ColumnDisplay::Dwindle {
++            column.display_mode = ColumnDisplay::Normal;
++            column.update_tile_sizes(false);
++        }
++
+         self.add_column(col_idx, column, activate, anim);
+     }
+ 
++    fn dwindle_column_idx(&self) -> Option<usize> {
++        let active = self.active_column_idx;
++        (0..self.columns.len())
++            .filter(|idx| self.columns[*idx].is_dwindle())
++            .min_by_key(|idx| idx.abs_diff(active))
++    }
++
++    /// Adds a tile into the dwindle column of this workspace, or if there isn't one, as usual.
++    pub fn add_tile_dwindling(
++        &mut self,
++        col_idx: Option<usize>,
++        next_to: Option<&W::Id>,
++        tile: Tile<W>,
++        activate: bool,
++        width: ColumnWidth,
++        is_full_width: bool,
++        anim: Option<niri_config::Animation>,
++    ) {
++        let target = self.dwindle_column_idx();
++        let is_normal = tile.window().pending_sizing_mode().is_normal();
++        let Some(target) = target.filter(|_| is_normal) else {
++            let id = tile.window().id().clone();
++            self.add_tile(col_idx, tile, activate, width, is_full_width, anim);
++            if let Some(target) = self.dwindle_column_idx() {
++                // It opened fullscreen or maximized; it joins them when it stops being so.
++                let tree = self.columns[target].dwindle.clone();
++                let col = self.columns.iter_mut().find(|col| col.contains(&id));
++                col.unwrap().came_from = (!is_normal).then_some(tree);
++            }
++            return;
++        };
++
++        let column = &self.columns[target];
++        let idx = next_to.and_then(|id| column.position(id));
++        let idx = idx.unwrap_or(column.active_tile_idx) + 1;
++        self.add_tile_to_column(target, Some(idx), tile, activate);
++    }
++
+     pub fn add_tile_to_column(
+         &mut self,
+         col_idx: usize,
+@@ -991,9 +1084,17 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             .iter()
+             .position(|col| col.contains(right_of))
+             .unwrap();
+-        let col_idx = right_of_idx + 1;
++        let col_idx = Some(right_of_idx + 1);
+ 
+-        self.add_tile(Some(col_idx), tile, activate, width, is_full_width, anim);
++        self.add_tile_dwindling(
++            col_idx,
++            Some(right_of),
++            tile,
++            activate,
++            width,
++            is_full_width,
++            anim,
++        );
+     }
+ 
+     pub fn add_column(
+@@ -1081,8 +1182,10 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         // If this is the only tile in the column, remove the whole column.
+         if self.columns[column_idx].tiles.len() == 1 {
+             let mut column = self.remove_column_by_idx(column_idx, anim_config);
++            let mut tile = column.tiles.remove(tile_idx);
++            tile.set_slot(None, false);
+             return RemovedTile {
+-                tile: column.tiles.remove(tile_idx),
++                tile,
+                 width: column.width,
+                 is_full_width: column.is_full_width,
+                 is_floating: false,
+@@ -1110,7 +1213,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+ 
+         let was_normal = column.sizing_mode().is_normal();
+ 
+-        let tile = column.tiles.remove(tile_idx);
++        let is_dwindle = column.is_dwindle();
++        let mut tile = column.tiles.remove(tile_idx);
++        tile.set_slot(None, false);
+         column.data.remove(tile_idx);
+ 
+         // If an active column became non-fullscreen after removing the tile, clear the stored
+@@ -1146,7 +1251,10 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             column.active_tile_idx -= 1;
+         } else if tile_idx == column.active_tile_idx {
+             // The active tile was removed, so the active tile index shifted to the next tile.
+-            if tile_idx == column.tiles.len() {
++            if is_dwindle && tile_idx > 0 {
++                // Go back to the one that it took its space from.
++                column.activate_idx(tile_idx - 1);
++            } else if tile_idx == column.tiles.len() {
+                 // The bottom tile was removed and it was active, update active idx to remain valid.
+                 column.activate_idx(tile_idx - 1);
+             } else {
+@@ -1507,6 +1615,11 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         let col = &self.columns[col_idx];
+         let removing_last = col.tiles.len() == 1;
+ 
++        // The snapshot is of the unscaled window.
++        if col.tiles[tile_idx].render_scale() != Scale::from(1.) {
++            return;
++        }
++
+         // Skip closing animation for invisible tiles in a tabbed column.
+         if col.display_mode == ColumnDisplay::Tabbed && tile_idx != col.active_tile_idx {
+             return;
+@@ -1578,7 +1691,36 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             .any(|col| col.start_open_animation(id))
+     }
+ 
++    /// The tile on that side of the active one, when they are in a dwindle column.
++    fn dwindle_neighbor(&self, side: Side) -> Option<usize> {
++        let column = self.active_column().filter(|col| col.is_dwindle())?;
++        let places: Vec<_> = column.tiles.iter().map(Tile::place).collect();
++        dwindle::neighbor(&places, column.active_tile_idx, side)
++    }
++
++    fn focus_dwindle(&mut self, side: Side) -> bool {
++        let idx = self.dwindle_neighbor(side);
++        idx.is_some_and(|idx| self.columns[self.active_column_idx].activate_idx(idx))
++    }
++
++    fn move_dwindle(&mut self, side: Side, focus: bool) -> bool {
++        let Some(idx) = self.dwindle_neighbor(side) else {
++            return false;
++        };
++        let column = &mut self.columns[self.active_column_idx];
++        column.tiles.swap(column.active_tile_idx, idx);
++        column.data.swap(column.active_tile_idx, idx);
++        if focus {
++            column.active_tile_idx = idx;
++        }
++        column.update_tile_sizes(true);
++        true
++    }
++
+     pub fn focus_left(&mut self) -> bool {
++        if self.focus_dwindle(Side::Left) {
++            return true;
++        }
+         if self.active_column_idx == 0 {
+             return false;
+         }
+@@ -1587,6 +1729,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+     }
+ 
+     pub fn focus_right(&mut self) -> bool {
++        if self.focus_dwindle(Side::Right) {
++            return true;
++        }
+         if self.active_column_idx + 1 >= self.columns.len() {
+             return false;
+         }
+@@ -1628,6 +1773,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             return false;
+         }
+ 
++        if self.columns[self.active_column_idx].is_dwindle() {
++            return self.focus_dwindle(Side::Down);
++        }
+         self.columns[self.active_column_idx].focus_down()
+     }
+ 
+@@ -1636,6 +1784,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             return false;
+         }
+ 
++        if self.columns[self.active_column_idx].is_dwindle() {
++            return self.focus_dwindle(Side::Up);
++        }
+         self.columns[self.active_column_idx].focus_up()
+     }
+ 
+@@ -1759,6 +1910,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+     }
+ 
+     pub fn move_left(&mut self, focus: bool) -> bool {
++        if self.move_dwindle(Side::Left, focus) {
++            return true;
++        }
+         if self.active_column_idx == 0 {
+             return false;
+         }
+@@ -1768,6 +1922,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+     }
+ 
+     pub fn move_right(&mut self, focus: bool) -> bool {
++        if self.move_dwindle(Side::Right, focus) {
++            return true;
++        }
+         let new_idx = self.active_column_idx + 1;
+         if new_idx >= self.columns.len() {
+             return false;
+@@ -1795,6 +1952,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             return false;
+         }
+ 
++        if self.columns[self.active_column_idx].is_dwindle() {
++            return self.move_dwindle(Side::Down, focus);
++        }
+         self.columns[self.active_column_idx].move_down(focus)
+     }
+ 
+@@ -1803,6 +1963,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             return false;
+         }
+ 
++        if self.columns[self.active_column_idx].is_dwindle() {
++            return self.move_dwindle(Side::Up, focus);
++        }
+         self.columns[self.active_column_idx].move_up(focus)
+     }
+ 
+@@ -2212,7 +2375,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+ 
+         let col = &mut self.columns[self.active_column_idx];
+         let display = match col.display_mode {
+-            ColumnDisplay::Normal => ColumnDisplay::Tabbed,
++            ColumnDisplay::Normal | ColumnDisplay::Dwindle => ColumnDisplay::Tabbed,
+             ColumnDisplay::Tabbed => ColumnDisplay::Normal,
+         };
+ 
+@@ -2570,6 +2733,20 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+                     return None;
+                 }
+ 
++                let place = tile_index.checked_sub(1).and_then(|idx| col.tiles[idx].place());
++                if let Some(mut half) = place.filter(|_| col.is_dwindle()) {
++                    let gaps = self.options.layout.gaps;
++                    if half.size.w > half.size.h {
++                        half.size.w = f64::max(1., (half.size.w - gaps) / 2.);
++                        half.loc.x += half.size.w + gaps;
++                    } else {
++                        half.size.h = f64::max(1., (half.size.h - gaps) / 2.);
++                        half.loc.y += half.size.h + gaps;
++                    }
++                    half.loc.x += self.column_x(column_index) - self.view_pos();
++                    return Some(half);
++                }
++
+                 let is_tabbed = col.display_mode == ColumnDisplay::Tabbed;
+ 
+                 let (height, y) = if is_tabbed {
+@@ -2642,9 +2819,13 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+ 
+         let (tile, tile_off) = col.tiles().nth(col.active_tile_idx).unwrap();
+ 
+-        let window_pos = view_off + tile_off + tile.window_loc();
+-        let window_size = tile.window_size();
+-        let window_rect = Rectangle::new(window_pos, window_size);
++        let window_rect = match tile.place() {
++            Some(place) => Rectangle::new(view_off + place.loc, place.size),
++            None => Rectangle::new(
++                view_off + tile_off + tile.window_loc(),
++                tile.window_size(),
++            ),
++        };
+ 
+         let view = Rectangle::from_size(self.view_size);
+         view.intersection(window_rect)
+@@ -2668,15 +2849,18 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+                         let mut target = self.parent_area;
+                         target.loc.x -= col_x - view_pos;
+                         target.loc -= pos;
++                        let scale = tile.render_scale();
++                        target.loc = target.loc.downscale(scale);
++                        target.size = target.size.downscale(scale);
+                         target.loc -= tile.window_loc();
+                         target
+                     } else {
+                         let width = tile.window_size().w;
+-                        let height = self.parent_area.size.h;
++                        let scale = tile.render_scale();
++                        let height = self.parent_area.size.h / scale.y;
+ 
+                         let mut target = Rectangle::from_size(Size::from((width, height)));
+-                        target.loc.y += self.parent_area.loc.y;
+-                        target.loc.y -= pos.y;
++                        target.loc.y += (self.parent_area.loc.y - pos.y) / scale.y;
+                         target.loc.y -= tile.window_loc().y;
+                         target
+                     };
+@@ -2697,6 +2881,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         col.toggle_width(None, forwards);
+ 
+         cancel_resize_for_column(&mut self.interactive_resize, col);
++        self.settle_columns();
+     }
+ 
+     pub fn toggle_full_width(&mut self) {
+@@ -2704,10 +2889,20 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             return;
+         }
+ 
++        // There, the whole width is already taken; what is missing is the rest of the space.
++        let col = &self.columns[self.active_column_idx];
++        if col.came_from.is_some() || (col.is_dwindle() && col.tiles.len() > 1) {
++            let maximize = !col.is_pending_maximized;
++            let window = col.tiles[col.active_tile_idx].window().id().clone();
++            self.set_maximized(&window, maximize);
++            return;
++        }
++
+         let col = &mut self.columns[self.active_column_idx];
+         col.toggle_full_width();
+ 
+         cancel_resize_for_column(&mut self.interactive_resize, col);
++        self.settle_columns();
+     }
+ 
+     pub fn set_window_width(&mut self, window: Option<&W::Id>, change: SizeChange) {
+@@ -2732,6 +2927,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         col.set_column_width(change, tile_idx, true);
+ 
+         cancel_resize_for_column(&mut self.interactive_resize, col);
++        self.settle_columns();
+     }
+ 
+     pub fn set_window_height(&mut self, window: Option<&W::Id>, change: SizeChange) {
+@@ -2756,6 +2952,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         col.set_window_height(change, tile_idx, true);
+ 
+         cancel_resize_for_column(&mut self.interactive_resize, col);
++        self.settle_columns();
+     }
+ 
+     pub fn reset_window_height(&mut self, window: Option<&W::Id>) {
+@@ -2780,6 +2977,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         col.reset_window_height(tile_idx);
+ 
+         cancel_resize_for_column(&mut self.interactive_resize, col);
++        self.settle_columns();
+     }
+ 
+     pub fn toggle_window_width(&mut self, window: Option<&W::Id>, forwards: bool) {
+@@ -2804,6 +3002,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         col.toggle_width(tile_idx, forwards);
+ 
+         cancel_resize_for_column(&mut self.interactive_resize, col);
++        self.settle_columns();
+     }
+ 
+     pub fn toggle_window_height(&mut self, window: Option<&W::Id>, forwards: bool) {
+@@ -2828,6 +3027,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         col.toggle_window_height(tile_idx, forwards);
+ 
+         cancel_resize_for_column(&mut self.interactive_resize, col);
++        self.settle_columns();
+     }
+ 
+     pub fn expand_column_to_available_width(&mut self) {
+@@ -2945,15 +3145,18 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+ 
+         if is_fullscreen && (col.tiles.len() > 1 && !is_tabbed) {
+             // This wasn't the only window in its column; extract it into a separate column.
++            let came_from = col.is_dwindle().then(|| col.dwindle.clone());
+             self.consume_or_expel_window_right(Some(window));
+             col_idx += 1;
+             col = &mut self.columns[col_idx];
++            col.came_from = came_from;
+         }
+ 
+         col.set_fullscreen(is_fullscreen);
+ 
+         // With place_within_column, the tab indicator changes the column size immediately.
+         self.data[col_idx].update(col);
++        self.return_to_dwindle(col_idx);
+ 
+         true
+     }
+@@ -2976,19 +3179,70 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+ 
+         if maximize && (col.tiles.len() > 1 && !is_tabbed) {
+             // This wasn't the only window in its column; extract it into a separate column.
++            let came_from = col.is_dwindle().then(|| col.dwindle.clone());
+             self.consume_or_expel_window_right(Some(window));
+             col_idx += 1;
+             col = &mut self.columns[col_idx];
++            col.came_from = came_from;
+         }
+ 
+         col.set_maximized(maximize);
+ 
+         // With place_within_column, the tab indicator changes the column size immediately.
+-        self.data[col_idx].update(col);
++        self.settle_columns();
+ 
+         true
+     }
+ 
++    /// Resizing a window can also make it stop being maximized, which changes the column at once.
++    fn settle_columns(&mut self) {
++        for (data, column) in zip(&mut self.data, &self.columns) {
++            data.update(column);
++        }
++        for col_idx in (0..self.columns.len()).rev() {
++            self.return_to_dwindle(col_idx);
++        }
++    }
++
++    /// Puts a window that is no longer fullscreen or maximized back in the place that it had.
++    fn return_to_dwindle(&mut self, col_idx: usize) {
++        let col = &mut self.columns[col_idx];
++        if !col.pending_sizing_mode().is_normal() {
++            return;
++        }
++        let Some(tree) = col.came_from.take() else {
++            return;
++        };
++        if col.tiles.len() > 1 {
++            return;
++        }
++        let others = self.columns.iter().enumerate().filter(|(idx, _)| *idx != col_idx);
++        let Some(target_idx) = others
++            .filter(|(_, other)| other.is_dwindle())
++            .map(|(idx, _)| idx)
++            .min_by_key(|idx| idx.abs_diff(col_idx))
++        else {
++            return;
++        };
++
++        let id = self.columns[col_idx].tiles[0].window().id().clone();
++        let was_active = self.active_column_idx == col_idx;
++        if was_active && target_idx + 1 == col_idx {
++            // Make sure the dwindle column is the one that gets activated.
++            let offset = self.view_offset.stationary();
++            self.activate_prev_column_on_removal.get_or_insert(offset);
++        }
++        let removed = self.remove_tile_by_idx(col_idx, 0, Transaction::new(), None);
++        let target_idx = target_idx - usize::from(target_idx > col_idx);
++
++        let target = &mut self.columns[target_idx];
++        let before = tree.ids().into_iter().take_while(|other| *other != id);
++        let after = before.filter_map(|other| target.position(&other)).last();
++        target.dwindle = tree;
++        let idx = after.map_or(0, |idx| idx + 1);
++        self.add_tile_to_column(target_idx, Some(idx), removed.tile, was_active);
++    }
++
+     pub fn fullscreen_window_above_top_layer(&self) -> Option<&W> {
+         // Render above the top layer if we're on a fullscreen window and the view is stationary.
+         if self.columns.is_empty() {
+@@ -3070,8 +3324,14 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+                 }
+ 
+                 let xray_pos = xray_pos.offset(tile_pos);
++                let shrink = tile.render_scale();
++                let origin = tile_pos.to_physical_precise_round(scale);
+                 tile.render(ctx.r(), tile_pos, xray_pos, focus_ring, &mut |elem| {
+-                    push(elem.into())
++                    push(if shrink == Scale::from(1.) {
++                        elem.into()
++                    } else {
++                        RescaleRenderElement::from_element(elem, origin, shrink).into()
++                    })
+                 });
+             }
+         }
+@@ -3626,6 +3886,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             .unwrap();
+ 
+         let original_window_size = tile.window_size();
++        col.dwindle_before_resize = Some(col.dwindle.clone());
+ 
+         let resize = InteractiveResize {
+             window,
+@@ -3666,6 +3927,24 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+             .position(|tile| tile.window().id() == window)
+             .unwrap();
+ 
++        if col.is_dwindle() {
++            if let Some(before) = &col.dwindle_before_resize {
++                col.dwindle = before.clone();
++            }
++            for (edge, side, by) in [
++                (ResizeEdge::LEFT, Side::Left, delta.x),
++                (ResizeEdge::RIGHT, Side::Right, delta.x),
++                (ResizeEdge::TOP, Side::Up, delta.y),
++                (ResizeEdge::BOTTOM, Side::Down, delta.y),
++            ] {
++                if resize.data.edges.contains(edge) {
++                    col.drag_dwindle(tile_idx, side, by);
++                }
++            }
++            col.update_tile_sizes(false);
++            return true;
++        }
++
+         if resize.data.edges.intersects(ResizeEdge::LEFT_RIGHT) {
+             let mut dx = delta.x;
+             if resize.data.edges.contains(ResizeEdge::LEFT) {
+@@ -3985,6 +4264,7 @@ impl TileData {
+             height,
+             size: Size::default(),
+             interactively_resizing_by_left_edge: false,
++            place: None,
+         };
+         rv.update(tile);
+         rv
+@@ -3992,6 +4272,7 @@ impl TileData {
+ 
+     pub fn update<W: LayoutElement>(&mut self, tile: &Tile<W>) {
+         self.size = tile.tile_size();
++        self.place = tile.place().map(|place| place.loc);
+         self.interactively_resizing_by_left_edge = tile
+             .window()
+             .interactive_resize_data()
+@@ -4058,6 +4339,9 @@ impl<W: LayoutElement> Column<W> {
+             is_pending_maximized: false,
+             is_pending_fullscreen: false,
+             display_mode,
++            dwindle: dwindle::Tree::default(),
++            dwindle_before_resize: None,
++            came_from: None,
+             tab_indicator: TabIndicator::new(options.layout.tab_indicator),
+             move_x_animation: None,
+             move_y_animation: None,
+@@ -4111,6 +4395,7 @@ impl<W: LayoutElement> Column<W> {
+         if self.view_size != view_size
+             || self.working_area != working_area
+             || self.parent_area != parent_area
++            || (self.scale != scale && self.is_dwindle())
+         {
+             update_sizes = true;
+         }
+@@ -4603,6 +4888,15 @@ impl<W: LayoutElement> Column<W> {
+     }
+ 
+     fn update_tile_sizes_with_transaction(&mut self, animate: bool, transaction: Transaction) {
++        if self.is_dwindle() {
++            self.update_dwindle(animate, transaction);
++            return;
++        }
++        for (tile, data) in zip(&mut self.tiles, &mut self.data) {
++            tile.set_slot(None, false);
++            data.update(tile);
++        }
++
+         let sizing_mode = self.pending_sizing_mode();
+         if matches!(sizing_mode, SizingMode::Fullscreen | SizingMode::Maximized) {
+             for (tile_idx, tile) in self.tiles.iter_mut().enumerate() {
+@@ -4896,7 +5190,85 @@ impl<W: LayoutElement> Column<W> {
+         }
+     }
+ 
++    /// Whether the windows of this column are arranged in a dwindle layout right now.
++    pub fn is_dwindle(&self) -> bool {
++        self.display_mode == ColumnDisplay::Dwindle && self.pending_sizing_mode().is_normal()
++    }
++
++    fn dwindle_area(&self) -> Rectangle<f64, Logical> {
++        let gaps = self.options.layout.gaps;
++        let size = Size::from((
++            f64::max(1., self.working_area.size.w - gaps * 2.),
++            f64::max(1., self.working_area.size.h - gaps * 2.),
++        ));
++        Rectangle::new(Point::from((0., self.working_area.loc.y + gaps)), size)
++    }
++
++    fn update_dwindle(&mut self, animate: bool, transaction: Transaction) {
++        let ids: Vec<_> = self.tiles.iter().map(|tile| tile.window().id().clone()).collect();
++        let area = self.dwindle_area();
++        self.dwindle.sync(&ids, area, self.options.layout.gaps);
++        let places = self.dwindle.places(area, self.options.layout.gaps);
++        for ((tile, data), place) in zip(zip(&mut self.tiles, &mut self.data), places) {
++            // Round the edges rather than the size so that the gaps are all the same.
++            let end = place.loc + place.size.to_point();
++            let round = |point: Point<f64, Logical>| -> Point<f64, Logical> {
++                point.to_physical_precise_round(self.scale).to_logical(self.scale)
++            };
++            let loc = round(place.loc);
++            let size = round(end) - loc;
++            let size = Size::from((f64::max(1., size.x), f64::max(1., size.y)));
++
++            let slot = Slot::new(Rectangle::new(loc, size), tile.min_size_nonfullscreen(), area.size);
++            let mut size = slot.size();
++            let max_size = tile.max_size_nonfullscreen();
++            if max_size.w > 0. {
++                size.w = f64::min(size.w, max_size.w);
++            }
++            if max_size.h > 0. {
++                size.h = f64::min(size.h, max_size.h);
++            }
++
++            tile.set_slot(Some(slot), animate);
++            tile.request_tile_size(size, false, Some(transaction.clone()));
++            data.update(tile);
++        }
++    }
++
++    fn drag_dwindle(&mut self, tile_idx: usize, side: Side, by: f64) -> bool {
++        let gaps = self.options.layout.gaps;
++        self.dwindle.drag(self.dwindle_area(), gaps, tile_idx, side, by)
++    }
++
++    /// Makes a tile bigger by `change`, along the sides of `sides`.
++    fn resize_dwindle(&mut self, tile_idx: Option<usize>, change: SizeChange, sides: [Side; 2]) {
++        let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
++        let Some(place) = self.tiles[tile_idx].place() else {
++            return;
++        };
++        let (len, full) = if sides[0] == Side::Left {
++            (place.size.w, self.dwindle_area().size.w)
++        } else {
++            (place.size.h, self.dwindle_area().size.h)
++        };
++        let by = match change {
++            SizeChange::SetFixed(px) => f64::from(px) - len,
++            SizeChange::SetProportion(percent) => full * percent / 100. - len,
++            SizeChange::AdjustFixed(px) => f64::from(px),
++            SizeChange::AdjustProportion(percent) => full * percent / 100.,
++        };
++        let by = by.clamp(-full, full);
++        if !self.drag_dwindle(tile_idx, sides[1], by) {
++            self.drag_dwindle(tile_idx, sides[0], -by);
++        }
++        self.update_tile_sizes(true);
++    }
++
+     fn width(&self) -> f64 {
++        if self.is_dwindle() {
++            return self.dwindle_area().size.w;
++        }
++
+         let mut tiles_width = self
+             .data
+             .iter()
+@@ -4989,6 +5361,12 @@ impl<W: LayoutElement> Column<W> {
+     }
+ 
+     fn toggle_width(&mut self, tile_idx: Option<usize>, forwards: bool) {
++        if self.is_dwindle() {
++            self.dwindle.even();
++            self.update_tile_sizes(true);
++            return;
++        }
++
+         let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
+ 
+         let preset_idx = if self.is_full_width || self.is_pending_maximized {
+@@ -5052,6 +5430,11 @@ impl<W: LayoutElement> Column<W> {
+     }
+ 
+     fn set_column_width(&mut self, change: SizeChange, tile_idx: Option<usize>, animate: bool) {
++        if self.is_dwindle() {
++            self.resize_dwindle(tile_idx, change, [Side::Left, Side::Right]);
++            return;
++        }
++
+         let current = if self.is_full_width || self.is_pending_maximized {
+             ColumnWidth::Proportion(1.)
+         } else {
+@@ -5102,6 +5485,11 @@ impl<W: LayoutElement> Column<W> {
+     }
+ 
+     fn set_window_height(&mut self, change: SizeChange, tile_idx: Option<usize>, animate: bool) {
++        if self.is_dwindle() {
++            self.resize_dwindle(tile_idx, change, [Side::Up, Side::Down]);
++            return;
++        }
++
+         let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
+ 
+         // Start by converting all heights to automatic, since only one window in the column can be
+@@ -5181,7 +5569,9 @@ impl<W: LayoutElement> Column<W> {
+     }
+ 
+     fn reset_window_height(&mut self, tile_idx: Option<usize>) {
+-        if self.display_mode == ColumnDisplay::Tabbed {
++        if self.is_dwindle() {
++            self.dwindle.even();
++        } else if self.display_mode == ColumnDisplay::Tabbed {
+             // When tabbed, reset window height should work on any window, not just the fixed-size
+             // one.
+             for data in &mut self.data {
+@@ -5196,6 +5586,12 @@ impl<W: LayoutElement> Column<W> {
+     }
+ 
+     fn toggle_window_height(&mut self, tile_idx: Option<usize>, forwards: bool) {
++        if self.is_dwindle() {
++            self.dwindle.even();
++            self.update_tile_sizes(true);
++            return;
++        }
++
+         let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
+ 
+         // Start by converting all heights to automatic, since only one window in the column can be
+@@ -5303,6 +5699,35 @@ impl<W: LayoutElement> Column<W> {
+             return;
+         }
+ 
++        // Every window moves and changes its size at once.
++        if ColumnDisplay::Dwindle == display || ColumnDisplay::Dwindle == self.display_mode {
++            let origin = self.tiles_origin();
++            let was_tabbed = self.display_mode == ColumnDisplay::Tabbed;
++            let from: Vec<_> = self
++                .tiles()
++                .map(|(tile, pos)| {
++                    Rectangle::new(pos + tile.render_offset(), tile.visual_size())
++                })
++                .collect();
++            self.display_mode = display;
++            self.update_tile_sizes(true);
++            for (idx, (tile, from)) in zip(&mut self.tiles, from).enumerate() {
++                let is_active = idx == self.active_tile_idx;
++                tile.animate_slot_from(if was_tabbed {
++                    Rectangle::new(origin, from.size)
++                } else {
++                    from
++                });
++                let (before, after) = (!was_tabbed, display != ColumnDisplay::Tabbed);
++                if !is_active && before != after {
++                    let value = |visible| if visible { 1. } else { 0. };
++                    let config = self.options.animations.window_movement.0;
++                    tile.animate_alpha(value(before), value(after), config);
++                }
++            }
++            return;
++        }
++
+         // Animate the movement.
+         //
+         // We're doing some shortcuts here because we know that currently normal vs. tabbed can
+@@ -5408,10 +5833,15 @@ impl<W: LayoutElement> Column<W> {
+             height: WindowHeight::auto_1(),
+             size: Size::default(),
+             interactively_resizing_by_left_edge: false,
++            place: None,
+         };
+         let data = data.chain(iter::once(dummy));
+ 
+         data.map(move |data| {
++            if let Some(place) = data.place {
++                return place;
++            }
++
+             let mut pos = origin;
+ 
+             if center {
+@@ -5601,6 +6031,22 @@ impl<W: LayoutElement> Column<W> {
+                 assert!(self.options.layout.preset_window_heights.len() > idx);
+             }
+ 
++            assert_eq!(self.is_dwindle(), tile.place().is_some());
++            if let Some(place) = tile.place() {
++                let area = self.dwindle_area();
++                let end = place.loc + place.size.to_point();
++                let area_end = area.loc + area.size.to_point();
++                let deep = place.size.w < 30. || place.size.h < 30.;
++                assert!(
++                    deep || (place.loc.x >= area.loc.x - 1.
++                        && place.loc.y >= area.loc.y - 1.
++                        && end.x <= area_end.x + 1.
++                        && end.y <= area_end.y + 1.),
++                    "a place of a dwindle column mustn't go beyond its area"
++                );
++                continue;
++            }
++
+             let requested_size = tile.window().requested_size().unwrap();
+             let requested_tile_height =
+                 tile.tile_height_for_window_height(f64::from(requested_size.h));
+diff --git a/src/layout/tests.rs b/src/layout/tests.rs
+index 6f7ded7..ac5730c 100644
+--- a/src/layout/tests.rs
++++ b/src/layout/tests.rs
+@@ -16,6 +16,7 @@ use smithay::utils::Rectangle;
+ use super::*;
+ 
+ mod animations;
++mod dwindle;
+ mod fullscreen;
+ 
+ impl<W: LayoutElement> Default for Layout<W> {
+@@ -403,7 +404,11 @@ fn arbitrary_scroll_direction() -> impl Strategy<Value = ScrollDirection> {
+ }
+ 
+ fn arbitrary_column_display() -> impl Strategy<Value = ColumnDisplay> {
+-    prop_oneof![Just(ColumnDisplay::Normal), Just(ColumnDisplay::Tabbed)]
++    prop_oneof![
++        Just(ColumnDisplay::Normal),
++        Just(ColumnDisplay::Tabbed),
++        Just(ColumnDisplay::Dwindle)
++    ]
+ }
+ 
+ #[derive(Debug, Clone, Arbitrary)]
+diff --git a/src/layout/tests/dwindle.rs b/src/layout/tests/dwindle.rs
+new file mode 100644
+index 0000000..6e1f484
+--- /dev/null
++++ b/src/layout/tests/dwindle.rs
+@@ -0,0 +1,169 @@
++//! Horyzon: windows that share the space like in Hyprland.
++
++use super::*;
++
++fn options() -> Options {
++    Options {
++        layout: niri_config::Layout {
++            default_column_display: ColumnDisplay::Dwindle,
++            gaps: 0.,
++            ..Default::default()
++        },
++        ..Default::default()
++    }
++}
++
++fn open(id: usize) -> Op {
++    Op::AddWindow {
++        params: TestWindowParams::new(id),
++    }
++}
++
++fn settle(layout: &mut Layout<TestWindow>) {
++    let ids: Vec<_> = layout.windows().map(|(_, win)| *win.id()).collect();
++    check_ops_on_layout(layout, ids.into_iter().map(Op::Communicate));
++    check_ops_on_layout(layout, [Op::CompleteAnimations]);
++}
++
++/// Where each window is seen: id, x, y, width and height.
++fn seen(layout: &Layout<TestWindow>) -> Vec<(usize, i32, i32, i32, i32)> {
++    let workspace = layout.active_workspace().unwrap();
++    let mut rv: Vec<_> = workspace
++        .tiles_with_render_positions()
++        .map(|(tile, pos, _)| {
++            let rect = tile.visual_window_rect();
++            let (loc, size) = (pos + rect.loc, rect.size);
++            let px = |x: f64| x.round() as i32;
++            (*tile.window().id(), px(loc.x), px(loc.y), px(size.w), px(size.h))
++        })
++        .collect();
++    rv.sort();
++    rv
++}
++
++fn three() -> Layout<TestWindow> {
++    let mut layout = check_ops_with_options(options(), [Op::AddOutput(1)]);
++    for id in 1..=3 {
++        check_ops_on_layout(&mut layout, [open(id)]);
++        settle(&mut layout);
++    }
++    layout
++}
++
++// The output is 1280×720.
++const THREE: [(usize, i32, i32, i32, i32); 3] = [
++    (1, 0, 0, 640, 720),
++    (2, 640, 0, 640, 360),
++    (3, 640, 360, 640, 360),
++];
++
++#[test]
++fn each_window_takes_half_of_the_focused_one() {
++    let mut layout = three();
++    assert_eq!(seen(&layout), THREE);
++
++    // It is focused and going back focuses the one that it took its space from.
++    assert_eq!(layout.focus().unwrap().id(), &3);
++    check_ops_on_layout(&mut layout, [Op::CloseWindow(3)]);
++    settle(&mut layout);
++    assert_eq!(layout.focus().unwrap().id(), &2);
++    assert_eq!(seen(&layout), [(1, 0, 0, 640, 720), (2, 640, 0, 640, 720)]);
++}
++
++#[test]
++fn small_windows_are_drawn_smaller() {
++    let mut layout = three();
++    check_ops_on_layout(&mut layout, [open(4), open(5), open(6)]);
++    settle(&mut layout);
++
++    let workspace = layout.active_workspace().unwrap();
++    for (tile, _, _) in workspace.tiles_with_render_positions() {
++        let size = tile.window_size();
++        assert!(size.w >= 600. && size.h >= 320., "{size:?}");
++    }
++    assert_eq!(
++        seen(&layout)[3..],
++        [(4, 960, 360, 320, 180), (5, 960, 540, 160, 180), (6, 1120, 540, 160, 180)]
++    );
++
++    // A click lands on what is seen there.
++    let (win, hit) = workspace.window_under(Point::from((960. + 80., 360. + 45.))).unwrap();
++    assert_eq!(win.id(), &4);
++    let HitType::Input { win_pos } = hit else {
++        panic!("must be inside the window");
++    };
++    let inside = Point::from((960. + 80., 360. + 45.)) - win_pos;
++    let size = win.size();
++    assert!((inside.x - f64::from(size.w) / 4.).abs() < 2.);
++    assert!((inside.y - f64::from(size.h) / 4.).abs() < 2.);
++}
++
++#[test]
++fn arrows_go_to_what_is_next_to_it() {
++    let mut layout = three();
++    for (op, id) in [
++        (Op::FocusColumnLeft, 1),
++        (Op::FocusColumnRight, 2),
++        (Op::FocusWindowDown, 3),
++        (Op::FocusWindowUp, 2),
++        (Op::FocusColumnRight, 2),
++    ] {
++        check_ops_on_layout(&mut layout, [op]);
++        assert_eq!(layout.focus().unwrap().id(), &id);
++    }
++
++    check_ops_on_layout(&mut layout, [Op::MoveColumnLeft { focus: true }]);
++    settle(&mut layout);
++    assert_eq!(layout.focus().unwrap().id(), &2);
++    assert_eq!(
++        seen(&layout),
++        [(1, 640, 0, 640, 360), (2, 0, 0, 640, 720), (3, 640, 360, 640, 360)]
++    );
++}
++
++#[test]
++fn fullscreen_and_maximized_come_back_to_the_same_place() {
++    let mut layout = three();
++    for (on, off) in [
++        (Op::FullscreenWindow(1), Op::FullscreenWindow(1)),
++        (
++            Op::MaximizeWindowToEdges { id: Some(2) },
++            Op::MaximizeWindowToEdges { id: Some(2) },
++        ),
++        (Op::MaximizeColumn, Op::MaximizeColumn),
++    ] {
++        check_ops_on_layout(&mut layout, [on]);
++        settle(&mut layout);
++        assert!(seen(&layout).iter().any(|win| (win.3, win.4) == (1280, 720)));
++        check_ops_on_layout(&mut layout, [off]);
++        settle(&mut layout);
++        assert_eq!(seen(&layout), THREE);
++    }
++}
++
++#[test]
++fn resizing_moves_the_edge_between_them() {
++    let mut layout = three();
++    check_ops_on_layout(
++        &mut layout,
++        [Op::SetColumnWidth(SizeChange::AdjustProportion(10.))],
++    );
++    settle(&mut layout);
++    assert_eq!(
++        seen(&layout),
++        // The first one is drawn a bit smaller, and its size gets rounded before that.
++        [(1, 0, 0, 512, 719), (2, 512, 0, 768, 360), (3, 512, 360, 768, 360)]
++    );
++}
++
++proptest! {
++    #![proptest_config(ProptestConfig {
++        cases: if std::env::var_os("RUN_SLOW_TESTS").is_none() { 64 } else { ProptestConfig::default().cases },
++        ..ProptestConfig::default()
++    })]
++
++    #[test]
++    fn random_operations_dont_panic(ops: Vec<Op>) {
++        check_ops_with_options(options(), ops);
++    }
++}
+diff --git a/src/layout/tile.rs b/src/layout/tile.rs
+index 2ff84fa..d52e888 100644
+--- a/src/layout/tile.rs
++++ b/src/layout/tile.rs
+@@ -8,6 +8,7 @@ use smithay::backend::renderer::element::{Element, Kind};
+ use smithay::backend::renderer::gles::GlesRenderer;
+ use smithay::utils::{Logical, Point, Rectangle, Scale, Size};
+ 
++use super::dwindle::Slot;
+ use super::focus_ring::{FocusRing, FocusRingRenderElement};
+ use super::opening_window::{OpenAnimation, OpeningWindowRenderElement};
+ use super::shadow::Shadow;
+@@ -96,6 +97,9 @@ pub struct Tile<W: LayoutElement> {
+     /// The animation of the tile's opacity.
+     pub(super) alpha_animation: Option<AlphaAnimation>,
+ 
++    /// Place in a dwindle column.
++    slot: Option<Slot>,
++
+     /// Offset during the initial interactive move rubberband.
+     pub(super) interactive_move_offset: Point<f64, Logical>,
+ 
+@@ -210,6 +214,7 @@ impl<W: LayoutElement> Tile<W> {
+             move_x_animation: None,
+             move_y_animation: None,
+             alpha_animation: None,
++            slot: None,
+             interactive_move_offset: Point::from((0., 0.)),
+             unmap_snapshot: None,
+             rounded_corner_damage: Default::default(),
+@@ -442,6 +447,10 @@ impl<W: LayoutElement> Tile<W> {
+             }
+         }
+ 
++        if let Some(slot) = &mut self.slot {
++            slot.advance_animations();
++        }
++
+         if let Some(alpha) = &mut self.alpha_animation {
+             if !alpha.hold_after_done && alpha.anim.is_done() {
+                 self.alpha_animation = None;
+@@ -458,6 +467,7 @@ impl<W: LayoutElement> Tile<W> {
+             || self.resize_animation.is_some()
+             || self.move_x_animation.is_some()
+             || self.move_y_animation.is_some()
++            || self.slot.as_ref().is_some_and(Slot::is_animating)
+             || self
+                 .alpha_animation
+                 .as_ref()
+@@ -561,7 +571,72 @@ impl<W: LayoutElement> Tile<W> {
+         self.scale
+     }
+ 
++    /// The place of this tile in a dwindle column.
++    pub fn place(&self) -> Option<Rectangle<f64, Logical>> {
++        self.slot.as_ref().map(Slot::place)
++    }
++
++    /// Puts the tile in a place of a dwindle column, or takes it out of it.
++    pub fn set_slot(&mut self, slot: Option<Slot>, animate: bool) {
++        let Some(mut slot) = slot else {
++            self.slot = None;
++            return;
++        };
++        if let Some(mut old) = self.slot.take() {
++            if slot.is_same_place(&old) {
++                slot.take_animation(&mut old);
++            } else if animate {
++                let config = self.options.animations.window_movement.0;
++                slot.animate_from(old.current(), self.clock.clone(), config);
++            }
++        }
++        self.slot = Some(slot);
++    }
++
++    pub fn animate_slot_from(&mut self, from: Rectangle<f64, Logical>) {
++        let config = self.options.animations.window_movement.0;
++        if let Some(slot) = &mut self.slot {
++            slot.animate_from(from, self.clock.clone(), config);
++        }
++    }
++
++    fn contents(&self) -> Option<(Point<f64, Logical>, Scale<f64>)> {
++        let slot = self.slot.as_ref()?;
++        let size = self.tile_size();
++        let resizing = self.tile_expected_or_current_size() != size;
++        Some(slot.contents(size, resizing))
++    }
++
++    /// How much the tile is scaled to fit in its place.
++    pub fn render_scale(&self) -> Scale<f64> {
++        self.contents().map_or(Scale::from(1.), |(_, scale)| scale)
++    }
++
++    /// How much the tile is scaled once it stops moving.
++    pub fn resting_scale(&self) -> f64 {
++        self.slot.as_ref().map_or(1., Slot::scale)
++    }
++
++    /// Size of the tile on the screen.
++    pub fn visual_size(&self) -> Size<f64, Logical> {
++        self.place().map_or_else(|| self.tile_size(), |place| place.size)
++    }
++
++    /// The window geometry on the screen, relative to the tile.
++    pub fn visual_window_rect(&self) -> Rectangle<f64, Logical> {
++        let scale = self.render_scale();
++        Rectangle::new(
++            self.window_loc().upscale(scale),
++            self.window_size().upscale(scale),
++        )
++    }
++
+     pub fn render_offset(&self) -> Point<f64, Logical> {
++        // The place has its own animation that also covers the size.
++        if let (Some(place), Some((loc, _))) = (self.place(), self.contents()) {
++            return loc - place.loc + self.interactive_move_offset;
++        }
++
+         let mut offset = Point::from((0., 0.));
+ 
+         if let Some(move_) = &self.move_x_animation {
+@@ -906,10 +981,10 @@ impl<W: LayoutElement> Tile<W> {
+     pub fn ipc_layout_template(&self) -> WindowLayout {
+         WindowLayout {
+             pos_in_scrolling_layout: None,
+-            tile_size: self.tile_size().into(),
++            tile_size: self.visual_size().into(),
+             window_size: self.window().size().into(),
+             tile_pos_in_workspace_view: None,
+-            window_offset_in_tile: self.window_loc().into(),
++            window_offset_in_tile: self.visual_window_rect().loc.into(),
+         }
+     }
+ 
+@@ -923,12 +998,14 @@ impl<W: LayoutElement> Tile<W> {
+         activation_region.contains(point)
+     }
+ 
+-    pub fn hit(&self, point: Point<f64, Logical>) -> Option<HitType> {
++    pub fn hit(&self, on_screen: Point<f64, Logical>) -> Option<HitType> {
+         let offset = self.bob_offset();
+-        let point = point - offset;
++        let point = on_screen.downscale(self.render_scale()) - offset;
+ 
+         if self.is_in_input_region(point) {
+-            let win_pos = self.buf_loc() + offset;
++            // When the tile is scaled, this is not where the buffer is, but where it would have to
++            // be for the point to fall in the same place of a buffer that isn't scaled.
++            let win_pos = self.buf_loc() + on_screen - point;
+             Some(HitType::Input { win_pos })
+         } else if self.is_in_activation_region(point) {
+             Some(HitType::Activate {
+diff --git a/src/layout/workspace.rs b/src/layout/workspace.rs
+index 571b915..76e5a70 100644
+--- a/src/layout/workspace.rs
++++ b/src/layout/workspace.rs
+@@ -639,8 +639,15 @@ impl<W: LayoutElement> Workspace<W> {
+                         self.floating_is_active = FloatingActive::Yes;
+                     }
+                 } else {
+-                    self.scrolling
+-                        .add_tile(None, tile, activate, width, is_full_width, anim);
++                    self.scrolling.add_tile_dwindling(
++                        None,
++                        None,
++                        tile,
++                        activate,
++                        width,
++                        is_full_width,
++                        anim,
++                    );
+ 
+                     if activate {
+                         self.floating_is_active = FloatingActive::No;
+@@ -649,8 +656,15 @@ impl<W: LayoutElement> Workspace<W> {
+             }
+             WorkspaceAddWindowTarget::NewColumnAt(col_idx) => {
+                 let activate = activate.map_smart(|| false);
+-                self.scrolling
+-                    .add_tile(Some(col_idx), tile, activate, width, is_full_width, anim);
++                self.scrolling.add_tile_dwindling(
++                    Some(col_idx),
++                    None,
++                    tile,
++                    activate,
++                    width,
++                    is_full_width,
++                    anim,
++                );
+ 
+                 if activate {
+                     self.floating_is_active = FloatingActive::No;
+@@ -676,7 +690,7 @@ impl<W: LayoutElement> Workspace<W> {
+                         // dialog opening on top of a window.
+                         let tile_size = tile.tile_size();
+                         let pos = render_pos
+-                            + (next_to_tile.tile_size().to_point() - tile_size.to_point())
++                            + (next_to_tile.visual_size().to_point() - tile_size.to_point())
+                                 .downscale(2.);
+                         let pos = self.floating.clamp_within_working_area(pos, tile_size);
+                         let pos = self.floating.logical_to_size_frac(pos);
+@@ -689,8 +703,15 @@ impl<W: LayoutElement> Workspace<W> {
+                         self.floating_is_active = FloatingActive::Yes;
+                     }
+                 } else if floating_has_window {
+-                    self.scrolling
+-                        .add_tile(None, tile, activate, width, is_full_width, anim);
++                    self.scrolling.add_tile_dwindling(
++                        None,
++                        None,
++                        tile,
++                        activate,
++                        width,
++                        is_full_width,
++                        anim,
++                    );
+ 
+                     if activate {
+                         self.floating_is_active = FloatingActive::No;
+@@ -1419,7 +1440,8 @@ impl<W: LayoutElement> Workspace<W> {
+         if self.floating.has_window(&id) {
+             let removed = self.floating.remove_tile(&id);
+             // FIXME: compute closest pos?
+-            self.scrolling.add_tile(
++            self.scrolling.add_tile_dwindling(
++                None,
+                 None,
+                 removed.tile,
+                 target_is_active,
+@@ -1809,7 +1831,7 @@ impl<W: LayoutElement> Workspace<W> {
+                 let pos_within_tile = pos - tile_pos;
+ 
+                 if tile.hit(pos_within_tile).is_some() {
+-                    let size = tile.tile_size().to_f64();
++                    let size = tile.visual_size();
+ 
+                     let mut edges = ResizeEdge::empty();
+                     if pos_within_tile.x < size.w / 3. {
 diff --git a/src/lib.rs b/src/lib.rs
 index d516838..ffa7d01 100644
 --- a/src/lib.rs
@@ -562,7 +2943,7 @@ index d516838..ffa7d01 100644
  pub mod handlers;
  pub mod input;
 diff --git a/src/niri.rs b/src/niri.rs
-index d89cfd2..b2c7b0e 100644
+index d89cfd2..7651ff7 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
 @@ -108,6 +108,7 @@ use smithay::wayland::session_lock::{LockSurface, SessionLockManagerState, Sessi
@@ -581,23 +2962,34 @@ index d89cfd2..b2c7b0e 100644
  use crate::frame_clock::FrameClock;
  use crate::handlers::image_copy_capture::{
      self as image_copy_capture_impl, CursorCaptureGeometry, ImageCopyCursorSession,
-@@ -464,6 +466,7 @@ pub struct Niri {
+@@ -148,6 +150,7 @@ use crate::handlers::{configure_lock_surface, XDG_ACTIVATION_TOKEN_TIMEOUT};
+ use crate::input::pick_color_grab::PickColorGrab;
+ use crate::input::scroll_swipe_gesture::ScrollSwipeGesture;
+ use crate::input::scroll_tracker::ScrollTracker;
++use crate::input::window_zoom::HeldClick;
+ use crate::input::{
+     apply_libinput_settings, has_bind_shadowing_xx_hotkey, mods_with_finger_scroll_binds,
+     mods_with_horizontal_wheel_binds, mods_with_mouse_binds, mods_with_tablet_stylus_binds,
+@@ -464,6 +467,9 @@ pub struct Niri {
      pub config_error_notification: ConfigErrorNotification,
      pub hotkey_overlay: HotkeyOverlay,
      pub exit_confirm_dialog: ExitConfirmDialog,
 +    pub desktop_zoom: DesktopZoom,
++    pub held_wheel_click: Option<HeldClick>,
++    pub zoomed_window_scale: Option<(MappedId, f64)>,
      #[cfg(feature = "dbus")]
      pub global_shortcuts_portal_binds: GlobalShortcutsPortalBinds,
  
-@@ -913,6 +916,7 @@ impl State {
+@@ -913,6 +919,8 @@ impl State {
          self.niri.refresh_pointer_outputs();
          self.niri.global_space.refresh();
          self.niri.refresh_idle_inhibit();
 +        self.refresh_desktop_zoom();
++        self.refresh_zoomed_window_scale();
          self.refresh_pointer_contents();
          foreign_toplevel::refresh(self);
          ext_workspace::refresh(self);
-@@ -937,6 +941,47 @@ impl State {
+@@ -937,6 +945,47 @@ impl State {
          self.niri.refresh_a11y();
      }
  
@@ -645,7 +3037,7 @@ index d89cfd2..b2c7b0e 100644
      /// Stop sessions whose source is gone and sync buffer constraints. Runs as
      /// part of every refresh so constraints are correct before redrawing and so
      /// missing sources aren't missed.
-@@ -2728,6 +2773,7 @@ impl Niri {
+@@ -2728,6 +2777,7 @@ impl Niri {
              &display_handle,
              [WmCapabilities::Fullscreen, WmCapabilities::Maximize],
          );
@@ -653,15 +3045,17 @@ index d89cfd2..b2c7b0e 100644
          let xdg_decoration_state =
              XdgDecorationState::new_with_filter::<State, _>(&display_handle, |client| {
                  client
-@@ -3159,6 +3205,7 @@ impl Niri {
+@@ -3159,6 +3209,9 @@ impl Niri {
              config_error_notification,
              hotkey_overlay,
              exit_confirm_dialog,
 +            desktop_zoom: DesktopZoom::default(),
++            held_wheel_click: None,
++            zoomed_window_scale: None,
              #[cfg(feature = "dbus")]
              global_shortcuts_portal_binds: global_shortcuts,
  
-@@ -4768,6 +4815,7 @@ impl Niri {
+@@ -4768,6 +4821,7 @@ impl Niri {
      }
  
      pub fn advance_animations(&mut self) {
@@ -669,7 +3063,7 @@ index d89cfd2..b2c7b0e 100644
          let _span = tracy_client::span!("Niri::advance_animations");
  
          self.layout.advance_animations();
-@@ -5390,6 +5438,8 @@ impl Niri {
+@@ -5390,6 +5444,8 @@ impl Niri {
              state.unfinished_animations_remain |= self.exit_confirm_dialog.are_animations_ongoing();
              state.unfinished_animations_remain |= self.screenshot_ui.are_animations_ongoing();
              state.unfinished_animations_remain |= self.window_mru_ui.are_animations_ongoing();

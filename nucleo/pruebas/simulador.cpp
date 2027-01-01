@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Mouse y portapapeles de mentira para las pruebas en la pantalla invisible.
-//   simulador mouse X Y [izq|der|med]     simulador copiar TEXTO [secreto]     simulador arrastrar X1 Y1 X2 Y2     simulador imagen ARCHIVO.png     simulador tipos | pegar (qué ofrece lo copiado, o el texto)
+//   simulador mouse X Y [izq|der|med [veces]]     simulador copiar TEXTO [secreto]     simulador arrastrar X1 Y1 X2 Y2     simulador imagen ARCHIVO.png     simulador tipos | pegar (qué ofrece lo copiado, o el texto)
 #include "ext-data-control.h"
 #include "virtual-pointer.h"
 #include <chrono>
@@ -29,7 +29,7 @@ int main(int n, char **v) {
         auto *p = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(punteros, asiento);
         const int x = std::atoi(v[2]), y = std::atoi(v[3]);
         for (int k = 1; k >= 0; --k) { zwlr_virtual_pointer_v1_motion_absolute(p, 1, x - k, y - k * 2 < 0 ? 0 : y - k * 2, 1920, 1080); zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(40ms); }
-        if (n >= 5) for (int e = 1; e >= 0; --e) { zwlr_virtual_pointer_v1_button(p, 2, v[4][0] == 'd' ? 0x111 : v[4][0] == 'm' ? 0x112 : 0x110, e); zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(40ms); }
+        for (int veces = n >= 6 ? std::atoi(v[5]) : n >= 5; veces--;) for (int e = 1; e >= 0; --e) { zwlr_virtual_pointer_v1_button(p, 2, v[4][0] == 'd' ? 0x111 : v[4][0] == 'm' ? 0x112 : 0x110, e); zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(40ms); }
         return 0;
     }
     // Un puntero conectado y quieto: sin él, con el compositor lento, el mouse "aparece" en cada orden y los movimientos se pierden.

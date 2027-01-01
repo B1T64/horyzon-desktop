@@ -19,8 +19,10 @@ Panel {
         function leer(t: string): void {
             const r = [];
             for (const l of t.split("\n")) {
+                const suelto = /^\s*\/\/ \+ (.+?): (.+)/.exec(l); // los que no son de la configuración
                 const g = /^\s*\/\/ == (.+)/.exec(l), a = /^\s*([\w+]+)\s.*?(?:hotkey-overlay-title="([^"]+)"|\{.*\}\s*\/\/ (.+)$)/.exec(l);
                 if (g) r.push({ n: g[1], l: [] });
+                else if (suelto && r.length) r[r.length - 1].l.push({ k: [suelto[1]], t: suelto[2] });
                 else if (a && r.length) r[r.length - 1].l.push({ k: a[1].split("+").map(x => teclas[x] ?? x), t: a[2] ?? a[3] });
             }
             // Cada grupo va a la columna más corta.

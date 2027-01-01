@@ -2,7 +2,7 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Las ventanas se achican para entrar todas; Ctrl+Súper con el mouse acerca, mueve y aleja, y los clics caen donde se ve.
 . pruebas/comun.sh
-sleep .5
+sleep .5; horyzon acomodar grilla
 ventana a A; quedo "una sola: todo el ancho" "A:1.1/1896 "
 ventana b B; quedo "dos: la mitad cada una" "A:1.1/942 B:2.1/942 "
 ventana c C; quedo "tres" "A:1.1/942 B:2.1/942 C:2.2/942 "

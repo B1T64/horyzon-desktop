@@ -109,15 +109,17 @@ binds {
     Mod+2 { focus-workspace 2; }
     Mod+3 { focus-workspace 3; }
     Mod+4 { focus-workspace 4; }
-    Mod+Shift+1 hotkey-overlay-title="Llevar la ventana al escritorio 1" { move-column-to-workspace 1; }
-    Mod+Shift+2 { move-column-to-workspace 2; }
-    Mod+Shift+3 { move-column-to-workspace 3; }
-    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+1 hotkey-overlay-title="Llevar la ventana al escritorio 1" { move-window-to-workspace 1; }
+    Mod+Shift+2 { move-window-to-workspace 2; }
+    Mod+Shift+3 { move-window-to-workspace 3; }
+    Mod+Shift+4 { move-window-to-workspace 4; }
     Mod+Tab repeat=false hotkey-overlay-title="Ir y volver al último escritorio" { focus-workspace-previous; }
     Ctrl+Alt+Right hotkey-overlay-title="Escritorio siguiente" { focus-workspace-down; }
     Ctrl+Alt+Left  hotkey-overlay-title="Escritorio anterior" { focus-workspace-up; }
     // Esto lo hace el niri de parches/ antes de mirar los atajos. Acá está solo para que salga en la lista: con el niri del sistema no hace nada.
     Mod+Ctrl+MouseLeft hotkey-overlay-title="Acercarse, y moverse" { spawn "true"; }
+    // + Doble clic de la rueda: Acercarse a una ventana, o volver
+    Mod+Shift+A hotkey-overlay-title="Acercarse a la ventana en uso" { spawn "~/.local/bin/horyzon" "acercar"; }
     Mod+Ctrl+WheelScrollUp hotkey-overlay-title="Más cerca o más lejos" { spawn "true"; }
     Mod+WheelScrollDown cooldown-ms=150 hotkey-overlay-title="Escritorio siguiente" { focus-workspace-down; }
     Mod+WheelScrollUp   cooldown-ms=150 hotkey-overlay-title="Escritorio anterior" { focus-workspace-up; }

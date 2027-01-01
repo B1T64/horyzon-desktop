@@ -64,6 +64,7 @@ void Motor::pedido(std::string_view l) {
         else if (h == "vista") ordenar(ordenes::accion("ToggleOverview"));
         else if (h == "cajon") cajon_.alternar(p.at("dato"));
         else if (h == "guardar") cajon_.guardarEnfocada();
+        else if (h == "acercar") ordenar(ordenes::accion("ToggleWindowZoom", {{"id", p.contains("id") ? p["id"] : json()}}));
         else if (h == "acomodar") grupos_.acomodar(p.at("dato"), p.value("id", Id{}));
         else if (h == "ancho") { ordenar(ordenes::accion("UnsetWindowMaximizedToEdges", {{"id", p.at("id")}})); ordenar(ordenes::accion("SetWindowWidth", {{"id", p.at("id")}, {"change", {{"SetProportion", p.at("dato").get<double>()}}}})); }
         else if (h == "agrandar") ordenar(ordenes::accion("MaximizeWindowToEdges", {{"id", p.at("id")}}));
