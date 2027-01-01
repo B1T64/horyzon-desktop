@@ -13,8 +13,8 @@ bool pega(vec2 c, vec3 o, vec3 d, vec3 mira, bool fino, inout Arbol a) {
     float r1 = dado(s), r2 = dado(s + 1u), r4 = dado(s + 3u); vec2 x = (c + .5 + (vec2(r1, r2) - .5) * .7) * CASILLA * GIRA; if (dot(x, x) < .0025) return false; // ninguno encima del que mira
     float ch = length(mira.xz); vec3 dh = ch > 1e-4 ? vec3(mira.x, 0, mira.z) / ch : vec3(0, 0, 1), R = vec3(dh.z, 0, -dh.x); // los ejes del cartel
     float lx = (o.x - x.x) * R.x + (o.z - x.y) * R.z; if (fino && abs(lx) > tope) return false;
-    float b = bosqueEn(x); if (r3 > b * 1.05 - .01) return false;
-    bool dos = fract(r2 * 7.3) * .5 + .25 + .8 * ruido(x * 3.1) < mezcla * 1.1 - .05; vec3 talla = dos ? tallaB : tallaA;
+    vec4 hay = enBosque(x); float b = hay.r; if (r3 > b * 1.05 - .01) return false;
+    bool dos = fract(r2 * 7.3) * .5 + .25 + .8 * (hay.a * 2. - 1.) < mezcla * 1.1 - .05; vec3 talla = dos ? tallaB : tallaA;
     float H = mix(talla.y, talla.z, r4 * .55 + .45 * b * r1) * (b < .25 && fract(r1 * 31.) < .6 ? .16 + .3 * r2 : 1.), w = talla.x; // los sueltos, muchos son jóvenes
     if (fino && abs(lx) > w * H * 1.2) return false;
     float e = asin(clamp(-mira.y, 0., 1.)), q = e < FILAS[1] ? e / FILAS[1] : e < FILAS[2] ? 1. + (e - FILAS[1]) / (FILAS[2] - FILAS[1]) : 2. + min(1., (e - FILAS[2]) / (FILAS[3] - FILAS[2])); // entre dos renglones, a la suerte: al promediar, se funden
@@ -46,4 +46,4 @@ Arbol tocaArbol(vec3 o, vec3 d, float desde, float hasta, int n, bool fino) {
 }
 float sombraArbol(vec3 p) { return arboles > 0. && luz.y > .0 && tocaArbol(p, luz, .0006, .11, 9, false).t > 0. ? .10 : 1.; }
 // De lejos la sombra de cada uno es más chica que un punto: alcanza con cuánta hay en promedio, y se pasa de una a la otra de a poco.
-float sombraArboles(vec3 p, float t, float bosque) { return t < fin * .4 ? sombraArbol(p) : t < fin ? 1. - .55 * smoothstep(0., .8, bosque) : 1.; }
+float sombraArboles(vec3 p, float t, float bosque) { return t < min(fin, 2.4) * (.6 + .4 * fract(fin * 97.)) ? sombraArbol(p) : t < fin ? 1. - .55 * smoothstep(0., .8, bosque) : 1.; }
