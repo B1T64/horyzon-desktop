@@ -109,6 +109,7 @@ jobs:
     #   recorte   Adentro de otra ventana y sin placa, niri ofrece linux-dmabuf 3 y Quickshell pide 4 para copiar la pantalla.
     #             Manejando la pantalla, niri siempre ofrece 4: en una PC de verdad no pasa.
     #   bravegpu  Prueba justamente Brave con placa de video.
+    #   juegocierra  Lo mismo: Brave con placa, tapado por un juego que se cierra.
     strategy:
       fail-fast: false
       matrix:

@@ -137,7 +137,7 @@ Son cuatro programas separados: el motor de ventanas (niri), el motor de Horyzon
 
 ## CI
 
-En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los seis controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. `hypr`, `brave`, `bravegpu`, `dialogo`, `congelar*` y `recorte` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
+En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los seis controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. `hypr`, `brave`, `bravegpu`, `juegocierra`, `dialogo`, `congelar*` y `recorte` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
 
 ```sh
 ./construir.sh && ./construir-motor.sh
@@ -216,6 +216,7 @@ bash pruebas/todas.sh
 - Brave va por X11 a propósito: en modo nativo hay un cuelgue de niri conocido con esta placa y driver.
 - Con NVIDIA dibujando, los programas hechos con Chromium parpadean o muestran pedazos viejos si niri no espera a que el cuadro esté terminado ([niri 2477](https://github.com/niri-wm/niri/issues/2477), [3777](https://github.com/niri-wm/niri/discussions/3777)). Se arregla con `wait-for-frame-completion-before-queueing` en `pc.kdl`, y `instalar.sh` lo pone solo. En la pantalla invisible no se puede reproducir: esa parte solo existe en la real.
 - La pantalla se configura por nombre de monitor y no por conector: al pasar el cable de la GTX a la placa madre se perdieron los 75 Hz sin ningún aviso.
+- Sin explicar: el 1-1-2027, al cerrar Roblox, Brave quedó vacío unos 30 s (se veía el fondo y una franja negra) y volvió solo. En 20 milésimas dejó de estar escondido y recibió tres tamaños; el último cuadro era el del primero. Con el mismo niri y las mismas ventanas salió bien 20 de 20 veces. La PC tenía 3 GB en el disco por falta de memoria, y eso no se pudo imitar. El niri con los cuadros propios le manda menos tamaños: se ve en 0,23 s, antes 0,62. Si vuelve, mirar `journalctl --user` por `configuring toplevel`. Lo vigila `juegocierra`.
 - La prueba `brave` usa `--disable-gpu`, así que no ve fallas de la placa: para eso está `bravegpu`. F11 mandado con `wtype` no le llega bien a un programa X11; la pantalla completa se prueba con un clic.
 - Cada ícono de la barra abre lo suyo y nunca un panel general (`iconos` lo prueba uno por uno).
 - Un micrófono sin nada enchufado aparece igual en la lista, pero WirePlumber no lo usa aunque lo elijas: parecía que el clic no andaba. El panel ahora dice "Nada enchufado", y nombra las salidas por lo que son (el monitor por su modelo) y no por el chip.
