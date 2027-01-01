@@ -68,7 +68,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 | Panel → Atajos | Windows+F1 | Lista de atajos |
 | Cuadraditos | Windows | Todas las ventanas. Si escribís ahí, busca |
 | Doble clic de la rueda en una ventana | Windows+Mayús+A | Acercarse a esa ventana hasta que se lea; otra vez, volver. Ya cerca, Windows+flechas va a la de al lado |
-| Ctrl+Windows y clic mantenido | | Ya de cerca, mueve el escritorio. Nunca acerca. Con la rueda, más o menos cerca |
+| Ctrl+Windows y clic mantenido | | Ya de cerca, mueve el escritorio. Con la rueda, más o menos cerca. De lejos no hace nada: acercar es solo con el doble clic o el atajo |
 | | Alt+Tab | Cambiar de ventana, solo entre las de este escritorio. Con la A, entre todas |
 | | Alt+la tecla de arriba de Tab | Cambiar entre las ventanas del mismo programa; con Mayús, para el otro lado. Solo con niri |
 | | Windows+Tab | Ir al escritorio anterior y volver |

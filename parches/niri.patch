@@ -137,7 +137,7 @@ index d553e3b..5f24c02 100644
      fn new_decoration(&mut self, toplevel: ToplevelSurface) {
          // If we want CSD, we hide this global altogether.
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index f7660b6..43b3bc4 100644
+index f7660b6..7e56c6f 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
 @@ -78,6 +78,7 @@ pub mod scroll_tracker;
@@ -263,14 +263,15 @@ index f7660b6..43b3bc4 100644
              // We received an event for the regular pointer, so show it now.
              self.niri.pointer_visibility = PointerVisibility::Visible;
              self.niri.tablet_cursor_location = None;
-@@ -3828,6 +3887,15 @@ impl State {
+@@ -3828,6 +3887,16 @@ impl State {
              vertical_amount_v120.unwrap_or(0.0) / 120. * 15.
          });
  
-+        // Horyzon: Ctrl+Mod+wheel gets closer or further.
++        // Horyzon: when it is already up close, Ctrl+Mod+wheel gets closer or further.
 +        let mods = self.niri.seat.get_keyboard().unwrap().modifier_state();
 +        if modifiers_from_state(mods) == mod_key.to_modifiers() | Modifiers::CTRL
 +            && !self.niri.is_locked()
++            && self.niri.desktop_zoom.level() > 1.
 +        {
 +            self.zoom_desktop(1.25_f64.powf(-vertical_amount / 15.));
 +            return;
@@ -279,7 +280,7 @@ index f7660b6..43b3bc4 100644
          // Check the contents before updating them as pointer binds are supposed to act on the
          // previous focus.
          //
-@@ -4972,6 +5040,39 @@ impl State {
+@@ -4972,6 +5041,39 @@ impl State {
          evt: &impl AbsolutePositionEvent<I>,
      ) -> Option<Point<f64, Logical>> {
          self.compute_absolute_location(evt, self.niri.output_for_touch())
