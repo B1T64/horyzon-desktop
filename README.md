@@ -10,6 +10,21 @@ Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jug
 
 ![El fondo propio: cada sesión dibuja otro lugar, con el cielo real de esa hora](vista%20previa%20fondos.jpg)
 
+## Instalar
+
+Para **Ubuntu 26.04** de 64 bits. Abrí una terminal, pegá esto y apretá Enter:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/B1T64/horyzon-desktop/main/obtener.sh | bash
+```
+
+Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Niri** con la rueda de abajo a la derecha. Tu escritorio de siempre queda en esa misma lista.
+
+- El mismo comando lo actualiza. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
+- Qué hace: instala [estos paquetes](datos/paquetes.txt), agrega el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell, y compila Horyzon en tu carpeta. El guion entero está en [obtener.sh](obtener.sh).
+- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor.
+- Es nuevo y lo usa poca gente: lo que falta probar está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
+
 ## Partes
 
 - `nucleo/`: motor en **C++23**. Escucha a niri o Hyprland, busca, calcula, guarda lo copiado y maneja el cajón. Duerme hasta que pasa algo.

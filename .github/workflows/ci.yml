@@ -48,6 +48,14 @@ jobs:
         if: matrix.control != 'pruebas'
         run: cmake --build build --target ${{ matrix.control }}
 
+  limpia:
+    name: instalar en un Ubuntu limpio
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker run --rm --privileged -v "$PWD:/repo" ubuntu:26.04 /repo/.github/ci/limpia.sh
+
   motor:
     name: niri y xwayland-satellite con parches
     runs-on: ubuntu-latest
