@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Funciones que pueden pasar de 15 caminos (complejidad ciclomática), cada una con su razón. Las mira el target "complejidad".
+# Antes de sumar una: partirla por etapas, o pasar la cadena de "si no" a una tabla. Al bajar de 15, sacarla de acá.
+
+# Pendientes, no justificadas: se bajan cuando se termine lo que hay en curso en esos archivos.
+nucleo/src/ventanas/miniaturas.cpp: horyzon::miniaturas
+nucleo/src/ventanas/hyprland.cpp: horyzon::hyprland::Hyprland::ordenar
+nucleo/src/ventanas/hyprland_traduccion.cpp: horyzon::hyprland::eventos, horyzon::hyprland::Traductor::ordenes, horyzon::hyprland::Reparto::ordenes
+fondo/erosion.hpp: erosion::Cuenca::inundar, erosion::Cuenca::Cuenca
+fondo/horizonte.cpp: Pintor::visibles
+fondo/placa.hpp: placa::Placa::Placa

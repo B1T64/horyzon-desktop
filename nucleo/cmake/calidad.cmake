@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Control de calidad:  cmake --build <carpeta> --target asan | tsan | memcheck | tidy | cppcheck | difuso | calidad
+# Control de calidad:  cmake --build <carpeta> --target asan | tsan | memcheck | tidy | cppcheck | complejidad | difuso | calidad
 # Todos fallan si encuentran algo.
 set(HORYZON_TAREAS 4 CACHE STRING "Trabajos a la vez en los controles")
 
@@ -53,5 +53,19 @@ horyzon_analizador(cppcheck cppcheck --quiet --std=c++23 --language=c++ --enable
   --suppress=iterateByValue # recorrer un json como texto siempre crea una copia
   --error-exitcode=1 -j ${HORYZON_TAREAS} -I src ${HORYZON_FUENTES})
 
+# Ninguna función con más de 15 caminos, salvo las de complejas.txt. Lizard es de Python: lo baja uv, o pipx donde no hay uv.
+find_program(HORYZON_UVX uvx)
+find_program(HORYZON_PIPX pipx)
+set(HORYZON_LIZARD lizard==1.26.3)
+if(HORYZON_UVX)
+  set(HORYZON_LIZARD ${HORYZON_UVX} ${HORYZON_LIZARD})
+elseif(HORYZON_PIPX)
+  set(HORYZON_LIZARD ${HORYZON_PIPX} run --spec ${HORYZON_LIZARD} lizard)
+else()
+  set(HORYZON_LIZARD ${CMAKE_COMMAND} -E false "Falta instalar uv o pipx")
+endif()
+add_custom_target(complejidad COMMAND ${HORYZON_LIZARD} -C 15 -w -W nucleo/cmake/complejas.txt nucleo/src fondo
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/.. USES_TERMINAL VERBATIM)
+
 add_custom_target(calidad)
-add_dependencies(calidad asan tsan memcheck tidy cppcheck)
+add_dependencies(calidad asan tsan memcheck tidy cppcheck complejidad)
