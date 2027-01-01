@@ -37,6 +37,9 @@ TEST_CASE("buscador: orden que uno espera") {
     CHECK(p("navegador", ficha("Brave", "Navegador web")) > 0);
     CHECK(p("di", ficha("Discord", "", "", 1)) > p("di", ficha("Discos", "", "", 0)));
     CHECK(p("steam", ficha("Steam")) > p("steam", ficha("Steam Link", "", "", 1))); // el nombre exacto gana al uso
+    // Principio del nombre, principio de otra palabra, iniciales, en el medio y mal escrito, en ese orden; completa gana a cortada.
+    const double orden[] = {p("code", ficha("code x")), p("code", ficha("codex x")), p("code", ficha("x code")), p("code", ficha("x codex")), p("xy", ficha("xa yb")), p("xy", ficha("ax xa yb")), p("code", ficha("xcode")), p("codigo", ficha("codgo"))};
+    CHECK(std::ranges::is_sorted(orden, std::greater{})); CHECK(orden[7] > 0);
 }
 
 TEST_CASE("buscador: el comparador rápido da lo mismo que el lento") {
@@ -68,6 +71,9 @@ TEST_CASE("cuentas") {
 TEST_CASE("Exec de los .desktop") {
     CHECK(separarExec("/usr/bin/flatpak run --file-forwarding org.x -- @@u %u @@", "X", "") == std::vector<std::string>{"/usr/bin/flatpak", "run", "--file-forwarding", "org.x", "--"});
     CHECK(separarExec("\"/a b/c\" --n %c 100%%", "Mi App", "") == std::vector<std::string>{"/a b/c", "--n", "Mi App", "100%"});
+    CHECK(separarExec("x %i %c", "", "logo") == std::vector<std::string>{"x", "--icon", "logo", ""});
+    CHECK(separarExec("x %i %f %U", "", "") == std::vector<std::string>{"x"}); // sin ícono ni archivos no quedan huecos
+    CHECK(separarExec(R"(  "a \"b\" \\" ""  c%)", "", "") == std::vector<std::string>{R"(a "b" \)", "", "c%"});
 }
 
 TEST_CASE("aplicaciones: lee, tapa, esconde y recuerda el uso") {

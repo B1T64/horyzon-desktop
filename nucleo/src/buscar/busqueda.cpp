@@ -28,6 +28,25 @@ bool parecido(const std::uint64_t (&mascara)[256], int largo, std::string_view s
     }
     return false;
 }
+
+// Cuánto vale encontrar la palabra en ese lugar: más al principio del nombre o de otra palabra, y si no sigue de largo.
+double lugar(std::string_view t, size_t i, size_t largo) {
+    const bool termina = i + largo == t.size() || !esLetra(t[i + largo]);
+    if (i == 0) return termina ? 950. : 900.;
+    if (!esLetra(t[i - 1])) return termina ? 850. : 800.;
+    return 500.;
+}
+// La palabra tal cual, o las iniciales ("vsc"). 0 = no está.
+double exacta(const std::string &p, const Texto &x) {
+    double mejor = 0;
+    for (size_t i = x.t.find(p); i != std::string::npos; i = x.t.find(p, i + 1)) {
+        mejor = std::max(mejor, lugar(x.t, i, p.size()));
+        if (i == 0) break;
+    }
+    if (mejor) return mejor + 40. * double(p.size()) / double(x.t.size());
+    if (p.size() < 2 || x.iniciales.find(p) == std::string::npos) return 0;
+    return x.iniciales.starts_with(p) ? 700. : 550.;
+}
 }
 
 Texto::Texto(std::string_view original) : t(normalizar(original)) {
@@ -61,17 +80,7 @@ Consulta::Consulta(std::string_view texto) : entera_(normalizar(texto)) {
 double Consulta::campo(const Palabra &p, const Texto &x) {
     if (x.t.empty()) return 0;
     const std::uint64_t faltan = p.letras & ~x.letras;
-    if (!faltan) {
-        double mejor = 0;
-        for (size_t i = x.t.find(p.t); i != std::string::npos; i = x.t.find(p.t, i + 1)) {
-            const bool inicio = i == 0 || !esLetra(x.t[i - 1]);
-            const bool termina = i + p.t.size() == x.t.size() || !esLetra(x.t[i + p.t.size()]);
-            mejor = std::max(mejor, i == 0 ? (termina ? 950. : 900.) : inicio ? (termina ? 850. : 800.) : 500.);
-            if (i == 0) break;
-        }
-        if (mejor) return mejor + 40. * double(p.t.size()) / double(x.t.size());
-        if (p.t.size() >= 2 && x.iniciales.find(p.t) != std::string::npos) return x.iniciales.starts_with(p.t) ? 700. : 550.;
-    }
+    if (!faltan) if (const double v = exacta(p.t, x)) return v;
     // Con menos de cinco letras casi todo se parece a algo ("gato" y "calculator"). Con una sola edición puede faltar a lo sumo una letra distinta.
     if (p.t.size() >= 5 && std::popcount(faltan) <= 1 && parecido(p.mascara, int(p.t.size()), x.t))
         return 300. + 40. * double(p.t.size()) / double(std::max(p.t.size(), x.t.size()));
