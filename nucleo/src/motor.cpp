@@ -130,6 +130,7 @@ int Motor::correr() {
     while (!cerrada_) {
         const auto quienes = avisos(puerta);
         std::vector<pollfd> p;
+        p.reserve(quienes.size());
         for (const auto &a : quienes) p.push_back({a.fd, POLLIN, 0});
         if (poll(p.data(), p.size(), espera()) < 0 && errno != EINTR) break;
         if (buscando_ && Reloj::now() >= buscado_ + olvidarArchivos) { archivos_.soltar(); buscando_ = false; }
