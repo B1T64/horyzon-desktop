@@ -710,7 +710,10 @@ TEST_CASE("grupos: en espiral, niri acomoda solo y acá se suma lo que quedó af
     CHECK(cuantas("ConsumeOrExpelWindowLeft") == 1);
     CHECK(cuantas("ConsumeOrExpelWindowRight") == 0);
     g.acomodar("lado", 5);
+    CHECK(pedidas.back() == "FocusWindow");
+    CHECK(cuantas("SetDefaultColumnDisplay") == 1); // lo próximo ya se abre afuera de la espiral
     abrir(8, 4, 1);
+    CHECK(cuantas("SetDefaultColumnDisplay") == 0);
     CHECK(cuantas("ConsumeOrExpelWindowLeft") == 0); // la forma elegida a mano se respeta
     CHECK(cuantas("SetWindowWidth") == 4);
 }

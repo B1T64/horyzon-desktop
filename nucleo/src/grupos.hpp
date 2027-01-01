@@ -33,6 +33,7 @@ private:
     static std::vector<const Ventana *> enMosaico(const Estado &e, Id escritorio);
     Estado ahora() const; // las ventanas como están en este momento, no como dijo el último aviso
     std::string cual(const std::string &forma) const;
+    void abrirEn(const std::string &forma);
     void enrollar(const std::vector<const Ventana *> &vs, Id principal);
     void repartirColumnas(std::vector<const Ventana *> vs, const std::string &forma, Id principal, bool aMano);
     std::optional<Id> vacio();
@@ -42,6 +43,6 @@ private:
     Pedir pedir_;
     Lista antes_;
     std::map<Id, Vista> vistas_;
-    bool espiral_ = false;
+    bool espiral_ = false, abreEnEspiral_ = false; // si niri la sabe hacer; si es como abre ahora
 };
 }

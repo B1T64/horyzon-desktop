@@ -39,7 +39,15 @@ std::vector<const Ventana *> Grupos::enMosaico(const Estado &e, Id escritorio) {
 
 void Grupos::pedirEspiral(bool usar) {
     const json r = pedir_(ordenes::accion("SetDefaultColumnDisplay", {{"display", usar ? "Dwindle" : "Normal"}}));
-    espiral_ = usar && r.is_object() && r.contains("Ok"); // el niri del sistema no la conoce
+    abreEnEspiral_ = espiral_ = usar && r.is_object() && r.contains("Ok"); // el niri del sistema no la conoce
+}
+
+// Cada escritorio tiene su forma: niri tiene que saberla antes de que se abra algo, y no corregirlo después.
+void Grupos::abrirEn(const std::string &forma) {
+    const bool e = forma == "espiral";
+    if (!espiral_ || e == abreEnEspiral_) return;
+    pedir_(ordenes::accion("SetDefaultColumnDisplay", {{"display", e ? "Dwindle" : "Normal"}}));
+    abreEnEspiral_ = e;
 }
 
 std::string Grupos::cual(const std::string &forma) const {
@@ -51,6 +59,7 @@ bool Grupos::acomodar(const std::string &forma, Id principal) {
     const auto *e = estado_.enfocado();
     if (!e) return false;
     vistas_[e->id].forma = forma;
+    abrirEn(cual(forma));
     const Estado fresco = ahora();
     const auto vs = enMosaico(fresco, e->id);
     if (vs.empty()) return false;
@@ -68,6 +77,7 @@ void Grupos::revisar() {
     if (!e || e->nombre == Estado::cajon) return;
     const auto cuales = [](const auto &vs) { std::set<Id> s; for (const auto *v : vs) s.insert(v->id); return s; };
     auto &vista = vistas_[e->id];
+    abrirEn(cual(vista.forma));
     if (vista.ventanas == cuales(enMosaico(estado_, e->id))) return;
     // Los avisos de una misma ventana llegan de a uno: el de que se abrió, antes que los de dónde quedó y el foco.
     const Estado fresco = ahora();
@@ -102,8 +112,9 @@ void Grupos::repartirColumnas(std::vector<const Ventana *> vs, const std::string
     if (std::ranges::none_of(vs, [&](auto *v) { return v->id == principal; })) principal = vs[0]->id;
     const auto con = [&](const char *que, Id id) { pedir_(ordenes::accion(que, {{"id", id}})); };
     for (const auto *v : vs) con("UnsetWindowMaximizedToEdges", v->id);
-    // niri abre en espiral; si acá se eligió otra forma, se sale de ella.
-    if (espiral_ && !aMano && std::ranges::all_of(vs, [&](auto *v) { return v->columna == vs[0]->columna; })) {
+    const auto cs = columnas(forma, int(vs.size()));
+    // Salir de la espiral.
+    if (espiral_ && cs.size() > 1 && std::ranges::all_of(vs, [&](auto *v) { return v->columna == vs[0]->columna; })) {
         con("FocusWindow", vs[0]->id);
         pedir_(ordenes::accion("SetColumnDisplay", {{"display", "Normal"}}));
         con("FocusWindow", principal);
@@ -115,7 +126,6 @@ void Grupos::repartirColumnas(std::vector<const Ventana *> vs, const std::string
         pedir_(ordenes::accion("MoveColumnToFirst"));
         std::ranges::stable_partition(vs, [&](auto *v) { return v->id == principal; });
     }
-    const auto cs = columnas(forma, int(vs.size()));
     size_t i = 0;
     for (size_t c = 0; c < cs.size(); ++c) {
         const Id primera = vs[i]->id;

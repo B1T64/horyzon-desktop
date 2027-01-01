@@ -95,10 +95,10 @@ index 75a8648..f37f4fb 100644
          let res = {
 diff --git a/src/desktop_zoom.rs b/src/desktop_zoom.rs
 new file mode 100644
-index 0000000..239c3f0
+index 0000000..e6192ac
 --- /dev/null
 +++ b/src/desktop_zoom.rs
-@@ -0,0 +1,455 @@
+@@ -0,0 +1,498 @@
 +//! Horyzon: getting closer to a part of the desktop, and moving around it.
 +//!
 +//! The finished picture is scaled as a whole, like the zoom in Hyprland and KWin. Everything else,
@@ -550,6 +550,49 @@ index 0000000..239c3f0
 +        assert!(zoom.press(1).is_none());
 +        assert!(zoom.release(&clock, 1));
 +        at(&mut clock, 2000);
++        zoom.advance_animations();
++        assert!(zoom.output().is_none());
++    }
++
++    #[test]
++    fn goes_to_a_window_and_back() {
++        let mut clock = Clock::with_time(Duration::ZERO);
++        let output = output();
++        let size = Size::from((1920., 1080.));
++        let ws = WorkspaceId::specific(1);
++        let (small, other) = (MappedId::next(), MappedId::next());
++        let rect = Rectangle::new(Point::new(1440., 810.), Size::new(240., 135.));
++        let mut zoom = DesktopZoom::default();
++        let toggle = |zoom: &mut DesktopZoom, clock: &Clock, id, rect| {
++            zoom.toggle_window(clock, &output, size, ws, id, rect)
++        };
++
++        // The one that already fills the screen stays as it is.
++        assert!(!toggle(&mut zoom, &clock, small, Rectangle::from_size(size)));
++        assert!(zoom.output().is_none());
++
++        assert!(toggle(&mut zoom, &clock, small, rect));
++        assert!(zoom.is_close_to(small));
++        // The view never leaves the desktop on the way there, nor the window.
++        for ms in [0, 50, 100, 150, 1000] {
++            at(&mut clock, ms);
++            let start = zoom.from_screen(&output, (0., 0.).into());
++            let end = zoom.from_screen(&output, (1920., 1080.).into());
++            let view = Rectangle::new(start, (end - start).to_size());
++            assert!(view.contains_rect(rect), "{view:?}");
++            assert!(start.x > -0.01 && end.x < 1920.01 && end.y < 1080.01);
++        }
++        let center = zoom.from_screen(&output, (960., 540.).into());
++        assert!((center.x - 1560.).abs() < 0.01 && (center.y - 877.5).abs() < 0.01);
++        assert!((zoom.level() - 8. * WINDOW_FILL).abs() < 0.01);
++
++        // From one to another, and back.
++        let next = Rectangle::new(Point::new(0., 0.), Size::new(480., 270.));
++        assert!(toggle(&mut zoom, &clock, other, next));
++        at(&mut clock, 2000);
++        assert!(zoom.is_close_to(other) && !zoom.is_close_to(small));
++        assert!(!toggle(&mut zoom, &clock, other, next));
++        at(&mut clock, 3000);
 +        zoom.advance_animations();
 +        assert!(zoom.output().is_none());
 +    }

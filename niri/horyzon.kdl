@@ -26,7 +26,9 @@ animations {
     window-open { spring damping-ratio=0.75 stiffness=600 epsilon=0.0001; }
 }
 // La interfaz pide el desenfoque solo detrás de sus paneles; las ventanas quedan nítidas.
-layer-rule { match namespace="^horyzon-"; background-effect { xray false; noise 0.03; }; }
+layer-rule { match namespace="^horyzon-"; background-effect { xray false; }; }
+// El granulado va acá y no en la regla: ahí se dibujaba en toda la superficie, aunque no pidiera desenfoque (la franja del dock escondido).
+blur { noise 0.03; }
 window-rule { geometry-corner-radius 12; clip-to-geometry true; }
 // El video flotante del navegador, abajo a la derecha y sin sacarte de lo que estás haciendo.
 window-rule {
