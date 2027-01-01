@@ -75,12 +75,11 @@ const Ventana *Estado::ventanaEnfocada() const { for (const auto &[k, v] : venta
 bool Estado::escondida(const Ventana &v) const { const auto i = escritorios.find(v.escritorio); return i != escritorios.end() && i->second.nombre == cajon; }
 bool Estado::cubre(const Ventana &v) const { return v.ancho >= anchoPantalla - .5 && v.alto >= altoPantalla - .5; }
 bool Estado::pantallaCompleta() const { const auto *v = ventanaEnfocada(); return v && cubre(*v); }
-bool Estado::tapaDock() const {
-    const auto *e = enfocado();
-    if (!e || vista) return false;
+bool Estado::tapaDock(const Escritorio &e) const {
+    if (vista) return false;
     const double x1 = (anchoPantalla - anchoDock) / 2, x2 = x1 + anchoDock, y1 = altoPantalla - altoDock;
     for (const auto &[k, v] : ventanas)
-        if (v.escritorio == e->id && (!v.flotante || (v.x < x2 && v.x + v.ancho > x1 && v.y + v.alto > y1))) return true;
+        if (v.escritorio == e.id && (!v.flotante || (v.x < x2 && v.x + v.ancho > x1 && v.y + v.alto > y1))) return true;
     return false;
 }
 
@@ -96,7 +95,7 @@ json Estado::resumen() const {
     for (const auto &[k, e] : escritorios) if (e.nombre != cajon) orden.push_back(&e);
     std::ranges::sort(orden, [](auto *a, auto *b) { return a->salida != b->salida ? a->salida < b->salida : a->indice < b->indice; });
     for (const auto *e : orden)
-        es.push_back({{"id", e->id}, {"nombre", e->nombre}, {"salida", e->salida}, {"activo", e->activo}, {"foco", e->foco}, {"urgente", e->urgente}, {"ventanas", cuantas[e->id]}});
+        es.push_back({{"id", e->id}, {"nombre", e->nombre}, {"salida", e->salida}, {"activo", e->activo}, {"foco", e->foco}, {"urgente", e->urgente}, {"ventanas", cuantas[e->id]}, {"tapaDock", e->activo && tapaDock(*e)}});
     const auto *f = ventanaEnfocada();
     return {{"tipo", "estado"}, {"ventanas", vs}, {"escritorios", es}, {"vista", vista}, {"tapaDock", tapaDock()}, {"completa", pantallaCompleta()}, {"miran", std::ranges::any_of(capturas, [](const auto &c) { return c.second; })},
         {"foco", f && !escondida(*f) ? json(f->id) : json()}};

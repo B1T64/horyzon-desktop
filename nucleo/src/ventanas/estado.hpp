@@ -37,9 +37,10 @@ public:
     const Ventana *ventanaEnfocada() const;
     bool cubre(const Ventana &v) const; // ocupa toda la pantalla, sin barra ni márgenes
     bool pantallaCompleta() const; // la ventana enfocada ocupa toda la pantalla
-    bool tapaDock() const;
+    bool tapaDock(const Escritorio &e) const; // alguna ventana de ese espacio pisa el lugar del dock
+    bool tapaDock() const { const auto *e = enfocado(); return e && tapaDock(*e); }
     double altoDock = 76, anchoDock = 700;
-    double anchoPantalla = 1920, altoPantalla = 1080;
+    double anchoPantalla = 1920, altoPantalla = 1080; // la del foco
     bool vista = false;
     std::map<Id, bool> capturas; // programas que están viendo la pantalla ahora
     std::map<Id, Ventana> ventanas;

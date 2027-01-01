@@ -28,6 +28,15 @@ TEST_CASE("estado: ventanas, dock y pantalla completa") {
     CHECK(e.pantallaCompleta()); CHECK_FALSE(e.ventanas[10].foco);
     e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}});
     CHECK(e.enfocado()->id == 3); CHECK_FALSE(e.tapaDock());
+    // Dos monitores: el dock de cada uno depende de lo que tiene a la vista ese, no del que tiene el foco.
+    auto otro = escritorio(4, 1, nullptr, true); otro["output"] = "Y"; otro["is_focused"] = false;
+    auto este = escritorio(3, 3, nullptr, true);
+    Estado dos;
+    dos.leer({{"WorkspacesChanged", {{"workspaces", {este, otro}}}}});
+    dos.leer({{"WindowsChanged", {{"windows", {ventana(20, "d", 4, false, false, 0, 0, 900, 900)}}}}});
+    const json es = dos.resumen()["escritorios"];
+    CHECK(es[0]["salida"] == "X"); CHECK_FALSE(es[0]["tapaDock"]);
+    CHECK(es[1]["salida"] == "Y"); CHECK(es[1]["tapaDock"]);
     e.leer({{"WindowClosed", {{"id", 12}}}});
     CHECK_FALSE(e.pantallaCompleta()); CHECK_FALSE(e.leer({{"AlgoNuevo", {{"x", 1}}}}));
 }
