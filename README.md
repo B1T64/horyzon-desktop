@@ -268,7 +268,7 @@ Lo que se hizo más liviano el 1-1-2027, comparando las dos interfaces en el mis
 | Abrir Ajustes, desde la segunda vez | 600 ms de procesador | 85 ms | Achicaba fotos 4K cada vez; las muestras ya vistas quedan en memoria (88 KB cada una). La primera vez sigue en 520 |
 | Buscador, por letra | 6,2 a 6,9 ms | 4,6 a 5 ms | Reusa las filas en vez de hacerlas de nuevo |
 
-Ya estaba bien y no se tocó: la barra y el dock aparecen a los 0,23 s, los paneles entre 4 y 25 ms, y el motor tarda unos 4 ms por letra con los archivos incluidos. Cargar los paneles después de la barra la adelanta 52 ms una sola vez al entrar, con el mismo gasto: no vale tocar `shell.qml`, que carga el bloqueo.
+Ya estaba bien y no se tocó: la barra y el dock aparecen a los 0,23 s, los paneles entre 4 y 25 ms, el motor tarda unos 4 ms por letra con los archivos incluidos, y le manda a niri 2 pedidos por cada ventana que se abre (las listas de ventanas y de espacios) y ninguno quieto. Cargar los paneles después de la barra la adelanta 52 ms una sola vez al entrar, con el mismo gasto: no vale tocar `shell.qml`, que carga el bloqueo.
 
 Se midió con `HORYZON_INTERFAZ` apuntando a una copia de la interfaz vieja. Procesador: `/proc/<pid>/stat`, que da saltos de 10 ms. "A la vista" es cuando niri muestra la capa; no cuenta el primer dibujo.
 

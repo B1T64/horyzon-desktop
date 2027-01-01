@@ -21,7 +21,6 @@ Singleton {
     property var menu: null   // ver Menu.qml
     readonly property bool niri: ajustes.motor === "niri"
     property bool vista: false
-    property bool tapaDock: false
     property bool juego: false
     property bool completa: false
     property var copias: []
@@ -110,7 +109,7 @@ Singleton {
             cerrada = m.cerrada;
             if (foco !== null) actual = foco;
             else if (!ventanas.some(v => v.id === actual && !v.escondida && escritorios.some(e => e.id === v.escritorio && e.activo))) actual = null;
-            vista = m.vista; tapaDock = m.tapaDock; completa = m.completa; juego = m.juego; miran = m.miran;
+            vista = m.vista; completa = m.completa; juego = m.juego; miran = m.miran;
             break;
         case "resultados": resultados = m.lista; break;
         case "fichas": fichas = m.lista.reduce((f, x) => { f[x.id] = x; return f; }, {}); break;
