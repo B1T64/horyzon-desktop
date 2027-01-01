@@ -5,6 +5,7 @@
 #include "virtual-pointer.h"
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -14,8 +15,10 @@
 #include <wayland-client.h>
 using namespace std::chrono_literals;
 static wl_seat *asiento; static zwlr_virtual_pointer_manager_v1 *punteros; static ext_data_control_manager_v1 *copias; static std::string texto; static bool fin;
+static unsigned ancho = 1920, alto = 1080; // lo que miden todas las pantallas juntas; HORYZON_EXTENSION=3200x1080 para otra cosa
 int main(int n, char **v) {
     if (n < 2) return 2;
+    if (const char *e = std::getenv("HORYZON_EXTENSION")) std::sscanf(e, "%ux%u", &ancho, &alto);
     wl_display *d = wl_display_connect(nullptr);
     if (!d) return 1;
     static const wl_registry_listener reg{[](void *, wl_registry *r, uint32_t id, const char *i, uint32_t) {
@@ -28,7 +31,7 @@ int main(int n, char **v) {
     if (std::string(v[1]) == "mouse" && n >= 4 && punteros) {
         auto *p = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(punteros, asiento);
         const int x = std::atoi(v[2]), y = std::atoi(v[3]);
-        for (int k = 1; k >= 0; --k) { zwlr_virtual_pointer_v1_motion_absolute(p, 1, x - k, y - k * 2 < 0 ? 0 : y - k * 2, 1920, 1080); zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(40ms); }
+        for (int k = 1; k >= 0; --k) { zwlr_virtual_pointer_v1_motion_absolute(p, 1, x - k, y - k * 2 < 0 ? 0 : y - k * 2, ancho, alto); zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(40ms); }
         for (int veces = n >= 6 ? std::atoi(v[5]) : n >= 5; veces--;) for (int e = 1; e >= 0; --e) { zwlr_virtual_pointer_v1_button(p, 2, v[4][0] == 'd' ? 0x111 : v[4][0] == 'm' ? 0x112 : 0x110, e); zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(40ms); }
         return 0;
     }
@@ -73,7 +76,7 @@ int main(int n, char **v) {
         const double a[4] = {std::atof(v[2]), std::atof(v[3]), std::atof(v[4]), std::atof(v[5])};
         const auto listo = [&] { zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(30ms); };
         for (int k = 0; k <= 10; ++k) {
-            zwlr_virtual_pointer_v1_motion_absolute(p, k, uint32_t(a[0] + (a[2] - a[0]) * k / 10), uint32_t(a[1] + (a[3] - a[1]) * k / 10), 1920, 1080); listo();
+            zwlr_virtual_pointer_v1_motion_absolute(p, k, uint32_t(a[0] + (a[2] - a[0]) * k / 10), uint32_t(a[1] + (a[3] - a[1]) * k / 10), ancho, alto); listo();
             if (!k) { zwlr_virtual_pointer_v1_button(p, 1, (n >= 7 && v[6][0] == 'd' ? 0x111 : 0x110), 1); listo(); }
         }
         zwlr_virtual_pointer_v1_button(p, 12, (n >= 7 && v[6][0] == 'd' ? 0x111 : 0x110), 0); listo();

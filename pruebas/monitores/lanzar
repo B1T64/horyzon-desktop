@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Va en lugar de niri en los guiones de varios monitores ("# niri: pruebas/monitores/lanzar"). Las órdenes de enchufar y sacar entran por $T/monitores.
+m=bin/monitores; [ -x "$m" ] || m=.trabajo/fuentes/niri/target/release/monitores
+c=$(dirname "$2"); rm -f "$c/monitores"; mkfifo "$c/monitores"
+printf 'output "headless-1" { position x=0 y=0; }\noutput "headless-2" { scale 1.5; position x=1920 y=0; }\n' >> "$2"
+exec "$m" "$@" 1920x1080 1920x1280 <> "$c/monitores"

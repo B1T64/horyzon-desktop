@@ -25,7 +25,7 @@ Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), estilo, 800
 def vuelta(*_):  # todo verde, con una raya que camina por el medio
     global cuadros
     cuadros += 1
-    d.move(raya, cuadros * 7 % 1800, 490)
+    d.move(raya, cuadros * 7 % max(1, v.get_width() - 60), 490)
     return True
 
 
