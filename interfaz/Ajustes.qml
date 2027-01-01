@@ -68,7 +68,7 @@ Panel {
 
             Renglon {
                 texto: "Cambiarlo solo"
-                detalle: "Otro lugar, o rota entre los tuyos si pusiste dos o más. Jugando no cambia"
+                detalle: "Otro lugar, o rota entre tus fotos. Jugando no"
                 Opciones { lista: [{ t: "No", v: 0 }, { t: "Cada hora", v: 60 }, { t: "Cada 3 horas", v: 180 }, { t: "Cada día", v: 1440 }]; valor: Fondos.cada; onElegido: v => Motor.ajustar({ fondoCada: v, fondoUltimo: Date.now() }) }
             }
 
