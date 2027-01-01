@@ -8,8 +8,6 @@ SEMILLA=${SEMILLA:-1}; RANDOM=$SEMILLA; echo "semilla $SEMILLA"
 for i in 1 2 3; do ventana "v$i" "V$i"; done; sleep 1
 Q=$(interfaz); M=$(pgrep -P "$Q" -x horyzon)
 PANELES=(buscador copiado avisos control notas ajustes sesion musica sistema marcar captura editar atajos tiempo sonido acomodar catalogo "captura texto" "buscador 2+2" nada bloqueo grabar)
-# Sin placa de video, Quickshell 0.3.2 se cierra al copiar la pantalla: pide la versión 4 de linux-dmabuf aunque haya la 3.
-ls /dev/dri/renderD* > /dev/null 2>&1 || { SINPLACA=1; PANELES=("${PANELES[@]/captura*/control}"); }
 ORDENES=(ordenar deshacer guardar reabrir seguir minimizar "acomodar grilla" "acomodar lado" "acomodar principal" "acomodar pestanas" "cajon discord" "cajon terminal" vista)
 TECLAS=(Escape Return Tab Left Right Up Down Delete BackSpace space Home End)
 uno() { echo "${@:$((RANDOM % $# + 1)):1}"; }
@@ -38,8 +36,6 @@ done
 echo "acciones: $n"
 if ! kill -0 "$NI" 2>/dev/null; then
   grep -q 'quitting as requested' "$T/niri.log" && echo "bien  cerró la sesión desde el menú: también vale" || { echo "MAL   se cayó el motor de ventanas"; FALLAS=$((FALLAS+1)); }
-elif L="$T/interfaz.log"; C=$(grep -c 'la interfaz se cerró con' "$L"); [ -n "$SINPLACA" ] && [ "$C" -gt 0 ] && [ "$C" = "$(grep -c 'invalid method 2 .*zwp_linux_dmabuf_v1' "$L")" ]; then
-  echo "bien  se cerró $C veces por copiar la pantalla sin placa, y volvió"
 else
   [ "$(interfaz)" = "$Q" ] && echo "bien  la interfaz no se cayó" || { echo "MAL   se cayó la interfaz"; FALLAS=$((FALLAS+1)); }
   [ "$(pgrep -P "$(interfaz)" -x horyzon)" = "$M" ] && echo "bien  el motor no se cayó" || { echo "MAL   se cayó el motor"; FALLAS=$((FALLAS+1)); }

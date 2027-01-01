@@ -18,6 +18,8 @@ export XDG_DATA_DIRS="$aca/datos/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/sh
 marca=$XDG_RUNTIME_DIR/horyzon-bloqueado-$WAYLAND_DISPLAY; rm -f "$marca"
 trap 'kill $p 2>/dev/null; exit 0' TERM INT
 rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/horyzon/niri-arrancando" # niri arrancó bien (parches/niri-horyzon)
+# Sin placa de video, copiar la pantalla cierra a Quickshell 0.3.2: la captura avisa y no abre.
+ls /dev/dri/renderD* > /dev/null 2>&1 || export HORYZON_SINPLACA=1
 caidas=0
 while :; do
   empezo=$SECONDS
