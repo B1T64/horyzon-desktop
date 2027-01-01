@@ -17,6 +17,15 @@ namespace {
 constexpr double mediaVida = 14 * 86400.;
 double envejecer(double puntos, long long cuando, long long ahora) { return puntos * std::exp2(-double(std::max(0LL, ahora - cuando)) / mediaVida); }
 std::string sinFinal(std::string s, std::string_view f) { if (s.ends_with(f)) s.resize(s.size() - f.size()); return s; }
+
+// Los códigos con % de un .desktop. Los de archivos y direcciones no van: acá se abre sin ninguno. false = no agregó nada.
+bool codigo(char k, const std::string &nombre, const std::string &icono, std::vector<std::string> &r, std::string &a) {
+    if (k == '%') a += '%';
+    else if (k == 'c') a += nombre;
+    else if (k == 'i' && !icono.empty()) { r.push_back("--icon"); a += icono; }
+    else return false;
+    return true;
+}
 }
 
 std::vector<std::string> separarExec(const std::string &e, const std::string &nombre, const std::string &icono) {
@@ -31,12 +40,8 @@ std::vector<std::string> separarExec(const std::string &e, const std::string &no
             else a += c;
         } else if (c == '"') comillas = hay = true;
         else if (c == ' ') { if (hay) r.push_back(std::move(a)); a.clear(); hay = false; }
-        else if (c == '%' && i + 1 < e.size()) {
-            const char k = e[++i];
-            if (k == '%') { a += '%'; hay = true; }
-            else if (k == 'c') { a += nombre; hay = true; }
-            else if (k == 'i' && !icono.empty()) { r.push_back("--icon"); a += icono; hay = true; }
-        } else { a += c; hay = true; }
+        else if (c == '%' && i + 1 < e.size()) { if (codigo(e[++i], nombre, icono, r, a)) hay = true; }
+        else { a += c; hay = true; }
     }
     if (hay) r.push_back(std::move(a));
     // Las de flatpak envuelven el archivo en @@ @@: sin archivo no van.
