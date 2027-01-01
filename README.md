@@ -107,6 +107,7 @@ bash pruebas/todas.sh
 - De noche la luz es tan poca que los decimales cortos de la placa (16 bits) dejaban manchas de colores: toda la cuenta se hace con el sol más fuerte y se compensa al final.
 - Las constelaciones se marcan solo si entran enteras y sin nubes ni montañas adelante, hasta tres. Las líneas se apagan al llegar a la estrella: cortadas de golpe parecían rectángulos sueltos.
 - Con el sol bajo el horizonte, las nubes altas que dispersan mucho hacia adelante arman una mancha que parece otro sol: ahí se reparte más la luz. Alrededor del sol y la luna las nubes se abren un poco.
+- La niebla cercana toma la luz de todo el cielo, no solo la del horizonte que tiene atrás: si no, al anochecer el suelo parecía prendido fuego.
 - La CI falló porque `Captura` usaba `QtCore`, que en Ubuntu es un paquete aparte. Antes de sumar un `import` de Qt, ver si viene con `qml6-module-qtquick`.
 - En las pruebas, si se desconecta el mouse de mentira niri suelta las teclas apretadas: queda uno conectado siempre.
 - Acercarse (`src/desktop_zoom.rs` en `parches/niri.patch`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.

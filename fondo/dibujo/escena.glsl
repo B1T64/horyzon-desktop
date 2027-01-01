@@ -13,7 +13,10 @@ float azar() { semilla = semilla * 747796405u + 2891336453u; uint w = ((semilla 
 
 vec3 deCielo(vec3 d) { vec2 q = enCielo(d); return texture(tCielo, vec2(q.x, max(q.y, .004))).rgb; }
 vec3 lejania(vec3 d) { return deCielo(normalize(vec3(d.x, max(d.y, .012), d.z))); }
-vec3 empana(vec3 c, vec3 d, float t) { vec3 e = exp(-(RAY + POLVO() * 1.11) * t * 1.6), k = 1. - e; return c * e + lejania(d) * mix(vec3(dot(k, vec3(.3, .4, .3))), k, .3); }
+// El aire de cerca recibe luz de todos lados; recién lejos toma el color del horizonte que tiene atrás. Si no, al anochecer el suelo parece prendido fuego.
+vec3 alrededor() { return (lejania(vec3(1, .1, 0)) + lejania(vec3(-1, .1, 0)) + lejania(vec3(0, .1, 1)) + lejania(vec3(0, .1, -1))) * .25; }
+vec3 velo(vec3 d, float t) { vec3 l = lejania(d), a = alrededor(); const vec3 Y = vec3(.2126, .7152, .0722); return mix(a * min(1., dot(l, Y) / max(1e-9, dot(a, Y))), l, smoothstep(2., 60., t)); }
+vec3 empana(vec3 c, vec3 d, float t) { vec3 e = exp(-(RAY + POLVO() * 1.11) * t * 1.6), k = 1. - e; return c * e + velo(d, t) * mix(vec3(dot(k, vec3(.3, .4, .3))), k, .3); }
 
 // ---- Tierra
 float altura(vec2 p) { vec2 q = vec2(p.x / lado + .5, p.y / lado); return any(lessThan(q, vec2(.001))) || any(greaterThan(q, vec2(.999))) ? (lugar == 4 ? .3 : -.2) : texture(tTierra, q).r; }
@@ -62,7 +65,7 @@ vec3 deTierra(vec3 p, vec3 d, float t, bool fino) {
 vec3 conNiebla(vec3 c, vec3 o, vec3 d, float t) {
     if (niebla <= 0.) return c;
     float k = 5.5, y = max(-.15, o.y), q = k * d.y * t, s = niebla * exp(-k * y) * t * (abs(q) < 1e-3 ? 1. : (1. - exp(-q)) / q);
-    float mu = dot(d, luz); vec3 L = lejania(d) * .75 + deCielo(vec3(0, 1, 0)) * .5 + pasa(tPasa, .3, luz.y) * SOLE * luzE * hg(mu, .7) * .22;
+    float mu = dot(d, luz); vec3 L = velo(d, t) * .75 + deCielo(vec3(0, 1, 0)) * .5 + pasa(tPasa, .3, luz.y) * SOLE * luzE * hg(mu, .7) * .22;
     return mix(c, L, 1. - exp(-s));
 }
 
@@ -85,7 +88,7 @@ vec4 deNubes(vec3 o, vec3 d, int n) {
     if (cubre <= 0. || d.y < .0) return vec4(0, 0, 0, 1);
     float a = hasta(o.y, d.y, base), b = min(hasta(o.y, d.y, base + alto), a + 22.); if (a > 110.) return vec4(0, 0, 0, 1);
     float dt = (b - a) / float(n), T = 1., mu = dot(d, luz), peso = 0., lejos = 0.; vec3 L = vec3(0);
-    vec3 cenit = deCielo(vec3(0, 1, 0)), borde = (lejania(vec3(1, .1, 0)) + lejania(vec3(-1, .1, 0)) + lejania(vec3(0, .1, 1)) + lejania(vec3(0, .1, -1))) * .25;
+    vec3 cenit = deCielo(vec3(0, 1, 0)), borde = alrededor();
     abre = .42 * smoothstep(.24, .04, acos(min(1., mu))) * smoothstep(-.02, .01, luz.y);
     float t = a + dt * azar(); const float S = 26.;
     for (int i = 0; i < n && T > .01; ++i, t += dt) {
