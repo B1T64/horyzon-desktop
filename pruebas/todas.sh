@@ -3,7 +3,7 @@
 # Corre todos los guiones de a cuatro. OBRA=obra/asan (u obra/tsan) usa la versión con ese sanitizer. Resultados en .trabajo/prueba/*.txt
 cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
 mkdir -p .trabajo/prueba
-guiones=$(echo "${@:-p1 p2 p3 p4 p5 p6 p7 bloqueo permiso bateria herramientas ajustes hypr clima extras instalado novedades rayas musica comodidad captura reabrir cerrar vista guardar completa brave braveespiral botones plantillas grupos fondo iconos bravegpu juegocierra dialogo sincaida basura acercar minimo mismaapp aparatos bandeja corte juegow juegox inactiva monitores monitoresdos dormir hondo bloqueocerca bloqueocambia sinred nombres espiral escritorios congelarx congelarw editar catalogo recorte horizonte romper culpable solo caos partes azar}")
+guiones=$(echo "${@:-p1 p2 p3 p4 p5 p6 p7 bloqueo permiso bateria herramientas ajustes hypr hyprvista clima extras instalado novedades rayas musica comodidad captura reabrir cerrar vista guardar completa brave braveespiral botones plantillas grupos fondo iconos bravegpu juegocierra dialogo sincaida basura acercar minimo mismaapp aparatos bandeja corte juegow juegox inactiva monitores monitoresdos dormir hondo bloqueocerca bloqueocambia sinred nombres espiral escritorios congelarx congelarw editar catalogo recorte horizonte romper culpable solo caos partes azar}")
 # Con systemd de usuario cada guion va con tope de memoria; sin él (un contenedor), directo.
 systemd-run --user --scope -q true 2>/dev/null && export TOPE="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0"
 rm -f .trabajo/prueba/*.salida
@@ -13,6 +13,8 @@ printf "%s\n" $guiones |
 fallas=0
 for g in $guiones; do
   t=.trabajo/prueba/$g.txt; c=$(cat .trabajo/prueba/$g.salida 2>/dev/null)
+  # 77: acá no se puede probar (los de Hyprland, sin una placa que sirva). Ni bien ni mal, pero se dice.
+  if [ "$c" = 77 ] && grep -a '^SALTEADO' "$t" | sed "s/^/$g: /" | grep .; then rm -f .trabajo/prueba/$g.salida; continue; fi
   mal=$(grep -aE '^MAL|^== vivos:.*NO' "$t" 2>/dev/null)
   grep -aq '^== vivos:' "$t" 2>/dev/null || mal="${mal:+$mal
 }MAL   no llegó hasta el final"
