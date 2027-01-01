@@ -230,6 +230,23 @@ TEST_CASE("grupos: niri acomoda solo y acá se suma lo que quedó afuera") {
     CHECK(pantalla == "Normal"); // sin acomodar solas, cada una se abre en su columna
 }
 
+TEST_CASE("grupos: los pasos para acomodar a mano, uno por uno") {
+    Estado e;
+    e.escritorios[1] = {1, 1, "", "A", true, true};
+    for (const Id i : {5, 6, 7}) e.ventanas[i] = {.id = i, .escritorio = 1, .columna = i == 7 ? 2 : 1, .fila = i == 6 ? 2 : 1};
+    std::string pasos;
+    Grupos g(e, [&](const json &o) -> json {
+        if (o.is_string()) return {};
+        const auto a = o["Action"].begin(); const json &d = a.value();
+        pasos += a.key() + (d.contains("id") ? " " + d["id"].dump() : "") + (d.contains("change") ? " " + d["change"]["SetProportion"].dump() : "") + (d.contains("display") ? " " + d["display"].get<std::string>() : "") + "\n";
+        return {{"Ok", "Handled"}};
+    });
+    g.acomodar("principal", 7);
+    CHECK(pasos == "UnsetWindowMaximizedToEdges 5\nUnsetWindowMaximizedToEdges 6\nUnsetWindowMaximizedToEdges 7\nConsumeOrExpelWindowRight 6\nFocusWindow 7\nMoveColumnToFirst\n"
+        "SetWindowWidth 7 60.0\nFocusWindow 7\nSetColumnDisplay Normal\nConsumeOrExpelWindowLeft 6\nSetWindowWidth 5 40.0\nFocusWindow 5\nSetColumnDisplay Normal\n"
+        "ResetWindowHeight 7\nResetWindowHeight 5\nResetWindowHeight 6\nFocusWindow 7\nFocusWindow 7\n");
+}
+
 TEST_CASE("grupos: la que se abre mientras se juntan se queda con el foco") {
     const int cuando = GENERATE(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), cuantas = GENERATE(1, 2, 3);
     Estado e;

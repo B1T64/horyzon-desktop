@@ -37,6 +37,13 @@ private:
     bool junta(const std::string &forma) const; // si niri la hace con todas en una sola columna
     void juntar(const std::vector<const Ventana *> &vs, const std::string &forma);
     void repartirColumnas(std::vector<const Ventana *> vs, const std::string &forma, Id principal, bool aMano);
+    // Los pasos de repartirColumnas, en orden.
+    void separar(const std::vector<const Ventana *> &vs, Id principal, bool varias) const;
+    void armar(const std::vector<const Ventana *> &vs, const std::vector<int> &cs, const std::string &forma, bool aMano) const;
+    bool hayQueVolver(Id primera, Id principal) const; // a mostrar la primera y devolverle el foco a la principal
+    void ubicarNuevas(const std::vector<const Ventana *> &vs, Id principal) const;
+    void con(const char *que, Id id) const; // una orden sobre una ventana
+    void mostrar(const char *como) const; // cómo muestra niri la columna enfocada
     std::optional<Id> vacio();
     Lista comoEstan(const std::set<Id> &quietas) const;
     int repartir(const Lista &l);
