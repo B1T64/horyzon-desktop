@@ -47,10 +47,19 @@ index acf51d9..588c266 100644
                              decorations.handle_fullscreen(toplevel.fullscreen);
                          }
 diff --git a/src/server/mod.rs b/src/server/mod.rs
-index a436331..dd9c7c4 100644
+index a436331..78b2ebd 100644
 --- a/src/server/mod.rs
 +++ b/src/server/mod.rs
-@@ -240,6 +240,8 @@ struct ToplevelData {
+@@ -112,6 +112,8 @@ struct WindowAttributes {
+     group: Option<x::Window>,
+     decorations: Option<Decorations>,
+     transient_for: Option<x::Window>,
++    /// Asked for before the window had a role, usually before it was mapped.
++    fullscreen: bool,
+ }
+ 
+ impl WindowAttributes {
+@@ -240,6 +242,8 @@ struct ToplevelData {
      toplevel: XdgToplevel,
      xdg: XdgSurfaceData,
      fullscreen: bool,
@@ -59,7 +68,7 @@ index a436331..dd9c7c4 100644
      decoration: decoration::DecorationsData,
  }
  
-@@ -436,7 +438,7 @@ impl<S: X11Selection> XConnection for NoConnection<S> {
+@@ -436,7 +440,7 @@ impl<S: X11Selection> XConnection for NoConnection<S> {
      fn raise_to_top(&mut self, _: x::Window) {
          debug!("could not raise window to top without XWayland initialized");
      }
@@ -68,7 +77,29 @@ index a436331..dd9c7c4 100644
          debug!("could not toggle fullscreen without XWayland initialized");
      }
      fn set_window_dims(&mut self, _: x::Window, _: crate::server::PendingSurfaceState) -> bool {
-@@ -1228,6 +1230,53 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1180,6 +1184,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+                 self.last_hovered.take();
+             }
+             win.mapped = false;
++            win.attrs.fullscreen = false;
+         }
+ 
+         if let Ok(mut role) = self.world.remove_one::<SurfaceRole>(entity.unwrap()) {
+@@ -1205,7 +1210,12 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+         };
+ 
+         let Some(role) = data.get::<&SurfaceRole>() else {
+-            warn!("Tried to set window without role fullscreen: {window:?}");
++            let mut win = data.get::<&mut WindowData>().unwrap();
++            win.attrs.fullscreen = match state {
++                super::xstate::SetState::Add => true,
++                super::xstate::SetState::Remove => false,
++                super::xstate::SetState::Toggle => !win.attrs.fullscreen,
++            };
+             return;
+         };
+ 
+@@ -1228,6 +1238,53 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
          }
      }
  
@@ -122,7 +153,24 @@ index a436331..dd9c7c4 100644
      pub fn set_transient_for(&mut self, window: x::Window, parent: x::Window) {
          let Some(mut win) = self
              .windows
-@@ -1589,6 +1638,8 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1401,7 +1458,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+     fn create_role_window(&mut self, window: x::Window, entity: Entity) -> bool {
+         let xdg_surface;
+         let mut popup_for = None;
+-        let mut fullscreen = false;
++        let mut fullscreen;
+         let splash;
+ 
+         {
+@@ -1417,6 +1474,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+                 popup_for = self.last_hovered.or(self.last_focused_toplevel);
+             }
+             splash = window_data.attrs.role == WindowRole::Splash;
++            fullscreen = window_data.attrs.fullscreen;
+ 
+             let (width, height) = (window_data.attrs.dims.width, window_data.attrs.dims.height);
+             for (_, dimensions) in self.world.query::<&OutputDimensions>().iter() {
+@@ -1589,6 +1647,8 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
              },
              toplevel,
              fullscreen: false,
@@ -145,7 +193,7 @@ index fa70c7d..eb75f94 100644
      }
  
 diff --git a/src/xstate/mod.rs b/src/xstate/mod.rs
-index 6f08eb9..cbd73b5 100644
+index 6f08eb9..a8b8afa 100644
 --- a/src/xstate/mod.rs
 +++ b/src/xstate/mod.rs
 @@ -293,6 +293,9 @@ impl XState {
@@ -158,7 +206,21 @@ index 6f08eb9..cbd73b5 100644
                  self.atoms.moveresize,
              ],
          );
-@@ -559,6 +562,19 @@ impl XState {
+@@ -463,6 +466,13 @@ impl XState {
+                             data: &[WmState::Withdrawn as u32, x::Window::none().resource_id()],
+                         }
+                     ));
++                    // EWMH: the state ends with the window, so that the next time it starts clean.
++                    unwrap_or_skip_bad_window_cont!(self.connection.send_and_check_request(
++                        &x::DeleteProperty {
++                            window: e.window(),
++                            property: self.atoms.net_wm_state,
++                        }
++                    ));
+                 }
+                 xcb::Event::X(x::Event::DestroyNotify(e)) => {
+                     debug!("destroying window {:?}", e.window());
+@@ -559,6 +569,19 @@ impl XState {
                          _ => {}
                      }
                  }
@@ -178,7 +240,7 @@ index 6f08eb9..cbd73b5 100644
              }
              x if x == self.atoms.active_win => {
                  server_state.activate_window(e.window());
-@@ -576,7 +592,8 @@ impl XState {
+@@ -576,7 +599,8 @@ impl XState {
                  let button = data[3];
                  // XXX: This can technically be driven by keyboard events and other mouse buttons as well,
                  // but I haven't found an application that does this yet. We'll cross that bridge when we get to it.
@@ -188,7 +250,34 @@ index 6f08eb9..cbd73b5 100644
                      warn!(
                          "Attempted move/resize of {:?} with non left click button ({button})",
                          e.window()
-@@ -905,6 +922,10 @@ xcb::atoms_struct! {
+@@ -677,6 +701,13 @@ impl XState {
+             );
+         }
+         server_state.set_window_role(window, role);
++        // EWMH: a window that is born fullscreen says so in the property, before being mapped.
++        if self
++            .get_net_wm_state(window)?
++            .is_some_and(|states| states.contains(&self.atoms.wm_fullscreen))
++        {
++            server_state.set_fullscreen(window, SetState::Add);
++        }
+         if let Some(parent) = transient_for.and_then(|t| (!role.is_popup()).then_some(t)) {
+             server_state.set_transient_for(window, parent);
+         }
+@@ -801,6 +832,12 @@ impl XState {
+         PropertyCookieWrapper::new(&self.connection, cookie).resolve(resolver)
+     }
+ 
++    fn get_net_wm_state(&self, window: x::Window) -> XResult<Option<Vec<x::Atom>>> {
++        let cookie = self.get_property_cookie(window, self.atoms.net_wm_state, x::ATOM_ATOM, 16);
++        let resolver = |reply: x::GetPropertyReply| reply.value::<x::Atom>().to_vec();
++        PropertyCookieWrapper::new(&self.connection, cookie).resolve(resolver)
++    }
++
+     fn get_override_redirect(&self, window: x::Window) -> XResult<bool> {
+         self.connection
+             .wait_for_reply(
+@@ -905,6 +942,10 @@ xcb::atoms_struct! {
          wm_pid => b"_NET_WM_PID" only_if_exists = false,
          net_wm_state => b"_NET_WM_STATE" only_if_exists = false,
          wm_fullscreen => b"_NET_WM_STATE_FULLSCREEN" only_if_exists = false,
@@ -199,7 +288,7 @@ index 6f08eb9..cbd73b5 100644
          active_win => b"_NET_ACTIVE_WINDOW" only_if_exists = false,
          client_list => b"_NET_CLIENT_LIST" only_if_exists = false,
          supported => b"_NET_SUPPORTED" only_if_exists = false,
-@@ -1357,12 +1378,23 @@ impl XConnection for RealConnection {
+@@ -1357,12 +1398,23 @@ impl XConnection for RealConnection {
          true
      }
  
@@ -229,7 +318,7 @@ index 6f08eb9..cbd73b5 100644
  
          if let Err(e) = self
              .connection
-@@ -1371,7 +1403,7 @@ impl XConnection for RealConnection {
+@@ -1371,7 +1423,7 @@ impl XConnection for RealConnection {
                  window,
                  property: self.atoms.net_wm_state,
                  r#type: x::ATOM_ATOM,
@@ -238,3 +327,53 @@ index 6f08eb9..cbd73b5 100644
              })
          {
              warn!("Failed to set fullscreen state on {window:?} ({e})");
+diff --git a/tests/integration.rs b/tests/integration.rs
+index d35a065..7143940 100644
+--- a/tests/integration.rs
++++ b/tests/integration.rs
+@@ -358,6 +358,7 @@ xcb::atoms_struct! {
+         wm_delete_window => b"WM_DELETE_WINDOW",
+         net_wm_state => b"_NET_WM_STATE",
+         skip_taskbar => b"_NET_WM_STATE_SKIP_TASKBAR",
++        fullscreen => b"_NET_WM_STATE_FULLSCREEN" only_if_exists = false,
+         transient_for => b"WM_TRANSIENT_FOR",
+         clipboard => b"CLIPBOARD",
+         primary => b"PRIMARY",
+@@ -848,6 +849,37 @@ fn toplevel_flow() {
+     assert!(!toplevel.is_alive());
+ }
+ 
++#[test]
++fn born_fullscreen() {
++    let mut f = Fixture::new();
++    let connection = Connection::new(&f.display);
++    let window = connection.new_window(connection.root, 0, 0, 200, 200, false);
++    let is_fullscreen = |f: &mut Fixture| {
++        let surface = f.testwl.last_created_surface_id().unwrap();
++        let data = f.testwl.get_surface_data(surface).unwrap();
++        data.toplevel()
++            .states
++            .contains(&xdg_toplevel::State::Fullscreen)
++    };
++
++    connection.set_property(
++        window,
++        x::ATOM_ATOM,
++        connection.atoms.net_wm_state,
++        &[connection.atoms.fullscreen],
++    );
++    connection.map_window(window);
++    f.wait_and_dispatch();
++    assert!(is_fullscreen(&mut f));
++
++    // Hidden and shown again without asking for it: a common window.
++    connection.unmap_window(window);
++    f.wait_and_dispatch();
++    connection.map_window(window);
++    f.wait_and_dispatch();
++    assert!(!is_fullscreen(&mut f));
++}
++
+ #[test]
+ fn reparent() {
+     let mut f = Fixture::new();
