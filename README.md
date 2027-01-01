@@ -137,6 +137,7 @@ bash pruebas/todas.sh
 - `Qt.createComponent` necesita un padre: sin él, el recolector se lo puede llevar. Con una parte escrita directo en `shell.qml`, un solo archivo que no carga dejaba el escritorio entero sin interfaz.
 - En un sandbox de solo lectura el bus no anda si no puede escribir en `/sys/kernel/security/apparmor`.
 - Editar el escritorio: cada cosa es una pieza de `Catalogo.qml` y `Diseno.qml` guarda dónde está (`barra` y `sueltas` en los ajustes). Los paneles se arman con las mismas piezas, por eso se les puede sacar una parte. Un panel se abre al lado de su ícono, esté donde esté.
+- Sin placa de video, abrir la captura cierra la interfaz (y vuelve sola): Quickshell 0.3.2 pide `get_default_feedback` de linux-dmabuf sin mirar la versión, y sin placa niri ofrece la 3, que no lo tiene. Lo encontró `azar` en la CI.
 - La captura es propia y no la de niri: la de niri no deja mover el recuadro desde las puntas. La pantalla se congela con `ScreencopyView` y se recorta con `ShaderEffectSource.sourceRect`, que da el tamaño exacto.
 - En QML: una fila o columna escondida mide 0, así que de su tamaño no puede depender si se muestra; y no se acomoda hasta dibujarse, así que antes de mostrar una ventana chica va `forceLayout()`. Un `id` igual a una propiedad (`mesa: mesa`) se apunta a sí mismo adentro de un componente. `Canvas` no siempre carga una imagen: el color se lee de un PPM.
 - La lista de atajos se lee de `niri/horyzon.kdl`: `// == Nombre` abre un grupo, y el nombre es el `hotkey-overlay-title` o el comentario del final.

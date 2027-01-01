@@ -8,7 +8,7 @@ mot() { pgrep -P "$(interfaz)" -x horyzon; }
 hasta() { local d; for i in $(seq $(($2 * ${HORYZON_LENTO:-1}))); do d=$($3); [[ $d == $4 ]] && break; sleep .1; done; if [[ $d == $4 ]]; then echo "bien  $1: $d"; else echo "MAL   $1: $d (esperaba $4)"; FALLAS=$((FALLAS+1)); fi; }
 distinto() { local n; n=$($1); [ -n "$n" ] && [ "$n" != "$2" ] && echo volvió; }
 nuevo() { distinto mot "$M"; }; nueva() { distinto interfaz "$Q"; }
-ventana a A; ventana b B; espero "dos ventanas" "A:1 B:1\* | 1 | de 2, vista false"
+ventana a A; espero "la primera" "A:1\* | 1 *"; ventana b B; espero "dos ventanas" "A:1 B:1\* | 1 | de 2, vista false"
 M=$(mot); kill -SEGV "$M"; hasta "el motor se cae" 50 nuevo volvió
 sleep 1; M=$(mot); kill -STOP "$M"; hasta "el motor se congela" 120 nuevo volvió
 Q=$(interfaz); kill -9 "$Q"; hasta "la interfaz se cae" 40 nueva volvió
