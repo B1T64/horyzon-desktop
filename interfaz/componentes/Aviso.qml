@@ -20,7 +20,7 @@ Vidrio {
         anchors { left: dibujo.right; right: parent.right; top: parent.top; margins: 12 }
         spacing: 3
         Text { width: parent.width - 22; elide: Text.ElideRight; text: raiz.aviso?.summary ?? ""; textFormat: Text.PlainText; color: Tema.texto; font { family: Tema.letra; pixelSize: 14; weight: Font.DemiBold } }
-        Text { width: parent.width; visible: text; text: raiz.aviso?.body ?? ""; textFormat: Text.StyledText; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; color: Tema.tenue; font { family: Tema.letra; pixelSize: 13 } }
+        Text { width: parent.width; visible: text; text: Avisos.sinImagenes(raiz.aviso?.body ?? ""); textFormat: Text.StyledText; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; color: Tema.tenue; font { family: Tema.letra; pixelSize: 13 } }
         Row {
             visible: acciones.count > 0
             spacing: 6
@@ -28,7 +28,7 @@ Vidrio {
             Repeater {
                 id: acciones
                 model: (raiz.aviso?.actions ?? []).filter(a => a.identifier !== "default" && a.text)
-                Boton { required property var modelData; activo: true; onTocado: { modelData.invoke(); raiz.cerrado(); } Text { text: parent.parent.modelData.text; color: Tema.texto; font { family: Tema.letra; pixelSize: 13 } } }
+                Boton { required property var modelData; activo: true; onTocado: { modelData.invoke(); raiz.cerrado(); } Text { text: parent.parent.modelData.text; textFormat: Text.PlainText; color: Tema.texto; font { family: Tema.letra; pixelSize: 13 } } }
             }
         }
     }

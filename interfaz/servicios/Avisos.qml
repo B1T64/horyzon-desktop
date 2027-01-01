@@ -15,6 +15,8 @@ Singleton {
         const n = nombre.toLowerCase();
         return lista.filter(a => { const f = (a.appName ?? "").toLowerCase(); return (a.desktopEntry && a.desktopEntry.replace(/\.desktop$/, "") === id) || (f.length > 3 && n.startsWith(f)); }).length;
     }
+    // Un <img> en el texto haría que el escritorio lo baje de internet: avisaría que se leyó, y desde dónde. Queda solo la letra.
+    function sinImagenes(t: string): string { return t.replace(/<\s*img[^>]*>?/gi, "").replace(/<(?!\/?(b|i|u|a|br)(\s[^<]*|\/)?>)/gi, "&lt;"); }
     function sacar(n: var): void { emergentes = emergentes.filter(x => x !== n); }
     function usar(n: var): void {
         if (n.alTocar) { n.alTocar(); sacar(n); return; }

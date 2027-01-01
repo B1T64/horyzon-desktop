@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
+import QtQml.Models
+import Quickshell
 import qs.componentes
 import qs.servicios
 import qs.servicios.equipo
 
 Panel {
+    id: panel
     nombre: "ajustes"
     ancho: 720
     arriba: 70
+    // Al cerrarse, Qt tira las muestras de los fondos, y achicar fotos 4K es casi todo lo que cuesta abrir esto: las que ya se vieron quedan acá, chiquitas (88 KB cada una).
+    property var vistas: []
+    property Instantiator guardadas: Instantiator { model: ScriptModel { values: panel.vistas } delegate: Muestra { required property string modelData; de: modelData } }
+    component Muestra: Image { property string de; source: Fondos.imagen(de); asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize { width: 200; height: 112 } }
     Flickable {
         implicitHeight: todo.implicitHeight
         contentHeight: todo.implicitHeight
@@ -61,7 +68,7 @@ Panel {
                     width: 170; height: 100; radius: 10
                     color: Tema.superficie
                     border { width: puesto ? 3 : 0; color: Tema.acento }
-                    Image { anchors { fill: parent; margins: 5 } source: Fondos.imagen(muestra.modelData); asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize { width: 200; height: 112 } }
+                    Muestra { anchors { fill: parent; margins: 5 } de: muestra.modelData; onStatusChanged: if (status === Image.Ready && !panel.vistas.includes(de)) panel.vistas = [...panel.vistas, de] }
                     Rectangle { visible: muestra.modelData === "horizonte"; anchors { left: parent.left; bottom: parent.bottom; margins: 10 } width: sigue.width + 16; height: 22; radius: 11; color: Tema.vidrio; Letra { id: sigue; anchors.centerIn: parent; text: muestra.puesto ? "Tocá para otro lugar" : "Siempre nuevo"; tamano: 12 } }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (muestra.puesto && Fondos.propio) Horizonte.nuevo(); else Motor.ajustar({ fondo: muestra.modelData, fondoUltimo: Date.now() }); } }
                 }
