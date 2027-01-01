@@ -67,10 +67,11 @@ vec3 conNiebla(vec3 c, vec3 o, vec3 d, float t) {
 }
 
 // ---- Nubes
+float abre = 0.; // alrededor del sol o la luna las nubes se abren un poco, para que se entienda dónde están
 float densidad(vec3 p, float h, bool fino) {
     if (h < 0. || h > 1. || cubre <= 0.) return 0.;
     vec3 q = p + vec3(viento.x, 0, viento.y) + vec3(h * .5, 0, 0);
-    float zona = texture(tRuido, vec3(q.xz * .026, .31)).a * .6 + texture(tRuido, vec3(q.xz * .071, .77)).a * .4, c = clamp(cubre + (zona - .5) * 2.3, 0., 1.) * smoothstep(arriba.x, arriba.y, length(p.xz)); // y el cielo de arriba queda más abierto
+    float zona = texture(tRuido, vec3(q.xz * .026, .31)).a * .6 + texture(tRuido, vec3(q.xz * .071, .77)).a * .4, c = clamp(cubre + (zona - .5) * 2.3 - abre, 0., 1.) * smoothstep(arriba.x, arriba.y, length(p.xz)); // y el cielo de arriba queda más abierto
     if (c < .02) return 0.;
     vec4 n = texture(tRuido, q * vec3(.062, .085, .062)); float b = clamp(remapa(n.r, (n.g - 1.) * .75, 1., 0., 1.), 0., 1.);
     b *= smoothstep(0., .10, h) * smoothstep(1., .18 + .5 * c, h);
@@ -85,6 +86,7 @@ vec4 deNubes(vec3 o, vec3 d, int n) {
     float a = hasta(o.y, d.y, base), b = min(hasta(o.y, d.y, base + alto), a + 22.); if (a > 110.) return vec4(0, 0, 0, 1);
     float dt = (b - a) / float(n), T = 1., mu = dot(d, luz), peso = 0., lejos = 0.; vec3 L = vec3(0);
     vec3 cenit = deCielo(vec3(0, 1, 0)), borde = (lejania(vec3(1, .1, 0)) + lejania(vec3(-1, .1, 0)) + lejania(vec3(0, .1, 1)) + lejania(vec3(0, .1, -1))) * .25;
+    abre = .42 * smoothstep(.24, .04, acos(min(1., mu))) * smoothstep(-.02, .01, luz.y);
     float t = a + dt * azar(); const float S = 26.;
     for (int i = 0; i < n && T > .01; ++i, t += dt) {
         vec3 p = o + d * t; float y = p.y + curva(t) * (1. - d.y * d.y), h = (y - base) / alto, k = densidad(vec3(p.x, y, p.z), h, true); if (k <= 0.) continue;
@@ -94,16 +96,17 @@ vec4 deNubes(vec3 o, vec3 d, int n) {
         vec3 I = (pasa(tPasa, y, luz.y) * SOLE * luzE * ms * 2.6 + mix(borde * .55, cenit, h) * (.30 + .7 * h) / 1.6 * exp(-k * 1.2)) * k * S;
         float e = k * S, paso = exp(-e * dt); L += T * I * (1. - paso) / e; lejos += t * T * (1. - paso); peso += T * (1. - paso); T *= paso;
     }
-    if (peso > 0.) L = L * exp(-(RAY + POLVO()) * (lejos / peso) * 1.1) + lejania(d) * (1. - exp(-(RAY + POLVO()) * (lejos / peso) * 1.1)) * (1. - T);
+    abre = 0.; if (peso > 0.) L = L * exp(-(RAY + POLVO()) * (lejos / peso) * 1.1) + lejania(d) * (1. - exp(-(RAY + POLVO()) * (lejos / peso) * 1.1)) * (1. - T);
     return vec4(L, T);
 }
 // Vetas finas de hielo, muy arriba.
 vec4 deCirros(vec3 o, vec3 d) {
     if (cirros <= 0. || d.y < .004) return vec4(0, 0, 0, 1);
     float t = hasta(o.y, d.y, 9.), mu = dot(d, luz); vec2 p = (o + d * t).xz * .8 + viento * 3.;
-    float tuerce = nube(p * .02, 3) * 5., n = nube(vec2(p.x * .035 + tuerce * .35, p.y * .16 + tuerce), 7), banda = nube(p * vec2(.012, .02), 2);
+    float tuerce = nube(p * .02, 3) * 3.2, // con el sol bajo, parejas: si encandilan, parecen otro sol
+        n = nube(vec2(p.x * .035 + tuerce * .35, p.y * .16 + tuerce), 7), banda = nube(p * vec2(.012, .02), 2);
     float q = smoothstep(.02, .62, n + banda * .9 - .22 + cirros * .3) * smoothstep(300., 130., t) * .6 * min(1., cirros * 2.);
-    vec3 L = pasa(tPasa, 9., luz.y) * SOLE * luzE * (hg(mu, .75) * .8 + hg(mu, .2) + .05) * .55 + deCielo(d) * .5;
+    vec3 L = pasa(tPasa, 9., luz.y) * SOLE * luzE * (hg(mu, mix(.45, .72, smoothstep(.02, .25, luz.y))) * .8 + hg(mu, .2) + .05) * .55 + deCielo(d) * .5;
     return vec4(empana(L, d, t * .25) * q, 1. - q);
 }
 
@@ -165,11 +168,11 @@ vec3 deMar(vec3 o, vec3 d, float t) {
 void main() {
     semilla = uint(gl_FragCoord.x) * 1973u + uint(gl_FragCoord.y) * 9277u + uint(vuelta) * 26699u + 1u; azar();
     vec2 p = (gl_FragCoord.xy - .5 + vec2(azar(), azar())) / tam.y, q = vec2(p.x - .5 * tam.x / tam.y, p.y - horizonte) / zoom; float r2 = dot(q, q);
-    vec3 d = vec3(4. * q, 4. - r2) / (4. + r2), o = vec3(0, ojo, 0), c;
+    vec3 d = vec3(4. * q, 4. - r2) / (4. + r2), o = vec3(0, ojo, 0), c; float libre = 0.; // cuánto cielo se ve: dice si una constelación queda tapada
     float t = tocaTierra(o, d, 70., 420), agua = -1.;
     if (lugar != 4 && d.y < 0.) { float x = d.y * d.y - 2. * ojo / RT; agua = x > 0. ? RT * (-d.y - sqrt(x)) : -1.; }
     if (t > 0. && (agua < 0. || t < agua)) c = conNiebla(deTierra(o + d * t, d, t, true), o, d, t);
     else if (agua > 0.) c = conNiebla(deMar(o, d, agua), o, d, agua);
-    else { vec3 a = normalize(vec3(d.x, max(d.y, .0005), d.z)); vec4 v = deNubes(o, a, 84); c = deArriba(o, a, true, v.a); c = conNiebla(c * v.a + v.rgb, o, a, 60.); }
-    sale = vec4(min(c, vec3(4000.)) / pasadas, 1);
+    else { vec3 a = normalize(vec3(d.x, max(d.y, .0005), d.z)); vec4 v = deNubes(o, a, 84); libre = v.a; c = deArriba(o, a, true, v.a); c = conNiebla(c * v.a + v.rgb, o, a, 60.); }
+    sale = vec4(min(c, vec3(4000.)) / pasadas, libre);
 }

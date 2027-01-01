@@ -245,14 +245,14 @@ int dibujar(const std::string &sale, const std::string &dir, std::map<std::strin
     const auto escena = [&](const Tela &estrellas, const Tela &x, double expone, int pasadas) -> Pasada & {
         return comun(pEscena).tex("tPasa", tPasa.t).tex("tCielo", tCielo.t).tex("tTierra", tTierra.t).tex("tRuido", ruido, GL_TEXTURE_3D).tex("tEstrellas", estrellas.t).tex("tLuna", tLuna)
             .con("tam", x.w, x.h).con("zoom", zoom).con("horizonte", horizonte).con("ojo", ojo).con("pasadas", pasadas).con("lado", lado).con("maxTierra", lugar == 4 ? 2.3 : 3.2).con("nieve", dato("nieve", sNieve + (lugar == 4 ? .5 : 0)))
-            .con("niebla", dato("niebla", lugar == 4 ? .10 + .25 * sNiebla : lugar == 2 && sNiebla > .5 ? .06 * sNiebla : 0)).entero("lugar", lugar).con("sitio", sx, sy).con("viento", sx * .3 + corre, sy * .3 + corre * .4)
-            .con("cubre", cubre).con("base", tipo == 3 ? 1.5 : 1.3).con("alto", tipo == 1 ? 1.5 : tipo == 2 ? 2.4 : .8).con("cirros", dato("cirros", tipo == 3 ? 0 : tipo == 0 ? .5 + .5 * sCirros : sCirros > .4 ? sCirros * .8 : 0))
+            .con("niebla", dato("niebla", lugar == 4 ? .04 + .12 * sNiebla : lugar == 2 && sNiebla > .5 ? .06 * sNiebla : 0)).entero("lugar", lugar).con("sitio", sx, sy).con("viento", sx * .3 + corre, sy * .3 + corre * .4)
+            .con("cubre", cubre * (1 - .22 * noche)).con("base", tipo == 3 ? 1.5 : 1.3).con("alto", tipo == 1 ? 1.5 : tipo == 2 ? 2.4 : .8).con("cirros", dato("cirros", tipo == 3 ? 0 : tipo == 0 ? .5 + .5 * sCirros : sCirros > .4 ? sCirros * .8 : 0))
             .con("luz", mandaSol ? sol : luna).con("luzE", mandaSol ? 1 : lunaE).con("polo", camara(polo)).con("centro", camara(centro)).con("lactea", expone > 0 ? .40 * noche * (1 - .7 * (altoLuna > 0 ? a.llena : 0)) / expone : 0)
             .con("halos", expone > 0 ? .9 / expone : 0, a.llena).con("arriba", tipo == 1 ? 3 : 1, tipo == 1 ? 12 : tipo == 2 ? 9 : 4).con("solR", .0085).con("lunaR", lunaR).con("lunaArriba", camara({0, 0, 1})).con("ceniza", .035 * (1 - a.llena)).con("lunaB", expone > 0 ? entre(altoSol, {{-12, 3.4}, {-3, 2.2}, {8, 1.0}}) / expone : 0);
     };
     // Primero una miniatura, para saber cuánta luz hay: la foto se acomoda sola, como un ojo, pero de noche no aclara tanto.
     const Tela mini = tela(192, 108, GL_RGBA16F), medida = tela(128, 72, GL_RGBA16F);
-    escena(tNada, mini, 0, 1).en(mini); pMide.usar().tex("tFoto", mini.t).en(medida);
+    escena(tNada, mini, 0, 1).en(mini); std::vector<float> chica(size_t(mini.w * mini.h * 4)); gl.ReadPixels(0, 0, mini.w, mini.h, GL_RGBA, GL_FLOAT, chica.data()); pMide.usar().tex("tFoto", mini.t).en(medida);
     std::vector<float> m(size_t(128 * 72 * 4)); gl.PixelStorei(GL_PACK_ALIGNMENT, 1); gl.ReadPixels(0, 0, 128, 72, GL_RGBA, GL_FLOAT, m.data());
     double suma = 0; std::vector<float> l; for (size_t i = 0; i < m.size(); i += 4) { suma += double(m[i]); l.push_back(m[i]); }
     std::ranges::nth_element(l, l.end() - std::ssize(l) / 64); const double fuerte = std::exp(double(l[l.size() - l.size() / 64])); // lo más claro, sin contar el sol
@@ -261,16 +261,21 @@ int dibujar(const std::string &sale, const std::string &dir, std::map<std::strin
     // ---- Estrellas de verdad, y las líneas de las constelaciones, apenas
     const Tela tEstrellas = tela(W, H, GL_RGBA16F, GL_NEAREST);
     if (noche > 0) {
-        Puntos p; const double k = noche * (1 - .45 * (altoLuna > 0 ? a.llena : 0)) / expone;
-        for (double r, d, mag, bv; fe >> r >> d >> mag >> bv;) { const V x = de(r, d), c = colorEstrella(bv) * (k * 17 * std::pow(10, -.31 * mag)); p.push_back({f(x.x), f(x.y), f(x.z), f(1.15 + .75 * std::max(0., 3.2 - mag)), f(c.x), f(c.y), f(c.z), f(.012 + .03 * std::max(0., 2. - mag))}); }
-        pPuntos.usar().con("ecuatorial", camara).con("tam", W, H).con("zoom", zoom).con("horizonte", horizonte).entero("lineas", 0); dibujarPuntos(p, tEstrellas, true);
-        // Líneas, solo en las tres constelaciones más conocidas que entran enteras: cortadas no se reconocen y ensucian.
+        // Líneas, solo en las tres constelaciones más conocidas que entran enteras y sin nada adelante: cortadas no se reconocen y ensucian.
         std::map<std::string, double> va;
-        for (const Linea &l : lineas) { double &g = va.try_emplace(l.id, gustos.contains(l.id) ? gustos.at(l.id) : l.rango == 1 ? 1 : .3).first->second; for (const V e : l.p) { const V c = camara(e); const double x = 2 * c.x / (1 + c.z) * zoom, y = 2 * c.y / (1 + c.z) * zoom + horizonte; if (c.z < .1 || c.y < .09 || y > .97 || std::abs(x) > .48 * W / H) g = 0; } }
+        for (const Linea &l : lineas) { double &g = va.try_emplace(l.id, gustos.contains(l.id) ? gustos.at(l.id) : l.rango == 1 ? 1 : .3).first->second; for (const V e : l.p) { const V c = camara(e); const double x = 2 * c.x / (1 + c.z) * zoom, y = 2 * c.y / (1 + c.z) * zoom + horizonte; if (c.z < .1 || c.y < .09 || y > .97 || std::abs(x) > .48 * W / H) g = 0; }
+            for (size_t i = 1; g > 0 && i < l.p.size(); ++i) for (int j = 0; j <= 6; ++j) { const V c = camara(unidad(l.p[i - 1] * (1 - j / 6.) + l.p[i] * (j / 6.))); const double x = 2 * c.x / (1 + c.z) * zoom * H / W + .5, y = 2 * c.y / (1 + c.z) * zoom + horizonte;
+                if (chica[size_t(std::clamp(int(y * mini.h), 0, mini.h - 1) * mini.w + std::clamp(int(x * mini.w), 0, mini.w - 1)) * 4 + 3] < .6F) { g = 0; break; } } }
         std::vector<std::pair<double, std::string>> mejores; for (const auto &[id, g] : va) if (g > 0) mejores.emplace_back(-g, id);
         std::ranges::sort(mejores); mejores.resize(std::min<size_t>(3, mejores.size()));
-        Puntos q; const double kl = dato("lineas", .17) * noche / expone;
-        for (const Linea &l : lineas) if (std::ranges::any_of(mejores, [&](const auto &m2) { return m2.second == l.id; })) for (size_t i = 1; i < l.p.size(); ++i) q.push_back({f(l.p[i - 1].x), f(l.p[i - 1].y), f(l.p[i - 1].z), 0, f(l.p[i].x), f(l.p[i].y), f(l.p[i].z), f(kl)});
+        // Las estrellas que unen se ven siempre, aunque sean débiles: una línea que termina en la nada no se entiende.
+        const auto elegida = [&](const Linea &l) { return std::ranges::any_of(mejores, [&](const auto &m2) { return m2.second == l.id; }); };
+        std::vector<V> puntas; for (const Linea &l : lineas) if (elegida(l)) puntas.insert(puntas.end(), l.p.begin(), l.p.end());
+        Puntos p; const double k = noche * (1 - .45 * (altoLuna > 0 ? a.llena : 0)) / expone;
+        for (double r, d, mag, bv; fe >> r >> d >> mag >> bv;) { const V x = de(r, d); if (std::ranges::any_of(puntas, [&](const V &e) { return punto(e, x) > .999997; })) mag = std::min(mag, 3.); const V c = colorEstrella(bv) * (k * 17 * std::pow(10, -.31 * mag)); p.push_back({f(x.x), f(x.y), f(x.z), f(1.15 + .75 * std::max(0., 3.2 - mag)), f(c.x), f(c.y), f(c.z), f(.012 + .03 * std::max(0., 2. - mag))}); }
+        pPuntos.usar().con("ecuatorial", camara).con("tam", W, H).con("zoom", zoom).con("horizonte", horizonte).entero("lineas", 0); dibujarPuntos(p, tEstrellas, true);
+        Puntos q; const double kl = dato("lineas", .15) * noche / expone;
+        for (const Linea &l : lineas) if (elegida(l)) for (size_t i = 1; i < l.p.size(); ++i) q.push_back({f(l.p[i - 1].x), f(l.p[i - 1].y), f(l.p[i - 1].z), 0, f(l.p[i].x), f(l.p[i].y), f(l.p[i].z), f(kl)});
         pPuntos.entero("lineas", 1); dibujarPuntos(q, tEstrellas, true);
     }
 
