@@ -10,7 +10,7 @@ import Quickshell.Io
 Singleton {
     id: raiz
     readonly property string dibujos: Quickshell.shellDir.replace(/[^/]+\/?$/, "fondo/")
-    readonly property string imagen: dibujada || (inicio.leido ? dibujos + momento + ".jpg" : "")
+    readonly property string imagen: dibujada || (cada < 0 || dibujando ? dibujos + momento + ".jpg" : "") // la foto de repuesto, solo si hay que esperar: si no, se vería un instante antes que el de verdad
     readonly property int cada: Motor.ajustes.fondo === "horizonte" ? Motor.ajustes.fondoCada ?? 180 : -1 // minutos que dura cada lugar; 0 = hasta que cierres la sesión; -1 = no es el fondo elegido
 
     // El de esta sesión. La carpeta se borra sola al cerrarla: por eso cada sesión estrena lugar, y reiniciar solo la barra no lo cambia.
@@ -20,6 +20,7 @@ Singleton {
     // Los que esperan su turno: momento → archivo.
     readonly property string reserva: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/horyzon/fondos/"
     property var listos: ({})
+    property bool dibujando: false // no había ninguno listo para ahora
     property bool falta: false // pediste otro y justo se estaba dibujando
     property bool anda: true // sin placa no se insiste
 
@@ -29,6 +30,7 @@ Singleton {
         falta = !listo && pincel.running; if (falta) return;
         hecha = Date.now();
         const archivo = carpeta + semilla() + "-" + Math.floor(hecha / 1000) + ".jpg";
+        dibujando = !listo;
         if (!listo) { pintar(archivo, hecha, ""); return; }
         listos = Object.assign({}, listos, { [momento]: undefined });
         mudanza.archivo = archivo;

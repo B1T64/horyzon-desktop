@@ -19,7 +19,7 @@ PanelWindow {
     readonly property int rota: Fondos.cada // despierta el cambio automático y los colores
     onPedidaChanged: poner()
     Component.onCompleted: poner()
-    function poner(): void { const i = turno ? a : b; i.source = pedida; if (!pedida) { a.source = ""; b.source = ""; } }
+    function poner(): void { const i = turno ? a : b; if (pedida) i.source = pedida; else if (!Motor.ajustes.fondo) { a.source = ""; b.source = ""; } }
     property bool puesto: false
     function lista(i: Item): void { turno = i === b; puesto = true; }
     component Capa: Image {

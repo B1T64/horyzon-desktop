@@ -23,6 +23,7 @@ PanelWindow {
         id: fondo
         anchors.fill: parent
         radius: height / 2
+        MouseArea { anchors.fill: parent; onClicked: Motor.panel = "" } // donde no hay nada, cierra lo que esté abierto
         FilaBarra { anchors.fill: parent; salida: barra.screen?.name ?? "" }
     }
 }

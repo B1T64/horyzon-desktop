@@ -119,7 +119,7 @@ bash pruebas/todas.sh
 - La lista de atajos se lee de `niri/horyzon.kdl`: `// == Nombre` abre un grupo, y el nombre es el `hotkey-overlay-title` o el comentario del final.
 - Fondo: es un cálculo, no una foto ni una imagen de IA; lo único que no se calcula son las estrellas y el mapa de la luna. El lugar y el clima salen de un número al azar, uno nuevo cada 3 horas (se cambia en Ajustes) y en cada sesión; el sol, la luna con su fase y las estrellas, de la hora y la ciudad de la zona horaria, sin internet. La luna se agranda unas 6 veces y el sol 2: a tamaño real casi no se ven.
 - El fondo lo dibuja otro programa (`horyzon-fondo`) y no la barra: si la placa se queja, no se cae nada. Va en franjas de pocos milisegundos con descansos y prioridad baja, y elige la placa que no está mostrando la pantalla. Nunca dibuja con algo en pantalla completa. Guarda la última imagen en la carpeta de la sesión: por eso reiniciar la barra no cambia el lugar.
-- Dibujar al entrar no sirve: una PC de 2016 necesita de 20 a 45 segundos. Por eso queda hecho de antes un fondo para cada uno de los seis momentos del día (`~/.cache/horyzon/fondos`, menos de 1 MB cada uno): al entrar se pone el que toca y después se repone, de a uno cada 30 segundos. El cielo es el de algún rato de ese momento, no el del minuto exacto. Solo la primera vez, sin ninguno hecho, aparece una de las seis fotos.
+- Dibujar al entrar no sirve: una PC de 2016 necesita de 20 a 45 segundos. Por eso queda hecho de antes un fondo para cada uno de los seis momentos del día (`~/.cache/horyzon/fondos`, menos de 1 MB cada uno): al entrar se pone el que toca y después se repone, de a uno cada 30 segundos. El cielo es el de algún rato de ese momento, no el del minuto exacto. Solo la primera vez, sin ninguno hecho, aparece una de las seis fotos; ponerla siempre y fundir la otra encima demoraba medio segundo más.
 - La bandada se arma en tres dimensiones, acostada en el aire, y se proyecta como todo lo demás: dibujada directo en la pantalla, la V quedaba parada y cada pájaro apuntaba para cualquier lado. Cruza de lado porque en diagonal la V se ve como una L.
 - De noche la luz es tan poca que los decimales cortos de la placa (16 bits) dejaban manchas de colores: toda la cuenta se hace con el sol más fuerte y se compensa al final.
 - Las constelaciones se marcan solo si entran enteras y sin nubes ni montañas adelante, hasta tres. Las líneas se apagan al llegar a la estrella: cortadas de golpe parecían rectángulos sueltos.
@@ -158,6 +158,7 @@ bash pruebas/todas.sh
 - Nadie lee `Pipewire.default…` directo: todo pasa por `Sonido`. Quickshell 0.3.2 borra el aparato que se va y por un instante lo sigue dando como elegido; leerlo ahí tiraba la barra al desenchufar algo o reiniciar el sonido. Lo repite `sincaida`.
 - Al ordenar por tipo, los eventos de niri llegan después de mandar todo: el escritorio vacío donde va cada grupo se pregunta en el momento (`Grupos::vacio`).
 - Un panel con teclado le saca el foco a la ventana: la barra recuerda la última usada en `Motor.actual`.
+- Un panel abierto tapa toda la pantalla para cerrarse al tocar afuera. La barra queda fuera de esa tapa (`mask`): si no, el primer clic en otro ícono solo cerraba. El pedido de contraseña sí tapa todo.
 - El menú del fondo va en una capa de arriba: un `PopupWindow` del fondo quedaría debajo de las ventanas.
 - El reloj del fondo es una ventana chica aparte; con las rayas adentro del fondo se redibujaba la pantalla entera.
 - El foco cambia con clic. Que siga al mouse, como en Hyprland, confunde cuando hay ventanas encimadas.
@@ -186,7 +187,7 @@ bash pruebas/todas.sh
 | Juego en pantalla completa | 0 ms | 0 ms | 10 ms |
 | Memoria | 18 MB | 162 MB | 129 MB |
 
-Al entrar, el fondo ya hecho se ve 1,1 segundos después de arrancar la interfaz; con dos núcleos al 55 %, como una notebook de 2016, 1,6. Dibujar el de repuesto tarda de 4 a 11 segundos en una Ryzen 5700G (de 20 a 45 imitando una PC de 2016), calienta de 2 a 5 grados y gasta unos 3 segundos de un núcleo (2 son la erosión), una vez cada 3 horas.
+Al entrar, el fondo ya hecho se ve medio segundo después de arrancar la interfaz; con dos núcleos al 55 %, como una notebook de 2016, un segundo. Dibujar el de repuesto tarda de 4 a 11 segundos en una Ryzen 5700G (de 20 a 45 imitando una PC de 2016), calienta de 2 a 5 grados y gasta unos 3 segundos de un núcleo (2 son la erosión), una vez cada 3 horas.
 
 Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando o con la pantalla bloqueada se apagan. Se pueden sacar en Ajustes.
 

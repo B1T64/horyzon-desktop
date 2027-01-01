@@ -74,7 +74,7 @@ target_link_libraries(horyzon-fondo PRIVATE ${CMAKE_DL_LIBS})
 
 if(HORYZON_PRUEBAS)
   FetchContent_Declare(Catch2 GIT_REPOSITORY https://github.com/catchorg/Catch2 GIT_TAG v3.8.1 GIT_SHALLOW ON)
-  FetchContent_Declare(rapidcheck GIT_REPOSITORY https://github.com/emil-e/rapidcheck GIT_TAG master GIT_SHALLOW ON)
+  FetchContent_Declare(rapidcheck GIT_REPOSITORY https://github.com/emil-e/rapidcheck GIT_TAG 2c3c4365aca21ef4e612768fdc95b1ce8b39a651)
   FetchContent_MakeAvailable(Catch2 rapidcheck)
   add_executable(pruebas pruebas/pruebas.cpp)
   target_include_directories(pruebas PRIVATE ${FONDO})

@@ -22,8 +22,16 @@ if [ $placa = si ]; then
   kill $(interfaz); rm -rf "$XDG_RUNTIME_DIR/horyzon-fondo"; mkdir -p "$reserva"; find "$reserva" -type f -delete
   for m in dia tarde puesta arrebol crepusculo noche; do cp "$T/puesta.jpg" "$reserva/$m-7-1700000000.jpg"; done
   while [ -z "$(interfaz)" ]; do command sleep .02; done; t=$(date +%s%N)
-  while [ -z "$(hechas)" ] && [ $(($(date +%s%N) - t)) -lt 9000000000 ]; do command sleep .02; done; ms=$((($(date +%s%N) - t) / 1000000)); foto 7-al-entrar; quedan=$(ls "$reserva" | wc -l)
-  if [ $ms -lt $((2000 * ${HORYZON_LENTO:-1})) ] && [ $quedan = 5 ]; then echo "bien  al entrar ya estaba hecho: $ms ms"; else echo "MAL   al entrar tardó $ms ms y quedan $quedan"; FALLAS=$((FALLAS+1)); fi
+  # Cuenta hasta que se ve en la pantalla, no hasta que está el archivo.
+  rm -f "$T"/v*.ppm; for i in $(seq 40); do grim -s .1 -t ppm "$T/v$i.ppm"; echo "$i $((($(date +%s%N) - t) / 1000000))"; done > "$T/tiempos"; foto 7-al-entrar
+  ms=$(python3 - "$T" <<'P'
+import sys
+from PIL import Image, ImageChops, ImageStat
+t = sys.argv[1]; trozo = lambda i: i.convert('RGB').resize((192, 108)).crop((20, 20, 170, 90)); r = trozo(Image.open(t + '/puesta.jpg'))
+print(next((ms for i, ms in map(str.split, open(t + '/tiempos')) if sum(ImageStat.Stat(ImageChops.difference(trozo(Image.open(f'{t}/v{i}.ppm')), r)).mean) / 3 < 5), 9999))
+P
+  ); quedan=$(ls "$reserva" | wc -l)
+  if [ $ms -lt $((2000 * ${HORYZON_LENTO:-1})) ] && [ $quedan = 5 ]; then echo "bien  al entrar ya estaba hecho: se ve a los $ms ms"; else echo "MAL   al entrar tardó $ms ms y quedan $quedan"; FALLAS=$((FALLAS+1)); fi
   for i in $(seq 50); do [ "$(ls "$reserva" | grep -c 'jpg$')" = 6 ] && break; sleep 1; done
   if [ "$(ls "$reserva" | grep -vc -- '-7-1700000000')" = 1 ]; then echo "bien  y se repuso: $(ls "$reserva" | grep -v -- '-7-1700000000')"; else echo "MAL   no se repuso: $(ls "$reserva" | tr '\n' ' ')"; FALLAS=$((FALLAS+1)); fi
 fi
