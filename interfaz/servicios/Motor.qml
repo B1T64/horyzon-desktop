@@ -130,17 +130,27 @@ Singleton {
             else Avisos.nota("Ya estaba ordenado", "", "view-grid-symbolic", false);
             break;
         case "sinLuz": Noche.sirve = false; break;
-        case "mostrar": {
-            const [que, ...texto] = String(m.que).split(" ");
-            if (que === "musica" && texto.length) { const m = Sonido.musica; if (texto[0] === "pausa") m?.togglePlaying(); else if (texto[0] === "siguiente") m?.next(); else if (texto[0] === "anterior") m?.previous(); break; }
-            if (que === "bloqueo") { bloqueado = true; break; }
-            if (que === "grabar") { if (Grabadora.grabando) Grabadora.alternar(); else if (!bloqueado) { textoInicial = "video"; panel = "captura"; } break; }
-            if (bloqueado) break;
-            textoInicial = texto.join(" ");
-            panel = panel === que && !textoInicial ? "" : que;
-            break;
+        case "mostrar": mostrar(String(m.que)); break;
         }
-        }
+    }
+    function musica(que: string): void {
+        const m = Sonido.musica;
+        if (que === "pausa") m?.togglePlaying();
+        else if (que === "siguiente") m?.next();
+        else if (que === "anterior") m?.previous();
+    }
+    function grabar(): void {
+        if (Grabadora.grabando) Grabadora.alternar();
+        else if (!bloqueado) { textoInicial = "video"; panel = "captura"; }
+    }
+    function mostrar(dicho: string): void { // "horyzon mostrar <panel> [texto]"
+        const [que, ...texto] = dicho.split(" ");
+        if (que === "musica" && texto.length) return musica(texto[0]);
+        if (que === "bloqueo") { bloqueado = true; return; }
+        if (que === "grabar") return grabar();
+        if (bloqueado) return;
+        textoInicial = texto.join(" ");
+        panel = panel === que && !textoInicial ? "" : que;
     }
 
     Process {
