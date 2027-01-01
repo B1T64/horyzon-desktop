@@ -17,6 +17,7 @@
 #include "resorte.hpp"
 #include "texto.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/catch_approx.hpp>
 #include <fstream>
 #include <rapidcheck.h>
@@ -621,20 +622,27 @@ TEST_CASE("grupos: al abrir y cerrar, las ventanas entran todas") {
     }));
 }
 
-TEST_CASE("grupos: la que se abre justo al terminar de acomodar se queda con el foco") {
+TEST_CASE("grupos: la que se abre mientras se acomoda va después de la que usabas, y con el foco") {
+    const bool aMano = GENERATE(true, false); const int cuando = GENERATE(1, 2, 3, 4, 5); const Id usada = GENERATE(Id{5}, Id{6}, Id{7});
     Estado e;
     e.escritorios[1] = {1, 1, "", "A", true, true};
-    for (const int i : {5, 6, 7}) e.ventanas[Id(i)] = {.id = Id(i), .escritorio = 1, .columna = i - 4, .fila = 1};
-    e.escritorios[1].ventana = 7;
-    bool abre = true;
+    std::vector<Id> orden{5, 6, 7};
+    const auto numerar = [&] { for (size_t i = 0; i < orden.size(); ++i) { auto &v = e.ventanas[orden[i]]; v.id = orden[i]; v.escritorio = 1; v.columna = int(i) + 1; v.fila = 1; } };
+    numerar(); e.escritorios[1].ventana = usada;
+    int van = 0; bool abrio = false;
     Grupos g(e, [&](const json &o) -> json {
-        if (o.is_string() || o["Action"].begin().key() != "FocusWindow") return {};
-        e.escritorios[1].ventana = o["Action"]["FocusWindow"]["id"].get<Id>();
-        if (std::exchange(abre, false)) { e.ventanas[8] = {.id = 8, .escritorio = 1, .columna = 4, .fila = 1}; e.escritorios[1].ventana = 8; }
+        if (o.is_string()) return {};
+        const auto a = o["Action"].begin(); auto &foco = e.escritorios[1].ventana;
+        if (a.key() == "FocusWindow") {
+            foco = a.value()["id"].get<Id>();
+            if (++van == cuando) { orden.insert(std::ranges::find(orden, *foco) + 1, 8); foco = 8; abrio = true; numerar(); } // niri la pone al lado de la que tiene el foco
+        } else if (a.key() == "MoveColumnToIndex") { std::erase(orden, *foco); orden.insert(orden.begin() + a.value()["index"].get<int>() - 1, *foco); numerar(); }
         return {};
     });
-    g.revisar();
+    if (aMano) g.acomodar("lado", usada); else g.revisar();
+    if (!abrio) return;
     CHECK(e.escritorios[1].ventana == Id{8});
+    CHECK(std::ranges::find(orden, Id{8}) > std::ranges::find(orden, usada));
 }
 
 TEST_CASE("grupos: lo que no hay que acomodar solo") {

@@ -299,7 +299,7 @@ private:
             else if (h == "vista") ordenar(ordenes::accion("ToggleOverview"));
             else if (h == "cajon") cajon_.alternar(p.at("dato"));
             else if (h == "guardar") cajon_.guardarEnfocada();
-            else if (h == "acomodar") { const auto *f = estado_.enfocado(); grupos_.acomodar(p.at("dato"), p.value("id", f ? f->ventana.value_or(0) : Id{})); }
+            else if (h == "acomodar") grupos_.acomodar(p.at("dato"), p.value("id", Id{}));
             else if (h == "ancho") { ordenar(ordenes::accion("UnsetWindowMaximizedToEdges", {{"id", p.at("id")}})); ordenar(ordenes::accion("SetWindowWidth", {{"id", p.at("id")}, {"change", {{"SetProportion", p.at("dato").get<double>()}}}})); }
             else if (h == "agrandar") ordenar(ordenes::accion("MaximizeWindowToEdges", {{"id", p.at("id")}}));
             else if (h == "flotar") ordenar(ordenes::accion("ToggleWindowFloating", {{"id", p.at("id")}}));

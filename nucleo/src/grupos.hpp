@@ -13,7 +13,7 @@ public:
     Grupos(const Estado &e, Pedir pedir) : estado_(e), pedir_(std::move(pedir)) {}
     // Cómo quedan n ventanas: cuántas lleva cada columna, de izquierda a derecha.
     static std::vector<int> columnas(const std::string &forma, int n);
-    bool acomodar(const std::string &forma, Id principal); // lado, grilla, principal, pestanas
+    bool acomodar(const std::string &forma, Id principal = 0); // lado, grilla, principal, pestanas; 0: la que está en uso
     // Si en el escritorio de adelante entró o salió una ventana, se achican o agrandan para que se vean todas, con la
     // última forma elegida ahí. Moverlas o cambiarles el ancho a mano no lo dispara.
     void revisar();

@@ -44,7 +44,7 @@ bool Grupos::acomodar(const std::string &forma, Id principal) {
     const Estado fresco = ahora();
     const auto vs = enMosaico(fresco, e->id);
     if (vs.empty()) return false;
-    repartirColumnas(vs, forma, principal, true);
+    repartirColumnas(vs, forma, principal ? principal : activa(fresco), true); // la de este momento: la del último aviso puede ser otra
     return true;
 }
 
@@ -100,11 +100,15 @@ void Grupos::repartirColumnas(std::vector<const Ventana *> vs, const std::string
         if (const auto i = e.ventanas.find(vs[0]->id); i == e.ventanas.end() || (i->second.x > 0 && i->second.x < 100)) return; // ya está en el borde; afuera de la vista, x es 0
     }
     con("FocusWindow", vs[0]->id); // la vista arranca en la primera: así entran todas
-    if (!aMano) { // y si justo ahí se abrió otra, el foco es de esa
-        const Estado e = ahora();
-        for (const auto *v : enMosaico(e, vs[0]->escritorio)) if (std::ranges::none_of(vs, [&](auto *o) { return o->id == v->id; })) principal = v->id;
-    }
     con("FocusWindow", principal);
+    // Si mientras tanto se abrió otra, quedó al lado de la que tenía el foco en ese instante: va después de la que estabas usando, y el foco es suyo.
+    const Estado e = ahora();
+    const auto p = e.ventanas.find(principal);
+    for (const auto *v : enMosaico(e, vs[0]->escritorio)) {
+        if (std::ranges::contains(vs, v->id, &Ventana::id)) continue;
+        con("FocusWindow", v->id);
+        if (p != e.ventanas.end() && v->columna < p->second.columna) pedir_(ordenes::accion("MoveColumnToIndex", {{"index", p->second.columna}}));
+    }
 }
 
 std::optional<Id> Grupos::vacio() {

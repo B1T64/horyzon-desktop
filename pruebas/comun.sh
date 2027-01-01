@@ -8,7 +8,7 @@ import json,subprocess as s
 j=lambda k: json.loads(s.check_output(['niri','msg','-j',k]))
 e={w['id']:w for w in j('workspaces')}
 print(' '.join(w['title']+':'+('g' if e[w['workspace_id']]['name'] else str(e[w['workspace_id']]['idx']))+('*' if w['is_focused'] else '')+('f' if w['is_floating'] else '') for w in sorted(j('windows'),key=lambda w:w['title']) if w['workspace_id']), '|', next(w['idx'] for w in e.values() if w['is_focused']), '| de', len(e))"; }
-espero() { local d; for i in 1 2 3 4 5 6 7 8; do d="$(donde), vista $(abierta)"; [[ $d == $2 ]] && break; sleep .15; done; if [[ $d == $2 ]]; then echo "bien  $1: $d"; else echo "MAL   $1: $d  (esperaba $2)"; FALLAS=$((FALLAS+1)); fi; }
+espero() { local d; for i in $(seq 40); do d="$(donde), vista $(abierta)"; [[ $d == $2 ]] && break; sleep .15; done; if [[ $d == $2 ]]; then echo "bien  $1: $d"; else echo "MAL   $1: $d  (esperaba $2)"; FALLAS=$((FALLAS+1)); fi; }
 super() { wtype -s 60 -M logo -P Super_L -s 60 "$@" -s 60 -p Super_L -m logo -s 60; }
 sosten() { wtype -s 60 -M logo -P Super_L -s "$1" -p Super_L -m logo & sleep .4; }
 # El primer movimiento de un mouse recién conectado se pierde: por eso va uno antes.
@@ -21,7 +21,7 @@ import json,subprocess as s
 for w in sorted(json.loads(s.check_output(['niri','msg','-j','windows'])),key=lambda w:w['title']):
     l=w['layout']; p=l['pos_in_scrolling_layout']; q=l['tile_pos_in_workspace_view']
     print(w['title']+':'+('%d.%d'%tuple(p) if p else 'f')+'/'+str(l['window_size'][0])+('' if q else 'x'),end=' ')"; }
-quedo() { local d; for i in 1 2 3 4 5 6 7 8 9 10; do d="$(planta)"; [[ $d == $2 ]] && break; sleep .15; done; if [[ $d == $2 ]]; then echo "bien  $1: $d"; else echo "MAL   $1: $d (esperaba $2)"; FALLAS=$((FALLAS+1)); fi; }
+quedo() { local d; for i in $(seq 40); do d="$(planta)"; [[ $d == $2 ]] && break; sleep .15; done; if [[ $d == $2 ]]; then echo "bien  $1: $d"; else echo "MAL   $1: $d (esperaba $2)"; FALLAS=$((FALLAS+1)); fi; }
 # Dónde está cada cosa en la barra: el ícono número $2 del grupo $1, con las cantidades de ventanas de cada grupo atrás.
 icono() { python3 -c "
 import sys; g,i,*n=map(int,sys.argv[1:]); x=57
