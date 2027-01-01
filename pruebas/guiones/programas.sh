@@ -19,4 +19,8 @@ niri msg action focus-workspace Proyecto; panel; foto 4-completo; wtype -k Escap
 niri msg action set-workspace-name Trabajo; hasta "al cambiarle el nombre, los programas van con él" guardado "Trabajo:dos,lento,uno"
 cerrar uno dos lento; kill $(interfaz); for i in $(seq 50); do [ -n "$(interfaz)" ] && break; sleep .1; done; sleep 4; hasta "al volver a entrar no abre nada solo" hay "2:otro"
 niri msg action focus-workspace Trabajo; panel; foto 5-vacio; pulsa 100 100; sleep .3; wtype -k Escape
+# Uno que se desinstaló no traba a los demás, avisa y no se vuelve a pedir; sin nombre, lo recordado queda por si vuelve.
+niri msg action unset-workspace-name Trabajo; sleep .6; hasta "sin nombre, lo recordado queda guardado" guardado "Trabajo:dos,lento,uno"; niri msg action set-workspace-name Trabajo
+mv "$T/datos/applications/dos.desktop" "$T/dos.desktop"; kill $(interfaz); for i in $(seq 50); do [ -n "$(interfaz)" ] && break; sleep .1; done; sleep 2
+panel; pulsa 100 180; sleep .8; foto 6-desinstalado; hasta "el que falta instalar no traba a los demás" hay "Trabajo:lento,uno 2:otro"; hasta "y se saca de la lista" guardado "Trabajo:lento,uno"
 echo "fallas: $FALLAS"

@@ -37,7 +37,7 @@ Singleton {
         for (const e of Motor.escritorios) {
             const de = antes[e.id];
             ahora[e.id] = e.nombre;
-            if (de && de !== e.nombre && programas[de]) { mudar[de] = null; if (e.nombre) mudar[e.nombre] = programas[de]; }
+            if (de && e.nombre && de !== e.nombre && programas[de]) { mudar[de] = null; mudar[e.nombre] = programas[de]; } // sin nombre quedan guardados, por si vuelve
         }
         antes = ahora;
         if (Object.keys(mudar).length) Motor.ajustar({ programas: mudar });

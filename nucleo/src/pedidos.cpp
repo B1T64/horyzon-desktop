@@ -142,9 +142,18 @@ std::string nombreDeGrupo(std::string_view s) { // una línea, sin espacios de s
 }
 }
 void Motor::abrirGrupo(const json &p) { // los que faltan los elige la interfaz; acá van al grupo aunque tarden y ya estés en otro
-    const Id espacio = p.at("id");
-    if (!estado_.escritorios.contains(espacio)) return;
-    for (const std::string id : p.at("programas")) if (const auto *a = apps_.porId(id); a && reabrir_.pedir(a->id, espacio, Reloj::now())) lanzar(*a);
+    const auto e = estado_.escritorios.find(p.at("id"));
+    if (e == estado_.escritorios.end()) return;
+    std::string idos;
+    json quedan = ajustes_.todos().value("programas", json::object()).value(e->second.nombre, json::array());
+    for (const std::string id : p.at("programas")) {
+        if (const auto *a = apps_.porId(id)) { if (reabrir_.pedir(a->id, e->first, Reloj::now())) lanzar(*a); continue; }
+        idos += (idos.empty() ? "" : ", ") + id;
+        quedan.erase(std::remove_if(quedan.begin(), quedan.end(), [&](const json &x) { return x.value("id", "") == id; }), quedan.end());
+    }
+    if (idos.empty()) return;
+    ajustes_.cambiar({{"programas", {{e->second.nombre, quedan}}}}); decirAjustes();
+    decir({{"tipo", "nota"}, {"titulo", "Saqué del grupo lo que ya no está instalado"}, {"texto", idos}, {"icono", "dialog-information"}});
 }
 void Motor::nombrar(const json &p) { // vacío: vuelve a no tener nombre
     const auto i = estado_.escritorios.find(p.at("id"));
