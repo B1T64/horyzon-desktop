@@ -90,6 +90,25 @@ Panel {
             onGrupoChanged: if (!entrada.activeFocus) texto = grupo?.nombre ?? ""
             onAceptado: { Nombres.poner(grupo.id, texto); Motor.panel = ""; }
         }
+        // Se guardan cuando lo pedís y no solos: si no, al cerrar uno el grupo se olvidaría de que lo tenía.
+        Flow {
+            id: suyos
+            readonly property var faltan: Nombres.faltan(nombre.grupo)
+            readonly property var hay: Nombres.actuales(nombre.grupo)
+            readonly property bool distintos: hay.length > 0 && JSON.stringify(hay.map(x => x.id).sort()) !== JSON.stringify((Nombres.programas[nombre.grupo?.nombre] ?? []).map(x => x.id).sort())
+            component Programas: Boton {
+                property string rotulo
+                property var lista
+                height: 32
+                color: Qt.alpha(Tema.superficie, encima ? 1 : 0.7)
+                Row { height: 20; spacing: 6; Letra { text: rotulo; anchors.verticalCenter: parent.verticalCenter } Repeater { model: lista.slice(0, 6); Icono { required property var modelData; nombre: modelData.icono; implicitSize: 18; anchors.verticalCenter: parent.verticalCenter } } }
+            }
+            visible: nombre.visible && !!nombre.grupo?.nombre && (faltan.length > 0 || distintos)
+            width: todo.util
+            spacing: 6
+            Programas { visible: suyos.faltan.length > 0; rotulo: suyos.hay.length ? "Abrir los que faltan" : "Abrir sus programas"; lista: suyos.faltan; onTocado: { Nombres.abrir(nombre.grupo); Motor.panel = ""; } }
+            Programas { visible: suyos.distintos; rotulo: "Recordar estos programas"; lista: suyos.hay; onTocado: Nombres.recordar(nombre.grupo) }
+        }
         Row {
             enabled: todo.cuantas > 0
             opacity: enabled ? 1 : 0.4

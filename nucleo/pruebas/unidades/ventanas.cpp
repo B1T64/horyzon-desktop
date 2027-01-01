@@ -228,9 +228,14 @@ TEST_CASE("reabrir: guarda lo estable, no lo que queda al apagar") {
     }
     Reabrir r(dir / "sesion.json");
     CHECK(r.empezar(t) == Reabrir::Lista{{"code", 2}, {"brave", 3}});
-    CHECK_FALSE(r.alAbrir("otro"));
-    CHECK(r.alAbrir("brave") == 3);
-    CHECK_FALSE(r.alAbrir("brave")); // la segunda ventana queda donde se abrió
+    CHECK(r.alAbrir("otro").is_null());
+    CHECK(r.alAbrir("brave") == json{{"Index", 3}});
+    CHECK(r.alAbrir("brave").is_null()); // la segunda ventana queda donde se abrió
+    // Los de un grupo van por id: el número cambia si se vacía otro. Un segundo clic no los abre de nuevo.
+    CHECK(r.pedir("code", 7, t)); CHECK_FALSE(r.pedir("code", 7, t)); CHECK(r.pedir("code", 8, t));
+    CHECK(r.alAbrir("code") == json{{"Id", 7}}); CHECK(r.alAbrir("code") == json{{"Id", 8}});
+    CHECK(r.alAbrir("code") == json{{"Index", 2}}); // y el de la sesión sigue esperando el suyo
+    CHECK(r.pedir("lento", 7, t)); CHECK(r.pedir("lento", 7, t + std::chrono::seconds(61))); // si no abrió en un minuto, se puede pedir otra vez
     { std::ofstream(dir / "roto.json") << "[[1,2],\"x\",[\"a\"]"; }
     CHECK(Reabrir(dir / "roto.json").empezar(t).empty());
     std::filesystem::remove_all(dir);

@@ -75,6 +75,7 @@ private:
     void ajustar(const json &p);
     void forzar(const json &p);
     void nombrar(const json &p);
+    void abrirGrupo(const json &p);
 
     // Lo que cuenta el motor de ventanas
     void capturada(const json &e);

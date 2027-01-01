@@ -141,6 +141,11 @@ std::string nombreDeGrupo(std::string_view s) { // una línea, sin espacios de s
     return r;
 }
 }
+void Motor::abrirGrupo(const json &p) { // los que faltan los elige la interfaz; acá van al grupo aunque tarden y ya estés en otro
+    const Id espacio = p.at("id");
+    if (!estado_.escritorios.contains(espacio)) return;
+    for (const std::string id : p.at("programas")) if (const auto *a = apps_.porId(id); a && reabrir_.pedir(a->id, espacio, Reloj::now())) lanzar(*a);
+}
 void Motor::nombrar(const json &p) { // vacío: vuelve a no tener nombre
     const auto i = estado_.escritorios.find(p.at("id"));
     if (i == estado_.escritorios.end() || i->second.nombre == Estado::cajon) return;
@@ -174,7 +179,7 @@ const Motor::Pedidos &Motor::pedidos() {
         {"guardar", [](M &m, J &) { m.cajon_.guardarEnfocada(); }},
         {"minimizar", [](M &m, J &p) { m.cajon_.minimizar(p.value("id", Id{})); }}, // lo pide parches/satelite cuando un programa aprieta su botón
         // Escritorios y grupos
-        {"andar", &M::andar}, {"ordenar", &M::porGrupos}, {"nombrar", &M::nombrar},
+        {"andar", &M::andar}, {"ordenar", &M::porGrupos}, {"nombrar", &M::nombrar}, {"abrirGrupo", &M::abrirGrupo},
         {"escritorio", [](M &m, J &p) { m.ordenar(ordenes::accion("FocusWorkspace", {{"reference", {{"Id", p.at("id")}}}})); }},
         {"vista", [](M &m, J &) { m.ordenar(ordenes::accion("ToggleOverview")); }},
         {"acomodar", [](M &m, J &p) { const Id id = p.value("id", Id{}); if (!m.ventanas_->acomodar(p.at("dato"), id)) m.grupos_.acomodar(p.at("dato"), id); }},
