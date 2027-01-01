@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Qué se va a dibujar, sin tocar la placa: el lugar y el clima salen de la semilla; la luz y hacia dónde se mira, de la hora.
 #pragma once
-#include "astros.hpp"
+#include "climas.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -32,24 +32,33 @@ struct Azar { // las distribuciones de la biblioteca cambian según el compilado
     double operator()(double a, double b) { return a + (b - a) * double(g() >> 11) * 0x1p-53; }
 };
 
-enum Forma { Mar, Islas, Lago, Costa, Sierras };
 enum Nubes { Despejado, Pocas, Muchas, Manto };
+// El primero que pasa de x, sumando lo que pesa cada uno.
+template <class L, class P> int sorteado(const L &l, double x, P peso) { int i = 0, r = 0; for (const auto &q : l) { if (peso(q) > 0) { r = i; x -= peso(q); if (x < 0) break; } ++i; } return r; }
+
 class Lugar {
     Azar al_;
     // El orden de estos sorteos es la semilla: cambiarlo cambia todos los lugares.
     double forma_ = al_(0, 1), nubes_ = al_(0, 1), cubre_ = al_(0, 1);
   public:
     double costado = al_(0, 1) < .5 ? -1 : 1, corre = al_(14, 30), bruma = al_(1, 2.4), nieve = al_(.75, 1.7), niebla = al_(0, 1), rumbo = al_(0, 360), cirros = al_(0, 1), x = al_(-400, 400), y = al_(-400, 400), sobre = al_(.12, .5);
-    int forma, nubes;
+  private:
+    double clima_ = al_(0, 1); // los sorteos nuevos, siempre al final
+  public:
+    double verde = al_(-.2, .2); // un año llueve más que otro
+    int forma, nubes, clima;
     double cubre;
+    const Datos_forma &f; const Datos_clima &c;
 
     Lugar(uint64_t semilla, const Datos &dato) : al_{std::mt19937_64(semilla * 7919 + 13)},
-        forma(int(dato("lugar", forma_ < .16 ? Mar : forma_ < .38 ? Islas : forma_ < .64 ? Lago : forma_ < .82 ? Costa : Sierras))),
+        forma(std::clamp(int(dato("lugar", sorteado(formas, forma_, [](const Datos_forma &q) { return q.peso; }))), 0, Formas - 1)),
         nubes(int(dato("nubes", nubes_ < .22 ? Despejado : nubes_ < .62 ? Pocas : nubes_ < .90 ? Muchas : Manto))),
-        cubre(nubes == Despejado ? 0 : nubes == Pocas ? .30 + .10 * cubre_ : nubes == Muchas ? .44 + .10 * cubre_ : .50 + .08 * cubre_) {
+        clima(std::clamp(int(dato("clima", sorteado(formas[size_t(forma)].climas, clima_, [](double q) { return q; }))), 0, Climas - 1)),
+        cubre(nubes == Despejado ? 0 : nubes == Pocas ? .30 + .10 * cubre_ : nubes == Muchas ? .44 + .10 * cubre_ : .50 + .08 * cubre_), f(formas[size_t(forma)]), c(climas[size_t(clima)]) {
+        sobre = .03 + (sobre - .12) * .8; // en las sierras, a veces bien cerca del pasto
         bruma = dato("bruma", bruma);
-        nieve = dato("nieve", nieve + (forma == Sierras ? .5 : 0));
-        niebla = dato("niebla", forma == Sierras ? .04 + .12 * niebla : forma == Lago && niebla > .5 ? .06 * niebla : 0);
+        nieve = dato("nieve", nieve + f.nieve + c.nieve);
+        niebla = dato("niebla", forma == Sierras ? .04 + .12 * niebla : forma == Banado ? .10 + .5 * niebla * niebla : (forma == Lago || forma == Fiordo || forma == Pradera) && niebla > .5 ? .06 * niebla : 0);
         cirros = dato("cirros", nubes == Manto ? 0 : nubes == Despejado ? .5 + .5 * cirros : cirros > .4 ? cirros * .8 : 0);
     }
 };

@@ -140,7 +140,7 @@ inline Alturas gastar(const Alturas &piso, int n, double lado, const Lluvia &l =
     const Alturas medio = achicar(piso, n), abajo = agrandar(medio, n / 2);
     Alturas h = agrandar(gastar(medio, n / 2, lado, l), n / 2);
     for (size_t i = 0; i < h.size(); ++i) h[i] = piso[i] > 0 ? h[i] + piso[i] - abajo[i] : piso[i];
-    llover(h, piso, n, lado / n, n <= 256 ? 30 : n <= 512 ? 14 : 6, l);
+    llover(h, piso, n, lado / n, n <= 256 ? 30 : n <= 512 ? 12 : 4, l);
     return h;
 }
 }
