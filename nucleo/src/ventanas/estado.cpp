@@ -4,6 +4,7 @@
 #include "ventanas/estado.hpp"
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
 
 namespace horyzon {
 namespace {
@@ -26,47 +27,72 @@ Ventana ventana(const json &j) {
     lugar(v, j.at("layout"));
     return v;
 }
+
+void enfocar(Estado &e, std::optional<Id> id) { for (auto &[k, v] : e.ventanas) v.foco = id && k == *id; }
+// Lo que tiene ese id, o null: un aviso puede nombrar algo que ya no está.
+auto *buscar(auto &donde, const json &id) { const auto i = donde.find(id.get<Id>()); return i != donde.end() ? &i->second : nullptr; }
+
+bool ventanas(Estado &e, const json &d) {
+    e.ventanas.clear();
+    for (const auto &j : d.at("windows")) { auto v = ventana(j); e.ventanas[v.id] = std::move(v); }
+    return true;
+}
+bool abierta(Estado &e, const json &d) {
+    auto v = ventana(d.at("window"));
+    if (v.foco) enfocar(e, v.id);
+    e.ventanas[v.id] = std::move(v);
+    return true;
+}
+bool lugares(Estado &e, const json &d) {
+    for (const auto &c : d.at("changes")) if (auto *v = buscar(e.ventanas, c.at(0))) lugar(*v, c.at(1));
+    return true;
+}
+bool escritorios(Estado &e, const json &d) {
+    e.escritorios.clear();
+    for (const auto &j : d.at("workspaces")) {
+        Escritorio x{j.at("id"), j.at("idx"), texto(j, "name"), texto(j, "output"), j.at("is_active"), j.at("is_focused"), j.value("is_urgent", false), numero(j, "active_window_id")};
+        e.escritorios[x.id] = std::move(x);
+    }
+    return true;
+}
+bool adelante(Estado &e, const json &d) { // pasó a verse en su pantalla, y quizás también a tener el foco
+    const auto *cual = buscar(e.escritorios, d.at("id"));
+    if (!cual) return false;
+    const bool foco = d.at("focused");
+    for (auto &[k, x] : e.escritorios) {
+        if (x.salida == cual->salida) x.activo = &x == cual;
+        if (foco) x.foco = &x == cual;
+    }
+    return true;
+}
+bool mirando(Estado &e, const json &c) { e.capturas[c.at("stream_id")] = c.value("is_active", false); return true; }
+
+// Cada aviso de niri y qué cambia. Devuelven si cambió algo que se ve.
+using Aviso = bool (*)(Estado &, const json &);
+const std::unordered_map<std::string_view, Aviso> &avisos() {
+    static const std::unordered_map<std::string_view, Aviso> todos{
+        {"WindowsChanged", ventanas},
+        {"WindowOpenedOrChanged", abierta},
+        {"WindowClosed", [](Estado &e, const json &d) { e.ventanas.erase(d.at("id").get<Id>()); return true; }},
+        {"WindowFocusChanged", [](Estado &e, const json &d) { enfocar(e, numero(d, "id")); return true; }},
+        {"WindowUrgencyChanged", [](Estado &e, const json &d) { if (auto *v = buscar(e.ventanas, d.at("id"))) v->urgente = d.at("urgent"); return true; }},
+        {"WindowLayoutsChanged", lugares},
+        {"WorkspacesChanged", escritorios},
+        {"WorkspaceActivated", adelante},
+        {"WorkspaceActiveWindowChanged", [](Estado &e, const json &d) { if (auto *x = buscar(e.escritorios, d.at("workspace_id"))) x->ventana = numero(d, "active_window_id"); return false; }},
+        {"WorkspaceUrgencyChanged", [](Estado &e, const json &d) { if (auto *x = buscar(e.escritorios, d.at("id"))) x->urgente = d.at("urgent"); return true; }},
+        {"OverviewOpenedOrClosed", [](Estado &e, const json &d) { e.vista = d.at("is_open"); return true; }},
+        {"CastsChanged", [](Estado &e, const json &d) { e.capturas.clear(); for (const auto &c : d.at("casts")) mirando(e, c); return true; }},
+        {"CastStartedOrChanged", [](Estado &e, const json &d) { return mirando(e, d.at("cast")); }},
+        {"CastStopped", [](Estado &e, const json &d) { e.capturas.erase(d.at("stream_id").get<Id>()); return true; }}};
+    return todos;
+}
 }
 
 bool Estado::leer(const json &ev) {
     if (!ev.is_object() || ev.empty()) return false;
-    const std::string &t = ev.begin().key();
-    const json &d = ev.begin().value();
-    const auto foco = [&](std::optional<Id> id) { for (auto &[k, v] : ventanas) v.foco = id && k == *id; };
-    if (t == "WindowsChanged") {
-        ventanas.clear();
-        for (const auto &j : d.at("windows")) { auto v = ventana(j); ventanas[v.id] = std::move(v); }
-    } else if (t == "WindowOpenedOrChanged") {
-        auto v = ventana(d.at("window"));
-        if (v.foco) foco(v.id);
-        ventanas[v.id] = std::move(v);
-    } else if (t == "WindowClosed") ventanas.erase(d.at("id").get<Id>());
-    else if (t == "WindowFocusChanged") foco(numero(d, "id"));
-    else if (t == "WindowUrgencyChanged") { if (auto i = ventanas.find(d.at("id")); i != ventanas.end()) i->second.urgente = d.at("urgent"); }
-    else if (t == "WindowLayoutsChanged") {
-        for (const auto &c : d.at("changes")) if (auto i = ventanas.find(c.at(0)); i != ventanas.end()) lugar(i->second, c.at(1));
-    } else if (t == "WorkspacesChanged") {
-        escritorios.clear();
-        for (const auto &j : d.at("workspaces")) {
-            Escritorio e{j.at("id"), j.at("idx"), texto(j, "name"), texto(j, "output"), j.at("is_active"), j.at("is_focused"), j.value("is_urgent", false), numero(j, "active_window_id")};
-            escritorios[e.id] = std::move(e);
-        }
-    } else if (t == "WorkspaceActivated") {
-        const auto i = escritorios.find(d.at("id"));
-        if (i == escritorios.end()) return false;
-        const bool f = d.at("focused");
-        for (auto &[k, e] : escritorios) {
-            if (e.salida == i->second.salida) e.activo = k == i->first;
-            if (f) e.foco = k == i->first;
-        }
-    } else if (t == "WorkspaceActiveWindowChanged") { if (auto i = escritorios.find(d.at("workspace_id")); i != escritorios.end()) i->second.ventana = numero(d, "active_window_id"); return false; }
-    else if (t == "WorkspaceUrgencyChanged") { if (auto i = escritorios.find(d.at("id")); i != escritorios.end()) i->second.urgente = d.at("urgent"); }
-    else if (t == "OverviewOpenedOrClosed") vista = d.at("is_open");
-    else if (t == "CastsChanged") { capturas.clear(); for (const auto &c : d.at("casts")) capturas[c.at("stream_id")] = c.value("is_active", false); }
-    else if (t == "CastStartedOrChanged") capturas[d.at("cast").at("stream_id")] = d.at("cast").value("is_active", false);
-    else if (t == "CastStopped") capturas.erase(d.at("stream_id").get<Id>());
-    else return false;
-    return true;
+    const auto i = avisos().find(ev.begin().key());
+    return i != avisos().end() && i->second(*this, ev.begin().value());
 }
 
 const Escritorio *Estado::enfocado() const { for (const auto &[k, e] : escritorios) if (e.foco) return &e; return nullptr; }

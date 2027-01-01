@@ -41,6 +41,26 @@ TEST_CASE("estado: ventanas, dock y pantalla completa") {
     CHECK_FALSE(e.pantallaCompleta()); CHECK_FALSE(e.leer({{"AlgoNuevo", {{"x", 1}}}}));
 }
 
+TEST_CASE("estado: cada aviso de niri cambia lo suyo") {
+    Estado e;
+    preparar(e, {ventana(10, "a", 2, true), ventana(11, "b", 3)});
+    const auto llega = [&](const char *que, json d) { return e.leer({{que, std::move(d)}}); };
+    CHECK(llega("WindowFocusChanged", {{"id", 11}})); CHECK(e.ventanaEnfocada()->id == 11);
+    CHECK(llega("WindowFocusChanged", {{"id", nullptr}})); CHECK(e.ventanaEnfocada() == nullptr);
+    CHECK(llega("WindowUrgencyChanged", {{"id", 11}, {"urgent", true}})); CHECK(e.ventanas[11].urgente);
+    CHECK(llega("WindowLayoutsChanged", {{"changes", {{11, ventana(11, "b", 3, false, true, 5, 6, 70, 80)["layout"]}, {99, json::object()}}}})); // la 99 ya no está
+    CHECK(e.ventanas[11].ancho == 70); CHECK_FALSE(e.ventanas.contains(99));
+    CHECK_FALSE(llega("WorkspaceActiveWindowChanged", {{"workspace_id", 3}, {"active_window_id", 11}})); CHECK(e.escritorios[3].ventana == Id{11}); // no se ve
+    CHECK(llega("WorkspaceUrgencyChanged", {{"id", 3}, {"urgent", true}})); CHECK(e.escritorios[3].urgente);
+    CHECK(llega("WorkspaceActivated", {{"id", 3}, {"focused", false}})); CHECK(e.escritorios[3].activo); CHECK(e.enfocado()->id == 2); // a la vista, sin el foco
+    CHECK_FALSE(llega("WorkspaceActivated", {{"id", 99}, {"focused", true}})); CHECK(e.enfocado()->id == 2);
+    CHECK(llega("OverviewOpenedOrClosed", {{"is_open", true}})); CHECK(e.vista);
+    CHECK(llega("CastsChanged", {{"casts", {{{"stream_id", 1}, {"is_active", false}}}}})); CHECK_FALSE(e.resumen()["miran"]);
+    CHECK(llega("CastStartedOrChanged", {{"cast", {{"stream_id", 2}, {"is_active", true}}}})); CHECK(e.resumen()["miran"]);
+    CHECK(llega("CastStopped", {{"stream_id", 2}})); CHECK_FALSE(e.resumen()["miran"]);
+    CHECK_FALSE(e.leer(7)); CHECK_FALSE(e.leer(json::object()));
+}
+
 TEST_CASE("cajón: abre, muestra, esconde y no se lleva ventanas ajenas") {
     Estado e;
     std::vector<std::string> hechos;
