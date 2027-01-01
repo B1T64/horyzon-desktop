@@ -21,10 +21,15 @@ bool Historial::agregar(std::string t, std::string tipo) {
     bool fija = false;
     if (auto i = std::ranges::find(copias_, t, &Copia::texto); i != copias_.end()) { fija = i->fija; copias_.erase(i); }
     copias_.push_front({siguiente_++, std::move(t), fija, std::move(tipo)});
-    size_t imagenes = std::ranges::count_if(copias_, [](const Copia &c) { return !c.tipo.empty(); });
-    for (size_t i = copias_.size(); imagenes > maximoImagenes && i-- > 1;) if (!copias_[i].tipo.empty() && !copias_[i].fija) { copias_.erase(copias_.begin() + i); --imagenes; }
-    for (size_t i = copias_.size(); copias_.size() > maximo && i-- > 1;) if (!copias_[i].fija) copias_.erase(copias_.begin() + i);
+    recortar();
     return true;
+}
+void Historial::recortar() { // se van las más viejas que no estén fijas; la recién copiada, nunca
+    const auto sacar = [this](size_t hay, size_t tope, bool soloImagenes) {
+        for (size_t i = copias_.size(); hay > tope && i-- > 1;) if (!copias_[i].fija && (!soloImagenes || !copias_[i].tipo.empty())) { copias_.erase(copias_.begin() + i); --hay; }
+    };
+    sacar(std::ranges::count_if(copias_, [](const Copia &c) { return !c.tipo.empty(); }), maximoImagenes, true);
+    sacar(copias_.size(), maximo, false);
 }
 bool Historial::fijar(unsigned long id) { auto i = std::ranges::find(copias_, id, &Copia::id); if (i == copias_.end()) return false; i->fija = !i->fija; return true; }
 bool Historial::borrar(unsigned long id) { return std::erase_if(copias_, [&](const Copia &c) { return c.id == id; }) > 0; }

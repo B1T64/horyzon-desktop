@@ -20,6 +20,7 @@ public:
     const Copia *por(unsigned long id) const;
     const std::deque<Copia> &todas() const { return copias_; }
 private:
+    void recortar();
     std::deque<Copia> copias_;
     unsigned long siguiente_ = 1;
 };
