@@ -37,9 +37,10 @@ std::vector<const Ventana *> Grupos::enMosaico(const Estado &e, Id escritorio) {
     return vs;
 }
 
-void Grupos::pedirEspiral(bool usar) {
-    const json r = pedir_(ordenes::accion("SetDefaultColumnDisplay", {{"display", usar ? "Dwindle" : "Normal"}}));
-    abreEnEspiral_ = espiral_ = usar && r.is_object() && r.contains("Ok"); // el niri del sistema no la conoce
+void Grupos::verEspiral() {
+    const json r = pedir_(ordenes::accion("SetDefaultColumnDisplay", {{"display", "Normal"}}));
+    espiral_ = r.is_object() && r.contains("Ok"); // el niri del sistema no la conoce
+    abreEnEspiral_ = false;
 }
 
 // Cada escritorio tiene su forma: niri tiene que saberla antes de que se abra algo, y no corregirlo después.
@@ -51,8 +52,7 @@ void Grupos::abrirEn(const std::string &forma) {
 }
 
 std::string Grupos::cual(const std::string &forma) const {
-    if (forma.empty() || forma == "espiral") return espiral_ ? "espiral" : "grilla";
-    return forma;
+    return forma.empty() || (forma == "espiral" && !espiral_) ? "grilla" : forma;
 }
 
 bool Grupos::acomodar(const std::string &forma, Id principal) {

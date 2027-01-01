@@ -15,8 +15,8 @@ cat > "$T/hoja.html" <<'H'
 <div id=m style="position:absolute;width:10px;height:10px;background:red;display:none"></div><script>onmousedown=e=>{m.style.cssText+=`;display:block;left:${e.clientX-5}px;top:${e.clientY-5}px`}</script>
 H
 D=$(grep -oE 'X11 socket: :[0-9]+' "$T/niri.log" | grep -oE ':[0-9]+$')
-for v in A B C D; do ventana $v $v; sleep .5; done
-DISPLAY=$D setsid /opt/brave.com/brave/brave --ozone-platform=x11 --user-data-dir="$T/perfil" --no-first-run --no-default-browser-check --disable-gpu --password-store=basic --proxy-server=127.0.0.1:9 "file://$T/hoja.html" > "$T/brave.log" 2>&1 &
+horyzon acomodar espiral; sleep .3; for v in A B C D; do ventana $v $v; sleep .5; done
+DISPLAY=$D setsid $BRAVE --ozone-platform=x11 --user-data-dir="$T/perfil" --no-first-run --no-default-browser-check --disable-gpu --password-store=basic --proxy-server=127.0.0.1:9 "file://$T/hoja.html" > "$T/brave.log" 2>&1 &
 for i in $(seq 60); do lugar | grep -q 'Z:' && break; sleep .25; done; sleep 2; foto 1-chico; lugar; echo
 c=$(lugar | grep -oE 'Z:[^|]+' | tr 'x:,' '   ' | awk '{print int($2+$4/2), int($3+$5*.6)}'); set -- $c; echo "        medio de Brave: $1 $2"
 S mouse $(($1-9)) $(($2-9)); S mouse $1 $2 med 2; sleep 1.2; foto 2-cerca

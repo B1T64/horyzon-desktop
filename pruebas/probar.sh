@@ -7,7 +7,7 @@ if [ -z "$HORYZON_BUS" ]; then
   R=$(mktemp -d "/run/user/$(id -u)/tXXXX") || exit 1; export R HORYZON_BUS=1
   printf '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd"><busconfig><type>session</type><listen>unix:dir=%s</listen><policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>' "$R" > "$T/bus.conf"
   # Siempre con procesos aparte: ningún guion ve los programas de verdad, así que no los puede cerrar ni frenar por error.
-  J=(bwrap --dev-bind / / --tmpfs /tmp --unshare-pid --die-with-parent --proc /proc --)
+  J=(bwrap --dev-bind / / --perms 1777 --tmpfs /tmp --perms 1777 --dir /tmp/.X11-unix --unshare-pid --die-with-parent --proc /proc --)
   # "# encerrado": toca cualquier cosa al azar. Ve todo en solo lectura y no llega a los programas, la red ni los servicios de verdad.
   C=$(readlink -f .trabajo/prueba)
   grep -q '^# encerrado' "$1" && J=(bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --dev-bind-try /sys/kernel/security /sys/kernel/security --tmpfs "/run/user/$(id -u)" --bind "$R" "$R" --tmpfs /tmp
@@ -71,6 +71,8 @@ fi
 for i in $(seq 60); do N=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | grep -vx "${M:-nada}" | head -1); [ -n "$N" ] && break; sleep .1; done
 export WAYLAND_DISPLAY=$N HYPRLAND_INSTANCE_SIGNATURE=$(ls "$R/hypr" 2>/dev/null | head -1); [ -z "$HYPRLAND_INSTANCE_SIGNATURE" ] && export NIRI_SOCKET=$(ls "$R"/niri.*.sock | head -1)
 export PATH=$PWD/.trabajo/${OBRA:-obra}:$PWD/.trabajo/obra:$PATH HORYZON_MOTOR=$PWD/.trabajo/${OBRA:-obra}/horyzon ASAN_OPTIONS=detect_leaks=1:log_path=$T/san TSAN_OPTIONS=log_path=$T/san UBSAN_OPTIONS=print_stacktrace=1:log_path=$T/san
+# El Brave de las pruebas es uno vacío, sin red. Su propia caja de seguridad no se puede armar adentro de la nuestra; --test-type saca el cartel que lo avisa.
+BRAVE="/opt/brave.com/brave/brave --no-sandbox --test-type"
 simulador() { .trabajo/obra/simulador "$@"; }  # siempre el mismo, aunque se pruebe otra versión del motor
 foto() { WAYLAND_DISPLAY=$([ -n "$AF" ] && echo "$N" || echo "$H") timeout 3 grim "$T/$1.png"; }
 clic() { simulador mouse $1 $2 ${3:-izq}; }

@@ -2,7 +2,7 @@
 # Brave de verdad CON placa de video: que no se congele, no quede negro y ponga los menús en su lugar, hagas lo que hagas con la ventana.
 . pruebas/comun.sh
 D=$(grep -oE 'X11 socket: :[0-9]+' "$T/niri.log" | grep -oE ':[0-9]+$'); rm -rf "$T/perfil"; mkdir -p "$T/perfil/Default"; touch "$T/perfil/First Run"
-DISPLAY=$D setsid /opt/brave.com/brave/brave --ozone-platform=${OZ:-x11} --user-data-dir="$T/perfil" --no-first-run --no-default-browser-check --password-store=basic --mute-audio --proxy-server=127.0.0.1:9 "file://$PWD/pruebas/cuadros.html" > "$T/brave.log" 2>&1 &
+DISPLAY=$D setsid $BRAVE --ozone-platform=${OZ:-x11} --user-data-dir="$T/perfil" --no-first-run --no-default-browser-check --password-store=basic --mute-audio --proxy-server=127.0.0.1:9 "file://$PWD/pruebas/cuadros.html" > "$T/brave.log" 2>&1 &
 for i in $(seq 60); do niri msg windows | grep -qi brave && break; sleep .25; done; sleep 2
 B=$(niri msg -j windows | python3 -c "import json,sys; print(next(w['id'] for w in json.load(sys.stdin) if 'rave' in w['app_id']))")
 # Cuánto tarda en volver a moverse, y si algo quedó negro o viejo, mirando la ventana entera.

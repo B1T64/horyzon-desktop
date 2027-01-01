@@ -2,7 +2,7 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Las ventanas se achican para entrar todas; Ctrl+Súper con el mouse acerca, mueve y aleja, y los clics caen donde se ve.
 . pruebas/comun.sh
-sleep .5; horyzon acomodar grilla
+sleep .5
 ventana a A; quedo "una sola: todo el ancho" "A:1.1/1896 "
 ventana b B; quedo "dos: la mitad cada una" "A:1.1/942 B:2.1/942 "
 ventana c C; quedo "tres" "A:1.1/942 B:2.1/942 C:2.2/942 "
@@ -31,6 +31,8 @@ niri msg action focus-workspace 2; sleep .6; niri msg action focus-workspace 1; 
 S mouse 1400 300; con_ctrl_super 500 S mouse 1410 310 izq; sleep .4; horyzon mostrar buscador; sleep .8; foto 9-buscador; wtype -k Escape; sleep .5
 foto 10-fin; debe "abrir el buscador la aleja" "$(igual 6-lejos 10-fin)" igual
 niri msg action close-window --id "$(niri msg -j windows | python3 -c "import json,sys; print(next(w['id'] for w in json.load(sys.stdin) if w['title']=='B'))")"; quedo "cerrar una: las otras crecen" "A:1.1/942 C:2.1/942 D:2.2/942 "
+S mouse 1400 300; sleep 1; foto 11-tres; S mouse 1410 310 med 2; sleep .8; foto 12-doble; debe "doble clic de la rueda acerca en los cuadros" "$(igual 11-tres 12-doble)" distinta
+S mouse 950 530; S mouse 960 540 med 2; sleep .8; foto 13-doble; debe "y otro aleja" "$(igual 11-tres 13-doble)" igual
 horyzon acomodar lado; quedo "elegís una al lado de la otra" "A:1.1/624 C:2.1/624 D:3.1/624 "; ventana e E; quedo "y la siguiente respeta esa forma" "A:1.1/465 C:2.1/465 D:*.1/465 E:*.1/465 "
 super v; sleep .5; echo "        flotando: $(planta)"
 echo "fallas: $FALLAS"

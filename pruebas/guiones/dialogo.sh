@@ -4,7 +4,7 @@
 mkdir -p "$T/casa"; HOME=$T/casa GDK_BACKEND=wayland nautilus --gapplication-service > "$T/archivos.log" 2>&1 & AR=$!
 python3 pruebas/portal_falso.py > "$T/portal.log" 2>&1 & PO=$!
 D=$(grep -oE 'X11 socket: :[0-9]+' "$T/niri.log" | grep -oE ':[0-9]+$'); rm -rf "$T/perfil"; mkdir -p "$T/perfil/Default"; touch "$T/perfil/First Run"
-DISPLAY=$D setsid /opt/brave.com/brave/brave --ozone-platform=x11 --user-data-dir="$T/perfil" --no-first-run --no-default-browser-check --password-store=basic --mute-audio --proxy-server=127.0.0.1:9 "file://$PWD/pruebas/cuadros.html" > "$T/brave.log" 2>&1 &
+DISPLAY=$D setsid $BRAVE --ozone-platform=x11 --user-data-dir="$T/perfil" --no-first-run --no-default-browser-check --password-store=basic --mute-audio --proxy-server=127.0.0.1:9 "file://$PWD/pruebas/cuadros.html" > "$T/brave.log" 2>&1 &
 for i in $(seq 60); do niri msg windows | grep -qi brave && break; sleep .25; done; sleep 2; ventana otra N; sleep .8
 # "B:c2 A:f*": clics que recibió Brave, y si el cuadro flota (f) en el medio (m) y tiene el foco (*).
 hay() { niri msg -j windows | python3 -c "

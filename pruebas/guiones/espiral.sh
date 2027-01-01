@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
-# Cada ventana nueva se queda con la mitad de otra, hasta que no se lee; doble clic de la rueda acerca y se lee.
+# La espiral, para quien la elige: cada ventana nueva se queda con la mitad de otra, hasta que no se lee; doble clic de la rueda acerca y se lee.
 . pruebas/comun.sh
 # Dónde se ve cada una: "A:12,64 942x942".
 lugares() { python3 -c "
@@ -20,7 +20,7 @@ from PIL import Image, ImageChops
 a,b=(Image.open(x).convert('RGB').crop((0,60,1920,1000)) for x in sys.argv[1:]); h=ImageChops.difference(a,b).convert('L').histogram(); print('igual' if sum(h[24:])<a.width*a.height*.01 else 'distinta')
 P
 }
-sleep .5
+sleep .5; horyzon acomodar espiral; sleep .3
 letras A 301818; estan "una sola: todo" "A:12,* 1896x* | "; W=$(lugares)
 letras B 183018; estan "dos: la mitad" "A:12,* 942x* | B:966,* 942x* | "
 letras C 181830; estan "la tercera parte a la segunda" "A:12,* 942x* | B:966,* 942x* | C:966,* 942x* | "
@@ -56,7 +56,7 @@ horyzon acomodar lado; estan "se puede elegir otra forma" "*62?x*62?x*62?x*"
 horyzon acomodar espiral; estan "y volver a la espiral" "*942x*942x*942x*"
 super -M shift -k 2 -m shift; estan "llevar una a otro escritorio deja al resto" "*942x*942x*"; sleep .5; niri msg action focus-workspace 1; sleep .5; foto 10-fin; donde
 # Dos que quedaron afuera de la espiral: cuando se abre otra, entran todas, y el foco es de la nueva.
-niri msg action focus-workspace 3; niri msg action set-default-column-display normal; letras X 301818; sleep .8; letras Y 183018; sleep .8
+niri msg action focus-workspace 3; sleep .3; horyzon acomodar espiral; sleep .3; niri msg action set-default-column-display normal; letras X 301818; sleep .8; letras Y 183018; sleep .8
 niri msg action set-default-column-display dwindle; letras Z 181830; for i in $(seq 30); do l=$(lugares); [[ $l == *X:*942x*Y:*942x499*Z:*942x499* ]] && break; sleep .15; done
 debe "las que estaban sueltas entran" "$(lugares | grep -oE '[XYZ]:[^|]+' | tr '\n' ' ')" "X:12,58 942x1010 *942x499 *942x499 *"; espero "con el foco en la nueva" "*Z:3\* | 3 *"
 echo "fallas: $FALLAS"

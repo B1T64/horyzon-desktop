@@ -688,7 +688,7 @@ TEST_CASE("grupos: lo que no hay que acomodar solo") {
     CHECK(std::ranges::count(pedidas, "ConsumeOrExpelWindowLeft") == 0); // sigue la forma elegida a mano: una al lado de la otra
 }
 
-TEST_CASE("grupos: en espiral, niri acomoda solo y acá se suma lo que quedó afuera") {
+TEST_CASE("grupos: si se elige la espiral, niri acomoda solo y acá se suma lo que quedó afuera") {
     const bool sabe = GENERATE(true, false); // el niri del sistema no la conoce
     Estado e;
     e.escritorios[1] = {1, 1, "", "A", true, true};
@@ -698,7 +698,8 @@ TEST_CASE("grupos: en espiral, niri acomoda solo y acá se suma lo que quedó af
         pedidas.push_back(o["Action"].begin().key());
         return pedidas.back() != "SetDefaultColumnDisplay" || sabe ? json{{"Ok", "Handled"}} : json{{"Err", "error parsing request"}};
     });
-    g.pedirEspiral(true);
+    g.verEspiral();
+    g.acomodar("espiral");
     const auto abrir = [&](Id id, int columna, int fila) { pedidas.clear(); e.ventanas[id] = {.id = id, .escritorio = 1, .columna = columna, .fila = fila}; e.escritorios[1].ventana = id; g.revisar(); };
     const auto cuantas = [&](const char *q) { return std::ranges::count(pedidas, q); };
     abrir(5, 1, 1);
@@ -723,16 +724,17 @@ TEST_CASE("grupos: la que se abre mientras se arma la espiral se queda con el fo
     const int cuando = GENERATE(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), cuantas = GENERATE(1, 2, 3);
     Estado e;
     e.escritorios[1] = {1, 1, "", "A", true, true};
-    for (int i = 1; i <= cuantas; ++i) e.ventanas[Id(i)] = {.id = Id(i), .escritorio = 1, .columna = i, .fila = 1};
     auto &foco = e.escritorios[1].ventana;
-    foco = Id(cuantas);
-    int van = 0;
+    int van = -100;
     Grupos g(e, [&](const json &o) -> json {
         if (o.is_object() && o["Action"].begin().key() == "FocusWindow") foco = o["Action"].begin().value()["id"].get<Id>();
-        if (o.is_object() && ++van == cuando + 1) { e.ventanas[9] = {.id = 9, .escritorio = 1, .columna = 1, .fila = 2}; foco = 9; } // la primera orden es la forma en que abre
+        if (o.is_object() && ++van == cuando) { e.ventanas[9] = {.id = 9, .escritorio = 1, .columna = 1, .fila = 2}; foco = 9; }
         return {{"Ok", "Handled"}};
     });
-    g.pedirEspiral(true);
+    g.verEspiral();
+    g.acomodar("espiral");
+    for (int i = 1; i <= cuantas; ++i) e.ventanas[Id(i)] = {.id = Id(i), .escritorio = 1, .columna = i, .fila = 1};
+    foco = Id(cuantas); van = 0;
     g.revisar();
     CHECK(foco == (e.ventanas.contains(9) ? Id{9} : Id(cuantas)));
 }

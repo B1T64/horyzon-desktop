@@ -19,9 +19,9 @@ public:
     // última forma elegida ahí. Moverlas o cambiarles el ancho a mano no lo dispara.
     void revisar();
     void olvidar() { vistas_.clear(); }
-    // La espiral de Hyprland la hace niri mismo, si es el de parches/: cada ventana que se abre se queda con la mitad de otra.
-    // Sin ella, lo de siempre: en cuadros.
-    void pedirEspiral(bool usar);
+    // La espiral de Hyprland, solo para quien la elige, la hace niri mismo si es el de parches/: cada ventana que se abre se
+    // queda con la mitad de otra. Esto averigua si la conoce; si no, va en cuadros.
+    void verEspiral();
     void yaEstaban(); // lo que hay ahora queda como está
     // Cada tipo a su escritorio, en el orden en que vienen. Devuelve cuántas ventanas cambió de lugar.
     int porTipo(const std::vector<std::string> &orden, const std::function<std::string(const Ventana &)> &tipo, const std::set<Id> &quietas);
@@ -29,7 +29,7 @@ public:
     void llevar(Id v, std::optional<Id> escritorio); // sin escritorio: a uno nuevo
 
 private:
-    struct Vista { std::set<Id> ventanas; std::string forma; }; // sin forma: la de fábrica
+    struct Vista { std::set<Id> ventanas; std::string forma; }; // sin forma: en cuadros
     static std::vector<const Ventana *> enMosaico(const Estado &e, Id escritorio);
     Estado ahora() const; // las ventanas como están en este momento, no como dijo el último aviso
     std::string cual(const std::string &forma) const;

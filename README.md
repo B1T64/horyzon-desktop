@@ -22,7 +22,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 
 - El mismo comando lo actualiza. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
 - Qué hace: instala [estos paquetes](datos/paquetes.txt), agrega el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell, y compila Horyzon en tu carpeta. El guion entero está en [obtener.sh](obtener.sh).
-- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero las ventanas se acomodan en cuadros y no en espiral, no se puede acercar, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor.
+- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero no se puede acercar ni elegir la espiral, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor.
 - Es nuevo y lo usa poca gente: lo que falta probar está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
 
 ## Partes
@@ -179,6 +179,7 @@ bash pruebas/todas.sh
 - En las pruebas, si se desconecta el mouse de mentira niri suelta las teclas apretadas: queda uno conectado siempre.
 - Acercarse (`src/desktop_zoom.rs` en `parches/niri.patch`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.
 - Ese atajo no es una acción de la configuración a propósito: con una acción que no conoce, el niri del sistema rechazaría todo el archivo y arrancaría sin nada de Horyzon.
+- Las ventanas se acomodan en cuadros parejos. La espiral de Hyprland es solo una opción del panel de acomodar: se pidió el acomodado de Hyprland sin ella.
 - La espiral (`src/layout/dwindle.rs` del parche) es una columna de niri con otra forma de repartir el espacio, así sigue andando todo lo demás. Cada ventana nueva se queda con la mitad de la que estabas usando, sin límite. A ninguna se le pide menos de 640×360: más chica se dibuja achicada, y por eso al acercarse aparece entera y se lee. De cerca se le pide que dibuje a más resolución; las de X11 (Brave, por ejemplo) no saben y se achicaban adentro de su lugar, así que a esas se les da de verdad el tamaño con que se las ve.
 - El motor no mueve el foco para armar la espiral: en una PC lenta se lo sacaba a la ventana recién abierta y la siguiente partía otra. Lo encontró la CI; la prueba abre una después de cada orden.
 - Hyprland vuelve a elegir "al lado" o "abajo" cada vez que cambia un tamaño y las ventanas saltan. Acá se elige al abrir o cerrar, y con margen.

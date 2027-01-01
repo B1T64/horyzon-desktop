@@ -11,7 +11,7 @@ juntas() { niri msg -j windows | python3 -c "import json,sys; x=[w['layout']['ti
 estados() { DISPLAY=$D xprop -id $(DISPLAY=$D xprop -root _NET_ACTIVE_WINDOW | grep -oE '0x[0-9a-f]+') _NET_WM_STATE; }
 rm -rf "$T/perfil"; mkdir -p "$T/perfil/Default"; touch "$T/perfil/First Run"
 D=$(grep -oE 'X11 socket: :[0-9]+' "$T/niri.log" | grep -oE ':[0-9]+$'); echo "X11 en $D"
-DISPLAY=$D setsid /opt/brave.com/brave/brave --ozone-platform=x11 --user-data-dir="$T/perfil" --no-first-run --no-default-browser-check --disable-gpu --password-store=basic --proxy-server=127.0.0.1:9 about:blank > "$T/brave.log" 2>&1 & BR=$!
+DISPLAY=$D setsid $BRAVE --ozone-platform=x11 --user-data-dir="$T/perfil" --no-first-run --no-default-browser-check --disable-gpu --password-store=basic --proxy-server=127.0.0.1:9 about:blank > "$T/brave.log" 2>&1 & BR=$!
 for i in $(seq 60); do donde | grep -q 'B:' && break; sleep .25; done; sleep 1.5; ventana org.gnome.Nautilus N; sleep .9; foto 0-inicio; espero "Brave y otra" "B:1/1/942x* N:1/2/*"
 lleva 700 76 1500 600; sleep .5; foto 1-arrastrada; espero "arrastrar Brave por la barra la cambia de lado, sin esconder la otra" "B:1/2/942* N:1/1/942*"; juntas
 lleva 1700 76 300 600; sleep .5; foto 2-vuelta; espero "y de vuelta" "B:1/1/942* N:1/2/942*"; juntas
