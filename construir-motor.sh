@@ -28,15 +28,16 @@ clang=; ls -d /usr/lib/llvm-*/lib/clang/*/include >/dev/null 2>&1 || clang=" -I$
 export BINDGEN_EXTRA_CLANG_ARGS="-I$u/include -I$u/include/x86_64-linux-gnu$clang"
 export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_DEBUG=false
 tope=(); systemd-run --user --scope -q true 2>/dev/null && tope=(systemd-run --user --scope -q -p MemoryMax=3500M -p MemorySwapMax=0)
-compilar() { # nombre versión dirección [otro programa del mismo código]
+compilar() { # nombre commit dirección [otro programa del mismo código]
   local f=$PWD/.trabajo/fuentes/$1 p
-  [ -d "$f" ] || git clone -q --branch "$2" --depth 1 "$3" "$f"
+  [ -d "$f/.git" ] || git init -q "$f"
+  git -C "$f" cat-file -e "$2^{commit}" 2>/dev/null || git -C "$f" fetch -q --depth 1 "$3" "$2"
   # Los archivos que agregó el parche anterior también se van: si no, el nuevo no entra.
-  git -C "$f" reset -q; git -C "$f" checkout -q -f "$2"; git -C "$f" clean -qfd
+  git -C "$f" checkout -q -f "$2"; git -C "$f" clean -qfd
   git -C "$f" apply "$PWD/parches/$1.patch"
   [ ! -d "parches/$1" ] || cp -r "parches/$1/." "$f/" # los archivos nuevos, enteros: los trae parches/guardar
   "${tope[@]}" nice -n 15 cargo build --release --locked -j"${TAREAS:-4}" --manifest-path "$f/Cargo.toml" --bin "$1" ${4:+--bin "$4"}
   for p in "$1" ${4:-}; do install -m755 "$f/target/release/$p" "bin/$p.nuevo" && mv "bin/$p.nuevo" "bin/$p"; done
 }
-[ "${1:-}" = niri ] || compilar xwayland-satellite v0.8.3 https://github.com/Supreeeme/xwayland-satellite.git
-[ "${1:-}" = x11 ] || compilar niri v26.12 https://github.com/YaLTeR/niri.git ${HORYZON_PRUEBAS:+monitores}
+[ "${1:-}" = niri ] || compilar xwayland-satellite b83eab900644e4c7c77982ce3d44cb490f0c5e1d https://github.com/Supreeeme/xwayland-satellite.git # v0.8.3
+[ "${1:-}" = x11 ] || compilar niri 916ab0abcf2f5cb1021fd9c8e10689c01908aa54 https://github.com/YaLTeR/niri.git ${HORYZON_PRUEBAS:+monitores} # v26.12
