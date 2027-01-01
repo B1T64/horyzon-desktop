@@ -13,6 +13,7 @@
 namespace horyzon {
 namespace {
 struct Error {};
+bool esCifra(char c) { return std::isdigit(static_cast<unsigned char>(c)); }
 
 class Lector {
 public:
@@ -82,22 +83,26 @@ private:
         if (come("^")) { huboOperacion = true; v = std::pow(v, signo()); }
         return v;
     }
-    double atomo() {
-        espacios();
-        if (come("(")) { const double v = suma(); if (!come(")")) throw Error{}; ultimoPorciento_ = false; return v; }
-        if (i_ < s_.size() && (std::isdigit((unsigned char)s_[i_]) || s_[i_] == '.')) {
-            const char *a = s_.data() + i_, *f = s_.data() + s_.size();
-            if (f - a > 2 && a[0] == '0' && (a[1] == 'x' || a[1] == 'b')) {
-                unsigned long long n; const auto r = std::from_chars(a + 2, f, n, a[1] == 'x' ? 16 : 2);
-                if (r.ec != std::errc{}) throw Error{};
-                i_ = r.ptr - s_.data(); huboOperacion = true;
-                return double(n);
-            }
-            double v; const auto r = std::from_chars(a, f, v);
-            if (r.ec != std::errc{}) throw Error{};
-            i_ = r.ptr - s_.data();
-            return v;
+    double entreParentesis() { // ya se leyó el "("
+        const double v = suma();
+        if (!come(")")) throw Error{};
+        ultimoPorciento_ = false;
+        return v;
+    }
+    double numero() {
+        const char *a = s_.data() + i_, *f = s_.data() + s_.size();
+        const auto leido = [&](auto n, auto r) { if (r.ec != std::errc{}) throw Error{}; i_ = r.ptr - s_.data(); return double(n); };
+        if (f - a > 2 && a[0] == '0' && (a[1] == 'x' || a[1] == 'b')) {
+            unsigned long long n = 0;
+            const auto r = std::from_chars(a + 2, f, n, a[1] == 'x' ? 16 : 2);
+            huboOperacion = true;
+            return leido(n, r);
         }
+        double v = 0;
+        const auto r = std::from_chars(a, f, v);
+        return leido(v, r);
+    }
+    double conNombre() { // pi, e, o una función con su paréntesis
         size_t j = i_;
         while (j < s_.size() && s_[j] >= 'a' && s_[j] <= 'z') ++j;
         const std::string n = s_.substr(i_, j - i_);
@@ -115,15 +120,13 @@ private:
             {"sin", [](double x) { return std::sin(x * g); }}, {"cos", [](double x) { return std::cos(x * g); }},
             {"tan", [](double x) { return std::tan(x * g); }}, {"redondear", [](double x) { return std::round(x); }},
             {"piso", [](double x) { return std::floor(x); }}, {"techo", [](double x) { return std::ceil(x); }}}};
-        for (const auto &[k, fn] : f)
-            if (k == n) {
-                if (!come("(")) throw Error{};
-                const double v = suma();
-                if (!come(")")) throw Error{};
-                ultimoPorciento_ = false;
-                return fn(v);
-            }
+        for (const auto &[k, fn] : f) if (k == n) { if (!come("(")) throw Error{}; return fn(entreParentesis()); }
         throw Error{};
+    }
+    double atomo() {
+        espacios();
+        if (come("(")) return entreParentesis();
+        return i_ < s_.size() && (esCifra(s_[i_]) || s_[i_] == '.') ? numero() : conNombre();
     }
     std::string s_;
     size_t i_ = 0;
