@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Un escritorio en la barra, con los íconos de lo que tiene abierto. IDEA de Space Bar (GNOME) y Caelestia.
-// Clic en un ícono va a esa ventana; arrastrarlo a otro grupo la lleva; clic derecho abre "Acomodar".
+// Si le pusiste nombre (Nombres.qml), va adelante. Clic en un ícono va a esa ventana; arrastrarlo a otro grupo la lleva; clic derecho abre "Acomodar".
 import QtQuick
 import Quickshell
 import qs.servicios
@@ -13,23 +13,25 @@ Rectangle {
     signal lleva(var ventana, real x) // mientras se arrastra, en coordenadas de la ventana
     signal suelta(var ventana, real x)
     property bool destino: false // le van a soltar un ícono encima
-    height: suyas.length ? 28 : 12
-    width: suyas.length ? fila.width + 12 : grupo.activo ? 30 : 12
+    readonly property bool lleno: suyas.length > 0 || grupo.nombre !== ""
+    height: lleno ? 28 : 12
+    width: lleno ? fila.width + 12 + (rotulo.visible ? 6 : 0) : grupo.activo ? 30 : 12
     radius: height / 2
-    color: destino ? Qt.alpha(Tema.segundo, 0.5) : grupo.urgente ? Qt.alpha(Tema.alerta, 0.5) : suyas.length ? Qt.alpha(grupo.activo ? Tema.acento : Tema.texto, grupo.activo ? 0.28 : zona.containsMouse ? 0.12 : 0.06) : grupo.activo ? Tema.acento : Qt.alpha(Tema.tenue, 0.35)
+    color: destino ? Qt.alpha(Tema.segundo, 0.5) : grupo.urgente ? Qt.alpha(Tema.alerta, 0.5) : lleno ? Qt.alpha(grupo.activo ? Tema.acento : Tema.texto, grupo.activo ? 0.28 : zona.containsMouse ? 0.12 : 0.06) : grupo.activo ? Tema.acento : Qt.alpha(Tema.tenue, 0.35)
     Behavior on width { Mover {} }
     Behavior on color { ColorAnimation { duration: 120 } }
     MouseArea {
         id: zona
-        anchors { fill: parent; margins: raiz.suyas.length ? 0 : -6 }
+        anchors { fill: parent; margins: raiz.lleno ? 0 : -6 }
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         property var tomada: null
         property real desde: 0
         property bool lejos: false
-        function en(x: real): var { return raiz.suyas[Math.floor((x - fila.x) / 24)] ?? null; }
-        onPressed: e => { desde = e.x; lejos = false; tomada = raiz.suyas.length && e.button === Qt.LeftButton && Math.floor((e.x - fila.x) / 24) < raiz.maximo ? en(e.x) : null; }
+        function en(x: real): var { return raiz.suyas[cual(x)] ?? null; }
+        function cual(x: real): int { return Math.floor((x - fila.x - (rotulo.visible ? rotulo.width + fila.spacing : 0)) / 24); }
+        onPressed: e => { desde = e.x; lejos = false; tomada = raiz.suyas.length && e.button === Qt.LeftButton && cual(e.x) < raiz.maximo ? en(e.x) : null; }
         onPositionChanged: e => { if (!pressed || !tomada) return; lejos = lejos || Math.abs(e.x - desde) > 10; if (lejos) raiz.lleva(tomada, mapToItem(null, e.x, 0).x); }
         onCanceled: { if (lejos) raiz.suelta(null, 0); tomada = null; }
         onReleased: e => { if (lejos) raiz.suelta(tomada, mapToItem(null, e.x, 0).x); }
@@ -45,6 +47,7 @@ Rectangle {
         id: fila
         anchors.centerIn: parent
         spacing: 4
+        Letra { id: rotulo; visible: text; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 96); text: raiz.grupo.nombre; tamano: 12; fuerte: true; opacity: raiz.grupo.activo ? 1 : 0.7 }
         Repeater {
             model: ScriptModel { values: raiz.suyas.slice(0, raiz.maximo); objectProp: "id" }
             Icono {

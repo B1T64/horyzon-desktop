@@ -14,7 +14,7 @@ Panel {
         readonly property var v: Motor.ventanas.find(x => x.id === Motor.actual) ?? null
         readonly property real util: 380
         readonly property var grupos: Motor.escritorios.filter(e => e.salida === Motor.escritorios.find(x => x.foco)?.salida)
-        readonly property int cuantas: Motor.ventanas.filter(x => !x.flotante && x.escritorio === grupos.find(g => g.foco)?.id).length
+        readonly property int cuantas: Motor.ventanas.filter(x => !x.flotante && x.escritorio === nombre.grupo?.id).length
         function hacer(que: string, datos: var): void { const id = v?.id; Motor.panel = ""; Motor.pedir(que, Object.assign({ id }, datos ?? {})); }
         padding: 20
         spacing: 14
@@ -57,17 +57,27 @@ Panel {
                     id: grupo
                     required property var modelData
                     required property int index
-                    readonly property bool ultimo: index === todo.grupos.length - 1 && !modelData.ventanas
+                    readonly property bool ultimo: index === todo.grupos.length - 1 && !modelData.ventanas && !modelData.nombre
                     height: 32
                     activo: modelData.id === todo.v?.escritorio
                     color: activo ? fondoActivo : Qt.alpha(Tema.superficie, encima ? 1 : 0.7)
                     onTocado: todo.hacer("llevar", { escritorio: modelData.id })
-                    Letra { text: grupo.ultimo ? "Grupo nuevo" : (grupo.index + 1) + (grupo.modelData.tipo ? " · " + grupo.modelData.tipo : "") }
+                    Letra { text: grupo.ultimo ? "Grupo nuevo" : (grupo.index + 1) + (grupo.modelData.nombre || grupo.modelData.tipo ? " · " + (grupo.modelData.nombre || grupo.modelData.tipo) : "") }
                 }
             }
         }
         Rectangle { width: todo.util; height: 1; color: Tema.borde }
-        Titulo { visible: Motor.niri; text: "LAS VENTANAS DE ESTE GRUPO" }
+        Titulo { visible: Motor.niri; text: "ESTE GRUPO" }
+        Campo {
+            id: nombre
+            readonly property var grupo: todo.grupos.find(g => g.foco) ?? null
+            visible: Motor.niri
+            width: todo.util; implicitHeight: 34
+            vacio: "Ponele un nombre y dale Enter"
+            entrada.maximumLength: 24
+            onGrupoChanged: if (!entrada.activeFocus) texto = grupo?.nombre ?? ""
+            onAceptado: { Nombres.poner(grupo.id, texto); Motor.panel = ""; }
+        }
         Row {
             visible: Motor.niri
             enabled: todo.cuantas > 0

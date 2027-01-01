@@ -58,7 +58,7 @@ Panel {
                             onTocado: {
                                 if (red.modelData.connected) red.modelData.disconnect();
                                 else if (!red.mala && red.modelData.known || red.modelData.security === WifiSecurityType.Open) red.modelData.connect();
-                                else red.pide = !red.pide;
+                                else red.pide = red.mala || !red.pide;
                             }
                         }
                         Campo { visible: red.pide; width: todo.util; vacio: "Contraseña de la red"; modo: TextInput.Password; onVisibleChanged: if (visible) entrada.forceActiveFocus(); onAceptado: { red.mala = false; red.modelData.connectWithPsk(texto); texto = ""; red.pide = false; } }
