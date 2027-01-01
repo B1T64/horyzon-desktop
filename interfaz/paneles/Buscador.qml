@@ -50,11 +50,11 @@ Panel {
             }
         }
         Repeater {
-            model: raiz.resultados
+            model: raiz.resultados.length // y no la lista: con cada letra se harían todas las filas de nuevo
             Rectangle {
                 id: fila
-                required property var modelData
                 required property int index
+                readonly property var modelData: raiz.resultados[index] ?? ({})
                 width: raiz.width - 20
                 height: 48
                 radius: 11
