@@ -84,7 +84,7 @@ int Motor::correr() {
             if (p[1].revents) sigue = ventanas_->atender(llega) && sigue;
             if (p[2].revents) if (const int c = accept4(puerta, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK); c >= 0) { if (esPropio(c)) clientes[c]; else close(c); }
             if (p[3].revents && !copiado_.atender()) copiado_.~Copiado(), new (&copiado_) Copiado([this] { cambioCopiado_ = true; });
-            if (p[4].revents) { char b[16]; while (read(archivos_.aviso(), b, sizeof b) > 0) {} if (const std::string b2 = busqueda_; !b2.empty()) pedido(b2); } // ya están los archivos: se repite lo último buscado
+            if (p[4].revents) { char b[16]; while (read(archivos_.aviso(), b, sizeof b) > 0) {} if (const json b2 = busqueda_; !b2.is_null()) hacer(b2); } // ya están los archivos: se repite lo último buscado
             if (p[5].revents && oido_) {
                 std::array<int, Rayas::cuantas> r;
                 bool cambio = false;

@@ -14,6 +14,8 @@
 #include "equipo/sistema.hpp"
 #include "equipo/sonido.hpp"
 #include <chrono>
+#include <functional>
+#include <unordered_map>
 
 namespace horyzon {
 namespace fs = std::filesystem;
@@ -49,6 +51,24 @@ private:
 
     void masResultados(const std::string &t, json &r);
 
+    // Los pedidos, por nombre (pedidos.cpp).
+    using Pedidos = std::unordered_map<std::string, std::function<void(Motor &, const json &)>>;
+    static const Pedidos &pedidos();
+    void hacer(const json &p);
+    void buscar(const json &p);
+    void fichas(const json &p);
+    void enfocar(const json &p);
+    void ancho(const json &p);
+    void andar(const json &p);
+    void porGrupos(const json &p);
+    void reabrir(const json &p);
+    void seguir(const json &p);
+    void captura(const json &p);
+    void copiarImagen(const json &p);
+    void medir(const json &p);
+    void luz(const json &p);
+    void ajustar(const json &p);
+
     fs::path config_, copias_;
     bool cerrada_ = false;
     using Reloj = std::chrono::steady_clock;
@@ -57,7 +77,7 @@ private:
     Ajustes ajustes_;
     std::unique_ptr<Compositor> ventanas_;
     json ultimo_;
-    std::string busqueda_;
+    json busqueda_; // el último pedido de buscar: se repite cuando llega la lista de archivos
     bool conocidas_ = false, buscando_ = false;
     std::unique_ptr<Luz> luz_;
     Archivos archivos_;
