@@ -91,9 +91,11 @@ if(HORYZON_PRUEBAS)
   enable_testing()
   add_test(NAME pruebas COMMAND pruebas)
   if(NOT HORYZON_SANITIZAR)
-    # Dibuja con el procesador, chiquito: alcanza para saber que los sombreadores compilan. Sin Mesa se saltea.
-    add_test(NAME fondo COMMAND horyzon-fondo ${CMAKE_CURRENT_BINARY_DIR}/fondo.ppm programa=1 ancho=96 alto=54 muestras=1 mapa=256 lugar=2 descanso=0 cuando=1782000000)
-    set_tests_properties(fondo PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 ENVIRONMENT HORYZON_DIBUJO=${FONDO}/dibujo)
+    if(NOT CMAKE_TEST_LAUNCHER) # adentro de valgrind no: sería revisar a Mesa
+      # Dibuja con el procesador, chiquito: alcanza para saber que los sombreadores compilan. Sin Mesa se saltea.
+      add_test(NAME fondo COMMAND horyzon-fondo ${CMAKE_CURRENT_BINARY_DIR}/fondo.ppm programa=1 ancho=96 alto=54 muestras=1 mapa=256 lugar=2 descanso=0 cuando=1782000000)
+      set_tests_properties(fondo PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 ENVIRONMENT HORYZON_DIBUJO=${FONDO}/dibujo)
+    endif()
     include(cmake/calidad.cmake)
   endif()
 endif()

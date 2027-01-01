@@ -254,8 +254,9 @@ int dibujar(const std::string &sale, const std::string &dir, std::map<std::strin
     const Tela mini = tela(192, 108, GL_RGBA16F), medida = tela(128, 72, GL_RGBA16F);
     escena(tNada, mini, 0, 1).en(mini); pMide.usar().tex("tFoto", mini.t).en(medida);
     std::vector<float> m(size_t(128 * 72 * 4)); gl.PixelStorei(GL_PACK_ALIGNMENT, 1); gl.ReadPixels(0, 0, 128, 72, GL_RGBA, GL_FLOAT, m.data());
-    double suma = 0; for (size_t i = 0; i < m.size(); i += 4) suma += double(m[i]);
-    const double expone = dato("luz", 1) * .15 * entre(altoSol, {{-18, .34}, {-9, .5}, {-5, .95}, {-2, 1.15}, {1.2, 1.15}, {7, 1.4}, {38, 2.0}}) / std::exp(suma / (128 * 72));
+    double suma = 0; std::vector<float> l; for (size_t i = 0; i < m.size(); i += 4) { suma += double(m[i]); l.push_back(m[i]); }
+    std::ranges::nth_element(l, l.end() - std::ssize(l) / 64); const double fuerte = std::exp(double(l[l.size() - l.size() / 64])); // lo más claro, sin contar el sol
+    const double tope = entre(altoSol, {{-12, .8}, {-2, 1.6}}), expone = dato("luz", 1) * std::min(tope / fuerte, .15 * entre(altoSol, {{-18, .34}, {-9, .5}, {-5, .95}, {-2, 1.15}, {1.2, 1.15}, {7, 1.4}, {38, 2.0}}) / std::exp(suma / (128 * 72)));
 
     // ---- Estrellas de verdad, y las líneas de las constelaciones, apenas
     const Tela tEstrellas = tela(W, H, GL_RGBA16F, GL_NEAREST);
