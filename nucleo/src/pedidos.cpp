@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Todo lo que se le puede pedir al motor: una línea JSON con "hace" y sus datos.
+// Todo lo que se le puede pedir al motor: una línea JSON con "hace" y sus datos. La lista completa es Motor::pedidos().
 #include "buscar/calculo.hpp"
 #include "motor.hpp"
 #include "base/texto.hpp"
@@ -33,107 +33,156 @@ void Motor::masResultados(const std::string &t, json &r) {
     r.push_back({{"nombre", "Buscar “" + t + "” en la web"}, {"detalle", ""}, {"icono", "web-browser"}, {"comando", {"xdg-open", ajustes_.todos().value("buscadorWeb", "https://duckduckgo.com/?q=") + q}}});
 }
 
-void Motor::pedido(std::string_view l) {
-    const json p = json::parse(l, nullptr, false);
-    if (!p.is_object()) return;
+// Los que llevan más de un paso. Los demás están enteros en la tabla de abajo.
+void Motor::buscar(const json &p) {
+    const std::string t = p.at("texto");
+    busqueda_ = t.empty() ? json() : p;
+    if (t.empty()) apps_.actualizar();
+    if (ajustes_.todos().value("buscarArchivos", true)) { archivos_.refrescar(); buscando_ = true; buscado_ = Reloj::now(); }
+    json r = json::array();
+    if (const auto c = calcular(t)) r.push_back({{"cuenta", c->resultado}, {"nombre", c->resultado}, {"detalle", c->detalle}, {"icono", "accessories-calculator"}});
+    for (const auto *a : apps_.buscar(t, p.value("maximo", 8))) r.push_back(ficha(*a));
+    if (normalizar(t).size() >= 3) masResultados(t, r);
+    decir({{"tipo", "resultados"}, {"texto", t}, {"lista", r}});
+}
+void Motor::fichas(const json &p) {
+    json r = json::array();
+    for (const std::string id : p.at("ids")) if (const auto *a = apps_.porId(id)) r.push_back(ficha(*a));
+    decir({{"tipo", "fichas"}, {"lista", r}});
+}
+void Motor::enfocar(const json &p) {
+    const auto i = estado_.ventanas.find(p.at("id"));
+    if (i == estado_.ventanas.end()) return;
+    if (estado_.escondida(i->second)) cajon_.traer(i->first); else ordenar(ordenes::enfocar(i->first));
+}
+void Motor::ancho(const json &p) {
+    const double parte = p.at("dato");
+    ordenar(ordenes::accion("UnsetWindowMaximizedToEdges", {{"id", p.at("id")}}));
+    if (parte < 100) ordenar(ordenes::accion("SetWindowWidth", {{"id", p.at("id")}, {"change", {{"SetProportion", parte}}}}));
+    else ordenar(ordenes::accion("MaximizeWindowToEdges", {{"id", p.at("id")}})); // en los cuadros, el ancho entero aplastaría a las demás
+}
+void Motor::andar(const json &p) {
+    static const std::map<std::string, const char *> cual{{"izquierda", "FocusColumnLeft"}, {"derecha", "FocusColumnRight"}, {"arriba", "FocusWindowOrWorkspaceUp"}, {"abajo", "FocusWindowOrWorkspaceDown"}, {"grupoAnterior", "FocusWorkspaceUp"}, {"grupoSiguiente", "FocusWorkspaceDown"}};
+    if (const auto i = cual.find(p.at("dato")); i != cual.end()) ordenar(ordenes::accion(i->second));
+}
+void Motor::porGrupos(const json &) {
+    auto quietas = pegadas_.todas();
+    for (const auto &[k, v] : estado_.ventanas) if (cajon_.deGaveta(k)) quietas.insert(k);
+    decir({{"tipo", "ordenado"}, {"movidas", grupos_.porTipo(tipos, [this](const Ventana &v) { return tipo(v); }, quietas)}});
+}
+void Motor::reabrir(const json &) {
+    if (cerradas_.empty()) return;
+    const auto *a = apps_.porId(cerradas_.back());
+    cerradas_.pop_back(); cambio_ = true;
+    if (a) lanzar(*a);
+}
+void Motor::seguir(const json &p) {
+    const auto *f = estado_.ventanaEnfocada();
+    const Id id = p.contains("id") ? p["id"].get<Id>() : f && !estado_.escondida(*f) ? f->id : 0;
+    if (!estado_.ventanas.contains(id)) return;
+    const bool si = pegadas_.alternar(id);
+    cambio_ = true;
+    decir({{"tipo", "nota"}, {"titulo", si ? "Te va a seguir" : "Ya no te sigue"}, {"texto", si ? "Esta ventana queda a la vista en todos los espacios" : ""}, {"icono", "view-pin-symbolic"}});
+}
+void Motor::captura(const json &p) { // de una ventana, aunque esté tapada; lo demás lo saca Captura.qml
+    if (p.contains("id")) ordenar(ordenes::accion("ScreenshotWindow", {{"id", p["id"]}, {"write_to_disk", true}, {"show_pointer", false}, {"send_notification", false}, {"path", p.at("ruta")}}));
+    else decir({{"tipo", "mostrar"}, {"que", "captura " + p.value("dato", "")}});
+}
+void Motor::copiarImagen(const json &p) {
+    const fs::path r = p.at("ruta").get<std::string>();
+    if (std::error_code e; !fs::is_regular_file(r, e) || fs::file_size(r, e) > copiado_.historial.largoImagen) return; // una tubería lo dejaría esperando
+    std::ifstream f(r, std::ios::binary);
+    std::string b((std::istreambuf_iterator<char>(f)), {});
+    if (b.starts_with("\x89PNG")) copiado_.poner(b, "image/png");
+}
+void Motor::medir(const json &p) {
+    if (!sistema_) sistema_ = std::make_unique<Sistema>();
+    json r = sistema_->medir();
+    if (p.value("detalle", false)) {
+        r.update(sistema_->detalle());
+        for (auto &x : r["programas"]) if (const auto *a = apps_.porProceso(x["nombre"])) { x["icono"] = a->icono; x["titulo"] = a->nombre; }
+    }
+    decir(r);
+}
+void Motor::luz(const json &p) {
+    if (!luz_) luz_ = std::make_unique<Luz>();
+    const int k = p.at("kelvin");
+    if (!luz_->poner(k) && k < 6500) decir({{"tipo", "sinLuz"}});
+    if (k >= 6500) luz_.reset();
+}
+void Motor::ajustar(const json &p) {
+    if (!ajustes_.cambiar(p.at("parche"))) decir({{"tipo", "nota"}, {"titulo", "No pude guardar los ajustes"}, {"texto", (config_ / "ajustes.json").string()}, {"icono", "dialog-error"}});
+    aplicarAjustes();
+    decirAjustes();
+}
+void Motor::forzar(const json &p) {
+    const auto i = estado_.ventanas.find(p.at("id"));
+    if (i == estado_.ventanas.end() || i->second.proceso <= 1) return;
+    std::string programa;
+    std::getline(std::ifstream("/proc/" + std::to_string(i->second.proceso) + "/comm"), programa);
+    if (programa != "xwayland-satell") { kill(i->second.proceso, SIGKILL); return; }
+    // Las ventanas X11 figuran todas con el proceso del traductor: matarlo las cerraría a todas.
+    ordenar(ordenes::cerrar(i->first));
+    decir({{"tipo", "nota"}, {"titulo", "Le pedí que se cierre"}, {"texto", "A este programa no se lo puede forzar sin cerrar otros"}, {"icono", "dialog-warning"}});
+}
+
+const Motor::Pedidos &Motor::pedidos() {
+    using M = Motor;
+    using J = const json;
+    // A una ventana se le pide lo mismo que a niri, con su número.
+    const auto aVentana = [](const char *accion) { return [accion](M &m, J &p) { m.ordenar(ordenes::accion(accion, {{"id", p.at("id")}})); }; };
+    static const Pedidos todos{
+        // Buscar y abrir
+        {"buscar", &M::buscar}, {"fichas", &M::fichas}, {"reabrir", &M::reabrir},
+        {"abrir", [](M &m, J &p) { if (const auto *a = m.apps_.porId(p.at("id"))) m.lanzar(*a); }},
+        {"lanzar", [](M &m, J &p) { m.ordenar(ordenes::lanzar(p.at("comando"))); }},
+        // Ventanas
+        {"enfocar", &M::enfocar}, {"ancho", &M::ancho}, {"seguir", &M::seguir}, {"forzar", &M::forzar},
+        {"agrandar", aVentana("MaximizeWindowToEdges")}, {"flotar", aVentana("ToggleWindowFloating")}, {"completa", aVentana("FullscreenWindow")},
+        {"acercar", [](M &m, J &p) { m.ordenar(ordenes::accion("ToggleWindowZoom", {{"id", p.contains("id") ? p["id"] : json()}})); }},
+        {"cerrar", [](M &m, J &p) { m.ordenar(ordenes::cerrar(p.at("id"))); }},
+        {"miniaturas", [](M &m, J &p) { if (!m.retratista_) m.retratista_ = std::make_unique<Retratista>(m.copias_); m.retratista_->pedir(p.at("ids"), p.value("ancho", 240), p.value("alto", 150)); }},
+        // El cajón
+        {"cajon", [](M &m, J &p) { m.cajon_.alternar(p.at("dato")); }},
+        {"guardar", [](M &m, J &) { m.cajon_.guardarEnfocada(); }},
+        {"minimizar", [](M &m, J &p) { m.cajon_.minimizar(p.value("id", Id{})); }}, // lo pide parches/satelite cuando un programa aprieta su botón
+        // Escritorios y grupos
+        {"andar", &M::andar}, {"ordenar", &M::porGrupos},
+        {"escritorio", [](M &m, J &p) { m.ordenar(ordenes::accion("FocusWorkspace", {{"reference", {{"Id", p.at("id")}}}})); }},
+        {"vista", [](M &m, J &) { m.ordenar(ordenes::accion("ToggleOverview")); }},
+        {"acomodar", [](M &m, J &p) { m.grupos_.acomodar(p.at("dato"), p.value("id", Id{})); }},
+        {"llevar", [](M &m, J &p) { m.grupos_.llevar(p.at("id"), p.contains("escritorio") ? std::optional(p["escritorio"].get<Id>()) : std::nullopt); }},
+        {"deshacer", [](M &m, J &) { m.grupos_.deshacer(); }},
+        // Lo copiado
+        {"copiarImagen", &M::copiarImagen},
+        {"copiar", [](M &m, J &p) { m.copiado_.poner(p.at("texto")); }},
+        {"pegar", [](M &m, J &p) { if (const auto *c = m.copiado_.historial.por(p.at("id"))) m.copiado_.poner(std::string(c->texto), std::string(c->tipo)); }},
+        {"fijar", [](M &m, J &p) { m.cambioCopiado_ |= m.copiado_.historial.fijar(p.at("id")); }},
+        {"borrar", [](M &m, J &p) { m.cambioCopiado_ |= m.copiado_.historial.borrar(p.at("id")); }},
+        {"vaciar", [](M &m, J &) { m.copiado_.historial.vaciar(); m.cambioCopiado_ = true; }},
+        // La PC
+        {"medir", &M::medir}, {"luz", &M::luz},
+        {"terminar", [](M &m, J &p) { m.decir({{"tipo", "terminado"}, {"nombre", p.at("nombre")}, {"cuantos", Sistema::cerrar(p.at("nombre"), p.at("procesos"), p.value("fuerza", false))}}); }},
+        {"oir", [](M &m, J &p) { if (p.at("dato") != "si") m.oido_.reset(); else if (!m.oido_) m.oido_ = std::make_unique<Oido>(); }},
+        {"apagarPantallas", [](M &m, J &) { m.ordenar(ordenes::accion("PowerOffMonitors")); }},
+        {"salir", [](M &m, J &) { m.ordenar(ordenes::accion("Quit", {{"skip_confirmation", true}})); }},
+        // La interfaz
+        {"ajustar", &M::ajustar}, {"captura", &M::captura},
+        {"vivo", [](M &m, J &) { m.latido_ = Reloj::now(); m.decir({{"tipo", "vivo"}}); utimensat(AT_FDCWD, rutaPropia().c_str(), nullptr, 0); }}, // la puerta tocada: "iniciar" ve que respondemos los dos
+        {"dock", [](M &m, J &p) { m.estado_.anchoDock = p.at("ancho"); m.estado_.altoDock = p.at("alto"); m.cambio_ = true; }},
+        {"nota", [](M &m, J &p) { m.decir({{"tipo", "nota"}, {"titulo", p.at("titulo")}, {"texto", p.at("texto")}, {"icono", p.at("icono")}}); }},
+        {"mostrar", [](M &m, J &p) { m.decir({{"tipo", "mostrar"}, {"que", p.at("dato")}}); }}, // paneles: buscador, copiado, avisos
+    };
+    return todos;
+}
+
+void Motor::hacer(const json &p) {
     try {
         const std::string h = p.at("hace");
-        if (h == "vivo") { latido_ = Reloj::now(); decir({{"tipo", "vivo"}}); utimensat(AT_FDCWD, rutaPropia().c_str(), nullptr, 0); } // la puerta tocada: "iniciar" ve que respondemos los dos
-        else if (h == "buscar") {
-            const std::string t = p.at("texto");
-            busqueda_ = t.empty() ? "" : std::string(l);
-            if (t.empty()) apps_.actualizar();
-            if (ajustes_.todos().value("buscarArchivos", true)) { archivos_.refrescar(); buscando_ = true; buscado_ = Reloj::now(); }
-            json r = json::array();
-            if (const auto c = calcular(t)) r.push_back({{"cuenta", c->resultado}, {"nombre", c->resultado}, {"detalle", c->detalle}, {"icono", "accessories-calculator"}});
-            for (const auto *a : apps_.buscar(t, p.value("maximo", 8))) r.push_back(ficha(*a));
-            if (normalizar(t).size() >= 3) masResultados(t, r);
-            decir({{"tipo", "resultados"}, {"texto", t}, {"lista", r}});
-        } else if (h == "fichas") {
-            json r = json::array();
-            for (const std::string id : p.at("ids")) if (const auto *a = apps_.porId(id)) r.push_back(ficha(*a));
-            decir({{"tipo", "fichas"}, {"lista", r}});
-        } else if (h == "abrir") { if (const auto *a = apps_.porId(p.at("id"))) lanzar(*a); }
-        else if (h == "enfocar") {
-            const auto i = estado_.ventanas.find(p.at("id"));
-            if (i == estado_.ventanas.end()) return;
-            if (estado_.escondida(i->second)) cajon_.traer(i->first); else ordenar(ordenes::enfocar(i->first));
-        } else if (h == "cerrar") ordenar(ordenes::cerrar(p.at("id")));
-        else if (h == "forzar") { if (const auto i = estado_.ventanas.find(p.at("id")); i != estado_.ventanas.end() && i->second.proceso > 1) kill(i->second.proceso, SIGKILL); }
-        else if (h == "escritorio") ordenar(ordenes::accion("FocusWorkspace", {{"reference", {{"Id", p.at("id")}}}}));
-        else if (h == "vista") ordenar(ordenes::accion("ToggleOverview"));
-        else if (h == "cajon") cajon_.alternar(p.at("dato"));
-        else if (h == "guardar") cajon_.guardarEnfocada();
-        else if (h == "acercar") ordenar(ordenes::accion("ToggleWindowZoom", {{"id", p.contains("id") ? p["id"] : json()}}));
-        else if (h == "acomodar") grupos_.acomodar(p.at("dato"), p.value("id", Id{}));
-        else if (h == "ancho") {
-            const double parte = p.at("dato");
-            ordenar(ordenes::accion("UnsetWindowMaximizedToEdges", {{"id", p.at("id")}}));
-            if (parte < 100) ordenar(ordenes::accion("SetWindowWidth", {{"id", p.at("id")}, {"change", {{"SetProportion", parte}}}}));
-            else ordenar(ordenes::accion("MaximizeWindowToEdges", {{"id", p.at("id")}})); // en los cuadros, el ancho entero aplastaría a las demás
-        }
-        else if (h == "agrandar") ordenar(ordenes::accion("MaximizeWindowToEdges", {{"id", p.at("id")}}));
-        else if (h == "flotar") ordenar(ordenes::accion("ToggleWindowFloating", {{"id", p.at("id")}}));
-        else if (h == "completa") ordenar(ordenes::accion("FullscreenWindow", {{"id", p.at("id")}}));
-        else if (h == "llevar") grupos_.llevar(p.at("id"), p.contains("escritorio") ? std::optional(p["escritorio"].get<Id>()) : std::nullopt);
-        else if (h == "ordenar") {
-            auto quietas = pegadas_.todas();
-            for (const auto &[k, v] : estado_.ventanas) if (cajon_.deGaveta(k)) quietas.insert(k);
-            decir({{"tipo", "ordenado"}, {"movidas", grupos_.porTipo(tipos, [this](const Ventana &v) { return tipo(v); }, quietas)}});
-        }
-        else if (h == "deshacer") grupos_.deshacer();
-        else if (h == "reabrir") {
-            if (cerradas_.empty()) return;
-            const auto *a = apps_.porId(cerradas_.back());
-            cerradas_.pop_back(); cambio_ = true;
-            if (a) lanzar(*a);
-        }
-        else if (h == "minimizar") cajon_.minimizar(p.value("id", Id{})); // lo pide parches/satelite cuando un programa aprieta su botón
-        else if (h == "captura") { // de una ventana, aunque esté tapada; lo demás lo saca Captura.qml
-            if (p.contains("id")) ordenar(ordenes::accion("ScreenshotWindow", {{"id", p["id"]}, {"write_to_disk", true}, {"show_pointer", false}, {"send_notification", false}, {"path", p.at("ruta")}}));
-            else decir({{"tipo", "mostrar"}, {"que", "captura " + p.value("dato", "")}});
-        }
-        else if (h == "dock") { estado_.anchoDock = p.at("ancho"); estado_.altoDock = p.at("alto"); cambio_ = true; }
-        else if (h == "medir") { if (!sistema_) sistema_ = std::make_unique<Sistema>(); json r = sistema_->medir();
-            if (p.value("detalle", false)) {
-                r.update(sistema_->detalle());
-                for (auto &x : r["programas"]) if (const auto *a = apps_.porProceso(x["nombre"])) { x["icono"] = a->icono; x["titulo"] = a->nombre; }
-            }
-            decir(r); }
-        else if (h == "terminar") decir({{"tipo", "terminado"}, {"nombre", p.at("nombre")}, {"cuantos", Sistema::cerrar(p.at("nombre"), p.at("procesos"), p.value("fuerza", false))}});
-        else if (h == "oir") { if (p.at("dato") != "si") oido_.reset(); else if (!oido_) oido_ = std::make_unique<Oido>(); }
-        else if (h == "miniaturas") { if (!retratista_) retratista_ = std::make_unique<Retratista>(copias_); retratista_->pedir(p.at("ids"), p.value("ancho", 240), p.value("alto", 150)); }
-        else if (h == "seguir") {
-            const auto *f = estado_.ventanaEnfocada();
-            const Id id = p.contains("id") ? p["id"].get<Id>() : f && !estado_.escondida(*f) ? f->id : 0;
-            if (!estado_.ventanas.contains(id)) return;
-            const bool si = pegadas_.alternar(id);
-            cambio_ = true;
-            decir({{"tipo", "nota"}, {"titulo", si ? "Te va a seguir" : "Ya no te sigue"}, {"texto", si ? "Esta ventana queda a la vista en todos los espacios" : ""}, {"icono", "view-pin-symbolic"}});
-        }
-        else if (h == "copiarImagen") {
-            const fs::path r = p.at("ruta").get<std::string>();
-            if (std::error_code e; !fs::is_regular_file(r, e) || fs::file_size(r, e) > copiado_.historial.largoImagen) return; // una tubería lo dejaría esperando
-            std::ifstream f(r, std::ios::binary);
-            std::string b((std::istreambuf_iterator<char>(f)), {});
-            if (b.starts_with("\x89PNG")) copiado_.poner(b, "image/png");
-        }
-        else if (h == "andar") {
-            static const std::map<std::string, const char *> cual{{"izquierda", "FocusColumnLeft"}, {"derecha", "FocusColumnRight"}, {"arriba", "FocusWindowOrWorkspaceUp"}, {"abajo", "FocusWindowOrWorkspaceDown"}, {"grupoAnterior", "FocusWorkspaceUp"}, {"grupoSiguiente", "FocusWorkspaceDown"}};
-            if (const auto i = cual.find(p.at("dato")); i != cual.end()) ordenar(ordenes::accion(i->second));
-        }
-        else if (h == "copiar") copiado_.poner(p.at("texto"));
-        else if (h == "pegar") { if (const auto *c = copiado_.historial.por(p.at("id"))) copiado_.poner(std::string(c->texto), std::string(c->tipo)); }
-        else if (h == "ajustar") { if (!ajustes_.cambiar(p.at("parche"))) decir({{"tipo", "nota"}, {"titulo", "No pude guardar los ajustes"}, {"texto", (config_ / "ajustes.json").string()}, {"icono", "dialog-error"}}); aplicarAjustes(); decirAjustes(); }
-        else if (h == "luz") { if (!luz_) luz_ = std::make_unique<Luz>(); const int k = p.at("kelvin"); if (!luz_->poner(k) && k < 6500) decir({{"tipo", "sinLuz"}}); if (k >= 6500) luz_.reset(); }
-        else if (h == "lanzar") ordenar(ordenes::lanzar(p.at("comando")));
-        else if (h == "apagarPantallas") ordenar(ordenes::accion("PowerOffMonitors"));
-        else if (h == "salir") ordenar(ordenes::accion("Quit", {{"skip_confirmation", true}}));
-        else if (h == "nota") decir({{"tipo", "nota"}, {"titulo", p.at("titulo")}, {"texto", p.at("texto")}, {"icono", p.at("icono")}});
-        else if (h == "fijar") cambioCopiado_ |= copiado_.historial.fijar(p.at("id"));
-        else if (h == "borrar") cambioCopiado_ |= copiado_.historial.borrar(p.at("id"));
-        else if (h == "vaciar") { copiado_.historial.vaciar(); cambioCopiado_ = true; }
-        else if (h == "mostrar") decir({{"tipo", "mostrar"}, {"que", p.at("dato")}}); // paneles: buscador, copiado, avisos
+        if (const auto i = pedidos().find(h); i != pedidos().end()) i->second(*this, p);
     } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: pedido que no entiendo: %s\n", x.what()); }
+}
+void Motor::pedido(std::string_view l) {
+    if (const json p = json::parse(l, nullptr, false); p.is_object()) hacer(p);
 }
 }

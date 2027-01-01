@@ -95,6 +95,20 @@ TEST_CASE("aplicaciones: lee, tapa, esconde y recuerda el uso") {
     fs::remove_all(d);
 }
 
+TEST_CASE("aplicaciones: cada dato de un .desktop, también los repetidos y los mal escritos") {
+    Carpeta c;
+    const auto leida = [&](const std::string &t) { c.escribir("a/x.desktop", t); const Aplicaciones a({c.r / "a"}, c.r / "uso", "es"); return a.todas().empty() ? Aplicacion{} : a.todas()[0]; };
+    const std::string base = "[Desktop Entry]\nType=Application\nName=Uno\nExec=uno\n";
+    auto a = leida("# nota\nName=Afuera\n[Desktop Entry]\r\nType = Application\r\nName =  Uno\r\nName[es]=Una\nName[pt]=Um\nGenericName=Gen\nGenericName[es]=Cosa\nComment=C\nExec=uno\nExec=dos\nIcon=i\nTerminal=1\nStartupWMClass=K\nKeywords=k;\nKeywords[es]=clave;\nsin igual\n#Exec=tres\nCategories=Network;\n");
+    CHECK(a.nombre == "Una"); CHECK(a.detalle == "Cosa"); CHECK(a.icono == "i"); CHECK(a.clase == "K"); CHECK(a.terminal); CHECK(a.tipo == "Internet"); CHECK_FALSE(a.juego);
+    CHECK(a.comando == std::vector<std::string>{"dos"}); // de lo repetido vale lo último
+    for (const char *q : {"clave", "uno", "cosa"}) { CAPTURE(q); CHECK(Consulta(q).puntaje(a.ficha) > 0); }
+    a = leida(base + "GenericName=Uno\nComment=Igual que el nombre\nComment[es]=\n");
+    CHECK(a.detalle == "Igual que el nombre"); CHECK(a.tipo == "Varios"); CHECK_FALSE(a.terminal);
+    CHECK(leida(base + "NoDisplay=false\nOnlyShowIn=KDE;GNOME;\n").nombre == "Uno");
+    for (const char *t : {"NoDisplay=true\n", "Hidden=1\n", "NoDisplay=true\nNoDisplay=false\n", "OnlyShowIn=KDE;\n", "Type=Link\n", "Exec=\n", "Exec=@@ @@\n", "Name=\n"}) { CAPTURE(t); CHECK(leida(base + t).id.empty()); }
+}
+
 TEST_CASE("archivos: encuentra lo propio y saltea lo generado y lo oculto") {
     Carpeta c;
     for (const char *n : {"Documentos/Apunte de Física.pdf", "proy/src/main.cpp", "proy/node_modules/x/main.js", "proy/build/main.o", ".oculto/main.txt"}) c.escribir(n, "x");

@@ -41,68 +41,103 @@ Motor::Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
 }
 
 Motor::~Motor() { std::error_code e; fs::remove_all(copias_, e); }
-int Motor::correr() {
-    const std::string ruta = rutaPropia();
+
+namespace {
+int abrirPuerta(const std::string &ruta) { // por donde habla "horyzon <orden>"; -1 si no se puede
     unlink(ruta.c_str());
     sockaddr_un d{};
     d.sun_family = AF_UNIX;
     std::strncpy(d.sun_path, ruta.c_str(), sizeof d.sun_path - 1);
     const int puerta = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     umask(077);
-    if (puerta < 0 || bind(puerta, reinterpret_cast<sockaddr *>(&d), sizeof d) || listen(puerta, 8)) return 1;
-    // Un dato raro puede hacer fallar una vuelta, pero no tirar el motor.
-    const auto sinCaerse = [](auto &&f) { try { f(); } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: una vuelta falló y sigo: %s\n", x.what()); } };
-    const pid_t interfaz = getppid();
-    const auto callada = [&] { return latido_ && !falta(*latido_ + paciencia()); };
-    // Si la interfaz deja de leer, escribirle no puede trabar al motor.
+    return puerta < 0 || bind(puerta, reinterpret_cast<sockaddr *>(&d), sizeof d) || listen(puerta, 8) ? -1 : puerta;
+}
+// Si la interfaz deja de leer, escribirle no puede trabar al motor.
+void salidaSinTrabar() {
     if (struct stat s{}; fstat(STDOUT_FILENO, &s) == 0 && (S_ISFIFO(s.st_mode) || S_ISSOCK(s.st_mode))) fcntl(STDOUT_FILENO, F_SETFL, fcntl(STDOUT_FILENO, F_GETFL) | O_NONBLOCK);
+}
+// Un dato raro puede hacer fallar una vuelta, pero no tirar el motor.
+template <class F> void sinCaerse(F &&f) { try { f(); } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: una vuelta falló y sigo: %s\n", x.what()); } }
+constexpr auto olvidarArchivos = 5min; // sin buscar: se suelta la lista de archivos
+}
+
+bool Motor::callada() const { return latido_ && !falta(*latido_ + paciencia()); }
+
+int Motor::espera() const { // hasta lo próximo que hay que hacer a una hora; -1: nada
+    int ms = -1;
+    const auto hasta = [&](std::optional<Reloj::time_point> t) { if (t) ms = ms < 0 ? falta(*t) : std::min(ms, falta(*t)); };
+    hasta(cajon_.pendiente());
+    hasta(reabrir_.pendiente());
+    if (buscando_) hasta(buscado_ + olvidarArchivos);
+    if (latido_) hasta(*latido_ + paciencia());
+    return ms;
+}
+
+void Motor::entrar(int puerta) { // alguien de afuera quiere hablar
+    const int c = accept4(puerta, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK);
+    if (c < 0) return;
+    if (esPropio(c)) clientes_[c]; else close(c);
+}
+void Motor::leerCliente(int c) {
+    if (clientes_[c].leer(c, [this](std::string_view l) { pedido(l); })) return;
+    close(c);
+    clientes_.erase(c);
+}
+void Motor::llegaronArchivos() { // se repite lo último buscado
+    char b[16];
+    while (read(archivos_.aviso(), b, sizeof b) > 0) {}
+    if (const json p = busqueda_; !p.is_null()) hacer(p);
+}
+void Motor::llegaronRayas() {
+    if (!oido_) return;
+    std::array<int, Rayas::cuantas> r;
+    bool cambio = false;
+    const bool vive = oido_->leer(r, cambio);
+    if (cambio) decir({{"tipo", "rayas"}, {"v", r}});
+    if (!vive) oido_.reset();
+}
+void Motor::llegaronMiniaturas() {
+    const auto l = retratista_ ? retratista_->buscar() : std::nullopt;
+    if (!l) return;
+    json r = json::array();
+    for (const auto &m : *l) r.push_back({{"id", m.id}, {"ruta", m.ruta}, {"ancho", m.ancho}, {"alto", m.alto}});
+    decir({{"tipo", "miniaturas"}, {"lista", r}});
+}
+
+// Todo lo que puede despertar al motor y qué se hace. La interfaz va primera: correr() la mira aparte.
+std::vector<Motor::Aviso> Motor::avisos(int puerta) {
+    std::vector<Aviso> r{
+        {STDIN_FILENO, [this] { if (!interfaz_.leer(STDIN_FILENO, [this](std::string_view l) { pedido(l); })) cerrada_ = true; }},
+        {ventanas_->fd(), [this] { if (!ventanas_->atender([this](const json &e) { evento(e); })) cerrada_ = true; }},
+        {puerta, [this, puerta] { entrar(puerta); }},
+        {copiado_.activo() ? copiado_.fd() : -1, [this] { if (!copiado_.atender()) copiado_.~Copiado(), new (&copiado_) Copiado([this] { cambioCopiado_ = true; }); }},
+        {archivos_.aviso(), [this] { llegaronArchivos(); }},
+        {oido_ ? oido_->fd() : -1, [this] { llegaronRayas(); }},
+        {retratista_ ? retratista_->fd() : -1, [this] { llegaronMiniaturas(); }}};
+    for (const auto &[c, l] : clientes_) r.push_back({c, [this, c] { leerCliente(c); }});
+    for (const int t : copiado_.lecturas()) r.push_back({t, [this, t] { copiado_.leer(t); }});
+    return r;
+}
+
+int Motor::correr() {
+    const std::string ruta = rutaPropia();
+    const int puerta = abrirPuerta(ruta);
+    if (puerta < 0) return 1;
+    const pid_t interfaz = getppid();
+    salidaSinTrabar();
     decirAjustes();
-    const auto llega = [this](const json &e) { evento(e); };
-    sinCaerse([&] { ventanas_->empezar(llega); avisar(); });
-    Lineas ui;
-    std::map<int, Lineas> clientes;
-    bool sigue = true;
-    while (sigue && !cerrada_) {
-        std::vector<pollfd> p{{STDIN_FILENO, POLLIN, 0}, {ventanas_->fd(), POLLIN, 0}, {puerta, POLLIN, 0}, {copiado_.activo() ? copiado_.fd() : -1, POLLIN, 0}, {archivos_.aviso(), POLLIN, 0}, {oido_ ? oido_->fd() : -1, POLLIN, 0}, {retratista_ ? retratista_->fd() : -1, POLLIN, 0}};
-        for (const auto &[c, l] : clientes) p.push_back({c, POLLIN, 0});
-        const size_t tuberias = p.size();
-        for (int t : copiado_.lecturas()) p.push_back({t, POLLIN, 0});
-        int espera = -1;
-        const auto hasta = [&](Reloj::time_point t) { espera = espera < 0 ? falta(t) : std::min(espera, falta(t)); };
-        if (const auto t = cajon_.pendiente()) hasta(*t);
-        if (const auto t = reabrir_.pendiente()) hasta(*t);
-        if (buscando_) hasta(buscado_ + 5min); // cinco minutos sin buscar: se suelta la lista de archivos
-        if (latido_) hasta(*latido_ + paciencia());
-        const int hubo = poll(p.data(), p.size(), espera);
-        if (hubo < 0 && errno != EINTR) break;
-        if (buscando_ && Reloj::now() >= buscado_ + 5min) { archivos_.soltar(); buscando_ = false; }
+    sinCaerse([&] { ventanas_->empezar([this](const json &e) { evento(e); }); avisar(); });
+    while (!cerrada_) {
+        const auto quienes = avisos(puerta);
+        std::vector<pollfd> p;
+        for (const auto &a : quienes) p.push_back({a.fd, POLLIN, 0});
+        if (poll(p.data(), p.size(), espera()) < 0 && errno != EINTR) break;
+        if (buscando_ && Reloj::now() >= buscado_ + olvidarArchivos) { archivos_.soltar(); buscando_ = false; }
         if (callada() && !p[0].revents) break;
         sinCaerse([&] {
             cajon_.tic(Cajon::Reloj::now());
             reabrir_.tic(Cajon::Reloj::now());
-            if (p[0].revents) sigue = ui.leer(STDIN_FILENO, [&](std::string_view l) { pedido(l); });
-            if (p[1].revents) sigue = ventanas_->atender(llega) && sigue;
-            if (p[2].revents) if (const int c = accept4(puerta, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK); c >= 0) { if (esPropio(c)) clientes[c]; else close(c); }
-            if (p[3].revents && !copiado_.atender()) copiado_.~Copiado(), new (&copiado_) Copiado([this] { cambioCopiado_ = true; });
-            if (p[4].revents) { char b[16]; while (read(archivos_.aviso(), b, sizeof b) > 0) {} if (const std::string b2 = busqueda_; !b2.empty()) pedido(b2); } // ya están los archivos: se repite lo último buscado
-            if (p[5].revents && oido_) {
-                std::array<int, Rayas::cuantas> r;
-                bool cambio = false;
-                const bool vive = oido_->leer(r, cambio);
-                if (cambio) decir({{"tipo", "rayas"}, {"v", r}});
-                if (!vive) oido_.reset();
-            }
-            if (p[6].revents && retratista_)
-                if (const auto l = retratista_->buscar()) {
-                    json r = json::array();
-                    for (const auto &m : *l) r.push_back({{"id", m.id}, {"ruta", m.ruta}, {"ancho", m.ancho}, {"alto", m.alto}});
-                    decir({{"tipo", "miniaturas"}, {"lista", r}});
-                }
-            for (size_t i = 7; i < p.size(); ++i) {
-                if (!p[i].revents) continue;
-                if (i >= tuberias) copiado_.leer(p[i].fd);
-                else if (!clientes[p[i].fd].leer(p[i].fd, [&](std::string_view l) { pedido(l); })) { close(p[i].fd); clientes.erase(p[i].fd); }
-            }
+            for (size_t i = 0; i < p.size(); ++i) if (p[i].revents) quienes[i].atender();
             avisar();
         });
     }
@@ -140,9 +175,12 @@ void Motor::aplicarAjustes() {
     cambio_ = true;
 }
 
-void Motor::pantalla() {
-    const json s = ordenar("Outputs");
+void Motor::pantalla(bool cambiaron) {
     const auto *e = estado_.enfocado();
+    const std::string cual = e ? e->salida : "";
+    if (!cambiaron && cual == salida_) return; // al pasar de un monitor a otro niri solo avisa qué escritorio quedó activo
+    salida_ = cual;
+    const json s = ordenar("Outputs");
     try {
         for (const auto &[n, o] : s.at("Ok").at("Outputs").items())
             if (o.at("logical").is_object() && (!e || e->salida == n)) { estado_.anchoPantalla = o["logical"]["width"]; estado_.altoPantalla = o["logical"]["height"]; return; }
@@ -152,42 +190,53 @@ void Motor::pantalla() {
 json Motor::curvas() { return {{"mover", {{"curva", Resorte::de(.8, 700).curva()}, {"ms", int(Resorte::de(.8, 700).duracion() * 1000)}}},
                                {"abrir", {{"curva", Resorte::de(.75, 600).curva()}, {"ms", int(Resorte::de(.75, 600).duracion() * 1000)}}}}; }
 
+void Motor::capturada(const json &e) {
+    // Las que van a la carpeta de la sesión son de uso propio y no se anuncian.
+    const auto &r = e.at("path");
+    if (const std::string ruta = r.is_string() ? r.get<std::string>() : ""; !ruta.starts_with(entorno("XDG_RUNTIME_DIR", "/run/"))) decir({{"tipo", "captura"}, {"ruta", ruta}});
+}
+void Motor::anotarCerrada(Id id) { // para poder reabrirla
+    const auto i = estado_.ventanas.find(id);
+    const auto *a = i == estado_.ventanas.end() ? nullptr : apps_.porVentana(i->second.app);
+    if (!a) return;
+    cerradas_.push_back(a->id);
+    if (cerradas_.size() > 10) cerradas_.erase(cerradas_.begin());
+}
+void Motor::abiertas(const std::set<Id> &antes) {
+    for (const auto &[k, v] : estado_.ventanas) {
+        if (antes.contains(k)) continue;
+        cajon_.alAbrir(v);
+        cuadros_.alAbrir(v);
+        const auto *a = apps_.porVentana(v.app);
+        if (const auto n = a ? reabrir_.alAbrir(a->id) : std::nullopt) ordenar(ordenes::accion("MoveWindowToWorkspace", {{"window_id", k}, {"reference", {{"Index", *n}}}, {"focus", false}}));
+    }
+}
+void Motor::conocerlas() { // la primera lista de ventanas: las que ya estaban antes que el motor
+    conocidas_ = true;
+    grupos_.yaEstaban();
+    if (!estado_.ventanas.empty() || !ajustes_.todos().value("reabrir", false)) return;
+    for (const auto &[id, n] : reabrir_.empezar(Reabrir::Reloj::now())) if (const auto *a = apps_.porId(id)) lanzar(*a);
+}
+
 void Motor::evento(const json &e) {
     try {
         const std::string &t = e.begin().key();
-        if (t == "ScreenshotCaptured") {
-            // Las que van a la carpeta de la sesión son de uso propio y no se anuncian.
-            const auto &r = e.begin().value().at("path");
-            if (const std::string ruta = r.is_string() ? r.get<std::string>() : ""; !ruta.starts_with(entorno("XDG_RUNTIME_DIR", "/run/"))) decir({{"tipo", "captura"}, {"ruta", ruta}});
-            return;
-        }
+        if (t == "ScreenshotCaptured") return capturada(e.begin().value());
         if (t == "ConfigLoaded") { grupos_.verFormas(achicar_); return; } // al leer la configuración de nuevo se olvida
-        // Hyprland manda siempre la lista entera; la primera vez no hay ventanas nuevas.
         std::set<Id> antes;
         for (const auto &[k, v] : estado_.ventanas) antes.insert(k);
-        if (t == "WindowClosed")
-            if (const auto i = estado_.ventanas.find(e.begin().value().at("id")); i != estado_.ventanas.end())
-                if (const auto *a = apps_.porVentana(i->second.app)) { cerradas_.push_back(a->id); if (cerradas_.size() > 10) cerradas_.erase(cerradas_.begin()); }
+        if (t == "WindowClosed") anotarCerrada(e.begin().value().at("id"));
         if (!estado_.leer(e)) return;
         cambio_ = true;
-        if (t == "WorkspacesChanged") pantalla();
-        if (t == "WindowOpenedOrChanged" || (t == "WindowsChanged" && conocidas_))
-            for (const auto &[k, v] : estado_.ventanas) if (!antes.contains(k)) {
-                cajon_.alAbrir(v);
-                cuadros_.alAbrir(v);
-                const auto *a = apps_.porVentana(v.app);
-                if (const auto n = a ? reabrir_.alAbrir(a->id) : std::nullopt) ordenar(ordenes::accion("MoveWindowToWorkspace", {{"window_id", k}, {"reference", {{"Index", *n}}}, {"focus", false}}));
-            }
-        if (t == "WindowsChanged" && !conocidas_) {
-            conocidas_ = true;
-            grupos_.yaEstaban();
-            if (estado_.ventanas.empty() && ajustes_.todos().value("reabrir", false))
-                for (const auto &[id, n] : reabrir_.empezar(Reabrir::Reloj::now())) if (const auto *a = apps_.porId(id)) lanzar(*a);
-        }
+        pantalla(t == "WorkspacesChanged");
+        // Hyprland manda siempre la lista entera; la primera vez no hay ventanas nuevas.
+        if (t == "WindowOpenedOrChanged" || (t == "WindowsChanged" && conocidas_)) abiertas(antes);
+        if (t == "WindowsChanged" && !conocidas_) conocerlas();
         pegadas_.revisar();
         cuadros_.revisar();
-        if (conocidas_ && ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
-        if (conocidas_) cajon_.ordenar();
+        if (!conocidas_) return;
+        if (ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
+        cajon_.ordenar();
     } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: evento que no entiendo: %s\n", x.what()); }
 }
 
@@ -205,41 +254,48 @@ std::string Motor::tipo(const Ventana &v) const {
     return !a ? "Varios" : a->juego ? "Programar" : a->tipo; // los que "no son juegos" son para hacerlos
 }
 
+json Motor::lasVentanas() const { // lo que dibujan la barra, el dock y la vista
+    json e = estado_.resumen();
+    for (auto &v : e["ventanas"]) {
+        const auto *a = apps_.porVentana(v["app"].get<std::string>());
+        v["icono"] = a ? a->icono : v["app"].get<std::string>();
+        v["aplicacion"] = a ? a->id : "";
+        v["pegada"] = pegadas_.tiene(v["id"]);
+        if (v["escondida"]) v["deGaveta"] = cajon_.deGaveta(v["id"]);
+        if (v["titulo"] == "") v["titulo"] = a ? a->nombre : v["app"].get<std::string>();
+    }
+    for (auto &x : e["escritorios"]) { // si todo lo del grupo es de un tipo, ese es su nombre
+        std::set<std::string> ts;
+        for (const auto &[k, v] : estado_.ventanas) if (v.escritorio == x["id"].get<Id>() && !pegadas_.tiene(k)) ts.insert(tipo(v));
+        x["tipo"] = ts.size() == 1 ? *ts.begin() : "";
+    }
+    const auto *cerrada = cerradas_.empty() ? nullptr : apps_.porId(cerradas_.back());
+    e["cerrada"] = cerrada ? cerrada->nombre : "";
+    e["cajon"] = cajon_.resumen();
+    e["juego"] = juego();
+    return e;
+}
+json Motor::loCopiado() const {
+    json c = json::array();
+    for (const auto &x : copiado_.historial.todas()) {
+        if (!x.tipo.empty()) { c.push_back({{"id", x.id}, {"texto", ""}, {"fija", x.fija}, {"largo", x.texto.size()}, {"imagen", verImagen(x)}}); continue; }
+        size_t fin = std::min<size_t>(x.texto.size(), 300);
+        while (fin && fin < x.texto.size() && (x.texto[fin] & 0xC0) == 0x80) --fin; // sin cortar una letra al medio
+        c.push_back({{"id", x.id}, {"texto", x.texto.substr(0, fin)}, {"fija", x.fija}, {"largo", x.texto.size()}});
+    }
+    return c;
+}
 void Motor::avisar() {
     if (cambio_) {
         // Acá ya llegaron todos los avisos de esta vuelta: recién ahora se sabe en qué columna quedó cada una.
         if (conocidas_ && achicar_) grupos_.revisar();
         cambio_ = false;
-        json e = estado_.resumen();
-        for (auto &v : e["ventanas"]) {
-            const auto *a = apps_.porVentana(v["app"].get<std::string>());
-            v["icono"] = a ? a->icono : v["app"].get<std::string>();
-            v["aplicacion"] = a ? a->id : "";
-            v["pegada"] = pegadas_.tiene(v["id"]);
-            if (v["escondida"]) v["deGaveta"] = cajon_.deGaveta(v["id"]);
-            if (v["titulo"] == "") v["titulo"] = a ? a->nombre : v["app"].get<std::string>();
-        }
-        for (auto &x : e["escritorios"]) { // si todo lo del grupo es de un tipo, ese es su nombre
-            std::set<std::string> ts;
-            for (const auto &[k, v] : estado_.ventanas) if (v.escritorio == x["id"].get<Id>() && !pegadas_.tiene(k)) ts.insert(tipo(v));
-            x["tipo"] = ts.size() == 1 ? *ts.begin() : "";
-        }
-        const auto *cerrada = cerradas_.empty() ? nullptr : apps_.porId(cerradas_.back());
-        e["cerrada"] = cerrada ? cerrada->nombre : "";
-        e["cajon"] = cajon_.resumen();
-        e["juego"] = juego();
-        if (e != ultimo_) decir(ultimo_ = std::move(e));
+        if (json e = lasVentanas(); e != ultimo_) decir(ultimo_ = std::move(e));
     }
     if (cambioCopiado_) {
         cambioCopiado_ = false;
-        json c = json::array();
-        for (const auto &x : copiado_.historial.todas()) {
-            if (!x.tipo.empty()) { c.push_back({{"id", x.id}, {"texto", ""}, {"fija", x.fija}, {"largo", x.texto.size()}, {"imagen", verImagen(x)}}); continue; }
-            size_t fin = std::min<size_t>(x.texto.size(), 300);
-            while (fin && fin < x.texto.size() && (x.texto[fin] & 0xC0) == 0x80) --fin;
-            c.push_back({{"id", x.id}, {"texto", x.texto.substr(0, fin)}, {"fija", x.fija}, {"largo", x.texto.size()}});
-        }
-        std::error_code e;
+        const json c = loCopiado();
+        std::error_code e; // las imágenes que ya no están en la lista se borran de la carpeta
         for (const auto &a : fs::directory_iterator(copias_, e)) if (!copiado_.historial.por(std::strtoul(a.path().stem().c_str(), nullptr, 10))) fs::remove(a.path(), e);
         decir({{"tipo", "copiado"}, {"copias", c}});
     }

@@ -98,41 +98,58 @@ bool Aplicaciones::actualizar() {
     return true;
 }
 
-void Aplicaciones::leer(const fs::path &archivo, const std::string &id) {
-    std::ifstream f(archivo);
-    Aplicacion a; a.id = id;
-    std::string exec, claves, generico, comentario, nombreEs, genericoEs, clavesEs, comentarioEs, nombreEn;
-    bool dentro = false, mostrar = true, tipo = false;
-    const auto booleano = [](const std::string &v) { return v == "true" || v == "1"; };
-    for (std::string l; std::getline(f, l);) {
-        if (!l.empty() && l.back() == '\r') l.pop_back();
-        if (l.starts_with('[')) { if (dentro) break; dentro = l == "[Desktop Entry]"; continue; }
-        const size_t p = l.find('=');
-        if (!dentro || p == std::string::npos || l[0] == '#') continue;
-        std::string k = l.substr(0, p), v = l.substr(p + 1);
-        while (!k.empty() && k.back() == ' ') k.pop_back();
-        v.erase(0, std::min(v.find_first_not_of(' '), v.size()));
-        const std::string es = "[" + idioma_ + "]";
-        if (k == "Name") nombreEn = v; else if (k == "Name" + es) nombreEs = v;
-        else if (k == "GenericName") generico = v; else if (k == "GenericName" + es) genericoEs = v;
-        else if (k == "Comment") comentario = v; else if (k == "Comment" + es) comentarioEs = v;
-        else if (k == "Keywords") claves = v; else if (k == "Keywords" + es) clavesEs = v;
-        else if (k == "Exec") exec = v; else if (k == "Icon") a.icono = v;
-        else if (k == "StartupWMClass") a.clase = v; else if (k == "Terminal") a.terminal = booleano(v);
-        else if (k == "Categories") { a.tipo = tipoDe(v); a.juego = a.tipo == "Juegos"; }
-        else if (k == "Type") tipo = v == "Application";
-        else if (k == "NoDisplay" || k == "Hidden") mostrar = mostrar && !booleano(v);
-        else if (k == "OnlyShowIn") mostrar = mostrar && (";" + v + ";").find(";GNOME;") != std::string::npos;
+namespace {
+bool esSi(const std::string &v) { return v == "true" || v == "1"; }
+struct Lanzador { // un .desktop: de cada dato repetido vale el último; esconderlo, con una vez alcanza
+    std::unordered_map<std::string, std::string> datos;
+    bool escondido = false;
+    std::string idioma; // "[es]"
+
+    Lanzador(const fs::path &archivo, const std::string &i) : idioma("[" + i + "]") {
+        std::ifstream f(archivo);
+        bool dentro = false;
+        for (std::string l; std::getline(f, l);) {
+            if (!l.empty() && l.back() == '\r') l.pop_back();
+            if (!l.starts_with('[')) { if (dentro) anotar(l); continue; }
+            if (dentro) break;
+            dentro = l == "[Desktop Entry]";
+        }
     }
-    a.nombre = nombreEs.empty() ? nombreEn : nombreEs;
-    if (!tipo || !mostrar || a.nombre.empty() || exec.empty()) return;
-    const std::string &g = genericoEs.empty() ? generico : genericoEs;
-    a.detalle = !g.empty() && g != a.nombre ? g : comentarioEs.empty() ? comentario : comentarioEs;
+    void anotar(const std::string &l) {
+        const size_t p = l.find('=');
+        if (p == std::string::npos || l[0] == '#') return;
+        std::string k = l.substr(0, p);
+        while (!k.empty() && k.back() == ' ') k.pop_back();
+        if (k.ends_with(']') && !k.ends_with(idioma)) return; // los demás idiomas no se guardan
+        std::string v = l.substr(std::min(l.find_first_not_of(' ', p + 1), l.size()));
+        if (k == "NoDisplay" || k == "Hidden") escondido = escondido || esSi(v);
+        if (k == "OnlyShowIn") escondido = escondido || !(";" + v + ";").contains(";GNOME;");
+        datos[std::move(k)] = std::move(v);
+    }
+    std::string dato(const std::string &k) const { const auto i = datos.find(k); return i == datos.end() ? "" : i->second; }
+    std::string traducido(const std::string &k) const { const auto v = dato(k + idioma); return v.empty() ? dato(k) : v; }
+};
+}
+
+void Aplicaciones::leer(const fs::path &archivo, const std::string &id) {
+    const Lanzador l(archivo, idioma_);
+    Aplicacion a;
+    a.id = id;
+    a.nombre = l.traducido("Name");
+    a.icono = l.dato("Icon");
+    const std::string exec = l.dato("Exec");
+    if (l.dato("Type") != "Application" || l.escondido || a.nombre.empty() || exec.empty()) return;
     a.comando = separarExec(exec, a.nombre, a.icono);
     if (a.comando.empty()) return;
+    a.clase = l.dato("StartupWMClass");
+    a.terminal = esSi(l.dato("Terminal"));
+    a.tipo = tipoDe(l.dato("Categories"));
+    a.juego = a.tipo == "Juegos";
+    const std::string generico = l.traducido("GenericName"), nombre = l.dato("Name");
+    a.detalle = !generico.empty() && generico != a.nombre ? generico : l.traducido("Comment");
     a.ficha.nombre = Texto(a.nombre);
-    a.ficha.generico = Texto(g);
-    a.ficha.claves = Texto(clavesEs + ";" + claves + (nombreEn != a.nombre ? ";" + nombreEn : ""));
+    a.ficha.generico = Texto(generico);
+    a.ficha.claves = Texto(l.dato("Keywords" + l.idioma) + ";" + l.dato("Keywords") + (nombre != a.nombre ? ";" + nombre : "")); // también por el nombre en inglés
     a.ficha.id = Texto(id);
     apps_.push_back(std::move(a));
 }

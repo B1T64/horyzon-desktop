@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Cada cosa que se le puede pedir al motor: qué le ordena al motor de ventanas y qué le contesta a la interfaz.
+#include "comun.hpp"
+#include "motor.hpp"
+#include <fcntl.h>
+#include <poll.h>
+#include <csignal>
+#include <sys/prctl.h>
+#include <sys/wait.h>
+#include <thread>
+using namespace horyzon;
+
+namespace {
+using Lineas_ = std::vector<std::string>;
+struct Falso final : Compositor { // hace de niri: anota las órdenes junto con lo que dice el motor, en el mismo lugar
+    const char *nombre() const override { return "niri"; }
+    int fd() const override { return -1; }
+    bool atender(const AlLlegar &) override { return true; }
+    json ordenar(const json &o) override {
+        if (o == "Outputs") return json::parse(R"({"Ok":{"Outputs":{"X":{"logical":{"width":1920,"height":1080}}}}})");
+        if (o.contains("Action")) { const auto i = o["Action"].begin(); escribir(STDOUT_FILENO, i.key() + " " + i.value().dump() + "\n"); }
+        return {{"Ok", "Handled"}};
+    }
+};
+struct Entorno { // cambia una variable mientras dura la prueba
+    std::string n, antes; bool habia;
+    Entorno(const char *v, const std::string &x) : n(v), antes(entorno(v)), habia(std::getenv(v)) { setenv(v, x.c_str(), 1); }
+    Entorno(const Entorno &) = delete;
+    ~Entorno() { habia ? setenv(n.c_str(), antes.c_str(), 1) : unsetenv(n.c_str()); }
+};
+struct Salida { // mientras existe, lo que se escribe en la salida va a un archivo
+    fs::path f; int antes;
+    explicit Salida(fs::path r) : f(std::move(r)), antes(dup(STDOUT_FILENO)) { const int a = open(f.c_str(), O_CREAT | O_TRUNC | O_WRONLY | O_CLOEXEC, 0600); dup2(a, STDOUT_FILENO); close(a); }
+    Salida(const Salida &) = delete;
+    ~Salida() { dup2(antes, STDOUT_FILENO); close(antes); }
+};
+struct Escena { // una casa vacía con dos programas, dos ventanas acomodadas (2 y 3) y una flotante (4)
+    Carpeta c;
+    Entorno casa{"HOME", c.r}, sesion{"XDG_RUNTIME_DIR", c.r}, config{"XDG_CONFIG_HOME", c.r / "config"}, estado{"XDG_STATE_HOME", c.r / "estado"}, datos{"XDG_DATA_HOME", c.r / "datos"}, mas{"XDG_DATA_DIRS", "/nada"}, pantalla{"WAYLAND_DISPLAY", "prueba"}, idioma{"LANG", "es_AR.UTF-8"};
+    std::unique_ptr<Motor> m;
+    Escena() {
+        c.escribir("datos/applications/uno.desktop", "[Desktop Entry]\nType=Application\nName=Uno\nComment=El primero\nExec=uno %U\nIcon=i1\n");
+        c.escribir("datos/applications/dos.desktop", "[Desktop Entry]\nType=Application\nName=Dos\nExec=dos\nIcon=i2\nTerminal=true\nCategories=Game;\n");
+        en([&] { m = std::make_unique<Motor>(json{{"buscarArchivos", false}, {"achicar", false}}, std::make_unique<Falso>()); });
+        cuenta(R"({"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"X","is_active":true,"is_focused":true},{"id":5,"idx":2,"name":null,"output":"X","is_active":false,"is_focused":false}]}})");
+        cuenta(R"({"WindowsChanged":{"windows":[]}})");
+        for (const char *v : {R"("id":2,"app_id":"uno","title":"A","pid":0,"is_focused":false)", R"("id":3,"app_id":"dos","title":"B","pid":0,"is_focused":true)", R"("id":4,"app_id":"x","title":"C","pid":0,"is_focused":false,"is_floating":true)"})
+            cuenta("{\"WindowOpenedOrChanged\":{\"window\":{" + std::string(v) + R"(,"workspace_id":1,"layout":{"pos_in_scrolling_layout":[1,1],"window_size":[900,900],"tile_pos_in_workspace_view":[12,58]}}}})");
+        en([&] { m->avisar(); }); // lo del principio ya está contado
+    }
+    template <class F> Lineas_ en(F &&f) {
+        { const Salida s(c.r / "dicho"); f(); }
+        Lineas_ r; std::ifstream a(c.r / "dicho");
+        for (std::string l; std::getline(a, l);) r.push_back(l);
+        return r;
+    }
+    Lineas_ cuenta(const std::string &e) { return en([&] { m->evento(json::parse(e)); }); }
+    Lineas_ pedir(const std::string &p) { return en([&] { m->pedido(p); }); }
+    json dice(const std::string &p) { const auto r = pedir(p); return r.empty() ? json() : json::parse(r.back()); }
+    json estadoDespuesDe(const std::string &p) { const auto r = en([&] { m->pedido(p); m->avisar(); }); return r.empty() ? json() : json::parse(r.back()); }
+};
+}
+
+TEST_CASE("pedidos: las órdenes que van derecho al motor de ventanas") {
+    Escena e;
+    for (const auto &[pedido, ordenes] : std::vector<std::pair<const char *, Lineas_>>{
+        {R"({"hace":"cerrar","id":2})", {R"(CloseWindow {"id":2})"}},
+        {R"({"hace":"escritorio","id":5})", {R"(FocusWorkspace {"reference":{"Id":5}})"}},
+        {R"({"hace":"vista"})", {"ToggleOverview {}"}},
+        {R"({"hace":"acercar","id":2})", {R"(ToggleWindowZoom {"id":2})"}},
+        {R"({"hace":"acercar"})", {R"(ToggleWindowZoom {"id":null})"}},
+        {R"({"hace":"agrandar","id":2})", {R"(MaximizeWindowToEdges {"id":2})"}},
+        {R"({"hace":"flotar","id":2})", {R"(ToggleWindowFloating {"id":2})"}},
+        {R"({"hace":"completa","id":2})", {R"(FullscreenWindow {"id":2})"}},
+        {R"({"hace":"ancho","id":2,"dato":40.5})", {R"(UnsetWindowMaximizedToEdges {"id":2})", R"(SetWindowWidth {"change":{"SetProportion":40.5},"id":2})"}},
+        {R"({"hace":"ancho","id":2,"dato":100})", {R"(UnsetWindowMaximizedToEdges {"id":2})", R"(MaximizeWindowToEdges {"id":2})"}},
+        {R"({"hace":"andar","dato":"izquierda"})", {"FocusColumnLeft {}"}}, {R"({"hace":"andar","dato":"derecha"})", {"FocusColumnRight {}"}},
+        {R"({"hace":"andar","dato":"arriba"})", {"FocusWindowOrWorkspaceUp {}"}}, {R"({"hace":"andar","dato":"abajo"})", {"FocusWindowOrWorkspaceDown {}"}},
+        {R"({"hace":"andar","dato":"grupoAnterior"})", {"FocusWorkspaceUp {}"}}, {R"({"hace":"andar","dato":"grupoSiguiente"})", {"FocusWorkspaceDown {}"}},
+        {R"({"hace":"andar","dato":"otro lado"})", {}},
+        {R"({"hace":"lanzar","comando":["a","b"]})", {R"(Spawn {"command":["a","b"]})"}},
+        {R"({"hace":"apagarPantallas"})", {"PowerOffMonitors {}"}},
+        {R"({"hace":"salir"})", {R"(Quit {"skip_confirmation":true})"}},
+        {R"({"hace":"captura","id":2,"ruta":"/x.png"})", {R"(ScreenshotWindow {"id":2,"path":"/x.png","send_notification":false,"show_pointer":false,"write_to_disk":true})"}},
+        {R"({"hace":"enfocar","id":2})", {R"(FocusWindow {"id":2})"}}, {R"({"hace":"enfocar","id":77})", {}},
+        {R"({"hace":"abrir","id":"uno"})", {R"(Spawn {"command":["uno"]})"}}, {R"({"hace":"abrir","id":"dos"})", {R"(Spawn {"command":["ptyxis","--","dos"]})"}}, {R"({"hace":"abrir","id":"no está"})", {}},
+    }) { CAPTURE(pedido); CHECK(e.pedir(pedido) == ordenes); }
+}
+
+TEST_CASE("pedidos: lo que no se entiende se ignora y no rompe nada") {
+    Escena e;
+    for (const char *p : {"", "{", "[]", "7", "null", "{}", R"({"hace":7})", R"({"hace":null})", R"({"hace":""})", R"({"hace":"inventado"})", R"({"hace":"cerrar"})", R"({"hace":"escritorio"})", R"({"hace":"enfocar","id":"a"})", R"({"hace":"ancho","id":2,"dato":"x"})",
+        R"({"hace":"buscar"})", R"({"hace":"fichas","ids":7})", R"({"hace":"captura","id":2})", R"({"hace":"mostrar"})", R"({"hace":"terminar","nombre":"x"})", R"({"hace":"dock","ancho":"x"})", R"({"hace":"fijar","id":99})", R"({"hace":"seguir","id":99})", R"({"hace":"forzar","id":2})", R"({"hace":"copiarImagen","ruta":"/dev/zero"})"}) { CAPTURE(p); CHECK(e.pedir(p).empty()); }
+    CHECK(e.pedir(R"({"hace":"vista"})").size() == 1);
+}
+
+TEST_CASE("pedidos: buscar, fichas y avisos para la interfaz") {
+    Escena e;
+    const json uno{{"id", "uno"}, {"nombre", "Uno"}, {"detalle", "El primero"}, {"icono", "i1"}};
+    auto r = e.dice(R"({"hace":"buscar","texto":"uno"})");
+    CHECK(r["tipo"] == "resultados"); CHECK(r["texto"] == "uno"); REQUIRE(r["lista"].size() == 2);
+    CHECK(r["lista"][0] == uno); CHECK(r["lista"][1]["comando"] == json{"xdg-open", "https://duckduckgo.com/?q=uno"});
+    CHECK(e.dice(R"({"hace":"buscar","texto":"2+2"})")["lista"][0]["cuenta"] == "4");
+    CHECK(e.dice(R"({"hace":"buscar","texto":"ñ o"})")["lista"].back()["comando"][1] == "https://duckduckgo.com/?q=%C3%B1%20o");
+    CHECK(e.dice(R"({"hace":"buscar","texto":"","maximo":1})")["lista"].size() == 1);
+    CHECK(e.dice(R"({"hace":"fichas","ids":["nada","uno"]})") == json{{"tipo", "fichas"}, {"lista", {uno}}});
+    CHECK(e.dice(R"({"hace":"mostrar","dato":"control"})") == json{{"tipo", "mostrar"}, {"que", "control"}});
+    CHECK(e.dice(R"({"hace":"captura","dato":"video"})") == json{{"tipo", "mostrar"}, {"que", "captura video"}});
+    CHECK(e.dice(R"({"hace":"nota","titulo":"a","texto":"b","icono":"c"})") == json{{"tipo", "nota"}, {"titulo", "a"}, {"texto", "b"}, {"icono", "c"}});
+    CHECK(e.dice(R"({"hace":"vivo"})") == json{{"tipo", "vivo"}});
+    CHECK(e.dice(R"({"hace":"terminar","nombre":"x","procesos":[]})") == json{{"tipo", "terminado"}, {"nombre", "x"}, {"cuantos", 0}});
+    CHECK(e.dice(R"({"hace":"ordenar"})")["tipo"] == "ordenado");
+    r = e.dice(R"({"hace":"medir"})");
+    CHECK(r["tipo"] == "sistema"); CHECK_FALSE(r.contains("programas"));
+    CHECK(e.dice(R"({"hace":"medir","detalle":true})").contains("programas"));
+    const auto a = e.pedir(R"({"hace":"ajustar","parche":{"achicar":false,"mio":1}})");
+    CHECK(json::parse(a.back())["ajustes"]["mio"] == 1); CHECK(json::parse(a.back())["tipo"] == "inicio");
+    CHECK(json::parse(e.c.leer("config/horyzon/ajustes.json"))["mio"] == 1);
+}
+
+TEST_CASE("pedidos: los que cambian lo que se ve de las ventanas") {
+    Escena e;
+    const auto pegada = [](const json &r, int id) { for (const auto &v : r["ventanas"]) if (v["id"] == id) return v["pegada"].get<bool>(); return false; };
+    CHECK(e.dice(R"({"hace":"seguir"})")["titulo"] == "Te va a seguir"); // sin decir cuál, la que se está usando
+    CHECK(pegada(e.estadoDespuesDe(R"({"hace":"seguir","id":2})"), 3));
+    CHECK(e.dice(R"({"hace":"seguir","id":3})")["titulo"] == "Ya no te sigue");
+    CHECK(e.pedir(R"({"hace":"minimizar","id":2})").front().starts_with("SetWorkspaceName"));
+    CHECK(e.pedir(R"({"hace":"guardar"})").front().starts_with("SetWorkspaceName"));
+    e.cuenta(R"({"WindowClosed":{"id":2}})");
+    const auto r = e.en([&] { e.m->avisar(); });
+    CHECK(json::parse(r.back())["cerrada"] == "Uno");
+    CHECK(e.pedir(R"({"hace":"reabrir"})") == Lineas_{R"(Spawn {"command":["uno"]})"});
+    CHECK(e.pedir(R"({"hace":"reabrir"})").empty());
+    CHECK(e.estadoDespuesDe(R"({"hace":"dock","ancho":700,"alto":76})")["cerrada"] == "");
+}
+
+TEST_CASE("eventos: capturas, configuración releída y lo que no se entiende") {
+    Escena e;
+    CHECK(json::parse(e.cuenta(R"({"ScreenshotCaptured":{"path":"/home/x/a.png"}})").back()) == json{{"tipo", "captura"}, {"ruta", "/home/x/a.png"}});
+    CHECK(json::parse(e.cuenta(R"({"ScreenshotCaptured":{"path":null}})").back())["ruta"] == "");
+    CHECK(e.cuenta("{\"ScreenshotCaptured\":{\"path\":\"" + (e.c.r / "propia.png").string() + "\"}}").empty());
+    CHECK(e.cuenta(R"({"ConfigLoaded":{"failed":false}})").back() == R"(SetDefaultColumnDisplay {"display":"Normal"})");
+    for (const char *x : {R"({"Inventado":{}})", R"({"WindowClosed":{}})", R"({"WindowClosed":{"id":"a"}})", R"({"WindowsChanged":7})"}) { CAPTURE(x); CHECK(e.cuenta(x).empty()); }
+}
+
+TEST_CASE("forzar: mata al programa, pero nunca al traductor de X11, que es de todas") {
+    Escena e;
+    for (const bool x11 : {false, true}) {
+        const pid_t h = fork();
+        if (!h) { if (x11) prctl(PR_SET_NAME, "xwayland-satell"); pause(); _exit(0); }
+        usleep(100'000);
+        e.cuenta("{\"WindowOpenedOrChanged\":{\"window\":{\"id\":8,\"app_id\":\"z\",\"title\":\"Z\",\"pid\":" + std::to_string(h) + R"(,"is_focused":false,"workspace_id":1,"layout":{"pos_in_scrolling_layout":[1,1],"window_size":[900,900],"tile_pos_in_workspace_view":[12,58]}}}})");
+        const auto r = e.pedir(R"({"hace":"forzar","id":8})");
+        usleep(50'000);
+        int s = 0;
+        const bool murio = waitpid(h, &s, WNOHANG) == h;
+        if (!murio) { kill(h, SIGKILL); waitpid(h, &s, 0); }
+        CHECK(murio == !x11); REQUIRE(r.size() == (x11 ? 2 : 0));
+        if (x11) CHECK(r.front() == R"(CloseWindow {"id":8})");
+    }
+}
+
+TEST_CASE("eventos: al pasar a otro monitor se pregunta el tamaño otra vez, y solo entonces") {
+    struct Dos final : Compositor {
+        int &veces;
+        explicit Dos(int &v) : veces(v) {}
+        const char *nombre() const override { return "niri"; }
+        int fd() const override { return -1; }
+        bool atender(const AlLlegar &) override { return true; }
+        json ordenar(const json &o) override { if (o == "Outputs") ++veces; return json::object(); }
+    };
+    Escena e;
+    int veces = 0;
+    e.en([&] { e.m = std::make_unique<Motor>(json::object(), std::make_unique<Dos>(veces)); });
+    e.cuenta(R"({"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"X","is_active":true,"is_focused":true},{"id":2,"idx":2,"name":null,"output":"X","is_active":false,"is_focused":false},{"id":3,"idx":1,"name":null,"output":"Y","is_active":true,"is_focused":false}]}})");
+    CHECK(veces == 1);
+    e.cuenta(R"({"WorkspaceActivated":{"id":2,"focused":true}})"); CHECK(veces == 1);
+    e.cuenta(R"({"WorkspaceActivated":{"id":3,"focused":true}})"); CHECK(veces == 2);
+}
+
+TEST_CASE("correr: atiende a la interfaz y a los de afuera, y se va cuando la interfaz se cierra") {
+    Escena e;
+    int entra[2], sale[2];
+    REQUIRE(pipe2(entra, O_CLOEXEC) == 0); REQUIRE(pipe2(sale, O_CLOEXEC) == 0);
+    const int antes0 = dup(STDIN_FILENO), antes1 = dup(STDOUT_FILENO);
+    dup2(entra[0], STDIN_FILENO); dup2(sale[1], STDOUT_FILENO); close(entra[0]); close(sale[1]);
+    int fin = -1;
+    std::jthread motor([&] { fin = e.m->correr(); });
+    std::string dicho;
+    const auto espera = [&](const char *que) { // hasta que lo diga, o cinco segundos
+        for (pollfd p{sale[0], POLLIN, 0}; !dicho.contains(que) && poll(&p, 1, 5000) > 0;) { char b[4096]; const auto n = read(sale[0], b, sizeof b); if (n <= 0) break; dicho.append(b, size_t(n)); }
+        return dicho.contains(que);
+    };
+    const bool inicio = espera("\"inicio\"");
+    escribir(entra[1], "{\"hace\":\"mostrar\",\"dato\":\"de adentro\"}\n{\"hace\":\"mostrar\",\"da"); // una entera y una cortada
+    const bool adentro = espera("de adentro");
+    escribir(entra[1], "to\":\"la otra mitad\"}\n");
+    const bool mitad = espera("la otra mitad");
+    const int s = conectar(rutaPropia()), otro = conectar(rutaPropia());
+    escribir(s, "{\"hace\":\"mostrar\",\"dato\":\"de afuera\"}\n");
+    const bool afuera = espera("de afuera");
+    close(s);
+    escribir(otro, "{\"hace\":\"mostrar\",\"dato\":\"el segundo\"}\n");
+    const bool segundo = espera("el segundo");
+    close(otro); close(entra[1]);
+    motor.join();
+    dup2(antes0, STDIN_FILENO); dup2(antes1, STDOUT_FILENO); close(antes0); close(antes1); close(sale[0]);
+    CHECK(inicio); CHECK(adentro); CHECK(mitad); CHECK(afuera); CHECK(segundo); CHECK(fin == 0);
+    CHECK_FALSE(fs::exists(rutaPropia()));
+}

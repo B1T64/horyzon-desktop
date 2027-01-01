@@ -14,6 +14,9 @@
 #include "equipo/sistema.hpp"
 #include "equipo/sonido.hpp"
 #include <chrono>
+#include <functional>
+#include <set>
+#include <unordered_map>
 
 namespace horyzon {
 namespace fs = std::filesystem;
@@ -34,7 +37,8 @@ private:
     json ordenar(const json &o);
     void decirAjustes();
     void aplicarAjustes();
-    void pantalla();
+    void pantalla(bool cambiaron); // el tamaño de la que se está usando
+    std::string salida_;
     static json curvas();
 
     bool esJuego(const Ventana &v) const;
@@ -44,20 +48,61 @@ private:
     // La interfaz necesita un archivo para dibujarla. Va en la carpeta de la sesión: está en memoria, no en el disco.
     std::string verImagen(const Copia &c) const;
 
+    json lasVentanas() const;
+    json loCopiado() const;
+
     json ficha(const Aplicacion &a) const;
     void lanzar(const Aplicacion &a);
 
     void masResultados(const std::string &t, json &r);
 
+    // Los pedidos, por nombre (pedidos.cpp).
+    using Pedidos = std::unordered_map<std::string, std::function<void(Motor &, const json &)>>;
+    static const Pedidos &pedidos();
+    void hacer(const json &p);
+    void buscar(const json &p);
+    void fichas(const json &p);
+    void enfocar(const json &p);
+    void ancho(const json &p);
+    void andar(const json &p);
+    void porGrupos(const json &p);
+    void reabrir(const json &p);
+    void seguir(const json &p);
+    void captura(const json &p);
+    void copiarImagen(const json &p);
+    void medir(const json &p);
+    void luz(const json &p);
+    void ajustar(const json &p);
+    void forzar(const json &p);
+
+    // Lo que cuenta el motor de ventanas
+    void capturada(const json &e);
+    void anotarCerrada(Id id);
+    void abiertas(const std::set<Id> &antes); // las que no estaban
+    void conocerlas();
+
+    // Las vueltas de correr()
+    struct Aviso { int fd; std::function<void()> atender; };
+    std::vector<Aviso> avisos(int puerta);
+    int espera() const;
+    bool callada() const; // la interfaz dejó de dar señales
+    void entrar(int puerta);
+    void leerCliente(int c);
+    void llegaronArchivos();
+    void llegaronRayas();
+    void llegaronMiniaturas();
+
     fs::path config_, copias_;
-    bool cerrada_ = false;
+    Lineas interfaz_;
+    std::map<int, Lineas> clientes_; // los que hablan por la puerta: "horyzon <orden>"
+    bool cerrada_ = false;           // se fue la interfaz o el motor de ventanas: correr() termina
     using Reloj = std::chrono::steady_clock;
     std::optional<Reloj::time_point> latido_; // la última vez que la interfaz dijo que sigue viva
     Reloj::time_point buscado_{};
     Ajustes ajustes_;
     std::unique_ptr<Compositor> ventanas_;
     json ultimo_;
-    std::string busqueda_;
+    json busqueda_; // el último pedido de buscar: se repite cuando llega la lista de archivos
     bool conocidas_ = false, buscando_ = false;
     std::unique_ptr<Luz> luz_;
     Archivos archivos_;
