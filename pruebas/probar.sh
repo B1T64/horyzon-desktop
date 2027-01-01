@@ -21,7 +21,13 @@ fi
 # HORYZON_LENTO=2 duplica todas las esperas, para máquinas lentas (la CI). Sin la variable no cambia nada.
 [ -n "$HORYZON_LENTO" ] && sleep() { command sleep "$(awk "BEGIN{print $1*$HORYZON_LENTO}")"; }
 # Sin placa de video, sway dibuja con el procesador.
-P=${PLACA:-/dev/dri/renderD129}; [ -e "$P" ] && export WLR_RENDER_DRM_DEVICE=$P
+P=${PLACA:-/dev/dri/renderD129}
+# Hyprland adentro de otro no consigue memoria de video con NVIDIA y sin placa no arranca: usa otra, y si no hay se saltea (77).
+if grep -q '^# motor: hyprland' "$1" && [ -z "$PLACA" ]; then
+  P=; for d in /dev/dri/renderD*; do [ -e "$d" ] && [ "$(basename "$(readlink -f "/sys/class/drm/${d##*/}/device/driver")")" != nvidia ] && P=$d && break; done
+  [ -n "$P" ] || { rm -rf "${R:?}"; echo "SALTEADO: Hyprland necesita una placa de video que no sea NVIDIA"; exit 77; }
+fi
+[ -e "$P" ] && export WLR_RENDER_DRM_DEVICE=$P
 export XDG_RUNTIME_DIR=$R WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 XDG_CURRENT_DESKTOP=niri GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_HOME=$T/config HORYZON_VIDEOS=$T/videos HORYZON_IMAGENES=$T/imagenes HORYZON_PAM=$T/pam XDG_STATE_HOME=$T/estado XDG_CACHE_HOME=$T/cache PULSE_SERVER=none
 unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
 rm -rf "$T/config" "$T/datos/horyzon" "$T/videos" "$T/imagenes" 2>/dev/null; mkdir -p "$T/config/horyzon" "$T/pam" "$T/videos" "$T/imagenes"
@@ -56,12 +62,9 @@ WAYLAND_DISPLAY=$H .trabajo/obra/simulador quieto > /dev/null 2>&1 &
 # En máquinas lentas, además, el teclado espera un poco antes de la primera tecla.
 if [ -n "$HORYZON_LENTO" ]; then wtype() { local x p= a=(); for x; do [ "$p" = -s ] && x=$((x * HORYZON_LENTO)); a+=("$x"); p=$x; done; command wtype -s 400 "${a[@]}"; }; fi
 if grep -q '^# motor: hyprland' "$1"; then
-  sed -e '/^source\|^exec-once/d' -e "s|~/.local/bin/horyzon|$PWD/.trabajo/${OBRA:-obra}/horyzon|" hyprland/horyzon.conf > "$T/hypr.conf"; printf 'monitor = ,1920x1080,0x0,1\nanimations {\n enabled = false\n}\n' >> "$T/hypr.conf"
-  # Hyprland necesita un protocolo más nuevo que el de sway: va como ventana adentro de otro niri.
-  printf 'prefer-no-csd\nhotkey-overlay { skip-at-startup; }\nlayout { gaps 0; focus-ring { off; }; }\nwindow-rule { open-fullscreen true; }\n' > "$T/afuera.kdl"
-  WAYLAND_DISPLAY=$H niri -c "$T/afuera.kdl" > "$T/afuera.log" 2>&1 & AF=$!
-  for i in $(seq 60); do M=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | head -1); [ -n "$M" ] && break; sleep .1; done; sleep .5
-  WAYLAND_DISPLAY=$M Hyprland -c "$T/hypr.conf" > "$T/niri.log" 2>&1 & NI=$!; sleep 1.5
+  sed -e '/^source\|^exec-once/d' -e "s|~/.local/bin/horyzon|$PWD/.trabajo/${OBRA:-obra}/horyzon|" hyprland/horyzon.conf > "$T/hypr.conf"; printf 'monitor = ,1920x1080,0x0,1\nanimations {\n enabled = false\n}\ninput {\n resolve_binds_by_sym = true\n}\n' >> "$T/hypr.conf"
+  # Lo que le falta para correr adentro de sway está en nucleo/pruebas/hyprland_en_sway.cpp.
+  LD_PRELOAD=$PWD/.trabajo/obra/hyprland_en_sway.so WAYLAND_DISPLAY=$H Hyprland -c "$T/hypr.conf" > "$T/niri.log" 2>&1 & NI=$!; HY=1
 elif grep -q '^# instalado' "$1"; then
   # Tal cual quedó instalado: la configuración y los enlaces de verdad, sin nada de la prueba.
   INST=1; env -u HORYZON_AJUSTES -u HORYZON_PAM -u XDG_DATA_HOME -u HORYZON_BUS XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME=$T/estado WAYLAND_DISPLAY=$H parches/niri-horyzon > "$T/interfaz.log" 2>&1 & NI=$!; INST=1
@@ -69,13 +72,13 @@ else
   NIRI=${NIRI:-$(sed -n 's/^# niri: //p' "$1")} # un guion puede pedir otro
   WAYLAND_DISPLAY=$H "${NIRI:-$([ -x bin/niri ] && echo bin/niri || echo niri)}" -c "$T/niri.kdl" > "$T/niri.log" 2>&1 & NI=$!
 fi
-for i in $(seq 60); do N=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | grep -vx "${M:-nada}" | head -1); [ -n "$N" ] && break; sleep .1; done
+for i in $(seq 60); do N=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | head -1); [ -n "$N" ] && break; sleep .1; done
 export WAYLAND_DISPLAY=$N HYPRLAND_INSTANCE_SIGNATURE=$(ls "$R/hypr" 2>/dev/null | head -1); [ -z "$HYPRLAND_INSTANCE_SIGNATURE" ] && export NIRI_SOCKET=$(ls "$R"/niri.*.sock | head -1)
 export PATH=$PWD/.trabajo/${OBRA:-obra}:$PWD/.trabajo/obra:$PATH HORYZON_MOTOR=$PWD/.trabajo/${OBRA:-obra}/horyzon ASAN_OPTIONS=detect_leaks=1:log_path=$T/san TSAN_OPTIONS=log_path=$T/san UBSAN_OPTIONS=print_stacktrace=1:log_path=$T/san
 # El Brave de las pruebas es uno vacío, sin red. Su propia caja de seguridad no se puede armar adentro de la nuestra; --test-type saca el cartel que lo avisa.
 BRAVE="/opt/brave.com/brave/brave --no-sandbox --test-type"
 simulador() { .trabajo/obra/simulador "$@"; }  # siempre el mismo, aunque se pruebe otra versión del motor
-foto() { WAYLAND_DISPLAY=$([ -n "$AF" ] && echo "$N" || echo "$H") timeout 3 grim "$T/$1.png"; }
+foto() { WAYLAND_DISPLAY=$([ -n "$HY" ] && echo "$N" || echo "$H") timeout 3 grim "$T/$1.png"; }
 clic() { simulador mouse $1 $2 ${3:-izq}; }
 mover() { simulador mouse $1 $2; }
 avisar() { gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify "$1" 0 "$2" "$3" "$4" "${5:-[]}" '{}' 6000 >/dev/null; }
@@ -87,7 +90,7 @@ eval "$(sed -n 's/^# antes: //p' "$1")"
 for i in $(seq 60); do [ -S "$R/horyzon-$N.sock" ] && break; sleep .1; done; sleep 1.5; interfaz() { pgrep -P $INI -x quickshell; }; QS=$(interfaz)
 . "$1"
 echo "== vivos: motor de ventanas $(kill -0 $NI 2>/dev/null && echo si || echo NO), interfaz $({ [ -n "$INST" ] && [ -S "$R/horyzon-$N.sock" ] || kill -0 $(interfaz) 2>/dev/null; } && echo si || echo NO)"
-[ -n "$INI" ] && kill $INI 2>/dev/null; sleep .3; kill $NI 2>/dev/null; sleep .4; [ -n "$AF" ] && pkill -9 -f "Hyprland -c $T/hypr.conf"; [ -n "$AF" ] && kill $AF 2>/dev/null; kill $SW 2>/dev/null; sleep .3; kill $(jobs -p) 2>/dev/null
+[ -n "$INI" ] && kill $INI 2>/dev/null; sleep .3; kill $NI 2>/dev/null; sleep .4; [ -n "$HY" ] && pkill -9 -f "Hyprland -c $T/hypr.conf"; kill $SW 2>/dev/null; sleep .3; kill $(jobs -p) 2>/dev/null
 for i in $(seq 25); do [ -z "$(motor)" ] && break; sleep .1; done; [ -z "$(motor)" ] || echo "MAL   el motor no terminó"
 [ -e "$R/horyzon-$N.sock" ] || [ -e "$R/horyzon-copias-$N" ] && echo "MAL   el motor dejó cosas sin borrar"
 # Solo los errores: LeakSanitizer también avisa que no puede usar ptrace, pero busca igual.
