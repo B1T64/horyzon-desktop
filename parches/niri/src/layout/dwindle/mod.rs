@@ -338,6 +338,19 @@ impl<I: Clone + PartialEq> Tree<I> {
         out
     }
 
+    /// The places of a grid if there was another window in it.
+    pub fn grid_with_one_more(
+        &self,
+        area: Rectangle<f64, Logical>,
+        gap: f64,
+    ) -> Option<Vec<Rectangle<f64, Logical>>> {
+        self.is_grid.then(|| {
+            let mut places = Vec::new();
+            Node::grid(0..self.ids().len() + 1, area.size, gap).places(area, gap, &mut places);
+            places
+        })
+    }
+
     /// Where a new window would go if it was opened after leaf `idx`.
     pub fn place_after(
         &self,
@@ -345,13 +358,10 @@ impl<I: Clone + PartialEq> Tree<I> {
         gap: f64,
         idx: usize,
     ) -> Rectangle<f64, Logical> {
-        let places = self.places(area, gap);
-        if self.is_grid {
-            let more = Node::grid(0..places.len() + 1, area.size, gap);
-            let mut places = Vec::new();
-            more.places(area, gap, &mut places);
+        if let Some(places) = self.grid_with_one_more(area, gap) {
             return places.get(idx + 1).copied().unwrap_or(area);
         }
+        let places = self.places(area, gap);
         places.get(idx).map_or(area, |place| {
             split(*place, is_wide(*place), 0.5, gap)[1]
         })

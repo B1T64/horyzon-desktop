@@ -60,6 +60,11 @@ recent-windows {
         Alt+Shift+Tab   { previous-window scope="workspace"; } // A la anterior
         Alt+grave       { next-window     scope="workspace" filter="app-id"; } // Entre las del mismo programa
         Alt+Shift+grave { previous-window scope="workspace" filter="app-id"; }
+        // La misma tecla, la de arriba de Tab, en un teclado latinoamericano y en uno de España.
+        Alt+bar             { next-window     scope="workspace" filter="app-id"; }
+        Alt+Shift+bar       { previous-window scope="workspace" filter="app-id"; }
+        Alt+masculine       { next-window     scope="workspace" filter="app-id"; }
+        Alt+Shift+masculine { previous-window scope="workspace" filter="app-id"; }
     }
 }
 binds {

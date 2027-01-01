@@ -367,7 +367,7 @@ index 52b9089..08613c0 100644
              f64::clamp(pointer_offset_within_window.x / window_size.w, 0., 1.),
              f64::clamp(pointer_offset_within_window.y / window_size.h, 0., 1.),
 diff --git a/src/layout/scrolling.rs b/src/layout/scrolling.rs
-index 045722b..8b54bb2 100644
+index 045722b..ff46ee9 100644
 --- a/src/layout/scrolling.rs
 +++ b/src/layout/scrolling.rs
 @@ -7,10 +7,12 @@ use niri_config::utils::MergeWith as _;
@@ -445,7 +445,7 @@ index 045722b..8b54bb2 100644
          let will_tab = display_mode == ColumnDisplay::Tabbed;
          let extra = if will_tab {
              TabIndicator::new(self.options.layout.tab_indicator).extra_size(1, self.scale)
-@@ -872,6 +908,19 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -872,6 +908,26 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          // Find the closest gap between tiles.
          let col = &self.columns[col_idx];
  
@@ -456,6 +456,13 @@ index 045722b..8b54bb2 100644
 +                let off = pos - pos.constrain(place);
 +                NotNan::new(off.x.hypot(off.y)).unwrap()
 +            };
++            // In a grid, it gets the place that will be there.
++            let gaps = self.options.layout.gaps;
++            if let Some(places) = col.dwindle.grid_with_one_more(col.dwindle_area(), gaps) {
++                let places = places.into_iter().enumerate();
++                let (idx, _) = places.min_by_key(|(_, place)| distance(*place)).unwrap();
++                return InsertPosition::InColumn(col_idx, idx);
++            }
 +            let places = col.tiles.iter().filter_map(Tile::place).enumerate();
 +            if let Some((idx, _)) = places.min_by_key(|(_, place)| distance(*place)) {
 +                return InsertPosition::InColumn(col_idx, idx + 1);
@@ -465,7 +472,7 @@ index 045722b..8b54bb2 100644
          let (closest_tile_idx, tile_y) = if col.display_mode == ColumnDisplay::Tabbed {
              // In tabbed mode, there's only one tile visible, and we want to check its top and
              // bottom.
-@@ -909,7 +958,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -909,7 +965,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          is_full_width: bool,
          anim: Option<niri_config::Animation>,
      ) {
@@ -474,7 +481,7 @@ index 045722b..8b54bb2 100644
              tile,
              self.view_size,
              self.working_area,
-@@ -919,9 +968,53 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -919,9 +975,53 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              is_full_width,
          );
  
@@ -528,7 +535,7 @@ index 045722b..8b54bb2 100644
      pub fn add_tile_to_column(
          &mut self,
          col_idx: usize,
-@@ -991,9 +1084,17 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -991,9 +1091,17 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              .iter()
              .position(|col| col.contains(right_of))
              .unwrap();
@@ -548,7 +555,7 @@ index 045722b..8b54bb2 100644
      }
  
      pub fn add_column(
-@@ -1081,8 +1182,10 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1081,8 +1189,10 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          // If this is the only tile in the column, remove the whole column.
          if self.columns[column_idx].tiles.len() == 1 {
              let mut column = self.remove_column_by_idx(column_idx, anim_config);
@@ -560,7 +567,7 @@ index 045722b..8b54bb2 100644
                  width: column.width,
                  is_full_width: column.is_full_width,
                  is_floating: false,
-@@ -1110,7 +1213,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1110,7 +1220,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
  
          let was_normal = column.sizing_mode().is_normal();
  
@@ -571,7 +578,7 @@ index 045722b..8b54bb2 100644
          column.data.remove(tile_idx);
  
          // If an active column became non-fullscreen after removing the tile, clear the stored
-@@ -1146,7 +1251,10 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1146,7 +1258,10 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              column.active_tile_idx -= 1;
          } else if tile_idx == column.active_tile_idx {
              // The active tile was removed, so the active tile index shifted to the next tile.
@@ -583,7 +590,7 @@ index 045722b..8b54bb2 100644
                  // The bottom tile was removed and it was active, update active idx to remain valid.
                  column.activate_idx(tile_idx - 1);
              } else {
-@@ -1507,6 +1615,11 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1507,6 +1622,11 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          let col = &self.columns[col_idx];
          let removing_last = col.tiles.len() == 1;
  
@@ -595,7 +602,7 @@ index 045722b..8b54bb2 100644
          // Skip closing animation for invisible tiles in a tabbed column.
          if col.display_mode == ColumnDisplay::Tabbed && tile_idx != col.active_tile_idx {
              return;
-@@ -1578,7 +1691,36 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1578,7 +1698,36 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              .any(|col| col.start_open_animation(id))
      }
  
@@ -632,7 +639,7 @@ index 045722b..8b54bb2 100644
          if self.active_column_idx == 0 {
              return false;
          }
-@@ -1587,6 +1729,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1587,6 +1736,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
      }
  
      pub fn focus_right(&mut self) -> bool {
@@ -642,7 +649,7 @@ index 045722b..8b54bb2 100644
          if self.active_column_idx + 1 >= self.columns.len() {
              return false;
          }
-@@ -1628,6 +1773,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1628,6 +1780,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              return false;
          }
  
@@ -652,7 +659,7 @@ index 045722b..8b54bb2 100644
          self.columns[self.active_column_idx].focus_down()
      }
  
-@@ -1636,6 +1784,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1636,6 +1791,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              return false;
          }
  
@@ -662,7 +669,7 @@ index 045722b..8b54bb2 100644
          self.columns[self.active_column_idx].focus_up()
      }
  
-@@ -1759,6 +1910,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1759,6 +1917,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
      }
  
      pub fn move_left(&mut self, focus: bool) -> bool {
@@ -672,7 +679,7 @@ index 045722b..8b54bb2 100644
          if self.active_column_idx == 0 {
              return false;
          }
-@@ -1768,6 +1922,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1768,6 +1929,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
      }
  
      pub fn move_right(&mut self, focus: bool) -> bool {
@@ -682,7 +689,7 @@ index 045722b..8b54bb2 100644
          let new_idx = self.active_column_idx + 1;
          if new_idx >= self.columns.len() {
              return false;
-@@ -1795,6 +1952,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1795,6 +1959,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              return false;
          }
  
@@ -692,7 +699,7 @@ index 045722b..8b54bb2 100644
          self.columns[self.active_column_idx].move_down(focus)
      }
  
-@@ -1803,6 +1963,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -1803,6 +1970,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              return false;
          }
  
@@ -702,7 +709,7 @@ index 045722b..8b54bb2 100644
          self.columns[self.active_column_idx].move_up(focus)
      }
  
-@@ -2212,8 +2375,8 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2212,8 +2382,8 @@ impl<W: LayoutElement> ScrollingSpace<W> {
  
          let col = &mut self.columns[self.active_column_idx];
          let display = match col.display_mode {
@@ -712,13 +719,20 @@ index 045722b..8b54bb2 100644
          };
  
          self.set_column_display(display);
-@@ -2570,6 +2733,20 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2570,6 +2740,27 @@ impl<W: LayoutElement> ScrollingSpace<W> {
                      return None;
                  }
  
++                let gaps = self.options.layout.gaps;
++                let grid = col.dwindle.grid_with_one_more(col.dwindle_area(), gaps);
++                if let Some(places) = grid.filter(|_| col.is_dwindle()) {
++                    let mut place = places[tile_index];
++                    place.loc.x += self.column_x(column_index) - self.view_pos();
++                    return Some(place);
++                }
++
 +                let place = tile_index.checked_sub(1).and_then(|idx| col.tiles[idx].place());
 +                if let Some(mut half) = place.filter(|_| col.is_dwindle()) {
-+                    let gaps = self.options.layout.gaps;
 +                    if half.size.w > half.size.h {
 +                        half.size.w = f64::max(1., (half.size.w - gaps) / 2.);
 +                        half.loc.x += half.size.w + gaps;
@@ -733,7 +747,7 @@ index 045722b..8b54bb2 100644
                  let is_tabbed = col.display_mode == ColumnDisplay::Tabbed;
  
                  let (height, y) = if is_tabbed {
-@@ -2642,9 +2819,13 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2642,9 +2833,13 @@ impl<W: LayoutElement> ScrollingSpace<W> {
  
          let (tile, tile_off) = col.tiles().nth(col.active_tile_idx).unwrap();
  
@@ -750,7 +764,7 @@ index 045722b..8b54bb2 100644
  
          let view = Rectangle::from_size(self.view_size);
          view.intersection(window_rect)
-@@ -2668,15 +2849,18 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2668,15 +2863,18 @@ impl<W: LayoutElement> ScrollingSpace<W> {
                          let mut target = self.parent_area;
                          target.loc.x -= col_x - view_pos;
                          target.loc -= pos;
@@ -772,7 +786,7 @@ index 045722b..8b54bb2 100644
                          target.loc.y -= tile.window_loc().y;
                          target
                      };
-@@ -2697,6 +2881,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2697,6 +2895,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          col.toggle_width(None, forwards);
  
          cancel_resize_for_column(&mut self.interactive_resize, col);
@@ -780,7 +794,7 @@ index 045722b..8b54bb2 100644
      }
  
      pub fn toggle_full_width(&mut self) {
-@@ -2704,10 +2889,20 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2704,10 +2903,20 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              return;
          }
  
@@ -801,7 +815,7 @@ index 045722b..8b54bb2 100644
      }
  
      pub fn set_window_width(&mut self, window: Option<&W::Id>, change: SizeChange) {
-@@ -2732,6 +2927,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2732,6 +2941,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          col.set_column_width(change, tile_idx, true);
  
          cancel_resize_for_column(&mut self.interactive_resize, col);
@@ -809,7 +823,7 @@ index 045722b..8b54bb2 100644
      }
  
      pub fn set_window_height(&mut self, window: Option<&W::Id>, change: SizeChange) {
-@@ -2756,6 +2952,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2756,6 +2966,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          col.set_window_height(change, tile_idx, true);
  
          cancel_resize_for_column(&mut self.interactive_resize, col);
@@ -817,7 +831,7 @@ index 045722b..8b54bb2 100644
      }
  
      pub fn reset_window_height(&mut self, window: Option<&W::Id>) {
-@@ -2780,6 +2977,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2780,6 +2991,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          col.reset_window_height(tile_idx);
  
          cancel_resize_for_column(&mut self.interactive_resize, col);
@@ -825,7 +839,7 @@ index 045722b..8b54bb2 100644
      }
  
      pub fn toggle_window_width(&mut self, window: Option<&W::Id>, forwards: bool) {
-@@ -2804,6 +3002,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2804,6 +3016,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          col.toggle_width(tile_idx, forwards);
  
          cancel_resize_for_column(&mut self.interactive_resize, col);
@@ -833,7 +847,7 @@ index 045722b..8b54bb2 100644
      }
  
      pub fn toggle_window_height(&mut self, window: Option<&W::Id>, forwards: bool) {
-@@ -2828,6 +3027,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2828,6 +3041,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          col.toggle_window_height(tile_idx, forwards);
  
          cancel_resize_for_column(&mut self.interactive_resize, col);
@@ -841,7 +855,7 @@ index 045722b..8b54bb2 100644
      }
  
      pub fn expand_column_to_available_width(&mut self) {
-@@ -2945,15 +3145,18 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2945,15 +3159,18 @@ impl<W: LayoutElement> ScrollingSpace<W> {
  
          if is_fullscreen && (col.tiles.len() > 1 && !is_tabbed) {
              // This wasn't the only window in its column; extract it into a separate column.
@@ -860,7 +874,7 @@ index 045722b..8b54bb2 100644
  
          true
      }
-@@ -2976,19 +3179,83 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2976,19 +3193,83 @@ impl<W: LayoutElement> ScrollingSpace<W> {
  
          if maximize && (col.tiles.len() > 1 && !is_tabbed) {
              // This wasn't the only window in its column; extract it into a separate column.
@@ -876,9 +890,9 @@ index 045722b..8b54bb2 100644
          // With place_within_column, the tab indicator changes the column size immediately.
 -        self.data[col_idx].update(col);
 +        self.settle_columns();
- 
-         true
-     }
++
++        true
++    }
  
 +    /// See [`Slot::enlarge`].
 +    pub fn enlarge_window(&mut self, window: &W::Id, times: f64) -> bool {
@@ -890,9 +904,9 @@ index 045722b..8b54bb2 100644
 +        if col.is_dwindle() {
 +            col.update_tile_sizes(false);
 +        }
-+        true
-+    }
-+
+         true
+     }
+ 
 +    /// Resizing a window can also make it stop being maximized, which changes the column at once.
 +    fn settle_columns(&mut self) {
 +        for (data, column) in zip(&mut self.data, &self.columns) {
@@ -945,7 +959,7 @@ index 045722b..8b54bb2 100644
      pub fn fullscreen_window_above_top_layer(&self) -> Option<&W> {
          // Render above the top layer if we're on a fullscreen window and the view is stationary.
          if self.columns.is_empty() {
-@@ -3070,8 +3337,14 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -3070,8 +3351,14 @@ impl<W: LayoutElement> ScrollingSpace<W> {
                  }
  
                  let xray_pos = xray_pos.offset(tile_pos);
@@ -961,7 +975,7 @@ index 045722b..8b54bb2 100644
                  });
              }
          }
-@@ -3626,6 +3899,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -3626,6 +3913,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              .unwrap();
  
          let original_window_size = tile.window_size();
@@ -969,7 +983,7 @@ index 045722b..8b54bb2 100644
  
          let resize = InteractiveResize {
              window,
-@@ -3666,6 +3940,24 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -3666,6 +3954,24 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              .position(|tile| tile.window().id() == window)
              .unwrap();
  
@@ -994,7 +1008,7 @@ index 045722b..8b54bb2 100644
          if resize.data.edges.intersects(ResizeEdge::LEFT_RIGHT) {
              let mut dx = delta.x;
              if resize.data.edges.contains(ResizeEdge::LEFT) {
-@@ -3985,6 +4277,7 @@ impl TileData {
+@@ -3985,6 +4291,7 @@ impl TileData {
              height,
              size: Size::default(),
              interactively_resizing_by_left_edge: false,
@@ -1002,7 +1016,7 @@ index 045722b..8b54bb2 100644
          };
          rv.update(tile);
          rv
-@@ -3992,6 +4285,7 @@ impl TileData {
+@@ -3992,6 +4299,7 @@ impl TileData {
  
      pub fn update<W: LayoutElement>(&mut self, tile: &Tile<W>) {
          self.size = tile.tile_size();
@@ -1010,7 +1024,7 @@ index 045722b..8b54bb2 100644
          self.interactively_resizing_by_left_edge = tile
              .window()
              .interactive_resize_data()
-@@ -4058,6 +4352,9 @@ impl<W: LayoutElement> Column<W> {
+@@ -4058,6 +4366,9 @@ impl<W: LayoutElement> Column<W> {
              is_pending_maximized: false,
              is_pending_fullscreen: false,
              display_mode,
@@ -1020,7 +1034,7 @@ index 045722b..8b54bb2 100644
              tab_indicator: TabIndicator::new(options.layout.tab_indicator),
              move_x_animation: None,
              move_y_animation: None,
-@@ -4111,6 +4408,7 @@ impl<W: LayoutElement> Column<W> {
+@@ -4111,6 +4422,7 @@ impl<W: LayoutElement> Column<W> {
          if self.view_size != view_size
              || self.working_area != working_area
              || self.parent_area != parent_area
@@ -1028,7 +1042,7 @@ index 045722b..8b54bb2 100644
          {
              update_sizes = true;
          }
-@@ -4603,6 +4901,15 @@ impl<W: LayoutElement> Column<W> {
+@@ -4603,6 +4915,15 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn update_tile_sizes_with_transaction(&mut self, animate: bool, transaction: Transaction) {
@@ -1044,7 +1058,7 @@ index 045722b..8b54bb2 100644
          let sizing_mode = self.pending_sizing_mode();
          if matches!(sizing_mode, SizingMode::Fullscreen | SizingMode::Maximized) {
              for (tile_idx, tile) in self.tiles.iter_mut().enumerate() {
-@@ -4896,7 +5203,88 @@ impl<W: LayoutElement> Column<W> {
+@@ -4896,7 +5217,88 @@ impl<W: LayoutElement> Column<W> {
          }
      }
  
@@ -1133,7 +1147,7 @@ index 045722b..8b54bb2 100644
          let mut tiles_width = self
              .data
              .iter()
-@@ -4989,6 +5377,12 @@ impl<W: LayoutElement> Column<W> {
+@@ -4989,6 +5391,12 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn toggle_width(&mut self, tile_idx: Option<usize>, forwards: bool) {
@@ -1146,7 +1160,7 @@ index 045722b..8b54bb2 100644
          let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
  
          let preset_idx = if self.is_full_width || self.is_pending_maximized {
-@@ -5052,6 +5446,11 @@ impl<W: LayoutElement> Column<W> {
+@@ -5052,6 +5460,11 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn set_column_width(&mut self, change: SizeChange, tile_idx: Option<usize>, animate: bool) {
@@ -1158,7 +1172,7 @@ index 045722b..8b54bb2 100644
          let current = if self.is_full_width || self.is_pending_maximized {
              ColumnWidth::Proportion(1.)
          } else {
-@@ -5102,6 +5501,11 @@ impl<W: LayoutElement> Column<W> {
+@@ -5102,6 +5515,11 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn set_window_height(&mut self, change: SizeChange, tile_idx: Option<usize>, animate: bool) {
@@ -1170,7 +1184,7 @@ index 045722b..8b54bb2 100644
          let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
  
          // Start by converting all heights to automatic, since only one window in the column can be
-@@ -5181,7 +5585,9 @@ impl<W: LayoutElement> Column<W> {
+@@ -5181,7 +5599,9 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn reset_window_height(&mut self, tile_idx: Option<usize>) {
@@ -1181,7 +1195,7 @@ index 045722b..8b54bb2 100644
              // When tabbed, reset window height should work on any window, not just the fixed-size
              // one.
              for data in &mut self.data {
-@@ -5196,6 +5602,12 @@ impl<W: LayoutElement> Column<W> {
+@@ -5196,6 +5616,12 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn toggle_window_height(&mut self, tile_idx: Option<usize>, forwards: bool) {
@@ -1194,7 +1208,7 @@ index 045722b..8b54bb2 100644
          let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
  
          // Start by converting all heights to automatic, since only one window in the column can be
-@@ -5303,6 +5715,35 @@ impl<W: LayoutElement> Column<W> {
+@@ -5303,6 +5729,35 @@ impl<W: LayoutElement> Column<W> {
              return;
          }
  
@@ -1230,7 +1244,7 @@ index 045722b..8b54bb2 100644
          // Animate the movement.
          //
          // We're doing some shortcuts here because we know that currently normal vs. tabbed can
-@@ -5408,10 +5849,15 @@ impl<W: LayoutElement> Column<W> {
+@@ -5408,10 +5863,15 @@ impl<W: LayoutElement> Column<W> {
              height: WindowHeight::auto_1(),
              size: Size::default(),
              interactively_resizing_by_left_edge: false,
@@ -1246,7 +1260,7 @@ index 045722b..8b54bb2 100644
              let mut pos = origin;
  
              if center {
-@@ -5601,6 +6047,22 @@ impl<W: LayoutElement> Column<W> {
+@@ -5601,6 +6061,22 @@ impl<W: LayoutElement> Column<W> {
                  assert!(self.options.layout.preset_window_heights.len() > idx);
              }
  

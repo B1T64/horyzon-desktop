@@ -193,6 +193,42 @@ fn in_a_grid_a_window_that_cant_be_small_fits_too() {
     );
 }
 
+#[test]
+fn in_a_grid_a_window_goes_where_it_is_dropped() {
+    let mut layout = check_ops_with_options(options_for(ColumnDisplay::Grid), [Op::AddOutput(1)]);
+    check_ops_on_layout(&mut layout, [open(1), open(2)]);
+    settle(&mut layout);
+    let on_the_left = |layout: &Layout<TestWindow>| {
+        seen(layout).into_iter().find(|win| win.1 == 0).unwrap().0
+    };
+    for (from, to, left) in [(900., 100., 2), (100., 1200., 1), (900., 1100., 1)] {
+        let before = on_the_left(&layout);
+        let window = if from < 640. { before } else { 3 - before };
+        check_ops_on_layout(
+            &mut layout,
+            [
+                Op::InteractiveMoveBegin {
+                    window,
+                    output_idx: 1,
+                    px: from,
+                    py: 300.,
+                },
+                Op::InteractiveMoveUpdate {
+                    window,
+                    dx: to - from,
+                    dy: 0.,
+                    output_idx: 1,
+                    px: to,
+                    py: 300.,
+                },
+                Op::InteractiveMoveEnd { window },
+            ],
+        );
+        settle(&mut layout);
+        assert_eq!(on_the_left(&layout), left, "from {from} to {to}");
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig {
         cases: if std::env::var_os("RUN_SLOW_TESTS").is_none() { 64 } else { ProptestConfig::default().cases },

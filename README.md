@@ -70,6 +70,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 | Doble clic de la rueda en una ventana | Windows+Mayús+A | Acercarse a esa ventana hasta que se lea; otra vez, volver. Ya cerca, Windows+flechas va a la de al lado |
 | Ctrl+Windows y clic mantenido | | Ya de cerca, mueve el escritorio. Nunca acerca. Con la rueda, más o menos cerca |
 | | Alt+Tab | Cambiar de ventana, solo entre las de este escritorio. Con la A, entre todas |
+| | Alt+la tecla de arriba de Tab | Cambiar entre las ventanas del mismo programa; con Mayús, para el otro lado. Solo con niri |
 | | Windows+Tab | Ir al escritorio anterior y volver |
 | | Ctrl+Alt+flechas | Escritorio de al lado |
 | Nombre de la canción | Windows+P | Lo que suena: tapa, avanzar, letra. Clic del medio pausa, derecho pasa a la siguiente |
@@ -186,7 +187,7 @@ bash pruebas/todas.sh
 - En las pruebas, si se desconecta el mouse de mentira niri suelta las teclas apretadas: queda uno conectado siempre.
 - Acercarse (`parches/niri/src/desktop_zoom.rs`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.
 - Ese atajo no es una acción de la configuración a propósito: con una acción que no conoce, el niri del sistema rechazaría todo el archivo y arrancaría sin nada de Horyzon.
-- Las ventanas se acomodan en cuadros parejos. La espiral de Hyprland es solo una opción del panel de acomodar: se pidió el acomodado de Hyprland sin ella. Los hace niri (`parches/niri/src/layout/dwindle/`), no el motor con columnas: Modrinth no acepta menos de 1100 de ancho, y con columnas de 942 empujaba a las demás afuera de la pantalla. Ahora a esa se le da el tamaño que pide y se dibuja achicada en su lugar.
+- Las ventanas se acomodan en cuadros parejos. La espiral de Hyprland es solo una opción del panel de acomodar: se pidió el acomodado de Hyprland sin ella. Los hace niri (`parches/niri/src/layout/dwindle/`), no el motor con columnas: Modrinth no acepta menos de 1100 de ancho, y con columnas de 942 empujaba a las demás afuera de la pantalla. Ahora a esa se le da el tamaño que pide y se dibuja achicada en su lugar. Al arrastrar una, cae en el cuadro que va a tener cuando la sueltes: contando solo las que quedaban, con dos ventanas no se podía pasar a la izquierda.
 - La espiral (`parches/niri/src/layout/dwindle/`) es una columna de niri con otra forma de repartir el espacio, así sigue andando todo lo demás. Cada ventana nueva se queda con la mitad de la que estabas usando, sin límite. A ninguna se le pide menos de 640×360: más chica se dibuja achicada, y por eso al acercarse aparece entera y se lee. De cerca se le pide que dibuje a más resolución; las de X11 (Brave, por ejemplo) no saben y se achicaban adentro de su lugar, así que a esas se les da de verdad el tamaño con que se las ve.
 - El motor no mueve el foco para armar la espiral: en una PC lenta se lo sacaba a la ventana recién abierta y la siguiente partía otra. Lo encontró la CI; la prueba abre una después de cada orden.
 - Hyprland vuelve a elegir "al lado" o "abajo" cada vez que cambia un tamaño y las ventanas saltan. Acá se elige al abrir o cerrar, y con margen.

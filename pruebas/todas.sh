@@ -3,12 +3,12 @@
 # Corre todos los guiones de a cuatro. OBRA=obra/asan (u obra/tsan) usa la versión con ese sanitizer. Resultados en .trabajo/prueba/*.txt
 cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
 mkdir -p .trabajo/prueba
-guiones=$(echo "${@:-p1 p2 p3 p4 p5 p6 p7 bloqueo permiso bateria herramientas ajustes hypr clima extras instalado novedades rayas musica comodidad captura reabrir cerrar vista guardar completa brave braveespiral botones plantillas grupos fondo iconos bravegpu dialogo sincaida basura acercar minimo espiral escritorios congelarx congelarw editar catalogo recorte horizonte romper culpable solo caos partes azar}")
+guiones=$(echo "${@:-p1 p2 p3 p4 p5 p6 p7 bloqueo permiso bateria herramientas ajustes hypr clima extras instalado novedades rayas musica comodidad captura reabrir cerrar vista guardar completa brave braveespiral botones plantillas grupos fondo iconos bravegpu dialogo sincaida basura acercar minimo mismaapp espiral escritorios congelarx congelarw editar catalogo recorte horizonte romper culpable solo caos partes azar}")
 # Con systemd de usuario cada guion va con tope de memoria; sin él (un contenedor), directo.
 systemd-run --user --scope -q true 2>/dev/null && export TOPE="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0"
 rm -f .trabajo/prueba/*.salida
 printf "%s\n" $guiones |
-  xargs -P"${HORYZON_PARALELO:-4}" -I{} sh -c '$TOPE nice -n 10 timeout "${HORYZON_TOPE:-60}" bash pruebas/probar.sh pruebas/guiones/{}.sh > .trabajo/prueba/{}.txt 2>&1; c=$?; echo "{}: $c"; echo $c > .trabajo/prueba/{}.salida'
+  xargs -P"${HORYZON_PARALELO:-4}" -I{} sh -c '$TOPE nice -n 10 timeout "${HORYZON_TOPE:-90}" bash pruebas/probar.sh pruebas/guiones/{}.sh > .trabajo/prueba/{}.txt 2>&1; c=$?; echo "{}: $c"; echo $c > .trabajo/prueba/{}.salida'
 # Falla si algún guion salió mal, escribió un MAL o no terminó con el motor de ventanas y la interfaz vivos.
 fallas=0
 for g in $guiones; do

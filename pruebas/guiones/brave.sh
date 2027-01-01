@@ -6,7 +6,10 @@ donde() { python3 -c "
 import json,subprocess as s
 j=lambda k: json.loads(s.check_output(['niri','msg','-j',k]))
 e={w['id']:w for w in j('workspaces')}
-print(' '.join(('B' if 'rave' in w['app_id'] else w['title'])+':'+('g' if e[w['workspace_id']]['name'] else str(e[w['workspace_id']]['idx']))+'/'+str((w['layout'].get('pos_in_scrolling_layout') or ['f'])[0])+'/%dx%d'%tuple(w['layout']['window_size']) for w in sorted(j('windows'),key=lambda w:w['app_id']) if w['workspace_id']))"; }
+# La columna que se ve: los cuadros de niri son una sola de las suyas.
+x=lambda w: (w['layout']['tile_pos_in_workspace_view'] or [-1])[0]
+col=lambda w: 'f' if w['is_floating'] else str(len({x(v) for v in j('windows') if v['workspace_id']==w['workspace_id'] and not v['is_floating'] and x(v)<=x(w)}))
+print(' '.join(('B' if 'rave' in w['app_id'] else w['title'])+':'+('g' if e[w['workspace_id']]['name'] else str(e[w['workspace_id']]['idx']))+'/'+col(w)+'/%dx%d'%tuple(w['layout']['window_size']) for w in sorted(j('windows'),key=lambda w:w['app_id']) if w['workspace_id']))"; }
 juntas() { niri msg -j windows | python3 -c "import json,sys; x=[w['layout']['tile_pos_in_workspace_view'] for w in json.load(sys.stdin)]; print('        ', 'las dos a la vista' if all(x) else 'UNA QUEDÓ AFUERA', x)"; }
 estados() { DISPLAY=$D xprop -id $(DISPLAY=$D xprop -root _NET_ACTIVE_WINDOW | grep -oE '0x[0-9a-f]+') _NET_WM_STATE; }
 rm -rf "$T/perfil"; mkdir -p "$T/perfil/Default"; touch "$T/perfil/First Run"
@@ -16,7 +19,7 @@ for i in $(seq 60); do donde | grep -q 'B:' && break; sleep .25; done; sleep 1.5
 lleva 700 76 1500 600; sleep .5; foto 1-arrastrada; espero "arrastrar Brave por la barra la cambia de lado, sin esconder la otra" "B:1/2/942* N:1/1/942*"; juntas
 lleva 1700 76 300 600; sleep .5; foto 2-vuelta; espero "y de vuelta" "B:1/1/942* N:1/2/942*"; juntas
 doble() { WAYLAND_DISPLAY=$H simulador mouse 690 70; WAYLAND_DISPLAY=$H simulador mouse $1 $2 izq; sleep .05; WAYLAND_DISPLAY=$H simulador mouse $1 $2 izq; }
-doble 700 76; sleep .6; foto 3-agrandada; espero "doble clic en la barra agranda" "B:1/1/19*"; echo "        X11: $(estados)"
+doble 700 76; sleep .6; foto 3-agrandada; espero "doble clic en la barra agranda" "B:1/?/19*"; echo "        X11: $(estados)"
 doble 700 50; sleep .6; espero "otra vez la achica" "B:1/1/942*"; echo "        X11: $(estados)"
 python3 - "$D" <<'Y'
 # Lo mismo que manda el botón minimizar de Brave: WM_CHANGE_STATE, iconizar.

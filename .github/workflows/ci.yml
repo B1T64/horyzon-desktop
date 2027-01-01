@@ -116,7 +116,7 @@ jobs:
           - { grupo: paneles, guiones: bloqueo permiso bateria herramientas ajustes clima extras }
           - { grupo: sonido, guiones: novedades rayas musica iconos sincaida }
           - { grupo: ventanas, guiones: comodidad captura reabrir cerrar vista guardar }
-          - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura acercar minimo espiral escritorios editar catalogo horizonte }
+          - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura acercar minimo mismaapp espiral escritorios editar catalogo horizonte }
           - { grupo: fallas, guiones: romper culpable solo partes azar caos }
           - { grupo: instalado, guiones: instalado }
     steps:
