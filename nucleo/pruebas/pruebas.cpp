@@ -711,12 +711,11 @@ TEST_CASE("Erosión: toda el agua llega al mar, nada explota y las cumbres queda
     CHECK(rc::check("con cualquier relieve", [](uint32_t semilla) {
         constexpr int n = 64; constexpr double celda = .5; std::mt19937 g(semilla); erosion::Alturas piso(size_t(n * n));
         const float mar = float(g() % 100) / 100.F; for (float &x : piso) x = float(g() % 10000) / 5000.F - mar;
-        erosion::Alturas h = piso; const erosion::Cuenca c = erosion::llenar(h, piso, n, celda);
-        RC_ASSERT(c.orden.size() == piso.size());
+        erosion::Alturas h = piso; erosion::Cuenca c(piso, n, celda); c.llenar(h);
         std::vector<int> turno(piso.size(), -1); for (size_t i = 0; i < c.orden.size(); ++i) turno[size_t(c.orden[i])] = int(i);
         for (size_t i = 0; i < piso.size(); ++i) {
-            const int j = c.destino[i], x = int(i) % n, y = int(i) / n; const bool salida = piso[i] <= 0 || !x || !y || x == n - 1 || y == n - 1;
-            RC_ASSERT(turno[i] >= 0); RC_ASSERT(salida == (j < 0));
+            const int j = c.destino(i), x = int(i) % n, y = int(i) / n; const bool salida = piso[i] <= 0 || !x || !y || x == n - 1 || y == n - 1;
+            RC_ASSERT(salida || turno[i] >= 0); RC_ASSERT(salida == (j < 0));
             if (j >= 0) { RC_ASSERT(turno[size_t(j)] < turno[i]); RC_ASSERT(h[size_t(j)] <= h[i]); } // baja, y nunca da vueltas
         }
         const erosion::Alturas r = erosion::gastar(piso, n, n * celda);

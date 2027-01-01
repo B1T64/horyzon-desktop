@@ -31,7 +31,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 - `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia.
 - `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
 - `parches/`: arreglos a niri y al traductor de programas X11, que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
-- `fondo/`: el fondo de pantalla propio. `lugar.hpp` decide qué lugar, qué clima y hacia dónde se mira (con los astros de `astros.hpp`), `erosion.hpp` gasta las montañas con lluvia, `placa.hpp` maneja la placa, `horizonte.cpp` saca la foto e `imagen.hpp` la guarda; `dibujo/` son los sombreadores; `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
+- `fondo/`: el fondo de pantalla propio. `lugar.hpp` decide qué lugar, qué clima y hacia dónde se mira (con los astros de `astros.hpp`), `erosion.hpp` gasta las montañas con lluvia, `placa.hpp` maneja la placa, `horizonte.cpp` saca la foto e `imagen.hpp` la guarda; `dibujo/` son los sombreadores (`escena.glsl` suma a los otros con `//+ nombre`); `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
 - `COPIADO.md`: qué salió de dónde. `referencias/`: código que no se pudo juntar.
 
 ## Uso
@@ -148,6 +148,10 @@ bash pruebas/todas.sh
 - De noche la luz es tan poca que los decimales cortos de la placa (16 bits) dejaban manchas de colores: toda la cuenta se hace con el sol más fuerte y se compensa al final.
 - Las constelaciones se marcan solo si entran enteras y sin nubes ni montañas adelante, hasta tres. Las líneas se apagan al llegar a la estrella: cortadas de golpe parecían rectángulos sueltos.
 - Erosión: empieza en un mapa de 64 o 128 puntos y afina de a doble, que es como salen los valles grandes sin esperar miles de vueltas. Con `cava` alto o `levanta` bajo se ven más surcos pero las montañas quedan petisas; se eligió lo que conserva las cumbres. Se usa la diferencia con el relieve original, así el detalle fino no se pierde.
+- Los bosques eran una mancha de ruido: de cerca parecían musgo. Ahora hay un árbol por casilla de 9 metros como mucho (pinos y copas redondas, con tronco y sombra), hasta 8 km (`arboles=`, 0 los saca); más lejos queda la mancha, que a esa distancia se ve igual.
+- Lo lento era la erosión y las nubes. Erosión: la cola de prioridad pasó a estantes por altura y una sola pasada ordenada; el resultado salió idéntico punto por punto en 4 mapas, de 2,3 a 1 segundo, y mientras tanto la placa compila. Nubes: el ruido lejano se lee de una versión más chica (mipmaps), donde no hay nube se avanza el doble y se corta cuando ya no pasa luz; contra una imagen de 300 muestras, la diferencia nueva es 0,03 de 255 niveles y el grano que ya había, 3,8.
+- El rayo que busca montañas frena a la altura del pico más alto de ese mapa. Antes era un número fijo (3,2 km) y los lagos llegan a 4,5: los picos salían cortados.
+- Dos manchas viejas que aparecieron mirando muchas imágenes: una raya amarilla en las sierras (la cámara quedaba apenas arriba de la base de las nubes: ahora la base va siempre por encima) y puntos rojos en el agua al anochecer (al rayo del reflejo se le acababan los pasos rozando un cerro y se tomaba como cielo: si termina pegado al suelo, es suelo).
 - El resplandor leía un `std::vector` ya movido de lugar y casi no se veía; arreglado, quemaba el sol, y por eso cada tamaño suma solo un cuarto. Los punteros a elementos de un `vector` no sobreviven a `push_back` ni a `reserve`.
 - Con el sol bajo el horizonte, las nubes altas que dispersan mucho hacia adelante arman una mancha que parece otro sol: ahí se reparte más la luz. Alrededor del sol y la luna las nubes se abren un poco.
 - La niebla cercana toma la luz de todo el cielo, no solo la del horizonte que tiene atrás: si no, al anochecer el suelo parecía prendido fuego.
@@ -211,7 +215,7 @@ bash pruebas/todas.sh
 | Juego en pantalla completa | 0 ms | 0 ms | 10 ms |
 | Memoria | 18 MB | 162 MB | 129 MB |
 
-Al entrar, el fondo ya hecho se ve medio segundo después de arrancar la interfaz; con dos núcleos al 55 %, como una notebook de 2016, un segundo. Dibujar el de repuesto tarda de 4 a 11 segundos en una Ryzen 5700G (de 20 a 45 imitando una PC de 2016), calienta de 2 a 5 grados y gasta unos 3 segundos de un núcleo (2 son la erosión), una vez cada 3 horas.
+Al entrar, el fondo ya hecho se ve medio segundo después de arrancar la interfaz; con dos núcleos al 55 %, como una notebook de 2016, un segundo. Dibujar el de repuesto, sin descansos y a 1080p, tarda de 1,1 a 1,6 segundos en una GTX 1070 (antes, de 2,7 a 3) y de 1,3 a 2,7 en la placa integrada de una Ryzen 5700G (antes, de 4,4 a 7,6), con otro trabajo usando 5 núcleos; con los descansos de siempre, de 2,4 a 4,2. Gasta alrededor de 1 segundo de un núcleo (antes 2,5), una vez cada 3 horas. Imitando una PC de 2016 tardaba de 20 a 45 segundos; no se volvió a medir.
 
 Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando o con la pantalla bloqueada se apagan. Se pueden sacar en Ajustes.
 

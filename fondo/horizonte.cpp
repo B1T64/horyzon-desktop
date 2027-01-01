@@ -9,6 +9,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <future>
+#include <optional>
+#include <utility>
 
 namespace {
 using namespace lugar;
@@ -23,12 +26,14 @@ class Pintor {
     const int W = int(dato("ancho", 1920)), H = int(dato("alto", 1080)), muestras = int(dato("muestras", 16)), mapa = std::clamp(int(dato("mapa", 4096)), 64, 8192);
     const double descanso = dato("descanso", 1), horizonte = l.forma == Sierras ? .46 : .34;
     const Placa placa{int(dato("placa", -1)), dato("programa", 0) > 0};
-    Pasada pPasa{dir, "pasa"}, pRebote{dir, "rebote"}, pCielo{dir, "cielo"}, pTierra{dir, "tierra"}, pRuido{dir, "ruido3"}, pEscena{dir, "escena"}, pPuntos{dir, "puntos", "puntos.vert.glsl"}, pAves{dir, "aves", "aves.vert.glsl"}, pChico{dir, "chico"}, pMide{dir, "mide"}, pFinal{dir, "final"};
+    Pasada pPasa{dir, "pasa"}, pRebote{dir, "rebote"}, pCielo{dir, "cielo"}, pTierra{dir, "tierra"}, pBosque{dir, "bosque"}, pRuido{dir, "ruido3"}, pPuntos{dir, "puntos", "puntos.vert.glsl"}, pAves{dir, "aves", "aves.vert.glsl"}, pChico{dir, "chico"}, pMide{dir, "mide"}, pFinal{dir, "final"};
     Tela tPasa = tela(512, 128, GL_RGBA16F), tRebote = tela(64, 32, GL_RGBA16F), tCielo = tela(720, 400, GL_RGBA16F, GL_LINEAR, GL_REPEAT), tTierra = tela(l.forma ? mapa : 4, l.forma ? mapa : 4, GL_R32F);
+    Tela tBosque = tela(l.forma ? mapa / 2 : 4, l.forma ? mapa / 2 : 4, GL_R8);
     Tela mini = tela(192, 108, GL_RGBA16F), tEstrellas = tela(W, H, GL_RGBA16F, GL_NEAREST), foto = tela(W, H, GL_RGBA16F);
+    std::optional<Pasada> pEscena; // tarda en prepararse: se hace mientras llueve
     GLuint tRuido = 0, tLuna = 0;
     std::vector<float> chica; // la miniatura; en el cuarto valor, cuánto cielo se ve
-    double ojo = l.forma == Costa ? .075 : l.forma == Lago ? .03 : .014, expone = 0; // en la costa, desde un acantilado
+    double ojo = l.forma == Costa ? .075 : l.forma == Lago ? .03 : .014, expone = 0, techo = l.forma == Sierras ? 2.3 : 3.2; // en la costa, desde un acantilado. techo: más alto que eso no hay cerros
 
     static std::vector<float> leer(const Tela &t, int x, int y, int w, int a) {
         std::vector<float> q(size_t(w) * size_t(a) * 4); gl.BindFramebuffer(GL_FRAMEBUFFER, t.f); gl.ReadPixels(x, y, w, a, GL_RGBA, GL_FLOAT, q.data()); return q;
@@ -37,22 +42,26 @@ class Pintor {
         return p.usar().con("sol", h.sol).con("luna", h.luna).con("lunaE", h.lunaE).con("bruma", l.bruma).con("SOLE", 20 * std::pow(10, entre(h.altoSol, {{-18, 4.3}, {-6, 1.5}, {0, 0}})));
     }
 
-    // El relieve grande, sin el detalle, se gasta con el procesador; a la placa vuelve cuánto se llevó el agua.
-    GLuint gastar(int n) {
+    // El relieve grande, sin el detalle, se gasta con el procesador, en otro hilo: mientras, la placa adelanta lo demás. Devuelve cuánto se llevó el agua.
+    std::future<erosion::Alturas> llover() {
+        if (l.forma == Mar) return {};
+        pTierra.usar().con("lado", Lado).entero("lugar", l.forma).con("sitio", l.x, l.y).con("abra", l.costado * std::tan(l.corre * grado));
+        const int n = std::min(int(dato("erosion", 1024)), int(std::bit_floor(unsigned(mapa / 2)))); if (n <= 0) return {};
         const Tela chico = tela(n, n, GL_R32F); pTierra.entero("detalle", 7).entero("gasto", 0).tex("tGasto", 0); deAPoco(pTierra, chico, descanso);
         const std::vector<float> q = leer(chico, 0, 0, n, n);
         erosion::Alturas piso(size_t(n) * size_t(n)); for (size_t i = 0; i < piso.size(); ++i) piso[i] = q[i * 4];
-        erosion::Alturas g = erosion::gastar(piso, n, Lado); for (size_t i = 0; i < g.size(); ++i) g[i] -= piso[i];
-        GLuint t = 0; gl.GenTextures(1, &t); gl.BindTexture(GL_TEXTURE_2D, t); gl.TexImage2D(GL_TEXTURE_2D, 0, GL_R32F, n, n, 0, GL_RED, GL_FLOAT, g.data());
-        for (const GLenum filtro : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) gl.TexParameteri(GL_TEXTURE_2D, filtro, GL_NEAREST);
-        return t;
+        return std::async(std::launch::async, [this, piso = std::move(piso), n] { erosion::Alturas g = erosion::gastar(piso, n, Lado); techo = double(std::ranges::max(g)) + .12; for (size_t i = 0; i < g.size(); ++i) g[i] -= piso[i]; return g; });
     }
-    void tierra() {
+    void tierra(std::future<erosion::Alturas> lluvia) {
         if (l.forma == Mar) return;
-        pTierra.usar().con("lado", Lado).entero("lugar", l.forma).con("sitio", l.x, l.y).con("abra", l.costado * std::tan(l.corre * grado));
-        const int n = std::min(int(dato("erosion", 1024)), int(std::bit_floor(unsigned(mapa / 2))));
-        const GLuint gasto = n > 0 ? gastar(n) : 0;
-        pTierra.usar().entero("detalle", 13).entero("gasto", n > 0).tex("tGasto", gasto); deAPoco(pTierra, tTierra, descanso);
+        GLuint gasto = 0; const bool hay = lluvia.valid();
+        if (hay) {
+            const erosion::Alturas g = lluvia.get(); const int n = int(std::lround(std::sqrt(double(g.size()))));
+            gl.GenTextures(1, &gasto); gl.BindTexture(GL_TEXTURE_2D, gasto); gl.TexImage2D(GL_TEXTURE_2D, 0, GL_R32F, n, n, 0, GL_RED, GL_FLOAT, g.data());
+            for (const GLenum filtro : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) gl.TexParameteri(GL_TEXTURE_2D, filtro, GL_NEAREST);
+        }
+        pTierra.usar().entero("detalle", 13).entero("gasto", hay).tex("tGasto", gasto); deAPoco(pTierra, tTierra, descanso);
+        pBosque.usar().tex("tTierra", tTierra.t).con("lado", Lado).con("sitio", l.x, l.y).con("nieve", l.nieve); deAPoco(pBosque, tBosque, descanso);
         if (l.forma != Sierras) return;
         const std::vector<float> q = leer(tTierra, mapa * 451 / 1000, 0, mapa * 98 / 1000, mapa * 49 / 1000); // arriba de lo que haya cerca
         double alto = 0; for (size_t i = 0; i < q.size(); i += 4) alto = std::max(alto, double(q[i])); ojo = alto + l.sobre;
@@ -63,11 +72,12 @@ class Pintor {
         comun(pCielo).tex("tPasa", tPasa.t).tex("tRebote", tRebote.t).con("ojo", ojo); deAPoco(pCielo, tCielo, descanso);
     }
     void ruidoDeNubes() {
-        GLuint fr = 0; gl.GenTextures(1, &tRuido); gl.BindTexture(GL_TEXTURE_3D, tRuido); gl.TexStorage3D(GL_TEXTURE_3D, 1, GL_RGBA8, Ruido, Ruido, Ruido);
+        GLuint fr = 0; gl.GenTextures(1, &tRuido); gl.BindTexture(GL_TEXTURE_3D, tRuido); gl.TexStorage3D(GL_TEXTURE_3D, 6, GL_RGBA8, Ruido, Ruido, Ruido);
         for (const GLenum q : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_TEXTURE_WRAP_R}) gl.TexParameteri(GL_TEXTURE_3D, q, GL_REPEAT);
-        for (const GLenum q : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) gl.TexParameteri(GL_TEXTURE_3D, q, GL_LINEAR);
+        gl.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
         gl.GenFramebuffers(1, &fr); pRuido.usar();
         for (int z = 0; z < Ruido; ++z) { gl.BindFramebuffer(GL_FRAMEBUFFER, fr); gl.FramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tRuido, 0, z); pRuido.con("capa", (z + .5) / Ruido).en({tRuido, fr, Ruido, Ruido}); if (z % 8 == 7) gl.Finish(); }
+        gl.GenerateMipmap(GL_TEXTURE_3D);
     }
     void mapaDeLuna() {
         std::ifstream i(dir + "/../datos/luna.pgm", std::ios::binary); std::string t; int w = 0, a = 0, m = 0; i >> t >> w >> a >> m; i.get();
@@ -81,10 +91,10 @@ class Pintor {
     Pasada &escena(const Tela &x, int pasadas) {
         const double corre = std::fmod(h.cuando, 86400) / 3600 * 4, k = expone > 0 ? 1 / expone : 0; // el viento, en km; y cuánto hay que subir lo que no depende del sol
         const int n = l.nubes;
-        return comun(pEscena).tex("tPasa", tPasa.t).tex("tCielo", tCielo.t).tex("tTierra", tTierra.t).tex("tRuido", tRuido, GL_TEXTURE_3D).tex("tEstrellas", tEstrellas.t).tex("tLuna", tLuna)
+        return comun(*pEscena).tex("tPasa", tPasa.t).tex("tCielo", tCielo.t).tex("tTierra", tTierra.t).tex("tBosque", tBosque.t).con("arboles", l.forma == Mar ? 0 : dato("arboles", 8)).tex("tRuido", tRuido, GL_TEXTURE_3D).tex("tEstrellas", tEstrellas.t).tex("tLuna", tLuna)
             .con("tam", x.w, x.h).con("zoom", Zoom).con("horizonte", horizonte).con("ojo", ojo).con("pasadas", pasadas)
-            .entero("lugar", l.forma).con("lado", Lado).con("sitio", l.x, l.y).con("maxTierra", l.forma == Sierras ? 2.3 : 3.2).con("nieve", l.nieve).con("niebla", l.niebla)
-            .con("cubre", l.cubre * (1 - .22 * h.noche)).con("base", n == Manto ? 1.5 : 1.3).con("alto", n == Pocas ? 1.5 : n == Muchas ? 2.4 : .8).con("arriba", n == Pocas ? 3 : 1, n == Pocas ? 12 : n == Muchas ? 9 : 4).con("cirros", l.cirros).con("viento", l.x * .3 + corre, l.y * .3 + corre * .4)
+            .entero("lugar", l.forma).con("lado", Lado).con("sitio", l.x, l.y).con("maxTierra", techo).con("nieve", l.nieve).con("niebla", l.niebla)
+            .con("cubre", l.cubre * (1 - .22 * h.noche)).con("base", std::max(n == Manto ? 1.5 : 1.3, ojo + .12)).con("alto", n == Pocas ? 1.5 : n == Muchas ? 2.4 : .8).con("arriba", n == Pocas ? 3 : 1, n == Pocas ? 12 : n == Muchas ? 9 : 4).con("cirros", l.cirros).con("viento", l.x * .3 + corre, l.y * .3 + corre * .4)
             .con("luz", h.mandaSol() ? h.sol : h.luna).con("luzE", h.mandaSol() ? 1 : h.lunaE).con("halos", .9 * k, h.a.llena).con("solR", .0085)
             .con("lunaR", .027).con("lunaArriba", h.camara({0, 0, 1})).con("ceniza", .035 * (1 - h.a.llena)).con("lunaB", entre(h.altoSol, {{-12, 3.4}, {-3, 2.2}, {8, 1.0}}) * k)
             .con("polo", h.camara(poloGalaxia)).con("centro", h.camara(centroGalaxia)).con("lactea", .40 * h.noche * (1 - .7 * h.lunaTapa) * k);
@@ -183,8 +193,9 @@ class Pintor {
         gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1); gl.PixelStorei(GL_PACK_ALIGNMENT, 1);
     }
     void pintar(const std::string &sale, const std::vector<Linea> &lineas, uint64_t semilla) {
-        tierra(); tablas(); ruidoDeNubes(); mapaDeLuna();
-        medirLuz(); estrellas(lineas); sacarFoto(); aves(semilla);
+        std::future<erosion::Alturas> lluvia = llover();
+        pEscena.emplace(dir, "escena"); ruidoDeNubes(); mapaDeLuna();
+        tierra(std::move(lluvia)); tablas(); medirLuz(); estrellas(lineas); sacarFoto(); aves(semilla);
         guardar(revelar(), sale);
     }
     std::string nombre() const { return reinterpret_cast<const char *>(gl.GetString(GL_RENDERER)); }

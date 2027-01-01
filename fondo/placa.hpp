@@ -101,6 +101,8 @@ class Pasada {
     GLuint p_;
     int unidad_ = 0;
     static std::string leer(const std::string &r) { std::ifstream f(r); if (!f) mal("falta " + r); std::stringstream s; s << f.rdbuf(); return s.str(); }
+    // «//+ nombre» trae otro archivo de dibujo a ese lugar.
+    static std::string armar(const std::string &dir, const std::string &n) { std::istringstream f(leer(dir + "/" + n + ".glsl")); std::string r; for (std::string l; std::getline(f, l);) r += (l.starts_with("//+ ") ? armar(dir, l.substr(4)) : l) + "\n"; return r; }
     [[noreturn]] static void queja(auto leerla, GLuint x, const std::string &n) { GLsizei l = 0; std::string e(4000, '\0'); leerla(x, 4000, &l, e.data()); mal(n + ": " + e.substr(0, size_t(l))); }
     static GLuint parte(GLenum tipo, const std::string &s, const std::string &n) {
         const GLuint x = gl.CreateShader(tipo); const char *c = s.c_str(); GLint bien = 0;
@@ -113,7 +115,7 @@ class Pasada {
     Pasada(const std::string &dir, const std::string &n, const std::string &vert = "") : p_(gl.CreateProgram()) {
         const std::string v = "#version 300 es\n", c = v + leer(dir + "/comun.glsl");
         gl.AttachShader(p_, parte(GL_VERTEX_SHADER, vert.empty() ? v + "out vec2 uv; void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(uv * 2. - 1., 0, 1); }" : v + "precision highp float;\n" + leer(dir + "/" + vert), n + " (puntas)"));
-        gl.AttachShader(p_, parte(GL_FRAGMENT_SHADER, c + leer(dir + "/" + n + ".glsl"), n));
+        gl.AttachShader(p_, parte(GL_FRAGMENT_SHADER, c + armar(dir, n), n));
         gl.LinkProgram(p_); GLint bien = 0; gl.GetProgramiv(p_, GL_LINK_STATUS, &bien);
         if (!bien) queja(gl.GetProgramInfoLog, p_, n);
         gl.UseProgram(p_);

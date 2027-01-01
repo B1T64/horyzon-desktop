@@ -5,11 +5,11 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <queue>
-#include <utility>
+#include <functional>
 #include <vector>
 
 namespace erosion {
@@ -29,45 +29,107 @@ inline Alturas agrandar(const Alturas &h, int n) { // al doble
     return r;
 }
 
-// Hacia dónde corre el agua: "orden" va del mar a las cumbres, y cada punto baja a "destino", que siempre está antes.
-struct Cuenca { std::vector<int> orden, destino; std::vector<float> largo; };
-inline Cuenca llenar(Alturas &h, const Alturas &piso, int n, double celda) {
-    const size_t N = h.size();
-    Cuenca c; c.orden.reserve(N); c.destino.assign(N, -1); c.largo.assign(N, float(celda));
-    std::vector<uint8_t> visto(N), hecho(N);
-    using Punto = std::pair<float, int>; std::priority_queue<Punto, std::vector<Punto>, std::greater<>> cola; std::vector<int> pozo;
-    for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) if (const int i = y * n + x; !x || !y || x == n - 1 || y == n - 1 || piso[size_t(i)] <= 0) { visto[size_t(i)] = 1; cola.emplace(h[size_t(i)], i); }
-    const std::array<std::pair<int, int>, 8> lados{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}};
-    for (size_t visita = 0; visita < pozo.size() || !cola.empty();) {
-        int i = 0; if (visita < pozo.size()) i = pozo[visita++]; else { i = cola.top().second; cola.pop(); }
-        const int x = i % n, y = i / n; const float a = h[size_t(i)]; float mejor = 0; const bool fijo = piso[size_t(i)] <= 0 || !x || !y || x == n - 1 || y == n - 1;
-        for (const auto &[dx, dy] : lados) {
-            const int u = x + dx, v = y + dy; if (u < 0 || v < 0 || u >= n || v >= n) continue;
-            const int j = v * n + u; const float d = float(celda) * (dx && dy ? 1.41421356F : 1.F);
-            if (hecho[size_t(j)]) { // un poco al azar: si no, los ríos salen derechos como la cuadrícula
-                const uint32_t z = (uint32_t(i) * 2654435761U) ^ (uint32_t(j) * 2246822519U); const float s = (a - h[size_t(j)]) / d * (.7F + .6F * float(z >> 16) / 65536.F);
-                if (!fijo && s > mejor) { mejor = s; c.destino[size_t(i)] = j; c.largo[size_t(i)] = d; }
-            } else if (!visto[size_t(j)]) {
-                visto[size_t(j)] = 1; c.destino[size_t(j)] = i; c.largo[size_t(j)] = d;
-                if (h[size_t(j)] <= a) { h[size_t(j)] = std::nextafter(a, 1e9F); pozo.push_back(j); } else cola.emplace(h[size_t(j)], j);
-            }
-        }
-        hecho[size_t(i)] = 1; c.orden.push_back(i);
+// Los puntos que esperan, del más bajo al más alto. Los que salen nunca bajan de altura: alcanza con repartirlos en estantes por altura y ordenar solo el estante que toca.
+struct Punto { float h; int sigue; }; // la altura, y el que le sigue en su estante: juntos, que se leen a la vez
+class Espera {
+    static uint64_t clave(float h, int i) { const auto b = std::bit_cast<uint32_t>(h + 0.F); return uint64_t(b >> 31 ? ~b : b | 0x80000000U) << 32 | uint32_t(i); } // ordena por altura y, si empatan, por punto
+    std::vector<int> primero_;
+    std::vector<uint64_t> toca_; // el estante abierto
+    float desde_ = 0, escala_ = 0; int cual_ = -1;
+  public:
+    explicit Espera(size_t puntos) : primero_(std::max<size_t>(1, puntos / 2)) {}
+    void empezar(float a, float b) { desde_ = a; escala_ = b > a ? float(primero_.size()) / (b - a) : 0; cual_ = -1; std::ranges::fill(primero_, -1); }
+    void entra(Punto &p, int i) {
+        const int e = std::clamp(int((p.h - desde_) * escala_), 0, int(primero_.size()) - 1);
+        if (e <= cual_) { toca_.push_back(clave(p.h, i)); std::ranges::push_heap(toca_, std::greater{}); return; }
+        p.sigue = primero_[size_t(e)]; primero_[size_t(e)] = i;
     }
-    return c;
-}
+    int sale(const std::vector<Punto> &p) { // el más bajo, o -1 si no queda ninguno
+        while (toca_.empty()) {
+            if (++cual_ >= int(primero_.size())) return -1;
+            for (int i = primero_[size_t(cual_)]; i >= 0; i = p[size_t(i)].sigue) toca_.push_back(clave(p[size_t(i)].h, i));
+            std::ranges::make_heap(toca_, std::greater{});
+        }
+        std::ranges::pop_heap(toca_, std::greater{}); const int i = int(uint32_t(toca_.back())); toca_.pop_back(); return i;
+    }
+};
+
+// Hacia dónde corre el agua: «orden» va del mar a las cumbres, y cada punto baja a su «destino», que siempre está antes.
+class Cuenca {
+    enum : uint8_t { Lado = 7, Visto = 8, Hecho = 16, Borde = 32, Fijo = 64, Pozo = 128 }; // Lado: a cuál de los ocho vecinos baja. Fijo: el mar y los bordes, adonde llega el agua
+    static constexpr std::array<int, 8> dx{1, -1, 0, 0, 1, 1, -1, -1}, dy{0, 0, 1, -1, 1, -1, 1, -1};
+    const int n_; const float celda_;
+    std::array<int, 8> lados_{}; std::array<float, 8> lejos_{};
+    std::vector<uint8_t> nace_, estado_; std::vector<int> pozo_, orillas_; std::vector<Punto> p_; std::vector<float> mejor_; std::vector<int> cual_; std::vector<uint32_t> uno_, otro_;
+    Espera cola_;
+
+    static constexpr uint32_t Uno = 2654435761U, Otro = 2246822519U;
+    static float azar(uint32_t uno, uint32_t otro) { return .7F + .6F * float(int((uno ^ otro) >> 16)) / 65536.F; } // sin un poco de azar, los ríos salen derechos como la cuadrícula
+    void baja(size_t i, size_t lado) { estado_[i] = uint8_t((estado_[i] & ~Lado) | lado); }
+
+    // Desde el mar hacia arriba. Cada punto baja al que lo encontró; en un pozo, que se llena hasta que rebalsa, al más empinado de los que ya tienen salida.
+    void inundar(Alturas &h) {
+        const auto [a0, b0] = std::ranges::minmax(h); estado_ = nace_; orden.clear(); pozo_.clear(); cola_.empezar(a0, b0);
+        for (size_t i = 0; i < h.size(); ++i) p_[i].h = h[i];
+        for (const int i : orillas_) cola_.entra(p_[size_t(i)], i);
+        for (size_t visita = 0;;) {
+            int i = 0; if (visita < pozo_.size()) i = pozo_[visita++]; else if (i = cola_.sale(p_); i < 0) break;
+            const float a = p_[size_t(i)].h; const uint8_t soy = estado_[size_t(i)]; float mejor = 0;
+            for (size_t k = 0; k < 8; ++k) {
+                if (soy & Borde) if (const int u = i % n_ + dx[k], v = i / n_ + dy[k]; u < 0 || v < 0 || u >= n_ || v >= n_) continue;
+                const int j = i + lados_[k]; const auto q = size_t(j);
+                if (estado_[q] & Visto) {
+                    if ((soy & Pozo) && (estado_[q] & Hecho)) if (const float s = (a - p_[q].h) / lejos_[k] * azar(uint32_t(i) * Uno, uint32_t(j) * Otro); s > mejor) { mejor = s; baja(size_t(i), k); }
+                    continue;
+                }
+                estado_[q] = uint8_t(estado_[q] | Visto | (k ^ (k < 4 ? 1U : 3U))); // de vuelta: el lado de enfrente
+                if (p_[q].h <= a) { h[q] = p_[q].h = std::nextafter(a, 1e9F); estado_[q] |= Pozo; pozo_.push_back(j); } else cola_.entra(p_[q], j);
+            }
+            estado_[size_t(i)] |= Hecho; orden.push_back(i);
+        }
+    }
+    // El resto, al vecino más empinado. Va fila por fila, sin saltos, para que el procesador haga varios puntos a la vez.
+    void bajar(const Alturas &h) {
+        const auto n = size_t(n_);
+        for (size_t y = 1; y + 1 < n; ++y) {
+            std::ranges::fill(mejor_, 0.F); std::ranges::fill(cual_, -1);
+            for (size_t x = 0; x < n; ++x) { uno_[x] = uint32_t(y * n + x) * Uno; otro_[x] = uint32_t(y * n + x) * Otro; }
+            for (size_t k = 0; k < 8; ++k) {
+                const float *const a = &h[y * n], *const b = a + lados_[k], d = lejos_[k]; float *const m = mejor_.data(); int *const c = cual_.data(); const uint32_t *const u = uno_.data(), *const v = otro_.data(), w = uint32_t(lados_[k]) * Otro;
+                for (size_t x = 1; x < n - 1; ++x) { const float s = (a[x] - b[x]) / d * azar(u[x], v[x] + w), va = m[x]; c[x] = s > va ? int(k) : c[x]; m[x] = s > va ? s : va; }
+            }
+            for (size_t x = 1; x + 1 < n; ++x) if (cual_[x] >= 0 && !(estado_[y * n + x] & (Fijo | Pozo))) baja(y * n + x, size_t(cual_[x]));
+        }
+    }
+
+  public:
+    std::vector<int> orden;
+    Cuenca(const Alturas &piso, int n, double celda) : n_(n), celda_(float(celda)), nace_(piso.size()), p_(piso.size()), mejor_(size_t(n)), cual_(size_t(n)), uno_(size_t(n)), otro_(size_t(n)), cola_(piso.size()) {
+        for (size_t k = 0; k < 8; ++k) { lados_[k] = dy[k] * n + dx[k]; lejos_[k] = celda_ * (k < 4 ? 1.F : 1.41421356F); }
+        for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) { const auto i = size_t(y * n + x); const bool borde = !x || !y || x == n - 1 || y == n - 1; nace_[i] = uint8_t((borde ? Borde : 0) | (borde || piso[i] <= 0 ? Fijo | Visto : 0)); }
+        for (int i = 0; i < n * n; ++i) { // mar adentro no pasa nada: se empieza por los que tocan tierra
+            bool toca = false; for (size_t k = 0; k < 8; ++k) if (const int u = i % n + dx[k], v = i / n + dy[k]; u >= 0 && v >= 0 && u < n && v < n && !(nace_[size_t(v * n + u)] & Fijo)) toca = true;
+            if (toca && nace_[size_t(i)] & Fijo) orillas_.push_back(i);
+        }
+        orden.reserve(piso.size());
+    }
+    void llenar(Alturas &h) { inundar(h); bajar(h); }
+    int destino(size_t i) const { return estado_[i] & Fijo ? -1 : int(i) + lados_[estado_[i] & Lado]; } // -1: ya llegó
+    float largo(size_t i) const { return estado_[i] & Fijo ? celda_ : lejos_[estado_[i] & Lado]; }
+};
 
 inline void llover(Alturas &h, const Alturas &piso, int n, double celda, int pasos, const Lluvia &l) {
-    std::vector<float> agua(h.size());
+    Cuenca c(piso, n, celda); std::vector<float> agua(h.size());
     for (int k = 0; k < pasos; ++k) {
         for (size_t i = 0; i < h.size(); ++i) if (piso[i] > 0) h[i] = std::lerp(h[i], piso[i], float(l.levanta));
-        const Cuenca c = llenar(h, piso, n, celda);
+        c.llenar(h);
         std::ranges::fill(agua, float(celda * celda));
-        for (size_t q = c.orden.size(); q-- > 0;) if (const int i = c.orden[q], j = c.destino[size_t(i)]; j >= 0) agua[size_t(j)] += agua[size_t(i)];
+        for (size_t q = c.orden.size(); q-- > 0;) if (const int i = c.orden[q], j = c.destino(size_t(i)); j >= 0) agua[size_t(j)] += agua[size_t(i)];
+        for (size_t i = 0; i < h.size(); ++i) agua[i] = float(l.cava) * std::sqrt(agua[i]) / c.largo(i); // de acá en más, cuánto cava
         for (const int o : c.orden) {
-            const auto i = size_t(o); if (c.destino[i] < 0) continue;
-            const float abajo = h[size_t(c.destino[i])], f = float(l.cava) * std::sqrt(agua[i]) / c.largo[i];
-            h[i] = std::min((h[i] + f * abajo) / (1 + f), abajo + float(l.talud) * c.largo[i]);
+            const auto i = size_t(o); const int j = c.destino(i); if (j < 0) continue;
+            const float abajo = h[size_t(j)], f = agua[i];
+            h[i] = std::min((h[i] + f * abajo) / (1 + f), abajo + float(l.talud) * c.largo(i));
         }
     }
 }
