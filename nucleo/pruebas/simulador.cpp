@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Mouse y portapapeles de mentira para las pruebas en la pantalla invisible.
-//   simulador mouse X Y [izq|der|med [veces]]     simulador copiar TEXTO [secreto]     simulador arrastrar X1 Y1 X2 Y2     simulador imagen ARCHIVO.png     simulador tipos | pegar (qué ofrece lo copiado, o el texto)
+//   simulador mouse X Y [izq|der|med [veces]]     simulador copiar TEXTO [secreto]     simulador arrastrar X1 Y1 X2 Y2 [der]     simulador imagen ARCHIVO.png     simulador tipos | pegar (qué ofrece lo copiado, o el texto)
 #include "ext-data-control.h"
 #include "virtual-pointer.h"
 #include <chrono>
@@ -74,9 +74,9 @@ int main(int n, char **v) {
         const auto listo = [&] { zwlr_virtual_pointer_v1_frame(p); wl_display_roundtrip(d); std::this_thread::sleep_for(30ms); };
         for (int k = 0; k <= 10; ++k) {
             zwlr_virtual_pointer_v1_motion_absolute(p, k, uint32_t(a[0] + (a[2] - a[0]) * k / 10), uint32_t(a[1] + (a[3] - a[1]) * k / 10), 1920, 1080); listo();
-            if (!k) { zwlr_virtual_pointer_v1_button(p, 1, 0x110, 1); listo(); }
+            if (!k) { zwlr_virtual_pointer_v1_button(p, 1, (n >= 7 && v[6][0] == 'd' ? 0x111 : 0x110), 1); listo(); }
         }
-        zwlr_virtual_pointer_v1_button(p, 12, 0x110, 0); listo();
+        zwlr_virtual_pointer_v1_button(p, 12, (n >= 7 && v[6][0] == 'd' ? 0x111 : 0x110), 0); listo();
         return 0;
     }
     const bool imagen = std::string(v[1]) == "imagen";

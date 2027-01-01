@@ -1,6 +1,7 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Un Brave de verdad, con perfil vacío y sin red, por X11 como en la PC: la barra arrastra y los botones andan.
 . pruebas/comun.sh
+horyzon acomodar grilla
 donde() { python3 -c "
 import json,subprocess as s
 j=lambda k: json.loads(s.check_output(['niri','msg','-j',k]))

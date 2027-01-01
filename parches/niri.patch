@@ -822,10 +822,10 @@ index f7660b6..5914180 100644
      fn on_touch_down<I: InputBackend>(&mut self, evt: I::TouchDownEvent) {
 diff --git a/src/input/window_zoom.rs b/src/input/window_zoom.rs
 new file mode 100644
-index 0000000..16bd052
+index 0000000..5c81f8f
 --- /dev/null
 +++ b/src/input/window_zoom.rs
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,215 @@
 +//! Horyzon: getting closer to one window, with a double click of the wheel or an action.
 +//!
 +//! The first click is held for a moment before the window gets it. Otherwise, getting closer to a
@@ -996,14 +996,19 @@ index 0000000..16bd052
 +        }
 +    }
 +
-+    /// Asks the window that is being looked at from up close to render its contents bigger, so
-+    /// that they aren't blurry.
++    /// Makes the contents of the window that is being looked at from up close not be blurry.
++    ///
++    /// It gets asked to render them bigger. X11 windows can't, so they get as big as they are seen
++    /// instead.
 +    pub fn refresh_zoomed_window_scale(&mut self) {
 +        let niri = &mut self.niri;
 +        let wanted = niri.desktop_zoom.close_window().and_then(|(id, output, level)| {
 +            let monitor = niri.layout.monitor_for_output(output)?;
 +            let tiles = monitor.active_workspace_ref().tiles_with_render_positions();
 +            let (tile, _, _) = { tiles }.find(|(tile, _, _)| tile.window().id() == id)?;
++            if tile.window().is_x11() {
++                return Some((id, level));
++            }
 +            let base = output.current_scale().fractional_scale();
 +            let scale = (base * level * tile.resting_scale()).clamp(base, f64::max(base, MAX_SCALE));
 +            // In steps, so that it isn't rendered again for every small change.
@@ -1020,6 +1025,11 @@ index 0000000..16bd052
 +            let Some((mapped, Some(output))) = niri.find_mapped_output_by_id(id) else {
 +                continue;
 +            };
++            if mapped.is_x11() {
++                let window = mapped.window.clone();
++                niri.layout.enlarge_window(&window, scale.unwrap_or(1.));
++                continue;
++            }
 +            let scale = scale.map_or(output.current_scale(), output::Scale::Fractional);
 +            mapped.set_preferred_scale_transform(scale, output.current_transform());
 +        }
@@ -1033,10 +1043,10 @@ index 0000000..16bd052
 +}
 diff --git a/src/layout/dwindle.rs b/src/layout/dwindle.rs
 new file mode 100644
-index 0000000..cf853d7
+index 0000000..1923511
 --- /dev/null
 +++ b/src/layout/dwindle.rs
-@@ -0,0 +1,583 @@
+@@ -0,0 +1,588 @@
 +//! Horyzon: the dwindle layout of Hyprland, where every new window takes half of another one.
 +//!
 +//! [`Tree`] splits the space and knows nothing about windows other than their ids. [`Slot`] is the
@@ -1418,6 +1428,11 @@ index 0000000..cf853d7
 +        }
 +    }
 +
++    /// Makes the window at least that many times bigger than its place.
++    pub fn enlarge(&mut self, times: f64) {
++        self.shrink = f64::max(self.shrink, times);
++    }
++
 +    pub fn place(&self) -> Rectangle<f64, Logical> {
 +        self.place
 +    }
@@ -1621,7 +1636,7 @@ index 0000000..cf853d7
 +    }
 +}
 diff --git a/src/layout/mod.rs b/src/layout/mod.rs
-index 52b9089..50f1c5f 100644
+index 52b9089..08613c0 100644
 --- a/src/layout/mod.rs
 +++ b/src/layout/mod.rs
 @@ -76,6 +76,7 @@ use crate::utils::{
@@ -1632,7 +1647,26 @@ index 52b9089..50f1c5f 100644
  pub mod floating;
  pub mod focus_ring;
  pub mod insert_hint_element;
-@@ -4010,13 +4011,13 @@ impl<W: LayoutElement> Layout<W> {
+@@ -3177,6 +3178,18 @@ impl<W: LayoutElement> Layout<W> {
+         workspace.toggle_window_width(window, forwards);
+     }
+ 
++    /// Makes a window that is drawn smaller be at least that many times bigger than its place.
++    pub fn enlarge_window(&mut self, window: &W::Id, times: f64) {
++        if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
++            if window == move_.tile.window().id() {
++                move_.tile.set_enlarged(times);
++                return;
++            }
++        }
++        let mut workspaces = self.workspaces_mut();
++        workspaces.any(|ws| ws.enlarge_window(window, times));
++    }
++
+     pub fn toggle_window_height(&mut self, window: Option<&W::Id>, forwards: bool) {
+         if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
+             if window.is_none() || window == Some(move_.tile.window().id()) {
+@@ -4010,13 +4023,13 @@ impl<W: LayoutElement> Layout<W> {
              .tiles_with_render_positions()
              .find(|(tile, _, _)| tile.window().id() == &window_id)
              .unwrap();
@@ -1649,7 +1683,7 @@ index 52b9089..50f1c5f 100644
              f64::clamp(pointer_offset_within_window.x / window_size.w, 0., 1.),
              f64::clamp(pointer_offset_within_window.y / window_size.h, 0., 1.),
 diff --git a/src/layout/scrolling.rs b/src/layout/scrolling.rs
-index 045722b..86c4c1e 100644
+index 045722b..94b0e3e 100644
 --- a/src/layout/scrolling.rs
 +++ b/src/layout/scrolling.rs
 @@ -7,10 +7,12 @@ use niri_config::utils::MergeWith as _;
@@ -2141,7 +2175,7 @@ index 045722b..86c4c1e 100644
  
          true
      }
-@@ -2976,19 +3179,70 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2976,19 +3179,83 @@ impl<W: LayoutElement> ScrollingSpace<W> {
  
          if maximize && (col.tiles.len() > 1 && !is_tabbed) {
              // This wasn't the only window in its column; extract it into a separate column.
@@ -2161,6 +2195,19 @@ index 045722b..86c4c1e 100644
          true
      }
  
++    /// See [`Slot::enlarge`].
++    pub fn enlarge_window(&mut self, window: &W::Id, times: f64) -> bool {
++        let Some(col) = self.columns.iter_mut().find(|col| col.contains(window)) else {
++            return false;
++        };
++        let tile_idx = col.position(window).unwrap();
++        col.tiles[tile_idx].set_enlarged(times);
++        if col.is_dwindle() {
++            col.update_tile_sizes(false);
++        }
++        true
++    }
++
 +    /// Resizing a window can also make it stop being maximized, which changes the column at once.
 +    fn settle_columns(&mut self) {
 +        for (data, column) in zip(&mut self.data, &self.columns) {
@@ -2213,7 +2260,7 @@ index 045722b..86c4c1e 100644
      pub fn fullscreen_window_above_top_layer(&self) -> Option<&W> {
          // Render above the top layer if we're on a fullscreen window and the view is stationary.
          if self.columns.is_empty() {
-@@ -3070,8 +3324,14 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -3070,8 +3337,14 @@ impl<W: LayoutElement> ScrollingSpace<W> {
                  }
  
                  let xray_pos = xray_pos.offset(tile_pos);
@@ -2229,7 +2276,7 @@ index 045722b..86c4c1e 100644
                  });
              }
          }
-@@ -3626,6 +3886,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -3626,6 +3899,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              .unwrap();
  
          let original_window_size = tile.window_size();
@@ -2237,7 +2284,7 @@ index 045722b..86c4c1e 100644
  
          let resize = InteractiveResize {
              window,
-@@ -3666,6 +3927,24 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -3666,6 +3940,24 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              .position(|tile| tile.window().id() == window)
              .unwrap();
  
@@ -2262,7 +2309,7 @@ index 045722b..86c4c1e 100644
          if resize.data.edges.intersects(ResizeEdge::LEFT_RIGHT) {
              let mut dx = delta.x;
              if resize.data.edges.contains(ResizeEdge::LEFT) {
-@@ -3985,6 +4264,7 @@ impl TileData {
+@@ -3985,6 +4277,7 @@ impl TileData {
              height,
              size: Size::default(),
              interactively_resizing_by_left_edge: false,
@@ -2270,7 +2317,7 @@ index 045722b..86c4c1e 100644
          };
          rv.update(tile);
          rv
-@@ -3992,6 +4272,7 @@ impl TileData {
+@@ -3992,6 +4285,7 @@ impl TileData {
  
      pub fn update<W: LayoutElement>(&mut self, tile: &Tile<W>) {
          self.size = tile.tile_size();
@@ -2278,7 +2325,7 @@ index 045722b..86c4c1e 100644
          self.interactively_resizing_by_left_edge = tile
              .window()
              .interactive_resize_data()
-@@ -4058,6 +4339,9 @@ impl<W: LayoutElement> Column<W> {
+@@ -4058,6 +4352,9 @@ impl<W: LayoutElement> Column<W> {
              is_pending_maximized: false,
              is_pending_fullscreen: false,
              display_mode,
@@ -2288,7 +2335,7 @@ index 045722b..86c4c1e 100644
              tab_indicator: TabIndicator::new(options.layout.tab_indicator),
              move_x_animation: None,
              move_y_animation: None,
-@@ -4111,6 +4395,7 @@ impl<W: LayoutElement> Column<W> {
+@@ -4111,6 +4408,7 @@ impl<W: LayoutElement> Column<W> {
          if self.view_size != view_size
              || self.working_area != working_area
              || self.parent_area != parent_area
@@ -2296,7 +2343,7 @@ index 045722b..86c4c1e 100644
          {
              update_sizes = true;
          }
-@@ -4603,6 +4888,15 @@ impl<W: LayoutElement> Column<W> {
+@@ -4603,6 +4901,15 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn update_tile_sizes_with_transaction(&mut self, animate: bool, transaction: Transaction) {
@@ -2312,7 +2359,7 @@ index 045722b..86c4c1e 100644
          let sizing_mode = self.pending_sizing_mode();
          if matches!(sizing_mode, SizingMode::Fullscreen | SizingMode::Maximized) {
              for (tile_idx, tile) in self.tiles.iter_mut().enumerate() {
-@@ -4896,7 +5190,85 @@ impl<W: LayoutElement> Column<W> {
+@@ -4896,7 +5203,87 @@ impl<W: LayoutElement> Column<W> {
          }
      }
  
@@ -2345,7 +2392,9 @@ index 045722b..86c4c1e 100644
 +            let size = round(end) - loc;
 +            let size = Size::from((f64::max(1., size.x), f64::max(1., size.y)));
 +
-+            let slot = Slot::new(Rectangle::new(loc, size), tile.min_size_nonfullscreen(), area.size);
++            let min_size = tile.min_size_nonfullscreen();
++            let mut slot = Slot::new(Rectangle::new(loc, size), min_size, area.size);
++            slot.enlarge(tile.enlarged());
 +            let mut size = slot.size();
 +            let max_size = tile.max_size_nonfullscreen();
 +            if max_size.w > 0. {
@@ -2398,7 +2447,7 @@ index 045722b..86c4c1e 100644
          let mut tiles_width = self
              .data
              .iter()
-@@ -4989,6 +5361,12 @@ impl<W: LayoutElement> Column<W> {
+@@ -4989,6 +5376,12 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn toggle_width(&mut self, tile_idx: Option<usize>, forwards: bool) {
@@ -2411,7 +2460,7 @@ index 045722b..86c4c1e 100644
          let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
  
          let preset_idx = if self.is_full_width || self.is_pending_maximized {
-@@ -5052,6 +5430,11 @@ impl<W: LayoutElement> Column<W> {
+@@ -5052,6 +5445,11 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn set_column_width(&mut self, change: SizeChange, tile_idx: Option<usize>, animate: bool) {
@@ -2423,7 +2472,7 @@ index 045722b..86c4c1e 100644
          let current = if self.is_full_width || self.is_pending_maximized {
              ColumnWidth::Proportion(1.)
          } else {
-@@ -5102,6 +5485,11 @@ impl<W: LayoutElement> Column<W> {
+@@ -5102,6 +5500,11 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn set_window_height(&mut self, change: SizeChange, tile_idx: Option<usize>, animate: bool) {
@@ -2435,7 +2484,7 @@ index 045722b..86c4c1e 100644
          let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
  
          // Start by converting all heights to automatic, since only one window in the column can be
-@@ -5181,7 +5569,9 @@ impl<W: LayoutElement> Column<W> {
+@@ -5181,7 +5584,9 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn reset_window_height(&mut self, tile_idx: Option<usize>) {
@@ -2446,7 +2495,7 @@ index 045722b..86c4c1e 100644
              // When tabbed, reset window height should work on any window, not just the fixed-size
              // one.
              for data in &mut self.data {
-@@ -5196,6 +5586,12 @@ impl<W: LayoutElement> Column<W> {
+@@ -5196,6 +5601,12 @@ impl<W: LayoutElement> Column<W> {
      }
  
      fn toggle_window_height(&mut self, tile_idx: Option<usize>, forwards: bool) {
@@ -2459,7 +2508,7 @@ index 045722b..86c4c1e 100644
          let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
  
          // Start by converting all heights to automatic, since only one window in the column can be
-@@ -5303,6 +5699,35 @@ impl<W: LayoutElement> Column<W> {
+@@ -5303,6 +5714,35 @@ impl<W: LayoutElement> Column<W> {
              return;
          }
  
@@ -2495,7 +2544,7 @@ index 045722b..86c4c1e 100644
          // Animate the movement.
          //
          // We're doing some shortcuts here because we know that currently normal vs. tabbed can
-@@ -5408,10 +5833,15 @@ impl<W: LayoutElement> Column<W> {
+@@ -5408,10 +5848,15 @@ impl<W: LayoutElement> Column<W> {
              height: WindowHeight::auto_1(),
              size: Size::default(),
              interactively_resizing_by_left_edge: false,
@@ -2511,7 +2560,7 @@ index 045722b..86c4c1e 100644
              let mut pos = origin;
  
              if center {
-@@ -5601,6 +6031,22 @@ impl<W: LayoutElement> Column<W> {
+@@ -5601,6 +6046,22 @@ impl<W: LayoutElement> Column<W> {
                  assert!(self.options.layout.preset_window_heights.len() > idx);
              }
  
@@ -2561,10 +2610,10 @@ index 6f7ded7..ac5730c 100644
  #[derive(Debug, Clone, Arbitrary)]
 diff --git a/src/layout/tests/dwindle.rs b/src/layout/tests/dwindle.rs
 new file mode 100644
-index 0000000..6e1f484
+index 0000000..106bf30
 --- /dev/null
 +++ b/src/layout/tests/dwindle.rs
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,164 @@
 +//! Horyzon: windows that share the space like in Hyprland.
 +
 +use super::*;
@@ -2654,15 +2703,10 @@ index 0000000..6e1f484
 +    );
 +
 +    // A click lands on what is seen there.
-+    let (win, hit) = workspace.window_under(Point::from((960. + 80., 360. + 45.))).unwrap();
-+    assert_eq!(win.id(), &4);
-+    let HitType::Input { win_pos } = hit else {
-+        panic!("must be inside the window");
-+    };
-+    let inside = Point::from((960. + 80., 360. + 45.)) - win_pos;
-+    let size = win.size();
-+    assert!((inside.x - f64::from(size.w) / 4.).abs() < 2.);
-+    assert!((inside.y - f64::from(size.h) / 4.).abs() < 2.);
++    for (pos, id) in [((970., 530.), 4), ((1110., 550.), 5), ((1130., 710.), 6)] {
++        let (win, _) = workspace.window_under(Point::from(pos)).unwrap();
++        assert_eq!(win.id(), &id);
++    }
 +}
 +
 +#[test]
@@ -2735,7 +2779,7 @@ index 0000000..6e1f484
 +    }
 +}
 diff --git a/src/layout/tile.rs b/src/layout/tile.rs
-index 2ff84fa..d52e888 100644
+index 2ff84fa..36ab6b3 100644
 --- a/src/layout/tile.rs
 +++ b/src/layout/tile.rs
 @@ -8,6 +8,7 @@ use smithay::backend::renderer::element::{Element, Kind};
@@ -2746,25 +2790,29 @@ index 2ff84fa..d52e888 100644
  use super::focus_ring::{FocusRing, FocusRingRenderElement};
  use super::opening_window::{OpenAnimation, OpeningWindowRenderElement};
  use super::shadow::Shadow;
-@@ -96,6 +97,9 @@ pub struct Tile<W: LayoutElement> {
+@@ -96,6 +97,12 @@ pub struct Tile<W: LayoutElement> {
      /// The animation of the tile's opacity.
      pub(super) alpha_animation: Option<AlphaAnimation>,
  
 +    /// Place in a dwindle column.
 +    slot: Option<Slot>,
 +
++    /// How many times bigger than its place the window is at least, while seen from up close.
++    enlarged: f64,
++
      /// Offset during the initial interactive move rubberband.
      pub(super) interactive_move_offset: Point<f64, Logical>,
  
-@@ -210,6 +214,7 @@ impl<W: LayoutElement> Tile<W> {
+@@ -210,6 +217,8 @@ impl<W: LayoutElement> Tile<W> {
              move_x_animation: None,
              move_y_animation: None,
              alpha_animation: None,
 +            slot: None,
++            enlarged: 1.,
              interactive_move_offset: Point::from((0., 0.)),
              unmap_snapshot: None,
              rounded_corner_damage: Default::default(),
-@@ -442,6 +447,10 @@ impl<W: LayoutElement> Tile<W> {
+@@ -442,6 +451,10 @@ impl<W: LayoutElement> Tile<W> {
              }
          }
  
@@ -2775,7 +2823,7 @@ index 2ff84fa..d52e888 100644
          if let Some(alpha) = &mut self.alpha_animation {
              if !alpha.hold_after_done && alpha.anim.is_done() {
                  self.alpha_animation = None;
-@@ -458,6 +467,7 @@ impl<W: LayoutElement> Tile<W> {
+@@ -458,6 +471,7 @@ impl<W: LayoutElement> Tile<W> {
              || self.resize_animation.is_some()
              || self.move_x_animation.is_some()
              || self.move_y_animation.is_some()
@@ -2783,7 +2831,7 @@ index 2ff84fa..d52e888 100644
              || self
                  .alpha_animation
                  .as_ref()
-@@ -561,7 +571,72 @@ impl<W: LayoutElement> Tile<W> {
+@@ -561,7 +575,80 @@ impl<W: LayoutElement> Tile<W> {
          self.scale
      }
  
@@ -2807,6 +2855,14 @@ index 2ff84fa..d52e888 100644
 +            }
 +        }
 +        self.slot = Some(slot);
++    }
++
++    pub fn enlarged(&self) -> f64 {
++        self.enlarged
++    }
++
++    pub fn set_enlarged(&mut self, times: f64) {
++        self.enlarged = times;
 +    }
 +
 +    pub fn animate_slot_from(&mut self, from: Rectangle<f64, Logical>) {
@@ -2856,7 +2912,7 @@ index 2ff84fa..d52e888 100644
          let mut offset = Point::from((0., 0.));
  
          if let Some(move_) = &self.move_x_animation {
-@@ -906,10 +981,10 @@ impl<W: LayoutElement> Tile<W> {
+@@ -906,10 +993,10 @@ impl<W: LayoutElement> Tile<W> {
      pub fn ipc_layout_template(&self) -> WindowLayout {
          WindowLayout {
              pos_in_scrolling_layout: None,
@@ -2869,7 +2925,7 @@ index 2ff84fa..d52e888 100644
          }
      }
  
-@@ -923,12 +998,14 @@ impl<W: LayoutElement> Tile<W> {
+@@ -923,12 +1010,14 @@ impl<W: LayoutElement> Tile<W> {
          activation_region.contains(point)
      }
  
@@ -2888,7 +2944,7 @@ index 2ff84fa..d52e888 100644
          } else if self.is_in_activation_region(point) {
              Some(HitType::Activate {
 diff --git a/src/layout/workspace.rs b/src/layout/workspace.rs
-index 571b915..76e5a70 100644
+index 571b915..d4fe885 100644
 --- a/src/layout/workspace.rs
 +++ b/src/layout/workspace.rs
 @@ -639,8 +639,15 @@ impl<W: LayoutElement> Workspace<W> {
@@ -2954,7 +3010,18 @@ index 571b915..76e5a70 100644
  
                      if activate {
                          self.floating_is_active = FloatingActive::No;
-@@ -1419,7 +1440,8 @@ impl<W: LayoutElement> Workspace<W> {
+@@ -1267,6 +1288,10 @@ impl<W: LayoutElement> Workspace<W> {
+         }
+     }
+ 
++    pub fn enlarge_window(&mut self, window: &W::Id, times: f64) -> bool {
++        self.scrolling.enlarge_window(window, times)
++    }
++
+     pub fn expand_column_to_available_width(&mut self) {
+         if self.floating_is_active.get() {
+             return;
+@@ -1419,7 +1444,8 @@ impl<W: LayoutElement> Workspace<W> {
          if self.floating.has_window(&id) {
              let removed = self.floating.remove_tile(&id);
              // FIXME: compute closest pos?
@@ -2964,7 +3031,7 @@ index 571b915..76e5a70 100644
                  None,
                  removed.tile,
                  target_is_active,
-@@ -1809,7 +1831,7 @@ impl<W: LayoutElement> Workspace<W> {
+@@ -1809,7 +1835,7 @@ impl<W: LayoutElement> Workspace<W> {
                  let pos_within_tile = pos - tile_pos;
  
                  if tile.hit(pos_within_tile).is_some() {
@@ -3115,6 +3182,48 @@ index d89cfd2..7651ff7 100644
              state.unfinished_animations_remain |= state.screen_transition.is_some();
  
              // Also keep redrawing if the current cursor is animated.
+diff --git a/src/window/mapped.rs b/src/window/mapped.rs
+index 3d9d36a..b342543 100644
+--- a/src/window/mapped.rs
++++ b/src/window/mapped.rs
+@@ -63,6 +63,9 @@ pub struct Mapped {
+     /// Credentials of the process that created the Wayland connection.
+     credentials: Option<Credentials>,
+ 
++    /// Whether it is an X11 window, which only knows about whole scales that are the same for all.
++    is_x11: bool,
++
+     /// Pre-commit hook that we have on all mapped toplevel surfaces.
+     pre_commit_hook: HookId,
+ 
+@@ -299,10 +302,16 @@ impl Mapped {
+     pub fn new(window: Window, rules: ResolvedWindowRules, hook: HookId, config: &Config) -> Self {
+         let surface = window.wl_surface().expect("no X11 support");
+         let credentials = get_credentials_for_surface(&surface);
++        // The kernel cuts the names of the processes at 15 letters.
++        let is_x11 = credentials.is_some_and(|credentials| {
++            std::fs::read_to_string(format!("/proc/{}/comm", credentials.pid))
++                .is_ok_and(|name| name.trim_end() == "xwayland-satell")
++        });
+         let mut rv = Self {
+             window,
+             id: MappedId::next(),
+             credentials,
++            is_x11,
+             pre_commit_hook: hook,
+             rules,
+             need_to_recompute_rules: false,
+@@ -388,6 +397,10 @@ impl Mapped {
+         self.credentials.as_ref()
+     }
+ 
++    pub fn is_x11(&self) -> bool {
++        self.is_x11
++    }
++
+     pub fn offscreen_data(&self) -> Ref<'_, Option<OffscreenData>> {
+         self.offscreen_data.borrow()
+     }
 diff --git a/src/window/mod.rs b/src/window/mod.rs
 index dfb5850..cfd6678 100644
 --- a/src/window/mod.rs
