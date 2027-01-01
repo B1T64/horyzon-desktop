@@ -142,7 +142,7 @@ PanelWindow {
                         width: nombre.width + 18
                         height: 26
                         anchors { bottom: parent.top; bottomMargin: 10; horizontalCenter: parent.horizontalCenter }
-                        Text { id: nombre; anchors.centerIn: parent; text: item.modelData.nombre.slice(0, 40); color: Tema.texto; font { family: Tema.letra; pixelSize: 13 } }
+                        Text { id: nombre; anchors.centerIn: parent; text: parent.visible ? item.modelData.nombre.slice(0, 40) : ""; color: Tema.texto; font { family: Tema.letra; pixelSize: 13 } }
                     }
                 }
             }
