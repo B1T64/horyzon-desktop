@@ -10,16 +10,23 @@ Column {
     readonly property real util: 420
     readonly property var d: Motor.detalle
     property string seguro: "" // el que espera confirmación
+    // Con el mouse encima nadie cambia de lugar: si no, al ir a tocar Cerrar podía quedar otro programa abajo.
+    property var filas: []
+    onDChanged: {
+        const nuevas = d.programas ?? [], lugar = p => { const i = filas.findIndex(f => f.nombre === p.nombre); return i < 0 ? filas.length : i; };
+        filas = mira.hovered ? [...nuevas].sort((a, b) => lugar(a) - lugar(b)) : nuevas;
+    }
     spacing: 14
     function n(x: real, dec: int): string { return x.toFixed(dec).replace(".", ","); }
-    Component.onCompleted: Motor.terminado = ""
+    Component.onCompleted: { Motor.terminado = ""; filas = d.programas ?? []; }
+    HoverHandler { id: mira }
     Timer { id: olvidar; interval: 4000; onTriggered: todo.seguro = "" }
     Letra { text: "LO QUE MÁS GASTA"; tamano: 12; fuerte: true; color: Tema.acento }
     Column {
         spacing: 4
-        Letra { visible: !(todo.d.programas?.length); text: "Midiendo…"; color: Tema.tenue }
+        Letra { visible: todo.filas.length === 0; text: "Midiendo…"; color: Tema.tenue }
         Repeater {
-            model: ScriptModel { values: todo.d.programas ?? []; objectProp: "nombre" }
+            model: ScriptModel { values: todo.filas; objectProp: "nombre" }
             Item {
                 id: fila
                 required property var modelData

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# El botón Cerrar del monitor, con un programa de mentira que gasta lo justo para ser la primera fila sin trabar la máquina: 3 núcleos de 16, 2 de 4.
+# El botón Cerrar del monitor, con un programa de mentira que gasta tres núcleos: con dos, en una máquina sin placa de video empataba con niri y cambiaban de lugar.
 FALLAS=0; es() { if [ "$2" = "$3" ]; then echo "bien  $1: $2"; else echo "MAL   $1: $2 (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }
 vive() { kill -0 $G 2>/dev/null && echo vivo || echo cerrado; }
 # Procesos a la vista que no nacieron de esta prueba. Con uno solo no se hace ningún clic: Cerrar podría caerle a él.
 ajenos() { local p; for p in /proc/[0-9]*; do grep -qsz "^XDG_RUNTIME_DIR=$R$" "$p/environ" || { [ -d "$p" ] && [ "$(awk '/^State/{print $2}' "$p/status" 2>/dev/null)" != Z ] && cat "$p/comm"; }; done 2>/dev/null; }
-cp /bin/bash "$T/gastador"; "$T/gastador" -c 'for i in $(seq $((($(nproc) + 7) / 8))); do (while :; do :; done) & done; while :; do :; done' & G=$!
+cp /bin/bash "$T/gastador"; "$T/gastador" -c 'for i in 1 2; do (while :; do :; done) & done; while :; do :; done' & G=$!
 horyzon mostrar sistema; sleep 3.4; foto 0-lista
 A=$(ajenos | sort -u | paste -sd' '); es "programas ajenos a la vista" "${A:-ninguno}" ninguno
 if [ -z "$A" ]; then

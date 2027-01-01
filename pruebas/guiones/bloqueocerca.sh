@@ -15,9 +15,9 @@ P
 }
 debe() { if [ "$2" = "$3" ]; then echo "bien  $1"; else echo "MAL   $1: $2 (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }
 abrir() { wtype prueba; wtype -k Return; sleep 1.5; [ -e "$R/horyzon-bloqueado-$N" ] && debe "se abre con la contraseña" no si; }
-ventana a A; ventana b B; sleep 1; foto 0-lejos
+for v in A B C D; do ventana p$v $v; sleep .3; done; S mouse 1400 300 izq; sleep 1; foto 0-lejos
 horyzon mostrar bloqueo; sleep 1.5; foto 1-bloqueo; abrir
-S mouse 1400 300; con_ctrl_super 700 S rueda -3; sleep .5; foto 2-cerca; debe "está cerca" "$(igual 0-lejos 2-cerca)" distinta
+S mouse 1400 300; S mouse 1410 310 med 2; sleep .8; foto 2-cerca; debe "está cerca" "$(igual 0-lejos 2-cerca)" distinta
 # Se bloquea mientras el mouse la está arrastrando.
 con_ctrl_super 1500 S arrastrar 1500 800 300 300 & sleep .9; horyzon mostrar bloqueo; wait $!; sleep 1.2; foto 3-arrastrando; debe "bloqueada a medio arrastrar: se ve el bloqueo entero" "$(igual 1-bloqueo 3-arrastrando)" igual
 S mouse 1400 300; con_ctrl_super 700 S rueda -3; sleep .4; foto 4-rueda; debe "la rueda no acerca" "$(igual 1-bloqueo 4-rueda)" igual
