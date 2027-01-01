@@ -15,6 +15,8 @@ public:
     nlohmann::json detalle(); // red y programas que más gastan; solo con el panel abierto
     static int cerrar(const std::string &programa, const std::vector<int> &procesos, bool aLaFuerza); // cuántos cerró
 private:
+    void red(nlohmann::json &r, double seg);
+    void programas(nlohmann::json &r, double seg);
     struct Medida { unsigned long long cpu = 0; };
     std::map<int, Medida> antes_;
     unsigned long long baja_ = 0, sube_ = 0;

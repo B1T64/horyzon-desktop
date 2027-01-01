@@ -72,16 +72,10 @@ nlohmann::json Sistema::medir() {
     return r;
 }
 
-// IDEA de Astra Monitor, TopHat y del monitor de Plasma. Los procesos de un mismo programa van juntos: "brave" es uno, no treinta.
-nlohmann::json Sistema::detalle() {
-    const auto ahora = std::chrono::steady_clock::now();
-    const double seg = std::chrono::duration<double>(ahora - cuando_).count();
-    const bool sirve = cuando_.time_since_epoch().count() && seg < 10; // la primera vez no hay con qué comparar
-    cuando_ = ahora;
-    nlohmann::json r;
+void Sistema::red(nlohmann::json &r, double seg) {
     unsigned long long baja = 0, sube = 0;
-    std::ifstream red("/proc/net/dev");
-    for (std::string l; std::getline(red, l);) {
+    std::ifstream f("/proc/net/dev");
+    for (std::string l; std::getline(f, l);) {
         const auto d = l.find(':');
         if (d == l.npos) continue;
         std::istringstream n(l.substr(0, d)), v(l.substr(d + 1));
@@ -92,9 +86,13 @@ nlohmann::json Sistema::detalle() {
         for (auto &y : x) v >> y;
         baja += x[0]; sube += x[8];
     }
-    r["baja"] = sirve && baja >= baja_ ? double(baja - baja_) / seg : 0.;
-    r["sube"] = sirve && sube >= sube_ ? double(sube - sube_) / seg : 0.;
+    r["baja"] = seg > 0 && baja >= baja_ ? double(baja - baja_) / seg : 0.;
+    r["sube"] = seg > 0 && sube >= sube_ ? double(sube - sube_) / seg : 0.;
     baja_ = baja; sube_ = sube;
+}
+
+// IDEA de Astra Monitor, TopHat y del monitor de Plasma. Los procesos de un mismo programa van juntos: "brave" es uno, no treinta.
+void Sistema::programas(nlohmann::json &r, double seg) {
     struct Grupo { double cpu = 0, mb = 0; std::vector<int> pids; };
     std::map<std::string, Grupo> grupos;
     std::map<int, Medida> nuevo;
@@ -106,7 +104,7 @@ nlohmann::json Sistema::detalle() {
         if (pid <= 0 || !leerProceso(pid, p, true)) continue;
         nuevo[pid] = {p.cpu};
         auto &g = grupos[p.nombre];
-        if (const auto a = antes_.find(pid); sirve && a != antes_.end() && p.cpu >= a->second.cpu) g.cpu += double(p.cpu - a->second.cpu) / tics / seg;
+        if (const auto a = antes_.find(pid); seg > 0 && a != antes_.end() && p.cpu >= a->second.cpu) g.cpu += double(p.cpu - a->second.cpu) / tics / seg;
         g.mb += p.mb;
         g.pids.push_back(pid);
     }
@@ -118,6 +116,16 @@ nlohmann::json Sistema::detalle() {
     static const std::set<std::string> propios{"niri", "Hyprland", "horyzon", "quickshell", ".quickshell-wra", "systemd", "pipewire", "pipewire-pulse", "wireplumber", "dbus-daemon", "dbus-broker", "Xwayland", "xwayland-satell", "gnome-shell", "bash", "iniciar"};
     r["programas"] = nlohmann::json::array();
     for (const auto &[n, g] : l) r["programas"].push_back({{"nombre", n}, {"cpu", g.cpu}, {"mb", g.mb}, {"procesos", g.pids}, {"cerrable", !propios.contains(n)}});
+}
+
+nlohmann::json Sistema::detalle() {
+    const auto ahora = std::chrono::steady_clock::now();
+    double seg = std::chrono::duration<double>(ahora - cuando_).count(); // desde la medida anterior; 0 si no hay con qué comparar
+    if (!cuando_.time_since_epoch().count() || seg >= 10) seg = 0;
+    cuando_ = ahora;
+    nlohmann::json r;
+    red(r, seg);
+    programas(r, seg);
     return r;
 }
 
