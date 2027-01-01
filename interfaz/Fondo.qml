@@ -20,7 +20,8 @@ PanelWindow {
     onPedidaChanged: poner()
     Component.onCompleted: poner()
     function poner(): void { const i = turno ? a : b; i.source = pedida; if (!pedida) { a.source = ""; b.source = ""; } }
-    function lista(i: Item): void { turno = i === b; }
+    property bool puesto: false
+    function lista(i: Item): void { turno = i === b; puesto = true; }
     component Capa: Image {
         anchors.fill: parent
         asynchronous: true
@@ -28,7 +29,7 @@ PanelWindow {
         fillMode: Image.PreserveAspectCrop
         sourceSize { width: raiz.screen.width; height: raiz.screen.height }
         onStatusChanged: if (status === Image.Ready) raiz.lista(this)
-        Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
+        Behavior on opacity { enabled: raiz.puesto; NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
         onOpacityChanged: if (opacity === 0) source = ""
     }
     Capa { id: a; opacity: raiz.turno ? 0 : 1 }

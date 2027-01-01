@@ -31,7 +31,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 - `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia.
 - `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
 - `parches/`: arreglos a niri y al traductor de programas X11, que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
-- `fondo/`: el fondo de pantalla propio. `lugar.hpp` decide qué lugar, qué clima y hacia dónde se mira (con los astros de `astros.hpp`), `erosion.hpp` gasta las montañas con lluvia, `placa.hpp` maneja la placa y `horizonte.cpp` saca la foto; `dibujo/` son los sombreadores; `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
+- `fondo/`: el fondo de pantalla propio. `lugar.hpp` decide qué lugar, qué clima y hacia dónde se mira (con los astros de `astros.hpp`), `erosion.hpp` gasta las montañas con lluvia, `placa.hpp` maneja la placa, `horizonte.cpp` saca la foto e `imagen.hpp` la guarda; `dibujo/` son los sombreadores; `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
 - `COPIADO.md`: qué salió de dónde. `referencias/`: código que no se pudo juntar.
 
 ## Uso
@@ -119,6 +119,8 @@ bash pruebas/todas.sh
 - La lista de atajos se lee de `niri/horyzon.kdl`: `// == Nombre` abre un grupo, y el nombre es el `hotkey-overlay-title` o el comentario del final.
 - Fondo: es un cálculo, no una foto ni una imagen de IA; lo único que no se calcula son las estrellas y el mapa de la luna. El lugar y el clima salen de un número al azar, uno nuevo cada 3 horas (se cambia en Ajustes) y en cada sesión; el sol, la luna con su fase y las estrellas, de la hora y la ciudad de la zona horaria, sin internet. La luna se agranda unas 6 veces y el sol 2: a tamaño real casi no se ven.
 - El fondo lo dibuja otro programa (`horyzon-fondo`) y no la barra: si la placa se queja, no se cae nada. Va en franjas de pocos milisegundos con descansos y prioridad baja, y elige la placa que no está mostrando la pantalla. Nunca dibuja con algo en pantalla completa. Guarda la última imagen en la carpeta de la sesión: por eso reiniciar la barra no cambia el lugar.
+- Dibujar al entrar no sirve: una PC de 2016 necesita de 20 a 45 segundos. Por eso queda hecho de antes un fondo para cada uno de los seis momentos del día (`~/.cache/horyzon/fondos`, menos de 1 MB cada uno): al entrar se pone el que toca y después se repone, de a uno cada 30 segundos. El cielo es el de algún rato de ese momento, no el del minuto exacto. Solo la primera vez, sin ninguno hecho, aparece una de las seis fotos.
+- La bandada se arma en tres dimensiones, acostada en el aire, y se proyecta como todo lo demás: dibujada directo en la pantalla, la V quedaba parada y cada pájaro apuntaba para cualquier lado. Cruza de lado porque en diagonal la V se ve como una L.
 - De noche la luz es tan poca que los decimales cortos de la placa (16 bits) dejaban manchas de colores: toda la cuenta se hace con el sol más fuerte y se compensa al final.
 - Las constelaciones se marcan solo si entran enteras y sin nubes ni montañas adelante, hasta tres. Las líneas se apagan al llegar a la estrella: cortadas de golpe parecían rectángulos sueltos.
 - Erosión: empieza en un mapa de 64 o 128 puntos y afina de a doble, que es como salen los valles grandes sin esperar miles de vueltas. Con `cava` alto o `levanta` bajo se ven más surcos pero las montañas quedan petisas; se eligió lo que conserva las cumbres. Se usa la diferencia con el relieve original, así el detalle fino no se pierde.
@@ -184,7 +186,7 @@ bash pruebas/todas.sh
 | Juego en pantalla completa | 0 ms | 0 ms | 10 ms |
 | Memoria | 18 MB | 162 MB | 129 MB |
 
-El fondo nuevo tarda entre 3 y 15 segundos según la placa y los descansos, y gasta unos 3 segundos de un núcleo (2 son la erosión), una vez cada 3 horas.
+Al entrar, el fondo ya hecho se ve 1,1 segundos después de arrancar la interfaz; con dos núcleos al 55 %, como una notebook de 2016, 1,6. Dibujar el de repuesto tarda de 4 a 11 segundos en una Ryzen 5700G (de 20 a 45 imitando una PC de 2016), calienta de 2 a 5 grados y gasta unos 3 segundos de un núcleo (2 son la erosión), una vez cada 3 horas.
 
 Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando o con la pantalla bloqueada se apagan. Se pueden sacar en Ajustes.
 

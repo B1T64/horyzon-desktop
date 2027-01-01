@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # El fondo propio: se elige en Ajustes, lo dibuja la placa, y si no hay queda la foto de esa hora. Tocarlo de nuevo da otro lugar.
 . pruebas/comun.sh
-hechas() { ls "$XDG_RUNTIME_DIR/horyzon-fondo" 2>/dev/null | grep 'ppm$'; }
+hechas() { ls "$XDG_RUNTIME_DIR/horyzon-fondo" 2>/dev/null | grep 'jpg$'; }
 elegir() { horyzon mostrar ajustes; sleep 1.5; mover 960 224; for i in 1 2 3 4; do simulador rueda -10; done; sleep .6; foto $1; clic 700 224; }
 # Con placa espera la imagen; sin placa, la interfaz sigue igual.
 placa=no; HORYZON_DIBUJO=$PWD/fondo/dibujo .trabajo/obra/horyzon-fondo "$T/puesta.ppm" ancho=64 alto=36 muestras=1 >/dev/null 2>&1 && placa=si
 esperar() { [ $placa = no ] && { sleep 2; return; }; for i in $(seq 60); do h=$(hechas); [ "$(echo "$h" | grep -c .)" = 1 ] && [ "$h" != "$1" ] && break; sleep .5; done; sleep 1.2; }
-sleep .5; foto 1-antes; elegir 2-lista; esperar; primera=$(hechas); wtype -k Escape; sleep .5; foto 3-puesto; cp "$XDG_RUNTIME_DIR/horyzon-fondo/$primera" "$T/puesta.ppm" 2>/dev/null
+reserva=$XDG_CACHE_HOME/horyzon/fondos; rm -rf "$reserva"; sleep .5; foto 1-antes; elegir 2-lista; esperar; primera=$(hechas); wtype -k Escape; sleep .5; foto 3-puesto; cp "$XDG_RUNTIME_DIR/horyzon-fondo/$primera" "$T/puesta.jpg" 2>/dev/null
 elegir 4-ajustes; esperar "$primera"; segunda=$(hechas); wtype -k Escape; sleep .5; foto 5-otro
 # Reiniciar solo la barra no cambia el lugar.
 kill $(interfaz); sleep 4; tercera=$(hechas); foto 6-reiniciada
@@ -14,8 +14,18 @@ if [ $placa = no ] || { [ -n "$primera" ] && [ "${primera%-*}" != "${segunda%-*}
 else echo "MAL   imágenes: $primera / $segunda / $tercera"; FALLAS=$((FALLAS+1)); fi
 # Pasadas las tres horas, otro lugar.
 if [ $placa = si ]; then
-  kill $(interfaz); mv "$XDG_RUNTIME_DIR/horyzon-fondo/$tercera" "$XDG_RUNTIME_DIR/horyzon-fondo/${tercera%-*}-$(($(date +%s) - 10900)).ppm"; vieja=$(hechas); sleep 3; esperar "$vieja"; cuarta=$(hechas)
+  kill $(interfaz); mv "$XDG_RUNTIME_DIR/horyzon-fondo/$tercera" "$XDG_RUNTIME_DIR/horyzon-fondo/${tercera%-*}-$(($(date +%s) - 10900)).jpg"; vieja=$(hechas); sleep 3; esperar "$vieja"; cuarta=$(hechas)
   if [ -n "$cuarta" ] && [ "${cuarta%-*}" != "${tercera%-*}" ]; then echo "bien  a las tres horas, otro lugar: $cuarta"; else echo "MAL   a las tres horas sigue $cuarta"; FALLAS=$((FALLAS+1)); fi
+fi
+# Al entrar no se dibuja nada: se pone el que ya estaba hecho para este momento del día, y después se repone.
+if [ $placa = si ]; then
+  kill $(interfaz); rm -rf "$XDG_RUNTIME_DIR/horyzon-fondo"; mkdir -p "$reserva"; find "$reserva" -type f -delete
+  for m in dia tarde puesta arrebol crepusculo noche; do cp "$T/puesta.jpg" "$reserva/$m-7-1700000000.jpg"; done
+  while [ -z "$(interfaz)" ]; do command sleep .02; done; t=$(date +%s%N)
+  while [ -z "$(hechas)" ] && [ $(($(date +%s%N) - t)) -lt 9000000000 ]; do command sleep .02; done; ms=$((($(date +%s%N) - t) / 1000000)); foto 7-al-entrar; quedan=$(ls "$reserva" | wc -l)
+  if [ $ms -lt $((2000 * ${HORYZON_LENTO:-1})) ] && [ $quedan = 5 ]; then echo "bien  al entrar ya estaba hecho: $ms ms"; else echo "MAL   al entrar tardó $ms ms y quedan $quedan"; FALLAS=$((FALLAS+1)); fi
+  for i in $(seq 50); do [ "$(ls "$reserva" | grep -c 'jpg$')" = 6 ] && break; sleep 1; done
+  if [ "$(ls "$reserva" | grep -vc -- '-7-1700000000')" = 1 ]; then echo "bien  y se repuso: $(ls "$reserva" | grep -v -- '-7-1700000000')"; else echo "MAL   no se repuso: $(ls "$reserva" | tr '\n' ' ')"; FALLAS=$((FALLAS+1)); fi
 fi
 python3 - "$T" $placa <<'P' || FALLAS=$((FALLAS+1))
 import glob, json, os, sys
@@ -24,7 +34,7 @@ t, placa = sys.argv[1:]; f = json.load(open(t + '/config/horyzon/ajustes.json'))
 trozo = lambda i: i.convert('RGB').resize((1920, 1080)).crop((100, 100, 1000, 900)).resize((9, 8))
 lejos = lambda a, b: sum(abs(x - y) for x, y in zip(a.tobytes(), b.tobytes())) / 216
 # Lo que se ve tiene que ser lo dibujado; sin placa, una de las seis fotos.
-d = {os.path.basename(x): lejos(trozo(Image.open(t + '/3-puesto.png')), trozo(Image.open(x))) for x in ([t + '/puesta.ppm'] if placa == 'si' else glob.glob('fondo/*.jpg'))}
+d = {os.path.basename(x): lejos(trozo(Image.open(t + '/3-puesto.png')), trozo(Image.open(x))) for x in ([t + '/puesta.jpg'] if placa == 'si' else glob.glob('fondo/*.jpg'))}
 cual = min(d, key=d.get); bien = f == 'horizonte' and d[cual] < 4
 print('bien ' if bien else 'MAL  ', 'el fondo en pantalla es', cual, round(d[cual], 1)); sys.exit(not bien)
 P

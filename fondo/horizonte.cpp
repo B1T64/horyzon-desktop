@@ -2,6 +2,7 @@
 // Dibuja el fondo de Horyzon con la placa de video: un horizonte distinto para cada semilla, con el cielo de verdad de esa hora y ese lugar.
 // Qué se dibuja sale de lugar.hpp; la placa se maneja en placa.hpp; acá están los pasos de la foto, en orden.
 #include "erosion.hpp"
+#include "imagen.hpp"
 #include "lugar.hpp"
 #include "placa.hpp"
 #include <bit>
@@ -101,10 +102,11 @@ class Pintor {
 
     struct EnFoto { V c; double x, y; }; // x, y: de 0 a 1 en el alto de la foto, con x desde el centro
     EnFoto enFoto(const V &estrella) const { const V c = h.camara(estrella); const double k = 2 / (1 + c.z) * Zoom; return {c, k * c.x, k * c.y + horizonte}; }
+    bool cielo(double x, double y) const { return chica[size_t(std::clamp(int(y * mini.h), 0, mini.h - 1) * mini.w + std::clamp(int((x * H / W + .5) * mini.w), 0, mini.w - 1)) * 4 + 3] >= .6F; } // ¿ahí no hay nada adelante?
     // Solo las tres constelaciones más conocidas que entran enteras y sin nada adelante: cortadas no se reconocen y ensucian.
     std::vector<Linea> visibles(const std::vector<Linea> &lineas) const {
         const auto entera = [&](const Linea &k) { return std::ranges::all_of(k.p, [&](const V &e) { const EnFoto q = enFoto(e); return q.c.z >= .1 && q.c.y >= .09 && q.y <= .97 && std::abs(q.x) <= .48 * W / H; }); };
-        const auto tapado = [&](const V &e) { const EnFoto q = enFoto(e); return chica[size_t(std::clamp(int(q.y * mini.h), 0, mini.h - 1) * mini.w + std::clamp(int((q.x * H / W + .5) * mini.w), 0, mini.w - 1)) * 4 + 3] < .6F; };
+        const auto tapado = [&](const V &e) { const EnFoto q = enFoto(e); return !cielo(q.x, q.y); };
         const auto libre = [&](const Linea &k) { for (size_t i = 1; i < k.p.size(); ++i) for (int j = 0; j <= 6; ++j) if (tapado(unidad(k.p[i - 1] * (1 - j / 6.) + k.p[i] * (j / 6.)))) return false; return true; };
         std::map<std::string, double> va;
         for (const Linea &k : lineas) { double &g = va.try_emplace(k.id, gustos().contains(k.id) ? gustos().at(k.id) : k.rango == 1 ? 1 : .3).first->second; if (g > 0 && !(entera(k) && libre(k))) g = 0; }
@@ -135,16 +137,29 @@ class Pintor {
         Pasada &p = escena(foto, muestras); gl.BlendFunc(GL_ONE, GL_ONE);
         for (int i = 0; i < muestras; ++i) { p.con("vuelta", i); gl.Enable(GL_BLEND); deAPoco(p, foto, descanso); gl.Disable(GL_BLEND); }
     }
-    // Una bandada, si es de día o casi. Lejos se ven a contraluz.
+    // Una bandada, si es de día o casi: una V acostada en el aire, con la punta adelante, y todas mirando para donde van. Lejos se ven a contraluz.
     void aves(uint64_t semilla) {
         Azar al{std::mt19937_64(semilla * 31 + uint64_t(h.cuando / 600))};
         if (dato("aves", h.altoSol > -5 && al(0, 1) < .6 ? 1 : 0) <= 0) return;
-        Puntos b; const int n = 7 + int(al(0, 15)); const double e = H / 1440. * al(9, 17), bx = al(.18, .8) * W, by = al(.56, .84) * H, va = (al(0, 1) < .5 ? -1 : 1), sube = al(-.15, .2), t1 = al(.30, .45), t2 = al(.35, .7);
-        for (int i = 0; i < n; ++i) { // en V, con las filas desparejas
-            const int puesto = (i + 1) / 2; const double fila = i % 2 ? t1 : -t2, k = puesto + al(-.18, .18), lejos = 1 - .012 * k;
-            b.push_back({f(bx - va * k * e * 3.0 + al(-.5, .5) * e), f(by + k * e * 2.6 * fila - k * va * sube * e + al(-.35, .35) * e), f(e * lejos * al(.9, 1.1)), 0, f(sube * va + al(-.12, .12)), f(al(-.7, 1)), f(va * al(.4, .8)), 0});
+        const int n = 7 + int(al(0, 15)), izquierda = int(al(.35, .65) * n); // los brazos casi nunca son iguales
+        const double lejos = Zoom * 1440 / al(13, 23); // todo se mide en alas
+        double x = 0, y = 0; for (int i = 0; i < 20; ++i) { x = (al(.2, .8) - .5) * W / H; y = al(.62, .86); if (cielo(x - .13, y - .09) && cielo(x + .13, y - .09)) break; } // no delante de una montaña
+        x /= 2 * Zoom; y = (y - horizonte) / (2 * Zoom); const double r = x * x + y * y;
+        const V centro = V{2 * x, 2 * y, 1 - r} * (lejos / (1 + r));
+        const double va = std::atan2(centro.x, centro.z) + (al(0, 1) < .5 ? -1 : 1) * al(74, 106) * grado; // cruza de lado: en diagonal, la V se ve como una L
+        const V adelante{std::sin(va), 0, std::cos(va)}, costado{adelante.z, 0, -adelante.x}, arriba{0, 1, 0};
+        const auto enPuntos = [&](const V &p) { const V c = unidad(p); const double k = 2 / (1 + c.z) * Zoom * H; return V{k * c.x + W / 2., k * c.y + horizonte * H, 0}; };
+        const auto eje = [&](const V &e) { return enPuntos(centro + e) + enPuntos(centro) * -1; };
+        Puntos b;
+        for (int i = 0; i < n; ++i) {
+            const int k = i <= izquierda ? i : i - izquierda; const double lado = i <= izquierda ? -1 : 1, aleteo = al(0, 6.28);
+            const V p = centro + adelante * ((n / 4. - k) * 1.5 + al(-.3, .3)) + costado * (lado * k * 1.7 + al(-.25, .25)) + arriba * al(-.3, .3), q = enPuntos(p);
+            const double codo = .05 + .17 * std::sin(aleteo);
+            b.push_back({f(q.x), f(q.y), f(lejos / std::sqrt(punto(p, p))), 0, f(codo), f(codo + .30 * std::sin(aleteo - .9)), 0, 0});
         }
-        const double g = .035 / expone; pAves.usar().con("tam", W, H).con("color", V{g, g * .95, g}); dibujarPuntos(b, foto, false);
+        const double sobra = double(std::ranges::max(b, {}, [](const auto &q) { return q[1]; })[1]) - H * .95; if (sobra > 0) for (auto &q : b) q[1] -= f(sobra); // que entre entera
+        const V a = eje(adelante), c = eje(costado), u = eje(arriba); const double g = .035 / expone;
+        pAves.usar().con("tam", W, H).con("color", V{g, g * .95, g}).con("adelante", a.x, a.y).con("costado", c.x, c.y).con("arriba", u.x, u.y).con("uno", std::hypot(u.x, u.y)); dibujarPuntos(b, foto, false);
     }
     // El resplandor, en varios tamaños, y a los colores de la pantalla.
     Tela revelar() {
@@ -156,14 +171,10 @@ class Pintor {
         pFinal.usar().tex("tFoto", foto.t).tex("tBrillo", chicos[0].t).con("expone", expone).con("satura", entre(h.altoSol, {{-12, 1.05}, {0, 1.12}, {30, 1.15}})).con("blanco", V{1, 1, 1} + V{-.20, -.06, .16} * h.noche).en(fin);
         return fin;
     }
-    // Se escribe aparte y se cambia de nombre: nunca queda una imagen por la mitad.
     void guardar(const Tela &fin, const std::string &sale) const {
-        const size_t w = size_t(W), a = size_t(H); std::vector<unsigned char> px(w * a * 4); gl.BindFramebuffer(GL_FRAMEBUFFER, fin.f); gl.ReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        imagen::Puntos px(size_t(W) * size_t(H) * 4); gl.BindFramebuffer(GL_FRAMEBUFFER, fin.f); gl.ReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
         if (const GLenum e = gl.GetError()) mal("la placa se quejó: " + std::to_string(e));
-        { std::ofstream o(sale + ".nuevo", std::ios::binary); o << "P6\n" << W << ' ' << H << "\n255\n"; std::vector<char> r(w * 3);
-          for (size_t y = a; y-- > 0;) { for (size_t x = 0; x < w; ++x) for (size_t i = 0; i < 3; ++i) r[x * 3 + i] = char(px[(y * w + x) * 4 + i]); o.write(r.data(), std::streamsize(r.size())); }
-          if (!o.flush()) mal("no se pudo escribir " + sale); }
-        std::filesystem::rename(sale + ".nuevo", sale);
+        imagen::guardar(px, W, H, sale);
     }
 
   public:
@@ -189,7 +200,7 @@ void dibujar(const std::string &sale, const std::string &dir, const Datos &dato)
 }
 
 int main(int n, char **v) {
-    if (n < 2) { std::puts("horyzon-fondo SALIDA.ppm [ancho= alto= lat= lon= cuando= semilla= lugar=0..4 nubes=0..3 aves= erosion= muestras= luz= placa= descanso= ...]"); return 1; }
+    if (n < 2) { std::puts("horyzon-fondo SALIDA.jpg|.ppm [ancho= alto= lat= lon= cuando= semilla= lugar=0..4 nubes=0..3 aves= erosion= muestras= luz= placa= descanso= ...]"); return 1; }
     try {
         Datos d;
         for (int i = 2; i < n; ++i) { const std::string s = v[i]; const size_t k = s.find('='); if (k == std::string::npos) mal("no entiendo " + s); d.v[s.substr(0, k)] = std::stod(s.substr(k + 1)); }
