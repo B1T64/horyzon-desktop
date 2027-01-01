@@ -115,6 +115,16 @@ void Motor::ajustar(const json &p) {
     aplicarAjustes();
     decirAjustes();
 }
+void Motor::forzar(const json &p) {
+    const auto i = estado_.ventanas.find(p.at("id"));
+    if (i == estado_.ventanas.end() || i->second.proceso <= 1) return;
+    std::string programa;
+    std::getline(std::ifstream("/proc/" + std::to_string(i->second.proceso) + "/comm"), programa);
+    if (programa != "xwayland-satell") { kill(i->second.proceso, SIGKILL); return; }
+    // Las ventanas X11 figuran todas con el proceso del traductor: matarlo las cerraría a todas.
+    ordenar(ordenes::cerrar(i->first));
+    decir({{"tipo", "nota"}, {"titulo", "Le pedí que se cierre"}, {"texto", "A este programa no se lo puede forzar sin cerrar otros"}, {"icono", "dialog-warning"}});
+}
 
 const Motor::Pedidos &Motor::pedidos() {
     using M = Motor;
@@ -127,11 +137,10 @@ const Motor::Pedidos &Motor::pedidos() {
         {"abrir", [](M &m, J &p) { if (const auto *a = m.apps_.porId(p.at("id"))) m.lanzar(*a); }},
         {"lanzar", [](M &m, J &p) { m.ordenar(ordenes::lanzar(p.at("comando"))); }},
         // Ventanas
-        {"enfocar", &M::enfocar}, {"ancho", &M::ancho}, {"seguir", &M::seguir},
+        {"enfocar", &M::enfocar}, {"ancho", &M::ancho}, {"seguir", &M::seguir}, {"forzar", &M::forzar},
         {"agrandar", aVentana("MaximizeWindowToEdges")}, {"flotar", aVentana("ToggleWindowFloating")}, {"completa", aVentana("FullscreenWindow")},
         {"acercar", [](M &m, J &p) { m.ordenar(ordenes::accion("ToggleWindowZoom", {{"id", p.contains("id") ? p["id"] : json()}})); }},
         {"cerrar", [](M &m, J &p) { m.ordenar(ordenes::cerrar(p.at("id"))); }},
-        {"forzar", [](M &m, J &p) { if (const auto i = m.estado_.ventanas.find(p.at("id")); i != m.estado_.ventanas.end() && i->second.proceso > 1) kill(i->second.proceso, SIGKILL); }},
         {"miniaturas", [](M &m, J &p) { if (!m.retratista_) m.retratista_ = std::make_unique<Retratista>(m.copias_); m.retratista_->pedir(p.at("ids"), p.value("ancho", 240), p.value("alto", 150)); }},
         // El cajón
         {"cajon", [](M &m, J &p) { m.cajon_.alternar(p.at("dato")); }},

@@ -4,6 +4,9 @@
 #include "motor.hpp"
 #include <fcntl.h>
 #include <poll.h>
+#include <csignal>
+#include <sys/prctl.h>
+#include <sys/wait.h>
 #include <thread>
 using namespace horyzon;
 
@@ -138,6 +141,41 @@ TEST_CASE("eventos: capturas, configuración releída y lo que no se entiende") 
     CHECK(e.cuenta("{\"ScreenshotCaptured\":{\"path\":\"" + (e.c.r / "propia.png").string() + "\"}}").empty());
     CHECK(e.cuenta(R"({"ConfigLoaded":{"failed":false}})").back() == R"(SetDefaultColumnDisplay {"display":"Normal"})");
     for (const char *x : {R"({"Inventado":{}})", R"({"WindowClosed":{}})", R"({"WindowClosed":{"id":"a"}})", R"({"WindowsChanged":7})"}) { CAPTURE(x); CHECK(e.cuenta(x).empty()); }
+}
+
+TEST_CASE("forzar: mata al programa, pero nunca al traductor de X11, que es de todas") {
+    Escena e;
+    for (const bool x11 : {false, true}) {
+        const pid_t h = fork();
+        if (!h) { if (x11) prctl(PR_SET_NAME, "xwayland-satell"); pause(); _exit(0); }
+        usleep(100'000);
+        e.cuenta("{\"WindowOpenedOrChanged\":{\"window\":{\"id\":8,\"app_id\":\"z\",\"title\":\"Z\",\"pid\":" + std::to_string(h) + R"(,"is_focused":false,"workspace_id":1,"layout":{"pos_in_scrolling_layout":[1,1],"window_size":[900,900],"tile_pos_in_workspace_view":[12,58]}}}})");
+        const auto r = e.pedir(R"({"hace":"forzar","id":8})");
+        usleep(50'000);
+        int s = 0;
+        const bool murio = waitpid(h, &s, WNOHANG) == h;
+        if (!murio) { kill(h, SIGKILL); waitpid(h, &s, 0); }
+        CHECK(murio == !x11); REQUIRE(r.size() == (x11 ? 2 : 0));
+        if (x11) CHECK(r.front() == R"(CloseWindow {"id":8})");
+    }
+}
+
+TEST_CASE("eventos: al pasar a otro monitor se pregunta el tamaño otra vez, y solo entonces") {
+    struct Dos final : Compositor {
+        int &veces;
+        explicit Dos(int &v) : veces(v) {}
+        const char *nombre() const override { return "niri"; }
+        int fd() const override { return -1; }
+        bool atender(const AlLlegar &) override { return true; }
+        json ordenar(const json &o) override { if (o == "Outputs") ++veces; return json::object(); }
+    };
+    Escena e;
+    int veces = 0;
+    e.en([&] { e.m = std::make_unique<Motor>(json::object(), std::make_unique<Dos>(veces)); });
+    e.cuenta(R"({"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"X","is_active":true,"is_focused":true},{"id":2,"idx":2,"name":null,"output":"X","is_active":false,"is_focused":false},{"id":3,"idx":1,"name":null,"output":"Y","is_active":true,"is_focused":false}]}})");
+    CHECK(veces == 1);
+    e.cuenta(R"({"WorkspaceActivated":{"id":2,"focused":true}})"); CHECK(veces == 1);
+    e.cuenta(R"({"WorkspaceActivated":{"id":3,"focused":true}})"); CHECK(veces == 2);
 }
 
 TEST_CASE("correr: atiende a la interfaz y a los de afuera, y se va cuando la interfaz se cierra") {

@@ -37,7 +37,8 @@ private:
     json ordenar(const json &o);
     void decirAjustes();
     void aplicarAjustes();
-    void pantalla();
+    void pantalla(bool cambiaron); // el tamaño de la que se está usando
+    std::string salida_;
     static json curvas();
 
     bool esJuego(const Ventana &v) const;
@@ -72,6 +73,7 @@ private:
     void medir(const json &p);
     void luz(const json &p);
     void ajustar(const json &p);
+    void forzar(const json &p);
 
     // Lo que cuenta el motor de ventanas
     void capturada(const json &e);

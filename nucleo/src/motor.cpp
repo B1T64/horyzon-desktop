@@ -175,9 +175,12 @@ void Motor::aplicarAjustes() {
     cambio_ = true;
 }
 
-void Motor::pantalla() {
-    const json s = ordenar("Outputs");
+void Motor::pantalla(bool cambiaron) {
     const auto *e = estado_.enfocado();
+    const std::string cual = e ? e->salida : "";
+    if (!cambiaron && cual == salida_) return; // al pasar de un monitor a otro niri solo avisa qué escritorio quedó activo
+    salida_ = cual;
+    const json s = ordenar("Outputs");
     try {
         for (const auto &[n, o] : s.at("Ok").at("Outputs").items())
             if (o.at("logical").is_object() && (!e || e->salida == n)) { estado_.anchoPantalla = o["logical"]["width"]; estado_.altoPantalla = o["logical"]["height"]; return; }
@@ -225,7 +228,7 @@ void Motor::evento(const json &e) {
         if (t == "WindowClosed") anotarCerrada(e.begin().value().at("id"));
         if (!estado_.leer(e)) return;
         cambio_ = true;
-        if (t == "WorkspacesChanged") pantalla();
+        pantalla(t == "WorkspacesChanged");
         // Hyprland manda siempre la lista entera; la primera vez no hay ventanas nuevas.
         if (t == "WindowOpenedOrChanged" || (t == "WindowsChanged" && conocidas_)) abiertas(antes);
         if (t == "WindowsChanged" && !conocidas_) conocerlas();
