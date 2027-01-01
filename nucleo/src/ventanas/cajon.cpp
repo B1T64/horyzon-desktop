@@ -104,36 +104,55 @@ void Cajon::alAbrir(const Ventana &v) {
             for (const auto &a : g.apps) if (v.app == a) { esperando_.clear(); g.ventana = v.id; return mostrar(v.id, g.ancho, g.alto); }
 }
 
+Id Cajon::alLado(const Escritorio &c, int n) const { // el que está en ese lugar de la misma pantalla
+    for (const auto &[k, e] : estado_.escritorios) if (e.salida == c.salida && e.indice == n) return k;
+    return {};
+}
+
+std::set<Id> Cajon::coladas(const Escritorio &c) { // las que están en el cajón sin que nadie las guardara
+    std::set<Id> adentro, coladas;
+    for (const auto &[k, v] : estado_.ventanas) {
+        if (v.escritorio != c.id) continue;
+        // Las que llegan con un atajo de "mover abajo" no se esconden: siguen de largo. Soltarla ahí en la vista sí es guardarla.
+        (llegan_.erase(k) || guardadas_.contains(k) || estado_.vista || !empezo_ ? adentro : coladas).insert(k);
+    }
+    empezo_ = true;
+    guardadas_ = std::move(adentro);
+    return coladas;
+}
+
+void Cajon::dejarDeSerlo(const Escritorio &c) { // pasa a ser un escritorio más y lo que había queda a la vista
+    for (const Id k : guardadas_) if (const auto &v = estado_.ventanas.at(k); v.flotante && v.y < 0) enviar_(ordenes::posicion(k, std::max(0., v.x), 14));
+    enviar_(ordenes::accion("UnsetWorkspaceName", {{"reference", {{"Id", c.id}}}}));
+}
+
+void Cajon::saltear(const Escritorio &c) { // no se para ahí: sigue para el lado que iba
+    const int paso = desde_ > c.indice && c.indice > 1 ? -1 : 1;
+    enviar_(ordenes::accion("FocusWorkspace", {{"reference", {{"Id", alLado(c, c.indice + paso)}}}}));
+}
+
+void Cajon::alFinal(const Escritorio &c) { // niri deja siempre uno vacío después del último
+    int ultimo = 0;
+    for (const auto &[k, e] : estado_.escritorios) if (e.salida == c.salida) ultimo = std::max(ultimo, e.indice);
+    if (c.indice < ultimo - 1) enviar_(ordenes::accion("MoveWorkspaceToIndex", {{"index", ultimo - 1}, {"reference", {{"Id", c.id}}}}));
+}
+
 void Cajon::ordenar() {
     const auto *c = estado_.porNombre(Estado::cajon), *f = estado_.enfocado();
     std::erase_if(llegan_, [&](Id i) { return !estado_.ventanas.contains(i); });
     if (f && f != c) { desde_ = f->indice; aProposito_ = false; }
     if (!c || !c->indice) return; // en Hyprland (índice 0) el oculto es de verdad
-    std::set<Id> adentro, coladas;
-    int ultimo = 0;
-    for (const auto &[k, e] : estado_.escritorios) if (e.salida == c->salida) ultimo = std::max(ultimo, e.indice);
-    const auto alLado = [&](int n) { for (const auto &[k, e] : estado_.escritorios) if (e.salida == c->salida && e.indice == n) return k; return Id{}; };
-    for (const auto &[k, v] : estado_.ventanas) {
-        if (v.escritorio != c->id) continue;
-        // Las que llegan con un atajo de "mover abajo" no se esconden: siguen de largo. Soltarla ahí en la vista sí es guardarla.
-        (llegan_.erase(k) || guardadas_.contains(k) || estado_.vista || !empezo_ ? adentro : coladas).insert(k);
-    }
-    empezo_ = true;
-    guardadas_ = adentro;
-    const json cual{{"reference", {{"Id", c->id}}}};
-    if (adentro.empty() && coladas.empty() && llegan_.empty()) return enviar_(ordenes::accion("UnsetWorkspaceName", cual));
+    const auto siguen = coladas(*c);
+    if (guardadas_.empty() && siguen.empty() && llegan_.empty()) return enviar_(ordenes::accion("UnsetWorkspaceName", {{"reference", {{"Id", c->id}}}}));
     if (estado_.vista) { aProposito_ = c->foco; return; }
-    if (!coladas.empty()) {
-        const Id a = f && f != c ? f->id : alLado(c->indice + 1);
-        for (const Id k : coladas) enviar_(ordenes::mover(k, a, true));
+    if (!siguen.empty()) {
+        const Id a = f && f != c ? f->id : alLado(*c, c->indice + 1);
+        for (const Id k : siguen) enviar_(ordenes::mover(k, a, true));
         return;
     }
-    if (c->foco && aProposito_) { // lo eligió en la vista: pasa a ser un escritorio más y lo que había queda a la vista
-        for (const Id k : adentro) if (const auto &v = estado_.ventanas.at(k); v.flotante && v.y < 0) enviar_(ordenes::posicion(k, std::max(0., v.x), 14));
-        return enviar_(ordenes::accion("UnsetWorkspaceName", cual));
-    }
-    if (c->foco) return enviar_(ordenes::accion("FocusWorkspace", {{"reference", {{"Id", alLado(c->indice + (desde_ > c->indice && c->indice > 1 ? -1 : 1))}}}}));
-    if (c->indice < ultimo - 1) enviar_(ordenes::accion("MoveWorkspaceToIndex", {{"index", ultimo - 1}, {"reference", {{"Id", c->id}}}}));
+    if (!c->foco) return alFinal(*c);
+    if (aProposito_) return dejarDeSerlo(*c); // lo eligió en la vista
+    saltear(*c);
 }
 
 std::optional<Cajon::Reloj::time_point> Cajon::pendiente() const { return saliendo_ ? std::optional(sale_) : std::nullopt; }

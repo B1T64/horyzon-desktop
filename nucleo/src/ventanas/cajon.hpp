@@ -38,6 +38,11 @@ private:
     void mostrar(Id v, double ancho, double alto);
     void esconder(Id v);
     void guardar(Id v);
+    Id alLado(const Escritorio &c, int n) const;
+    std::set<Id> coladas(const Escritorio &c);
+    void dejarDeSerlo(const Escritorio &c);
+    void saltear(const Escritorio &c);
+    void alFinal(const Escritorio &c);
     Estado &estado_;
     Enviar enviar_;
     std::string esperando_;
