@@ -702,7 +702,8 @@ TEST_CASE("grupos: en espiral, niri acomoda solo y acá se suma lo que quedó af
     const auto abrir = [&](Id id, int columna, int fila) { pedidas.clear(); e.ventanas[id] = {.id = id, .escritorio = 1, .columna = columna, .fila = fila}; e.escritorios[1].ventana = id; g.revisar(); };
     const auto cuantas = [&](const char *q) { return std::ranges::count(pedidas, q); };
     abrir(5, 1, 1);
-    CHECK(cuantas("SetColumnDisplay") == (sabe ? 1 : 0));
+    CHECK(cuantas("SetColumnDisplay") == 0);
+    CHECK((cuantas("FocusWindow") == 0 || !sabe)); // si en ese instante se abre otra, le sacaría el foco
     abrir(6, 1, 2);
     CHECK(pedidas.empty() == sabe); // ya entró sola
     if (!sabe) { CHECK(cuantas("ConsumeOrExpelWindowRight") == 1); return; } // en cuadros, como siempre
@@ -716,6 +717,24 @@ TEST_CASE("grupos: en espiral, niri acomoda solo y acá se suma lo que quedó af
     CHECK(cuantas("SetDefaultColumnDisplay") == 0);
     CHECK(cuantas("ConsumeOrExpelWindowLeft") == 0); // la forma elegida a mano se respeta
     CHECK(cuantas("SetWindowWidth") == 4);
+}
+
+TEST_CASE("grupos: la que se abre mientras se arma la espiral se queda con el foco") {
+    const int cuando = GENERATE(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), cuantas = GENERATE(1, 2, 3);
+    Estado e;
+    e.escritorios[1] = {1, 1, "", "A", true, true};
+    for (int i = 1; i <= cuantas; ++i) e.ventanas[Id(i)] = {.id = Id(i), .escritorio = 1, .columna = i, .fila = 1};
+    auto &foco = e.escritorios[1].ventana;
+    foco = Id(cuantas);
+    int van = 0;
+    Grupos g(e, [&](const json &o) -> json {
+        if (o.is_object() && o["Action"].begin().key() == "FocusWindow") foco = o["Action"].begin().value()["id"].get<Id>();
+        if (o.is_object() && ++van == cuando + 1) { e.ventanas[9] = {.id = 9, .escritorio = 1, .columna = 1, .fila = 2}; foco = 9; } // la primera orden es la forma en que abre
+        return {{"Ok", "Handled"}};
+    });
+    g.pedirEspiral(true);
+    g.revisar();
+    CHECK(foco == (e.ventanas.contains(9) ? Id{9} : Id(cuantas)));
 }
 
 TEST_CASE("Astros: el sol, la luna y las estrellas están donde dicen los almanaques") {

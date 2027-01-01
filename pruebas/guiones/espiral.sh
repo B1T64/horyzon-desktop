@@ -55,4 +55,8 @@ super -M shift -k Left -m shift; sleep .4; lugares; echo
 horyzon acomodar lado; estan "se puede elegir otra forma" "*62?x*62?x*62?x*"
 horyzon acomodar espiral; estan "y volver a la espiral" "*942x*942x*942x*"
 super -M shift -k 2 -m shift; estan "llevar una a otro escritorio deja al resto" "*942x*942x*"; sleep .5; niri msg action focus-workspace 1; sleep .5; foto 10-fin; donde
+# Dos que quedaron afuera de la espiral: cuando se abre otra, entran todas, y el foco es de la nueva.
+niri msg action focus-workspace 3; niri msg action set-default-column-display normal; letras X 301818; sleep .8; letras Y 183018; sleep .8
+niri msg action set-default-column-display dwindle; letras Z 181830; for i in $(seq 30); do l=$(lugares); [[ $l == *X:*942x*Y:*942x499*Z:*942x499* ]] && break; sleep .15; done
+debe "las que estaban sueltas entran" "$(lugares | grep -oE '[XYZ]:[^|]+' | tr '\n' ' ')" "X:12,58 942x1010 *942x499 *942x499 *"; espero "con el foco en la nueva" "*Z:3\* | 3 *"
 echo "fallas: $FALLAS"

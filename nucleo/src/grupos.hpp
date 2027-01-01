@@ -34,7 +34,7 @@ private:
     Estado ahora() const; // las ventanas como están en este momento, no como dijo el último aviso
     std::string cual(const std::string &forma) const;
     void abrirEn(const std::string &forma);
-    void enrollar(const std::vector<const Ventana *> &vs, Id principal);
+    void enrollar(const std::vector<const Ventana *> &vs);
     void repartirColumnas(std::vector<const Ventana *> vs, const std::string &forma, Id principal, bool aMano);
     std::optional<Id> vacio();
     Lista comoEstan(const std::set<Id> &quietas) const;

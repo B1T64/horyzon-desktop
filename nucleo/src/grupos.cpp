@@ -85,14 +85,14 @@ void Grupos::revisar() {
     // Acomodar saca de pantalla completa: con un juego o un video así, se espera a que termine.
     if (std::ranges::any_of(vs, [&](auto *v) { return estado_.cubre(*v); })) return;
     vista.ventanas = cuales(vs);
-    if (vs.empty()) vista.forma.clear();
-    else if (const auto forma = cual(vista.forma); forma == "espiral") enrollar(vs, activa(fresco));
+    if (vs.empty()) { vista.forma.clear(); abrirEn(cual(vista.forma)); }
+    else if (const auto forma = cual(vista.forma); forma == "espiral") enrollar(vs);
     else repartirColumnas(vs, forma, activa(fresco), false);
 }
 
 // Las que se abren entran solas a la espiral: acá se suman las que quedaron afuera, sin desarmarla.
-void Grupos::enrollar(const std::vector<const Ventana *> &vs, Id principal) {
-    if (vs.size() > 1 && std::ranges::all_of(vs, [&](auto *v) { return v->columna == vs[0]->columna; })) return;
+void Grupos::enrollar(const std::vector<const Ventana *> &vs) {
+    if (std::ranges::all_of(vs, [&](auto *v) { return v->columna == vs[0]->columna; })) return;
     const auto con = [&](const char *que, Id id) { pedir_(ordenes::accion(que, {{"id", id}})); };
     for (const auto *v : vs) con("UnsetWindowMaximizedToEdges", v->id); // esas vuelven solas a su lugar
     const Estado e = ahora();
@@ -102,10 +102,8 @@ void Grupos::enrollar(const std::vector<const Ventana *> &vs, Id principal) {
         if (v->fila > 1) con("ConsumeOrExpelWindowLeft", v->id); // sale de su pila
         con("ConsumeOrExpelWindowLeft", v->id);
     }
-    if (quedan.empty() || activa(e) != principal) return;
-    con("FocusWindow", quedan[0]->id);
+    // Ya están todas en la misma columna, también la que está en uso: no hay que mover el foco, que se lo sacaría a una recién abierta.
     pedir_(ordenes::accion("SetColumnDisplay", {{"display", "Dwindle"}}));
-    con("FocusWindow", principal);
 }
 
 void Grupos::repartirColumnas(std::vector<const Ventana *> vs, const std::string &forma, Id principal, bool aMano) {
