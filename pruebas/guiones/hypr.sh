@@ -6,7 +6,9 @@ ventana brave-browser A; quedo "una sola" "A:2/1890x1004@15,61 | A | 2"
 ventana steam B; quedo "dos" "A:2/936x1004@15,61 B:2/936x1004@969,61 | B | 2"
 ventana code C; quedo "tres, sin espiral" "A:2/936x1004@15,61 B:2/936x493@969,61 C:2/936x493@969,572 | C | 2"
 ventana org.gnome.Ptyxis D; quedo "cuatro" "A:2/936x493@15,61 B:2/936x493@15,572 C:2/936x493@969,61 D:2/936x493@969,572 | D | 2"
-horyzon acomodar lado; quedo "al lado" "A:2/462x1004@15,61 B:2/456x1004@495,61 C:2/456x1004@969,61 D:2/462x1004@1443,61 | D | 2"
+C4="A:2/936x493@15,61 B:2/936x493@15,572 C:2/936x493@969,61 D:2/936x493@969,572"
+raton 400 300; raton 450 320; sleep .4; quedo "pasar el mouse por encima no cambia el foco" "$C4 | D | 2"; raton 450 320 izq; quedo "un clic sí" "$C4 | A | 2"; foco D
+horyzon mostrar acomodar; sleep .8; raton 67 400 izq; quedo "al lado, con el botón del panel" "A:2/462x1004@15,61 B:2/456x1004@495,61 C:2/456x1004@969,61 D:2/462x1004@1443,61 | D | 2"
 foco B; horyzon acomodar principal; quedo "una grande: la que estabas usando" "A:2/746x325@1159,61 B:2/1126x1004@15,61 C:2/746x318@1159,404 D:2/746x325@1159,740 | B | 2"
 horyzon acomodar pestanas; quedo "pestañas" "A:2t/1890x97?@15,8? B:2t/1890x97?@15,8? C:2t/1890x97?@15,8? D:2t/1890x97?@15,8? | B | 2"; foto 1-pestanas
 horyzon acomodar espiral; quedo "espiral, solo si se elige" "A:2/936x493@969,61 B:2/936x1004@15,61 C:2/456x493@969,572 D:2/462x493@1443,572 | B | 2"
