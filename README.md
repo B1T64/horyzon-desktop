@@ -108,7 +108,7 @@ bash pruebas/todas.sh
 - Las constelaciones se marcan solo si entran enteras y sin nubes ni montañas adelante, hasta tres. Las líneas se apagan al llegar a la estrella: cortadas de golpe parecían rectángulos sueltos.
 - Con el sol bajo el horizonte, las nubes altas que dispersan mucho hacia adelante arman una mancha que parece otro sol: ahí se reparte más la luz. Alrededor del sol y la luna las nubes se abren un poco.
 - La niebla cercana toma la luz de todo el cielo, no solo la del horizonte que tiene atrás: si no, al anochecer el suelo parecía prendido fuego.
-- La CI falló porque `Captura` usaba `QtCore`, que en Ubuntu es un paquete aparte. Antes de sumar un `import` de Qt, ver si viene con `qml6-module-qtquick`.
+- La CI falló dos veces por módulos de Qt que en Ubuntu son paquetes aparte (`QtCore` en `Captura`, `QtQuick.Shapes` en `PanelTiempo`): sin ellos la interfaz no arranca. `preparar.sh` ahora lo revisa antes de correr nada; quien instale Horyzon necesita `qml6-module-qtquick-shapes`.
 - En las pruebas, si se desconecta el mouse de mentira niri suelta las teclas apretadas: queda uno conectado siempre.
 - Acercarse (`src/desktop_zoom.rs` en `parches/niri.patch`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.
 - Ese atajo no es una acción de la configuración a propósito: con una acción que no conoce, el niri del sistema rechazaría todo el archivo y arrancaría sin nada de Horyzon.
