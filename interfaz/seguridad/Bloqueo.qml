@@ -33,7 +33,11 @@ Scope {
         }
         onError: e => { raiz.clave = ""; raiz.mensaje = "No se pudo comprobar: " + PamError.toString(e); }
     }
-    IdleMonitor { enabled: raiz.minutos > 0 && !Motor.bloqueado; timeout: raiz.minutos * 60; respectInhibitors: true; onIsIdleChanged: if (isIdle) Motor.bloqueado = true }
+    // Uno nuevo por cada tiempo elegido: a Quickshell 0.3.2, si se le cambia, no avisa nunca más. Con un juego o "No apagar" se mira acá: niri no cuenta el freno de la barra si está tapada.
+    Variants {
+        model: raiz.minutos > 0 ? [raiz.minutos] : []
+        IdleMonitor { required property int modelData; enabled: !Motor.bloqueado && !Motor.juego && !Motor.cafe; timeout: modelData * 60; respectInhibitors: true; onIsIdleChanged: if (isIdle) Motor.bloqueado = true }
+    }
     IdleMonitor { enabled: Motor.bloqueado; timeout: 60; respectInhibitors: false; onIsIdleChanged: if (isIdle) Motor.pedir("apagarPantallas") }
     SystemClock { id: reloj; precision: SystemClock.Minutes }
 
