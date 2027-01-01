@@ -225,7 +225,7 @@ bash pruebas/todas.sh
 - Las miniaturas en niri salen por `ext-image-copy-capture`; Quickshell solo sabe pedirlas a Hyprland. Van en otro hilo: tardan 60 a 85 ms cada cinco ventanas y frenaban los atajos.
 - La rueda puede llegar partida en varios eventos: `Muesca.qml` los junta.
 - zbar adivina el idioma de un QR y rompe la ñ: se le piden los bytes tal cual.
-- Los guiones que cierran procesos van en `bwrap`, para que no vean los de verdad. El sonido se prueba con un PipeWire propio y un parlante que no existe.
+- Todos los guiones van en `bwrap` y no ven los procesos de verdad; si alguno los ve, `probar.sh` no sigue. Antes lo pedía cada guion con una palabra en un comentario: un cambio dejó de leerla y el 1-1-2027 `cerrar.sh` cerró programas reales. El sonido se prueba con un PipeWire propio y un parlante que no existe.
 - La luz nocturna no se puede probar en una pantalla invisible: el control de color solo existe en la real.
 
 ## Consumo (medido en la pantalla invisible, 10 s; mínimo que se distingue: 10 ms)
