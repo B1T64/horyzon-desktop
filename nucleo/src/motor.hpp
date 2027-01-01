@@ -69,8 +69,21 @@ private:
     void luz(const json &p);
     void ajustar(const json &p);
 
+    // Las vueltas de correr()
+    struct Aviso { int fd; std::function<void()> atender; };
+    std::vector<Aviso> avisos(int puerta);
+    int espera() const;
+    bool callada() const; // la interfaz dejó de dar señales
+    void entrar(int puerta);
+    void leerCliente(int c);
+    void llegaronArchivos();
+    void llegaronRayas();
+    void llegaronMiniaturas();
+
     fs::path config_, copias_;
-    bool cerrada_ = false;
+    Lineas interfaz_;
+    std::map<int, Lineas> clientes_; // los que hablan por la puerta: "horyzon <orden>"
+    bool cerrada_ = false;           // se fue la interfaz o el motor de ventanas: correr() termina
     using Reloj = std::chrono::steady_clock;
     std::optional<Reloj::time_point> latido_; // la última vez que la interfaz dijo que sigue viva
     Reloj::time_point buscado_{};

@@ -41,68 +41,103 @@ Motor::Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
 }
 
 Motor::~Motor() { std::error_code e; fs::remove_all(copias_, e); }
-int Motor::correr() {
-    const std::string ruta = rutaPropia();
+
+namespace {
+int abrirPuerta(const std::string &ruta) { // por donde habla "horyzon <orden>"; -1 si no se puede
     unlink(ruta.c_str());
     sockaddr_un d{};
     d.sun_family = AF_UNIX;
     std::strncpy(d.sun_path, ruta.c_str(), sizeof d.sun_path - 1);
     const int puerta = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     umask(077);
-    if (puerta < 0 || bind(puerta, reinterpret_cast<sockaddr *>(&d), sizeof d) || listen(puerta, 8)) return 1;
-    // Un dato raro puede hacer fallar una vuelta, pero no tirar el motor.
-    const auto sinCaerse = [](auto &&f) { try { f(); } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: una vuelta falló y sigo: %s\n", x.what()); } };
-    const pid_t interfaz = getppid();
-    const auto callada = [&] { return latido_ && !falta(*latido_ + paciencia()); };
-    // Si la interfaz deja de leer, escribirle no puede trabar al motor.
+    return puerta < 0 || bind(puerta, reinterpret_cast<sockaddr *>(&d), sizeof d) || listen(puerta, 8) ? -1 : puerta;
+}
+// Si la interfaz deja de leer, escribirle no puede trabar al motor.
+void salidaSinTrabar() {
     if (struct stat s{}; fstat(STDOUT_FILENO, &s) == 0 && (S_ISFIFO(s.st_mode) || S_ISSOCK(s.st_mode))) fcntl(STDOUT_FILENO, F_SETFL, fcntl(STDOUT_FILENO, F_GETFL) | O_NONBLOCK);
+}
+// Un dato raro puede hacer fallar una vuelta, pero no tirar el motor.
+template <class F> void sinCaerse(F &&f) { try { f(); } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: una vuelta falló y sigo: %s\n", x.what()); } }
+constexpr auto olvidarArchivos = 5min; // sin buscar: se suelta la lista de archivos
+}
+
+bool Motor::callada() const { return latido_ && !falta(*latido_ + paciencia()); }
+
+int Motor::espera() const { // hasta lo próximo que hay que hacer a una hora; -1: nada
+    int ms = -1;
+    const auto hasta = [&](std::optional<Reloj::time_point> t) { if (t) ms = ms < 0 ? falta(*t) : std::min(ms, falta(*t)); };
+    hasta(cajon_.pendiente());
+    hasta(reabrir_.pendiente());
+    if (buscando_) hasta(buscado_ + olvidarArchivos);
+    if (latido_) hasta(*latido_ + paciencia());
+    return ms;
+}
+
+void Motor::entrar(int puerta) { // alguien de afuera quiere hablar
+    const int c = accept4(puerta, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK);
+    if (c < 0) return;
+    if (esPropio(c)) clientes_[c]; else close(c);
+}
+void Motor::leerCliente(int c) {
+    if (clientes_[c].leer(c, [this](std::string_view l) { pedido(l); })) return;
+    close(c);
+    clientes_.erase(c);
+}
+void Motor::llegaronArchivos() { // se repite lo último buscado
+    char b[16];
+    while (read(archivos_.aviso(), b, sizeof b) > 0) {}
+    if (const json p = busqueda_; !p.is_null()) hacer(p);
+}
+void Motor::llegaronRayas() {
+    if (!oido_) return;
+    std::array<int, Rayas::cuantas> r;
+    bool cambio = false;
+    const bool vive = oido_->leer(r, cambio);
+    if (cambio) decir({{"tipo", "rayas"}, {"v", r}});
+    if (!vive) oido_.reset();
+}
+void Motor::llegaronMiniaturas() {
+    const auto l = retratista_ ? retratista_->buscar() : std::nullopt;
+    if (!l) return;
+    json r = json::array();
+    for (const auto &m : *l) r.push_back({{"id", m.id}, {"ruta", m.ruta}, {"ancho", m.ancho}, {"alto", m.alto}});
+    decir({{"tipo", "miniaturas"}, {"lista", r}});
+}
+
+// Todo lo que puede despertar al motor y qué se hace. La interfaz va primera: correr() la mira aparte.
+std::vector<Motor::Aviso> Motor::avisos(int puerta) {
+    std::vector<Aviso> r{
+        {STDIN_FILENO, [this] { if (!interfaz_.leer(STDIN_FILENO, [this](std::string_view l) { pedido(l); })) cerrada_ = true; }},
+        {ventanas_->fd(), [this] { if (!ventanas_->atender([this](const json &e) { evento(e); })) cerrada_ = true; }},
+        {puerta, [this, puerta] { entrar(puerta); }},
+        {copiado_.activo() ? copiado_.fd() : -1, [this] { if (!copiado_.atender()) copiado_.~Copiado(), new (&copiado_) Copiado([this] { cambioCopiado_ = true; }); }},
+        {archivos_.aviso(), [this] { llegaronArchivos(); }},
+        {oido_ ? oido_->fd() : -1, [this] { llegaronRayas(); }},
+        {retratista_ ? retratista_->fd() : -1, [this] { llegaronMiniaturas(); }}};
+    for (const auto &[c, l] : clientes_) r.push_back({c, [this, c] { leerCliente(c); }});
+    for (const int t : copiado_.lecturas()) r.push_back({t, [this, t] { copiado_.leer(t); }});
+    return r;
+}
+
+int Motor::correr() {
+    const std::string ruta = rutaPropia();
+    const int puerta = abrirPuerta(ruta);
+    if (puerta < 0) return 1;
+    const pid_t interfaz = getppid();
+    salidaSinTrabar();
     decirAjustes();
-    const auto llega = [this](const json &e) { evento(e); };
-    sinCaerse([&] { ventanas_->empezar(llega); avisar(); });
-    Lineas ui;
-    std::map<int, Lineas> clientes;
-    bool sigue = true;
-    while (sigue && !cerrada_) {
-        std::vector<pollfd> p{{STDIN_FILENO, POLLIN, 0}, {ventanas_->fd(), POLLIN, 0}, {puerta, POLLIN, 0}, {copiado_.activo() ? copiado_.fd() : -1, POLLIN, 0}, {archivos_.aviso(), POLLIN, 0}, {oido_ ? oido_->fd() : -1, POLLIN, 0}, {retratista_ ? retratista_->fd() : -1, POLLIN, 0}};
-        for (const auto &[c, l] : clientes) p.push_back({c, POLLIN, 0});
-        const size_t tuberias = p.size();
-        for (int t : copiado_.lecturas()) p.push_back({t, POLLIN, 0});
-        int espera = -1;
-        const auto hasta = [&](Reloj::time_point t) { espera = espera < 0 ? falta(t) : std::min(espera, falta(t)); };
-        if (const auto t = cajon_.pendiente()) hasta(*t);
-        if (const auto t = reabrir_.pendiente()) hasta(*t);
-        if (buscando_) hasta(buscado_ + 5min); // cinco minutos sin buscar: se suelta la lista de archivos
-        if (latido_) hasta(*latido_ + paciencia());
-        const int hubo = poll(p.data(), p.size(), espera);
-        if (hubo < 0 && errno != EINTR) break;
-        if (buscando_ && Reloj::now() >= buscado_ + 5min) { archivos_.soltar(); buscando_ = false; }
+    sinCaerse([&] { ventanas_->empezar([this](const json &e) { evento(e); }); avisar(); });
+    while (!cerrada_) {
+        const auto quienes = avisos(puerta);
+        std::vector<pollfd> p;
+        for (const auto &a : quienes) p.push_back({a.fd, POLLIN, 0});
+        if (poll(p.data(), p.size(), espera()) < 0 && errno != EINTR) break;
+        if (buscando_ && Reloj::now() >= buscado_ + olvidarArchivos) { archivos_.soltar(); buscando_ = false; }
         if (callada() && !p[0].revents) break;
         sinCaerse([&] {
             cajon_.tic(Cajon::Reloj::now());
             reabrir_.tic(Cajon::Reloj::now());
-            if (p[0].revents) sigue = ui.leer(STDIN_FILENO, [&](std::string_view l) { pedido(l); });
-            if (p[1].revents) sigue = ventanas_->atender(llega) && sigue;
-            if (p[2].revents) if (const int c = accept4(puerta, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK); c >= 0) { if (esPropio(c)) clientes[c]; else close(c); }
-            if (p[3].revents && !copiado_.atender()) copiado_.~Copiado(), new (&copiado_) Copiado([this] { cambioCopiado_ = true; });
-            if (p[4].revents) { char b[16]; while (read(archivos_.aviso(), b, sizeof b) > 0) {} if (const json b2 = busqueda_; !b2.is_null()) hacer(b2); } // ya están los archivos: se repite lo último buscado
-            if (p[5].revents && oido_) {
-                std::array<int, Rayas::cuantas> r;
-                bool cambio = false;
-                const bool vive = oido_->leer(r, cambio);
-                if (cambio) decir({{"tipo", "rayas"}, {"v", r}});
-                if (!vive) oido_.reset();
-            }
-            if (p[6].revents && retratista_)
-                if (const auto l = retratista_->buscar()) {
-                    json r = json::array();
-                    for (const auto &m : *l) r.push_back({{"id", m.id}, {"ruta", m.ruta}, {"ancho", m.ancho}, {"alto", m.alto}});
-                    decir({{"tipo", "miniaturas"}, {"lista", r}});
-                }
-            for (size_t i = 7; i < p.size(); ++i) {
-                if (!p[i].revents) continue;
-                if (i >= tuberias) copiado_.leer(p[i].fd);
-                else if (!clientes[p[i].fd].leer(p[i].fd, [&](std::string_view l) { pedido(l); })) { close(p[i].fd); clientes.erase(p[i].fd); }
-            }
+            for (size_t i = 0; i < p.size(); ++i) if (p[i].revents) quienes[i].atender();
             avisar();
         });
     }
