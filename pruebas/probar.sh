@@ -13,7 +13,7 @@ if [ -z "$HORYZON_BUS" ]; then
   grep -q '^# encerrado' "$1" && J=(bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --dev-bind-try /sys/kernel/security /sys/kernel/security --tmpfs "/run/user/$(id -u)" --bind "$R" "$R" --tmpfs /tmp
     $(for d in /run/dbus /run/systemd "$HOME/.cache"; do [ -d "$d" ] && echo --tmpfs "$d"; done) --bind "$C" "$C" --unshare-pid --unshare-net --unshare-ipc --die-with-parent --new-session --)
   # Encerrada, la carpeta de la sesión es un montaje y no se puede borrar desde adentro.
-  grep -q '^# encerrado' "$1" && { XDG_RUNTIME_DIR=$R "${J[@]}" dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@" 2> >(grep -v "^rm: .*$R'" >&2); c=$?; rm -rf "$R"; exit $c; }
+  grep -q '^# encerrado' "$1" && { XDG_RUNTIME_DIR=$R "${J[@]}" dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"; c=$?; rm -rf "$R"; exit $c; }
   XDG_RUNTIME_DIR=$R exec "${J[@]}" dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"
 fi
 # HORYZON_LENTO=2 duplica todas las esperas, para máquinas lentas (la CI). Sin la variable no cambia nada.
@@ -88,4 +88,4 @@ for i in $(seq 25); do [ -z "$(motor)" ] && break; sleep .1; done; [ -z "$(motor
 # Solo los errores: LeakSanitizer también avisa que no puede usar ptrace, pero busca igual.
 for f in "$T"/san.*; do grep -qE 'ERROR: |WARNING: Thread|runtime error' "$f" 2>/dev/null && { echo "MAL   sanitizer: $(grep -m1 -E 'ERROR: |WARNING: Thread|runtime error' "$f")"; head -40 "$f"; }; done
 echo "== avisos de la interfaz"; grep -vE 'INFO|DEBUG' "$T/interfaz.log" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-230 | sort | uniq -c | sort -rn | head -25
-rm -rf "$R"
+grep -q '^# encerrado' "$1" || rm -rf "$R" # encerrada la borra quien la encerró
