@@ -10,7 +10,8 @@ PanelWindow {
     id: dock
     required property var modelData
     screen: modelData
-    readonly property bool visto: Motor.ajustes.dockSiempre || !Motor.tapaDock || Motor.vista || retenido
+    readonly property bool tapado: Motor.escritorios.some(e => e.activo && e.tapaDock && e.salida === screen?.name) // cada monitor mira lo suyo
+    readonly property bool visto: Motor.ajustes.dockSiempre || !tapado || Motor.vista || retenido
     // Se queda un ratito después de irse el mouse, para poder cruzar desde el borde.
     readonly property bool llamado: borde.hovered || zona.hovered || opciones.visible || vistas.visible
     property bool retenido: false
