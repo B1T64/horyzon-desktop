@@ -33,6 +33,7 @@ compilar() { # nombre versión dirección
   # Los archivos que agregó el parche anterior también se van: si no, el nuevo no entra.
   git -C "$f" reset -q; git -C "$f" checkout -q -f "$2"; git -C "$f" clean -qfd
   git -C "$f" apply "$PWD/parches/$1.patch"
+  [ ! -d "parches/$1" ] || cp -r "parches/$1/." "$f/" # los archivos nuevos, enteros: los trae parches/guardar
   "${tope[@]}" nice -n 15 cargo build --release --locked -j"${TAREAS:-4}" --manifest-path "$f/Cargo.toml" --bin "$1"
   install -m755 "$f/target/release/$1" "bin/$1.nuevo" && mv "bin/$1.nuevo" "bin/$1"
 }

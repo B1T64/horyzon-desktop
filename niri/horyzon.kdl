@@ -119,7 +119,7 @@ binds {
     Ctrl+Alt+Right hotkey-overlay-title="Escritorio siguiente" { focus-workspace-down; }
     Ctrl+Alt+Left  hotkey-overlay-title="Escritorio anterior" { focus-workspace-up; }
     // Esto lo hace el niri de parches/ antes de mirar los atajos. Acá está solo para que salga en la lista: con el niri del sistema no hace nada.
-    Mod+Ctrl+MouseLeft hotkey-overlay-title="Acercarse, y moverse" { spawn "true"; }
+    Mod+Ctrl+MouseLeft hotkey-overlay-title="Ya de cerca: mantenido, moverse" { spawn "true"; }
     // + Doble clic de la rueda: Acercarse a una ventana, o volver
     Mod+Shift+A hotkey-overlay-title="Acercarse a la ventana en uso" { spawn "~/.local/bin/horyzon" "acercar"; }
     Mod+Ctrl+WheelScrollUp hotkey-overlay-title="Más cerca o más lejos" { spawn "true"; }

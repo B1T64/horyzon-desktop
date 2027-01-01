@@ -66,7 +66,12 @@ void Motor::pedido(std::string_view l) {
         else if (h == "guardar") cajon_.guardarEnfocada();
         else if (h == "acercar") ordenar(ordenes::accion("ToggleWindowZoom", {{"id", p.contains("id") ? p["id"] : json()}}));
         else if (h == "acomodar") grupos_.acomodar(p.at("dato"), p.value("id", Id{}));
-        else if (h == "ancho") { ordenar(ordenes::accion("UnsetWindowMaximizedToEdges", {{"id", p.at("id")}})); ordenar(ordenes::accion("SetWindowWidth", {{"id", p.at("id")}, {"change", {{"SetProportion", p.at("dato").get<double>()}}}})); }
+        else if (h == "ancho") {
+            const double parte = p.at("dato");
+            ordenar(ordenes::accion("UnsetWindowMaximizedToEdges", {{"id", p.at("id")}}));
+            if (parte < 100) ordenar(ordenes::accion("SetWindowWidth", {{"id", p.at("id")}, {"change", {{"SetProportion", parte}}}}));
+            else ordenar(ordenes::accion("MaximizeWindowToEdges", {{"id", p.at("id")}})); // en los cuadros, el ancho entero aplastaría a las demás
+        }
         else if (h == "agrandar") ordenar(ordenes::accion("MaximizeWindowToEdges", {{"id", p.at("id")}}));
         else if (h == "flotar") ordenar(ordenes::accion("ToggleWindowFloating", {{"id", p.at("id")}}));
         else if (h == "completa") ordenar(ordenes::accion("FullscreenWindow", {{"id", p.at("id")}}));

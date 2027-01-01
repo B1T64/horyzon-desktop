@@ -19,9 +19,9 @@ public:
     // última forma elegida ahí. Moverlas o cambiarles el ancho a mano no lo dispara.
     void revisar();
     void olvidar() { vistas_.clear(); }
-    // La espiral de Hyprland, solo para quien la elige, la hace niri mismo si es el de parches/: cada ventana que se abre se
-    // queda con la mitad de otra. Esto averigua si la conoce; si no, va en cuadros.
-    void verEspiral();
+    // Los cuadros y la espiral los hace niri mismo si es el de parches/: entran todas siempre, también la que no acepta ser
+    // tan chica, que se dibuja achicada. Esto averigua qué sabe hacer; si no, los cuadros se arman acá con columnas.
+    void verFormas(bool solas = true); // solas: lo que se abre entra a los cuadros sin pedirlo
     void yaEstaban(); // lo que hay ahora queda como está
     // Cada tipo a su escritorio, en el orden en que vienen. Devuelve cuántas ventanas cambió de lugar.
     int porTipo(const std::vector<std::string> &orden, const std::function<std::string(const Ventana &)> &tipo, const std::set<Id> &quietas);
@@ -34,7 +34,8 @@ private:
     Estado ahora() const; // las ventanas como están en este momento, no como dijo el último aviso
     std::string cual(const std::string &forma) const;
     void abrirEn(const std::string &forma);
-    void enrollar(const std::vector<const Ventana *> &vs);
+    bool junta(const std::string &forma) const; // si niri la hace con todas en una sola columna
+    void juntar(const std::vector<const Ventana *> &vs, const std::string &forma);
     void repartirColumnas(std::vector<const Ventana *> vs, const std::string &forma, Id principal, bool aMano);
     std::optional<Id> vacio();
     Lista comoEstan(const std::set<Id> &quietas) const;
@@ -43,6 +44,7 @@ private:
     Pedir pedir_;
     Lista antes_;
     std::map<Id, Vista> vistas_;
-    bool espiral_ = false, abreEnEspiral_ = false; // si niri la sabe hacer; si es como abre ahora
+    bool cuadros_ = false, espiral_ = false; // qué sabe hacer niri
+    std::string abre_; // cómo abre ahora lo que es nuevo
 };
 }

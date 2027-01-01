@@ -15,12 +15,20 @@ sosten() { wtype -s 60 -M logo -P Super_L -s "$1" -p Super_L -m logo & sleep .4;
 pulsa() { WAYLAND_DISPLAY=$H simulador mouse $(($1-9)) $(($2-9)); WAYLAND_DISPLAY=$H simulador mouse "$1" "$2" "${3:-izq}"; }
 lleva() { WAYLAND_DISPLAY=$H simulador mouse $(($1-9)) $(($2-9)); sleep .1; WAYLAND_DISPLAY=$H simulador arrastrar "$@"; }
 rueda() { mover 960 540; simulador rueda "$1"; }
-# Cada ventana con su columna, fila, ancho y si se ve entera: "A:1.1/942 B:2.1/942x" (x: quedó afuera).
+# Cada ventana con su columna, fila, ancho y si se ve entera: "A:1.1/942 B:2.1/942x" (x: quedó afuera). La columna y la fila
+# son las que se ven: los cuadros de niri son una sola columna de las suyas.
 planta() { python3 -c "
 import json,subprocess as s
-for w in sorted(json.loads(s.check_output(['niri','msg','-j','windows'])),key=lambda w:w['title']):
-    l=w['layout']; p=l['pos_in_scrolling_layout']; q=l['tile_pos_in_workspace_view']
-    print(w['title']+':'+('%d.%d'%tuple(p) if p else 'f')+'/'+str(l['window_size'][0])+('' if q else 'x'),end=' ')"; }
+vs=sorted(json.loads(s.check_output(['niri','msg','-j','windows'])),key=lambda w:w['title'])
+def lugar(w):
+    l=w['layout']; p,q=l['pos_in_scrolling_layout'],l['tile_pos_in_workspace_view']
+    de=[v['layout'] for v in vs if v['workspace_id']==w['workspace_id'] and v['layout']['pos_in_scrolling_layout']]
+    if not p or not all(o['tile_pos_in_workspace_view'] for o in de): return p
+    x=lambda o: round(o['tile_pos_in_workspace_view'][0]); y=lambda o: (round(o['tile_pos_in_workspace_view'][1]),o['pos_in_scrolling_layout'])
+    return [len({x(o) for o in de if x(o)<=x(l)}),sum(x(o)==x(l) and y(o)<=y(l) for o in de)]
+for w in vs:
+    l=w['layout']; p=lugar(w)
+    print(w['title']+':'+('%d.%d'%tuple(p) if p else 'f')+'/'+str(l['window_size'][0])+('' if l['tile_pos_in_workspace_view'] else 'x'),end=' ')"; }
 quedo() { local d; for i in $(seq 40); do d="$(planta)"; [[ $d == $2 ]] && break; sleep .15; done; if [[ $d == $2 ]]; then echo "bien  $1: $d"; else echo "MAL   $1: $d (esperaba $2)"; FALLAS=$((FALLAS+1)); fi; }
 # Dónde está cada cosa en la barra: el ícono número $2 del grupo $1, con las cantidades de ventanas de cada grupo atrás.
 icono() { python3 -c "

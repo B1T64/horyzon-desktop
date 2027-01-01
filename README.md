@@ -22,7 +22,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 
 - El mismo comando lo actualiza. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
 - Qué hace: instala [estos paquetes](datos/paquetes.txt), agrega el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell, y compila Horyzon en tu carpeta. El guion entero está en [obtener.sh](obtener.sh).
-- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero no se puede acercar ni elegir la espiral, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor.
+- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero no se puede acercar ni elegir la espiral, una ventana que no acepta ser chica empuja a las otras afuera de la pantalla, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor.
 - Es nuevo y lo usa poca gente: lo que falta probar está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
 
 ## Partes
@@ -30,7 +30,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 - `nucleo/`: motor en **C++23**. Escucha a niri o Hyprland, busca, calcula, guarda lo copiado y maneja el cajón. Duerme hasta que pasa algo.
 - `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia.
 - `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
-- `parches/`: arreglos a niri y al traductor de programas X11, que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
+- `parches/`: arreglos a niri y al traductor de programas X11 (lo nuevo entero en `parches/niri/`, lo que se toca de ellos en los `.patch`; `parches/guardar` trae lo editado en `.trabajo/fuentes`), que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
 - `fondo/`: el fondo de pantalla propio. `lugar.hpp` decide qué lugar, qué clima y hacia dónde se mira (con los astros de `astros.hpp`), `erosion.hpp` gasta las montañas con lluvia, `placa.hpp` maneja la placa, `horizonte.cpp` saca la foto e `imagen.hpp` la guarda; `dibujo/` son los sombreadores (`escena.glsl` suma a los otros con `//+ nombre`); `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
 - `COPIADO.md`: qué salió de dónde. `referencias/`: código que no se pudo juntar.
 
@@ -60,8 +60,8 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 | Clic derecho en el dock | | Fijar, quitar, poner en el cajón, ventana nueva |
 | Panel → Atajos | Windows+F1 | Lista de atajos |
 | Cuadraditos | Windows | Todas las ventanas. Si escribís ahí, busca |
-| Ctrl+Windows y clic | | Acercarse a lo que apuntás; otro clic, alejarse. Mantenido, mueve el escritorio. Con la rueda, más o menos. Ya cerca, Windows+flechas va a la ventana de al lado |
-| Doble clic de la rueda en una ventana | Windows+Mayús+A | Acercarse a esa ventana hasta que se lea; otra vez, volver |
+| Doble clic de la rueda en una ventana | Windows+Mayús+A | Acercarse a esa ventana hasta que se lea; otra vez, volver. Ya cerca, Windows+flechas va a la de al lado |
+| Ctrl+Windows y clic mantenido | | Ya de cerca, mueve el escritorio. Nunca acerca. Con la rueda, más o menos cerca |
 | | Alt+Tab | Cambiar de ventana, solo entre las de este escritorio. Con la A, entre todas |
 | | Windows+Tab | Ir al escritorio anterior y volver |
 | | Ctrl+Alt+flechas | Escritorio de al lado |
@@ -177,10 +177,10 @@ bash pruebas/todas.sh
 - Al acomodar se enfoca un instante la primera ventana para que la vista arranque ahí. niri pone lo que se abre al lado de la que tiene el foco: si se abre otra en ese momento, queda corrida. Por eso al final se vuelve a preguntar y se la lleva después de la que estabas usando. Qué ventana estás usando se le pregunta al motor, no al último aviso.
 - La CI falló dos veces por módulos de Qt que en Ubuntu son paquetes aparte (`QtCore` en `Captura`, `QtQuick.Shapes` en `PanelTiempo`): sin ellos la interfaz no arranca. `preparar.sh` ahora lo revisa antes de correr nada; quien instale Horyzon necesita `qml6-module-qtquick-shapes`.
 - En las pruebas, si se desconecta el mouse de mentira niri suelta las teclas apretadas: queda uno conectado siempre.
-- Acercarse (`src/desktop_zoom.rs` en `parches/niri.patch`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.
+- Acercarse (`parches/niri/src/desktop_zoom.rs`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.
 - Ese atajo no es una acción de la configuración a propósito: con una acción que no conoce, el niri del sistema rechazaría todo el archivo y arrancaría sin nada de Horyzon.
-- Las ventanas se acomodan en cuadros parejos. La espiral de Hyprland es solo una opción del panel de acomodar: se pidió el acomodado de Hyprland sin ella.
-- La espiral (`src/layout/dwindle.rs` del parche) es una columna de niri con otra forma de repartir el espacio, así sigue andando todo lo demás. Cada ventana nueva se queda con la mitad de la que estabas usando, sin límite. A ninguna se le pide menos de 640×360: más chica se dibuja achicada, y por eso al acercarse aparece entera y se lee. De cerca se le pide que dibuje a más resolución; las de X11 (Brave, por ejemplo) no saben y se achicaban adentro de su lugar, así que a esas se les da de verdad el tamaño con que se las ve.
+- Las ventanas se acomodan en cuadros parejos. La espiral de Hyprland es solo una opción del panel de acomodar: se pidió el acomodado de Hyprland sin ella. Los hace niri (`parches/niri/src/layout/dwindle/`), no el motor con columnas: Modrinth no acepta menos de 1100 de ancho, y con columnas de 942 empujaba a las demás afuera de la pantalla. Ahora a esa se le da el tamaño que pide y se dibuja achicada en su lugar.
+- La espiral (`parches/niri/src/layout/dwindle/`) es una columna de niri con otra forma de repartir el espacio, así sigue andando todo lo demás. Cada ventana nueva se queda con la mitad de la que estabas usando, sin límite. A ninguna se le pide menos de 640×360: más chica se dibuja achicada, y por eso al acercarse aparece entera y se lee. De cerca se le pide que dibuje a más resolución; las de X11 (Brave, por ejemplo) no saben y se achicaban adentro de su lugar, así que a esas se les da de verdad el tamaño con que se las ve.
 - El motor no mueve el foco para armar la espiral: en una PC lenta se lo sacaba a la ventana recién abierta y la siguiente partía otra. Lo encontró la CI; la prueba abre una después de cada orden.
 - Hyprland vuelve a elegir "al lado" o "abajo" cada vez que cambia un tamaño y las ventanas saltan. Acá se elige al abrir o cerrar, y con margen.
 - El doble clic de la rueda obliga a esperar un cuarto de segundo antes de darle el primer clic a la ventana: si no, pegaba texto o cerraba una pestaña. Solo donde acercarse serviría de algo.

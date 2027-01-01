@@ -688,18 +688,24 @@ TEST_CASE("grupos: lo que no hay que acomodar solo") {
     CHECK(std::ranges::count(pedidas, "ConsumeOrExpelWindowLeft") == 0); // sigue la forma elegida a mano: una al lado de la otra
 }
 
-TEST_CASE("grupos: si se elige la espiral, niri acomoda solo y acá se suma lo que quedó afuera") {
-    const bool sabe = GENERATE(true, false); // el niri del sistema no la conoce
+TEST_CASE("grupos: niri acomoda solo y acá se suma lo que quedó afuera") {
+    const std::string forma = GENERATE("espiral", "", "grilla"); // sin elegir nada, en cuadros
+    const int niri = GENERATE(0, 1, 2); // el del sistema, el de parches/ de antes, que sabe solo la espiral, y el de ahora
+    const bool sabe = niri == 2 || (niri == 1 && forma == "espiral");
     Estado e;
     e.escritorios[1] = {1, 1, "", "A", true, true};
     std::vector<std::string> pedidas;
+    std::string pantalla;
     Grupos g(e, [&](const json &o) -> json {
         if (o.is_string()) return {};
         pedidas.push_back(o["Action"].begin().key());
-        return pedidas.back() != "SetDefaultColumnDisplay" || sabe ? json{{"Ok", "Handled"}} : json{{"Err", "error parsing request"}};
+        const auto &p = o["Action"].begin().value();
+        if (pedidas.back() == "SetDefaultColumnDisplay" && (!niri || (niri == 1 && p["display"] == "Grid"))) return {{"Err", "error parsing request"}};
+        if (p.contains("display")) pantalla = p["display"];
+        return {{"Ok", "Handled"}};
     });
-    g.verEspiral();
-    g.acomodar("espiral");
+    g.verFormas();
+    if (!forma.empty()) g.acomodar(forma);
     const auto abrir = [&](Id id, int columna, int fila) { pedidas.clear(); e.ventanas[id] = {.id = id, .escritorio = 1, .columna = columna, .fila = fila}; e.escritorios[1].ventana = id; g.revisar(); };
     const auto cuantas = [&](const char *q) { return std::ranges::count(pedidas, q); };
     abrir(5, 1, 1);
@@ -711,16 +717,20 @@ TEST_CASE("grupos: si se elige la espiral, niri acomoda solo y acá se suma lo q
     abrir(7, 2, 1);
     CHECK(cuantas("ConsumeOrExpelWindowLeft") == 1);
     CHECK(cuantas("ConsumeOrExpelWindowRight") == 0);
+    CHECK(pantalla == (forma == "espiral" ? "Dwindle" : "Grid"));
     g.acomodar("lado", 5);
+    CHECK(pantalla == "Normal");
     CHECK(pedidas.back() == "FocusWindow");
-    CHECK(cuantas("SetDefaultColumnDisplay") == 1); // lo próximo ya se abre afuera de la espiral
+    CHECK(cuantas("SetDefaultColumnDisplay") == 1); // lo próximo ya se abre en su columna
     abrir(8, 4, 1);
     CHECK(cuantas("SetDefaultColumnDisplay") == 0);
     CHECK(cuantas("ConsumeOrExpelWindowLeft") == 0); // la forma elegida a mano se respeta
     CHECK(cuantas("SetWindowWidth") == 4);
+    g.verFormas(false);
+    CHECK(pantalla == "Normal"); // sin acomodar solas, cada una se abre en su columna
 }
 
-TEST_CASE("grupos: la que se abre mientras se arma la espiral se queda con el foco") {
+TEST_CASE("grupos: la que se abre mientras se juntan se queda con el foco") {
     const int cuando = GENERATE(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), cuantas = GENERATE(1, 2, 3);
     Estado e;
     e.escritorios[1] = {1, 1, "", "A", true, true};
@@ -731,8 +741,8 @@ TEST_CASE("grupos: la que se abre mientras se arma la espiral se queda con el fo
         if (o.is_object() && ++van == cuando) { e.ventanas[9] = {.id = 9, .escritorio = 1, .columna = 1, .fila = 2}; foco = 9; }
         return {{"Ok", "Handled"}};
     });
-    g.verEspiral();
-    g.acomodar("espiral");
+    g.verFormas();
+    g.acomodar(GENERATE("espiral", "grilla"));
     for (int i = 1; i <= cuantas; ++i) e.ventanas[Id(i)] = {.id = Id(i), .escritorio = 1, .columna = i, .fila = 1};
     foco = Id(cuantas); van = 0;
     g.revisar();
