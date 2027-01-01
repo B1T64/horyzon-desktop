@@ -13,6 +13,7 @@ Row {
     property real dedo: 0
     spacing: 6
     height: 28
+    Component.onCompleted: Nombres.revisar() // que vuelvan los de la última vez
     function grupoEn(x: real): var {
         let mejor = null, d = 30;
         for (let i = 0; i < grupos.count; ++i) { const g = grupos.itemAt(i); if (!g) continue; const p = g.mapToItem(null, 0, 0).x, l = Math.max(p - x, x - p - g.width, 0); if (l < d) { d = l; mejor = g; } }
