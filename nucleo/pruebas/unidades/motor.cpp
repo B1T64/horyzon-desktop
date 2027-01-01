@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "comun.hpp"
 #include "ajustes.hpp"
+#include "base/enchufe.hpp"
 #include "base/resorte.hpp"
 #include "ventanas/estado.hpp"
 using namespace horyzon;
@@ -59,4 +60,18 @@ TEST_CASE("ajustes: un valor mal escrito se saltea y el resto vale") {
     CHECK(a.cambiar({{"lista", {"y"}}})); // corregirlo desde la interfaz alcanza
     CHECK(a.todos()["lista"] == json({"y"}));
     std::filesystem::remove(f);
+}
+
+TEST_CASE("lineas: un JSON con miles de niveles se saltea y lo demás llega") {
+    int t[2];
+    REQUIRE(pipe(t) == 0);
+    const std::string hondo = std::string(20000, '[') + std::string(20000, ']'), corchetes = "{\"texto\":\"\\\"" + std::string(200, '[') + "\"}";
+    REQUIRE(escribir(t[1], "antes\n" + hondo + "\n" + corchetes + "\n"));
+    close(t[1]);
+    Lineas l;
+    std::vector<std::string> v;
+    while (l.leer(t[0], [&](std::string_view x) { v.emplace_back(x); })) {}
+    close(t[0]);
+    CHECK(v == std::vector<std::string>{"antes", corchetes}); // dentro de un texto no cuentan
+    CHECK_FALSE(muyHondo(std::string(64, '{'))); CHECK(muyHondo(std::string(65, '{')));
 }
