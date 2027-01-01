@@ -143,6 +143,25 @@ TEST_CASE("eventos: capturas, configuración releída y lo que no se entiende") 
     for (const char *x : {R"({"Inventado":{}})", R"({"WindowClosed":{}})", R"({"WindowClosed":{"id":"a"}})", R"({"WindowsChanged":7})"}) { CAPTURE(x); CHECK(e.cuenta(x).empty()); }
 }
 
+TEST_CASE("nombrar: los grupos llevan nombre, sin repetir ni pisar el del cajón") {
+    Escena e;
+    const auto nombra = [&](const json &n, int id = 1) { return e.pedir(json{{"hace", "nombrar"}, {"id", id}, {"nombre", n}}.dump()); };
+    const auto orden = [](const std::string &n) { return Lineas_{"SetWorkspaceName " + json{{"name", n}, {"workspace", {{"Id", 1}}}}.dump()}; };
+    CHECK(nombra("Juegos") == orden("Juegos"));
+    CHECK(nombra("  De\n  todo\tun\rpoco \x7f ") == orden("De todo un poco"));
+    std::string largo, justo;
+    for (int i = 0; i < 40; ++i) { largo += "ñ"; if (i < 24) justo += "ñ"; }
+    CHECK(nombra(largo) == orden(justo)); // cuenta letras, no bytes, y no parte ninguna
+    CHECK(nombra(std::string(24, 'a') + " b") == orden(std::string(24, 'a')));
+    for (const char *vacio : {"", " ", "\n"}) CHECK(nombra(vacio) == Lineas_{R"(UnsetWorkspaceName {"reference":{"Id":1}})"});
+    CHECK(nombra("Juegos", 99).empty()); CHECK(nombra(7).empty());
+    for (const char *malo : {"cajon", "CAJON", " Cajón\n"}) CHECK(json::parse(nombra(malo).back())["tipo"] == "nota");
+    e.cuenta(R"({"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":"Juegos","output":"X","is_active":true,"is_focused":true},{"id":5,"idx":2,"name":"cajon","output":"X","is_active":false,"is_focused":false},{"id":6,"idx":3,"name":null,"output":"X","is_active":false,"is_focused":false}]}})");
+    CHECK(json::parse(nombra("juegos", 6).back())["tipo"] == "nota"); // ya lo tiene otro
+    CHECK(nombra("JUEGOS") == orden("JUEGOS"));                       // el mismo puede cambiarle las mayúsculas
+    CHECK(nombra("Otro", 5).empty());                                 // el cajón no se toca
+}
+
 TEST_CASE("forzar: mata al programa, pero nunca al traductor de X11, que es de todas") {
     Escena e;
     for (const bool x11 : {false, true}) {

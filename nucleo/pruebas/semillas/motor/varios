@@ -16,3 +16,5 @@
 {"hace":"vivo"}
 {"hace":"apagarPantallas"}
 {"hace":"salir"}
+{"hace":"nombrar","id":2,"nombre":"Juegos"}
+{"hace":"nombrar","id":2,"nombre":""}

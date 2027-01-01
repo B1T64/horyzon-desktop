@@ -3,6 +3,7 @@
 #include "buscar/calculo.hpp"
 #include "motor.hpp"
 #include "base/texto.hpp"
+#include <algorithm>
 #include <csignal>
 #include <cstdio>
 #include <fcntl.h>
@@ -125,6 +126,32 @@ void Motor::forzar(const json &p) {
     ordenar(ordenes::cerrar(i->first));
     decir({{"tipo", "nota"}, {"titulo", "Le pedí que se cierre"}, {"texto", "A este programa no se lo puede forzar sin cerrar otros"}, {"icono", "dialog-warning"}});
 }
+namespace {
+std::string nombreDeGrupo(std::string_view s) { // una línea, sin espacios de sobra y de hasta 24 letras
+    std::string r;
+    int letras = 0;
+    for (const char c : s) {
+        const auto b = static_cast<unsigned char>(c);
+        if ((b & 0xC0) == 0x80) { r += c; continue; } // sigue la letra anterior
+        if (b <= ' ' || b == 0x7F) { if (!r.empty() && r.back() != ' ') { if (letras == 24) break; r += ' '; ++letras; } continue; }
+        if (letras == 24) break;
+        r += c; ++letras;
+    }
+    if (r.ends_with(' ')) r.pop_back();
+    return r;
+}
+}
+void Motor::nombrar(const json &p) { // vacío: vuelve a no tener nombre
+    const auto i = estado_.escritorios.find(p.at("id"));
+    if (i == estado_.escritorios.end() || i->second.nombre == Estado::cajon) return;
+    const json cual{{"Id", i->first}};
+    const std::string n = nombreDeGrupo(p.at("nombre").get<std::string>()), parecido = normalizar(n);
+    if (n.empty()) { ordenar(ordenes::accion("UnsetWorkspaceName", {{"reference", cual}})); return; }
+    // niri no deja repetir nombres y no avisa. "cajon" es el de las ventanas guardadas.
+    if (parecido == Estado::cajon || std::ranges::any_of(estado_.escritorios, [&](const auto &x) { return x.first != i->first && normalizar(x.second.nombre) == parecido; }))
+        return decir({{"tipo", "nota"}, {"titulo", "Ese nombre ya está usado"}, {"texto", "Probá con otro"}, {"icono", "dialog-warning"}});
+    ordenar(ordenes::accion("SetWorkspaceName", {{"name", n}, {"workspace", cual}}));
+}
 
 const Motor::Pedidos &Motor::pedidos() {
     using M = Motor;
@@ -147,7 +174,7 @@ const Motor::Pedidos &Motor::pedidos() {
         {"guardar", [](M &m, J &) { m.cajon_.guardarEnfocada(); }},
         {"minimizar", [](M &m, J &p) { m.cajon_.minimizar(p.value("id", Id{})); }}, // lo pide parches/satelite cuando un programa aprieta su botón
         // Escritorios y grupos
-        {"andar", &M::andar}, {"ordenar", &M::porGrupos},
+        {"andar", &M::andar}, {"ordenar", &M::porGrupos}, {"nombrar", &M::nombrar},
         {"escritorio", [](M &m, J &p) { m.ordenar(ordenes::accion("FocusWorkspace", {{"reference", {{"Id", p.at("id")}}}})); }},
         {"vista", [](M &m, J &) { m.ordenar(ordenes::accion("ToggleOverview")); }},
         {"acomodar", [](M &m, J &p) { m.grupos_.acomodar(p.at("dato"), p.value("id", Id{})); }},
