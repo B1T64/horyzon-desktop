@@ -66,6 +66,7 @@ elif grep -q '^# instalado' "$1"; then
   # Tal cual quedó instalado: la configuración y los enlaces de verdad, sin nada de la prueba.
   INST=1; env -u HORYZON_AJUSTES -u HORYZON_PAM -u XDG_DATA_HOME -u HORYZON_BUS XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME=$T/estado WAYLAND_DISPLAY=$H parches/niri-horyzon > "$T/interfaz.log" 2>&1 & NI=$!; INST=1
 else
+  NIRI=${NIRI:-$(sed -n 's/^# niri: //p' "$1")} # un guion puede pedir otro
   WAYLAND_DISPLAY=$H "${NIRI:-$([ -x bin/niri ] && echo bin/niri || echo niri)}" -c "$T/niri.kdl" > "$T/niri.log" 2>&1 & NI=$!
 fi
 for i in $(seq 60); do N=$(ls "$R" | grep -E '^wayland-[0-9]+$' | grep -vx "$H" | grep -vx "${M:-nada}" | head -1); [ -n "$N" ] && break; sleep .1; done

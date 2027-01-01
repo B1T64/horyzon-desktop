@@ -14,7 +14,7 @@ apt-get install -yq $(grep -v '^#' "$(dirname "$0")/../../datos/paquetes.txt") \
   dbus dbus-daemon bubblewrap pipewire pipewire-pulse wireplumber \
   libegl-mesa0 libgbm1 mesa-vulkan-drivers \
   ffmpeg x11-utils libx11-6 libglib2.0-bin procps psmisc util-linux \
-  python3 python3-pil python3-gi python3-dbus gir1.2-glib-2.0 \
+  python3 python3-pil python3-gi python3-dbus gir1.2-glib-2.0 gir1.2-gtk-4.0 \
   yaru-theme-icon adwaita-icon-theme ubuntu-wallpapers-resolute
 
 # Si a la interfaz le falta un módulo de Qt no arranca y fallan todos los escenarios: mejor saberlo ya, y con el nombre.

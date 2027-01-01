@@ -1,2 +1,3 @@
 .trabajo/
 bin/
+__pycache__/

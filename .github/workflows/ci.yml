@@ -80,12 +80,13 @@ jobs:
           key: motor-ubuntu2604-${{ hashFiles('parches/**', 'construir-motor.sh') }}
       - name: Compilar
         if: steps.cache.outputs.cache-hit != 'true'
-        run: ./construir-motor.sh
+        run: HORYZON_PRUEBAS=1 ./construir-motor.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: motor
           path: |
             bin/niri
+            bin/monitores
             bin/xwayland-satellite
           if-no-files-found: error
           retention-days: 7
@@ -117,6 +118,7 @@ jobs:
           - { grupo: sonido, guiones: novedades rayas musica iconos sincaida }
           - { grupo: ventanas, guiones: comodidad captura reabrir cerrar vista guardar }
           - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura acercar minimo mismaapp espiral escritorios editar catalogo horizonte }
+          - { grupo: simulados, guiones: aparatos bandeja corte juegow juegox inactiva monitores monitoresdos }
           - { grupo: fallas, guiones: romper culpable solo partes azar caos }
           - { grupo: instalado, guiones: instalado }
     steps:

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Compila niri (GPL-3.0) y xwayland-satellite (MPL-2.0) con los arreglos de parches/. Dice LISTO o ERROR.
 # No instala nada en el sistema: baja el compilador y las bibliotecas de Ubuntu a .trabajo/rust y deja los programas en bin/.
+# Con HORYZON_PRUEBAS=1 arma también bin/monitores, el niri con pantallas de mentira que usan las pruebas de dos monitores.
 # Sin esto Horyzon anda igual con los del sistema, pero las ventanas X11 no se arrastran, arrastrar de costado desliza el escritorio y algunos cuadros de guardar no flotan.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
@@ -27,15 +28,15 @@ clang=; ls -d /usr/lib/llvm-*/lib/clang/*/include >/dev/null 2>&1 || clang=" -I$
 export BINDGEN_EXTRA_CLANG_ARGS="-I$u/include -I$u/include/x86_64-linux-gnu$clang"
 export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_DEBUG=false
 tope=(); systemd-run --user --scope -q true 2>/dev/null && tope=(systemd-run --user --scope -q -p MemoryMax=3500M -p MemorySwapMax=0)
-compilar() { # nombre versión dirección
-  local f=$PWD/.trabajo/fuentes/$1
+compilar() { # nombre versión dirección [otro programa del mismo código]
+  local f=$PWD/.trabajo/fuentes/$1 p
   [ -d "$f" ] || git clone -q --branch "$2" --depth 1 "$3" "$f"
   # Los archivos que agregó el parche anterior también se van: si no, el nuevo no entra.
   git -C "$f" reset -q; git -C "$f" checkout -q -f "$2"; git -C "$f" clean -qfd
   git -C "$f" apply "$PWD/parches/$1.patch"
   [ ! -d "parches/$1" ] || cp -r "parches/$1/." "$f/" # los archivos nuevos, enteros: los trae parches/guardar
-  "${tope[@]}" nice -n 15 cargo build --release --locked -j"${TAREAS:-4}" --manifest-path "$f/Cargo.toml" --bin "$1"
-  install -m755 "$f/target/release/$1" "bin/$1.nuevo" && mv "bin/$1.nuevo" "bin/$1"
+  "${tope[@]}" nice -n 15 cargo build --release --locked -j"${TAREAS:-4}" --manifest-path "$f/Cargo.toml" --bin "$1" ${4:+--bin "$4"}
+  for p in "$1" ${4:-}; do install -m755 "$f/target/release/$p" "bin/$p.nuevo" && mv "bin/$p.nuevo" "bin/$p"; done
 }
 [ "${1:-}" = niri ] || compilar xwayland-satellite v0.8.3 https://github.com/Supreeeme/xwayland-satellite.git
-[ "${1:-}" = x11 ] || compilar niri v26.12 https://github.com/YaLTeR/niri.git
+[ "${1:-}" = x11 ] || compilar niri v26.12 https://github.com/YaLTeR/niri.git ${HORYZON_PRUEBAS:+monitores}
