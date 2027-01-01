@@ -2,9 +2,10 @@
 # Pedidos rotos al socket del motor: tiene que ignorarlos y seguir vivo. No manda los que apagan, cierran o lanzan cosas.
 A=$(motor); echo "motor: $A"
 python3 - "$R/horyzon-$N.sock" <<'P'
-import json,random,socket,sys,time
+import glob,json,random,socket,sys,time
 azar=random.Random(7)
 ordenes='abrir acomodar agrandar ajustar ancho andar atajos borrar buscar cajon captura cerrar completa copiar copiarImagen deshacer dock enfocar escritorio fichas fijar flotar forzar guardar llevar luz medir miniaturas minimizar mostrar nota oir ordenar pegar reabrir seguir sinImagen vaciar vista nada'.split()
+if not glob.glob('/dev/dri/renderD*'): ordenes.remove('captura') # sin placa, Quickshell no puede copiar la pantalla del niri de prueba (ver ci.yml)
 claves='id dato texto maximo ancho alto ids detalle parche kelvin titulo icono ruta lado x y desde hasta'.split()
 cosas=[None,True,-1,0,1,2**63,-2**63,2**64-1,1e308,-0.5,'','si','no','x'*5000,'\u0000\u202e🦆','../../../etc/passwd','%s%n','1/0','9'*400,[],[[]],[-1,'a',None],{},{'a':{'b':[1]}},{'id':[]}]
 def manda(b,espera=0):

@@ -619,6 +619,22 @@ TEST_CASE("grupos: al abrir y cerrar, las ventanas entran todas") {
     }));
 }
 
+TEST_CASE("grupos: la que se abre justo al terminar de acomodar se queda con el foco") {
+    Estado e;
+    e.escritorios[1] = {1, 1, "", "A", true, true};
+    for (const int i : {5, 6, 7}) e.ventanas[Id(i)] = {.id = Id(i), .escritorio = 1, .columna = i - 4, .fila = 1};
+    e.escritorios[1].ventana = 7;
+    bool abre = true;
+    Grupos g(e, [&](const json &o) -> json {
+        if (o.is_string() || o["Action"].begin().key() != "FocusWindow") return {};
+        e.escritorios[1].ventana = o["Action"]["FocusWindow"]["id"].get<Id>();
+        if (std::exchange(abre, false)) { e.ventanas[8] = {.id = 8, .escritorio = 1, .columna = 4, .fila = 1}; e.escritorios[1].ventana = 8; }
+        return {};
+    });
+    g.revisar();
+    CHECK(e.escritorios[1].ventana == Id{8});
+}
+
 TEST_CASE("grupos: lo que no hay que acomodar solo") {
     Estado e;
     e.escritorios[1] = {1, 1, "", "A", true, true};

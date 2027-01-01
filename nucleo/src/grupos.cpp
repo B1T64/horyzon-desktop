@@ -100,6 +100,10 @@ void Grupos::repartirColumnas(std::vector<const Ventana *> vs, const std::string
         if (const auto i = e.ventanas.find(vs[0]->id); i == e.ventanas.end() || (i->second.x > 0 && i->second.x < 100)) return; // ya está en el borde; afuera de la vista, x es 0
     }
     con("FocusWindow", vs[0]->id); // la vista arranca en la primera: así entran todas
+    if (!aMano) { // y si justo ahí se abrió otra, el foco es de esa
+        const Estado e = ahora();
+        for (const auto *v : enMosaico(e, vs[0]->escritorio)) if (std::ranges::none_of(vs, [&](auto *o) { return o->id == v->id; })) principal = v->id;
+    }
     con("FocusWindow", principal);
 }
 

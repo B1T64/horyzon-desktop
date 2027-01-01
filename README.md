@@ -93,7 +93,7 @@ Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --targ
 
 ## CI
 
-En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los cinco controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. `hypr`, `brave`, `bravegpu`, `dialogo` y `congelar*` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
+En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los cinco controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. `hypr`, `brave`, `bravegpu`, `dialogo`, `congelar*` y `recorte` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
 
 ```sh
 ./construir.sh && ./construir-motor.sh

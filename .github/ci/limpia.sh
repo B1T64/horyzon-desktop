@@ -13,7 +13,7 @@ como bash < "$repo/obtener.sh" | tee /dev/stderr | tail -1 | grep -qx LISTO
 DEBIAN_FRONTEND=noninteractive apt-get install -yq sway foot wtype grim bubblewrap dbus-daemon python3 procps libglib2.0-bin
 install -d -m 1777 /tmp/.X11-unix; install -d -m 700 -o persona -g persona "/run/user/$(id -u persona)"
 d=/home/persona/.local/share/horyzon-desktop
-como "$d/pruebas/probar.sh" pruebas/guiones/instalado.sh | tee /tmp/salida.txt
+como bash "$d/pruebas/probar.sh" pruebas/guiones/instalado.sh | tee /tmp/salida.txt
 grep -q 'motor de ventanas si, interfaz si' /tmp/salida.txt
 if grep -E 'is not installed|^MAL' /tmp/salida.txt; then exit 1; fi
 echo "== otra vez, para actualizar"; como bash < "$repo/obtener.sh" | tail -1 | grep -qx LISTO
