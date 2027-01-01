@@ -5,8 +5,10 @@
 #include "texto.hpp"
 #include <csignal>
 #include <cstdio>
+#include <fcntl.h>
 #include <fstream>
 #include <set>
+#include <sys/stat.h>
 
 namespace horyzon {
 json Motor::ficha(const Aplicacion &a) const { return {{"id", a.id}, {"nombre", a.nombre}, {"detalle", a.detalle}, {"icono", a.icono}}; }
@@ -36,7 +38,7 @@ void Motor::pedido(std::string_view l) {
     if (!p.is_object()) return;
     try {
         const std::string h = p.at("hace");
-        if (h == "vivo") { latido_ = Reloj::now(); decir({{"tipo", "vivo"}}); }
+        if (h == "vivo") { latido_ = Reloj::now(); decir({{"tipo", "vivo"}}); utimensat(AT_FDCWD, rutaPropia().c_str(), nullptr, 0); } // la puerta tocada: "iniciar" ve que respondemos los dos
         else if (h == "buscar") {
             const std::string t = p.at("texto");
             busqueda_ = t.empty() ? "" : std::string(l);

@@ -7,8 +7,8 @@ import Quickshell
 
 ShellRoot {
     id: raiz
-    // En modo seguro ("iniciar" lo prende si la interfaz se cae varias veces seguidas) queda solo lo indispensable.
-    readonly property var partes: ["Buscador", "Emergentes", "Menu", "Sesion", "Permiso", "Bloqueo"].concat(Motor.seguro ? [] : [
+    // Lo básico, y lo que se deja afuera un rato si la interfaz se cae varias veces seguidas (ver "iniciar").
+    readonly property var partes: ["Buscador", "Emergentes", "Menu", "Sesion", "Permiso", "Bloqueo"].concat(Motor.basico ? [] : [
         "VistaBusca", "Copiado", "PanelAvisos", "Control", "PanelSonido", "PanelPieza", "Edicion", "Captura", "Atajos", "PanelTiempo",
         "Notas", "Ajustes", "Musica", "Monitor", "Marcar", "Acomodar", "Indicador"])
 

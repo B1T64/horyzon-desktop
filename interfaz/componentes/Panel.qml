@@ -11,7 +11,7 @@ LazyLoader {
     property int ancho: 640
     property int lado: Qt.AlignHCenter // o Qt.AlignRight, o Qt.AlignLeft
     property int arriba: -1 // -1: pegado a la barra, del lado de su ícono. Con un valor: a esa altura, al medio
-    property bool abierto: Motor.panel === nombre
+    property bool abierto: Motor.anotado === nombre
     property var alCerrar: () => { Motor.panel = ""; }
     default property Component contenido
     active: abierto

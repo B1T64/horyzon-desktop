@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
 # Arranca el escritorio (barra, dock, buscador, avisos) dentro de niri o Hyprland. Si la interfaz se cae, la levanta de nuevo.
-# No se rinde nunca: a la tercera caída seguida entra en modo seguro (solo lo indispensable) y va esperando cada vez más, hasta 30 segundos.
+# No se rinde nunca, y se cuida sola:
+# - Si se cae dos veces con el mismo panel abierto, ese panel queda cerrado por esta sesión y lo demás sigue entero.
+# - Si se cae tres veces seguidas sin un culpable claro, deja lo básico un rato (5 minutos, después 10, 20…) y prueba todo de nuevo.
 aca=$(dirname "$(readlink -f "$0")")
+# niri manda a la nada lo que dicen los programas que abre: los errores se guardan en el registro del sistema (journalctl -t horyzon) o, sin systemd, en un archivo.
+if [ "$(readlink /proc/$$/fd/2)" = /dev/null ]; then
+  [ -S /run/systemd/journal/stdout ] && command -v systemd-cat > /dev/null && exec systemd-cat -t horyzon "$0"
+  registro=${XDG_STATE_HOME:-$HOME/.local/state}/horyzon/registro; mkdir -p "${registro%/*}"; [ -e "$registro" ] && mv -f "$registro" "$registro.anterior"; exec >> "$registro" 2>&1
+fi
+[ -t 2 ] || sincolor=--no-color
 export HORYZON_CARPETA=$aca PATH="${HORYZON_MOTOR:+$(dirname "$HORYZON_MOTOR"):}$aca/bin:$PATH"
 # Lo que no esté instalado en el sistema se usa de la copia local, si está.
 extra=$aca/.trabajo/extra/usr
@@ -16,22 +24,43 @@ fi
 # Programas con arreglos propios antes que los del sistema.
 export XDG_DATA_DIRS="$aca/datos/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 marca=$XDG_RUNTIME_DIR/horyzon-bloqueado-$WAYLAND_DISPLAY; rm -f "$marca"
-trap 'kill $p 2>/dev/null; exit 0' TERM INT
+v=; callar() { [ -n "$v" ] && { pkill -P "$v"; kill "$v"; } 2>/dev/null; }
+trap 'callar; kill $p 2>/dev/null; exit 0' TERM INT
 rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/horyzon/niri-arrancando" # niri arrancó bien (parches/niri-horyzon)
 # Sin placa de video, copiar la pantalla cierra a Quickshell 0.3.2: la captura avisa y no abre.
 ls /dev/dri/renderD* > /dev/null 2>&1 || export HORYZON_SINPLACA=1
-caidas=0
+# Con un error de memoria Quickshell se reiniciaba solo, con un cartel en inglés, y acá no se contaba la caída.
+export QS_DISABLE_CRASH_HANDLER=1
+export HORYZON_ANOTADO=$XDG_RUNTIME_DIR/horyzon-panel-$WAYLAND_DISPLAY # qué panel está abierto: lo escribe Motor.qml
+# La interfaz y el motor se vigilan entre ellos. Si se congelan los dos, nadie lo nota: el motor toca su puerta mientras ambos responden y acá se mira.
+vigilar() {
+  local antes='' ahora quieta=0
+  while sleep "${HORYZON_PACIENCIA:-30}"; do
+    ahora=$(stat -c %y "$XDG_RUNTIME_DIR/horyzon-$WAYLAND_DISPLAY.sock" 2>/dev/null)
+    [ "$ahora" = "$antes" ] && quieta=$((quieta + 1)) || quieta=0
+    antes=$ahora
+    [ $quieta -ge 2 ] && { echo "horyzon: la interfaz y el motor no responden; los cierro" >&2; pkill -9 -x horyzon -P "$1"; kill -9 "$1"; return; }
+  done
+}
+caidas=0 basico=5 sin=; declare -A culpas
 while :; do
-  empezo=$SECONDS
+  empezo=$SECONDS; rm -f "$HORYZON_ANOTADO"
   # Con "&", bash hace que se ignore Ctrl+C, y lo heredarían los programas que abre la barra. Se devuelve a lo normal.
-  HORYZON_SEGURO=$([ $caidas -ge 3 ] && echo 1) HORYZON_BLOQUEADO=$([ -e "$marca" ] && echo 1) env --default-signal=INT,QUIT quickshell -p "${HORYZON_INTERFAZ:-$aca/interfaz}" & p=$!
-  wait $p; c=$?
+  HORYZON_SIN=$sin HORYZON_BASICO=$([ $caidas -ge 3 ] && echo $basico) HORYZON_BLOQUEADO=$([ -e "$marca" ] && echo 1) env --default-signal=INT,QUIT quickshell $sincolor -p "${HORYZON_INTERFAZ:-$aca/interfaz}" & p=$!
+  vigilar $p & v=$!
+  wait $p; c=$?; callar
   g=$XDG_RUNTIME_DIR/horyzon-grabando-$WAYLAND_DISPLAY; [ -e "$g" ] && kill "$(cat "$g")" 2>/dev/null
   [ $c = 0 ] && exit 0
   timeout 5 "${HORYZON_MOTOR:-horyzon}" hay || exit 0 # se fue el motor de ventanas: terminó la sesión
-  [ $c = 3 ] && { caidas=0; continue; }             # "Volver a la normal"
-  echo "horyzon: la interfaz se cerró con código $c; la levanto de nuevo" >&2
-  # En modo seguro que dure no alcanza para salir: lo normal seguiría cayéndose.
-  [ $((SECONDS - empezo)) -gt 60 ] && [ $caidas -lt 3 ] && caidas=0
+  # Estaba en lo básico y prueba todo de nuevo. Si se cae otra vez vuelve enseguida a lo básico, por más tiempo.
+  [ $c = 3 ] && { caidas=2; basico=$((basico < 40 ? basico * 2 : 60)); continue; }
+  panel=$(cat "$HORYZON_ANOTADO" 2>/dev/null)
+  [ "$panel" = nada ] && panel= # "mostrar nada" cierra lo que haya
+  echo "horyzon: la interfaz se cerró con código $c${panel:+, con el panel $panel abierto}; la levanto de nuevo" >&2
+  if [ -n "$panel" ]; then
+    culpas[$panel]=$((${culpas[$panel]:-0} + 1))
+    [ ${culpas[$panel]} -ge 2 ] && { [[ " $sin " == *" $panel "* ]] || sin="$sin $panel"; caidas=0; continue; }
+  fi
+  [ $((SECONDS - empezo)) -gt 60 ] && [ $caidas -lt 3 ] && caidas=0 basico=5
   caidas=$((caidas + 1)); sleep "$([ $caidas -le 4 ] && echo .5 || echo $((caidas < 10 ? 1 << (caidas - 5) : 30)))"
 done

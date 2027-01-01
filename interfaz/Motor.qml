@@ -42,10 +42,24 @@ Singleton {
     property bool cafe: false
     // Si la interfaz se cayó con la pantalla bloqueada, arranca bloqueada (ver "iniciar").
     property bool bloqueado: Quickshell.env("HORYZON_BLOQUEADO") === "1"
-    onEmpezo: if (seguro) Avisos.nota("Modo seguro", "La interfaz se cayó varias veces seguidas: quedó lo indispensable y tus ventanas siguen igual.", "dialog-warning-symbolic", true, null,
-        [{ identifier: "volver", text: "Volver a la normal", invoke: () => Qt.exit(3) }])
-    // Arrancó en modo seguro (ver "iniciar").
-    readonly property bool seguro: Quickshell.env("HORYZON_SEGURO") === "1"
+    // Lo que se cae se deja afuera solo, por un rato (ver "iniciar"): un panel que falló dos veces, o todo menos lo básico.
+    property var sin: (Quickshell.env("HORYZON_SIN") ?? "").split(" ").filter(x => x)
+    readonly property int basico: Number(Quickshell.env("HORYZON_BASICO")) || 0 // minutos, o 0
+    onEmpezo: if (basico) Avisos.nota("La barra se cayó varias veces", "Dejé lo básico y tus ventanas siguen igual. En " + basico + " minutos vuelve todo solo.", "dialog-warning-symbolic", true, null,
+        [{ identifier: "volver", text: "Probar ahora", invoke: () => Qt.exit(3) }])
+    Timer { interval: raiz.basico * 2000 * raiz.paciencia; repeat: true; running: raiz.basico > 0; onTriggered: if (!raiz.bloqueado && !raiz.panel && !raiz.completa) Qt.exit(3) }
+    // Antes de abrir un panel queda anotado cuál es: si se cae todo, "iniciar" sabe por cuál fue.
+    property string anotado: ""
+    FileView { id: anotador; path: Quickshell.env("HORYZON_ANOTADO") ?? ""; blockWrites: true; atomicWrites: false; printErrors: false }
+    onPanelChanged: {
+        if (sin.includes(panel)) {
+            const cual = panel; panel = "";
+            Avisos.nota("Esto falló dos veces y lo dejé cerrado", "Lo demás sigue entero.", "dialog-warning-symbolic", true, null, [{ identifier: "probar", text: "Probar de nuevo", invoke: () => { sin = sin.filter(x => x !== cual); panel = cual; } }]);
+            return;
+        }
+        if (anotador.path) anotador.setText(panel);
+        anotado = panel;
+    }
     property bool sinBloqueo: false
     function rota(parte: string): void { // la llama shell.qml
         if (parte === "Bloqueo") sinBloqueo = true;
@@ -143,8 +157,9 @@ Singleton {
     Timer { id: revivir; interval: 1500; onTriggered: proceso.running = true }
     // Se vigilan entre los dos: si el motor se congela se lo cierra acá, y si se congela la interfaz la cierra él (motor.cpp).
     property int sinRespuesta: 0
+    readonly property int paciencia: Number(Quickshell.env("HORYZON_PACIENCIA")) || 30 // segundos
     Timer {
-        interval: (Number(Quickshell.env("HORYZON_PACIENCIA")) || 30) * 1000 / 6; repeat: true; running: proceso.running
+        interval: raiz.paciencia * 1000 / 6; repeat: true; running: proceso.running
         onTriggered: { if (raiz.sinRespuesta++ >= 6) proceso.signal(9); else raiz.pedir("vivo"); }
     }
     // Con un juego en pantalla completa no se mide nada.

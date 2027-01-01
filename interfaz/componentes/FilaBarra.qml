@@ -18,7 +18,7 @@ Item {
         height: raiz.height
         readonly property alias piezas: rep
         // Lo que ocupan las que no se estiran.
-        readonly property real fijo: { let t = 0; for (let i = 0; i < rep.count; ++i) { const p = rep.itemAt(i); if (p && p.visible && p.pid !== "titulo") t += p.width + spacing; } return t; }
+        readonly property real fijo: { let t = 0; for (let i = 0; i < rep.count; ++i) { const p = rep.itemAt(i); if (p && p.pid !== "titulo" && p.visible) t += p.width + spacing; } return t; }
         Repeater {
             id: rep
             model: ScriptModel { values: Diseno.barra[zona.cual] }

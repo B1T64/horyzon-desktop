@@ -56,6 +56,7 @@ Singleton {
     }
     Process {
         id: pincel
+        stderr: SplitParser { onRead: linea => console.warn(linea) }
         property string archivo: ""
         property string para: "" // para qué momento; vacío: para ponerlo ya
         environment: ({ HORYZON_DIBUJO: raiz.dibujos + "dibujo", LC_ALL: "C" })

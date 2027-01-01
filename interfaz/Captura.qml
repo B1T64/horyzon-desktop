@@ -14,7 +14,7 @@ LazyLoader {
     property bool puntero: false
     property string carpeta: Quickshell.env("HORYZON_IMAGENES") || Quickshell.env("HOME")
     function archivo(): string { return carpeta + "/Captura " + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss") + ".png"; }
-    active: Motor.panel === "captura" && !Motor.bloqueado && !sinPlaca
+    active: Motor.anotado === "captura" && !Motor.bloqueado && !sinPlaca
     readonly property bool sinPlaca: Quickshell.env("HORYZON_SINPLACA") === "1"
     readonly property bool pedida: Motor.panel === "captura"
     onPedidaChanged: if (pedida && sinPlaca) Qt.callLater(() => { Motor.panel = ""; Avisos.nota("No puedo capturar la pantalla", "Hace falta una placa de video que funcione.", "dialog-warning-symbolic", true); })

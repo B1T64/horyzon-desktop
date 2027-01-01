@@ -11,7 +11,7 @@ if [ -z "$HORYZON_BUS" ]; then
   # "# encerrado": toca cualquier cosa al azar. Ve todo en solo lectura y no llega a los programas, la red ni los servicios de verdad.
   C=$(readlink -f .trabajo/prueba)
   grep -q '^# encerrado' "$1" && J=(bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --dev-bind-try /sys/kernel/security /sys/kernel/security --tmpfs "/run/user/$(id -u)" --bind "$R" "$R" --tmpfs /tmp
-    $(for d in /run/dbus /run/systemd "$HOME/.cache"; do [ -d "$d" ] && echo --tmpfs "$d"; done) --bind "$C" "$C" --unshare-pid --unshare-net --unshare-ipc --die-with-parent --new-session --)
+    $(for d in /run/dbus /run/systemd "$HOME/.cache"; do [ -d "$d" ] && echo --tmpfs "$d"; done) --bind "$C" "$C" $(for d in $(sed -n "s/^# disco chico: //p" "$1"); do echo --size 2000000 --tmpfs "$C/$(basename "$1" .sh)/$d"; done) --unshare-pid --unshare-net --unshare-ipc --die-with-parent --new-session --)
   # Encerrada, la carpeta de la sesión es un montaje y no se puede borrar desde adentro.
   grep -q '^# encerrado' "$1" && { XDG_RUNTIME_DIR=$R "${J[@]}" dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"; c=$?; rm -rf "$R"; exit $c; }
   XDG_RUNTIME_DIR=$R exec "${J[@]}" dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"
@@ -22,7 +22,7 @@ fi
 P=${PLACA:-/dev/dri/renderD129}; [ -e "$P" ] && export WLR_RENDER_DRM_DEVICE=$P
 export XDG_RUNTIME_DIR=$R WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 XDG_CURRENT_DESKTOP=niri GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_HOME=$T/config HORYZON_VIDEOS=$T/videos HORYZON_IMAGENES=$T/imagenes HORYZON_PAM=$T/pam XDG_STATE_HOME=$T/estado XDG_CACHE_HOME=$T/cache PULSE_SERVER=none
 unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
-rm -rf "$T/config" "$T/datos/horyzon" "$T/videos" "$T/imagenes"; mkdir -p "$T/config/horyzon" "$T/pam" "$T/videos" "$T/imagenes"
+rm -rf "$T/config" "$T/datos/horyzon" "$T/videos" "$T/imagenes" 2>/dev/null; mkdir -p "$T/config/horyzon" "$T/pam" "$T/videos" "$T/imagenes"
 # Contraseña de mentira: "prueba". Nunca se toca la cuenta real.
 printf '#!/bin/sh\nread -r c || [ -n "$c" ]; [ "$c" = prueba ]\n' > "$T/pam/ver.sh"; chmod +x "$T/pam/ver.sh"
 printf 'auth required pam_exec.so quiet expose_authtok %s/ver.sh\n' "$T/pam" > "$T/pam/horyzon"

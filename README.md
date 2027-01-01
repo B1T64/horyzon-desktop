@@ -97,15 +97,31 @@ Fuzzing hay en dos niveles:
 - **El motor** (`nucleo/pruebas/difuso.cpp`): pedidos, avisos de niri y de Hyprland, cada archivo guardado y la calculadora. Parte de ejemplos reales (`nucleo/pruebas/semillas`) y les cambia el sentido sin romperles la forma. Adentro, cerrar y abrir programas está anulado. `repaso-*`, en `ctest`, repite esos ejemplos con 150 cambios fijos cada uno, sin necesitar clang, y por eso también pasa por ASan, TSan y valgrind. Lo que rompa algo se guarda como ejemplo nuevo.
 - **La interfaz** (`pruebas/guiones/azar.sh`): clics, teclas, arrastres y paneles al azar. `SEMILLA=7 SEGUNDOS=60` cambia qué y cuánto. Corre encerrado con bwrap: ve la PC en solo lectura, sin red y sin llegar a ningún programa de verdad.
 
+## Errores
+
+Todo lo que falla queda en el registro del sistema, con fecha y hora, también de sesiones anteriores:
+
+```sh
+journalctl --user -t horyzon
+```
+
+Ahí van la interfaz, el motor, el que dibuja el fondo y cada vez que algo se cae y se levanta, con el panel que estaba abierto. Sin systemd, va a `~/.local/state/horyzon/registro`. Hasta enero de 2027 se perdía: niri manda a `/dev/null` la salida de lo que abre.
+
+## Chaos testing
+
+`pruebas/guiones/caos.sh` usa el escritorio al azar y a la vez rompe cosas: cierra o congela el motor y la interfaz, llena el disco, arruina o borra los ajustes, borra el socket y las copias, manda pedidos rotos, 60 conexiones a medias, 25 avisos juntos, cambia la resolución, y varias de esas juntas. Mientras dura puede fallar todo menos las ventanas y la sesión; al parar, tiene que volver solo: barra, paneles, ajustes que se guardan, avisos, y sin gastar de más. Al final bloquea la pantalla y tira todo: tiene que seguir bloqueada. `SEMILLA=7 SEGUNDOS=60` cambia qué y cuánto; la semilla repite las elecciones, pero no los tiempos exactos. Lo que encontró: que si se congelaban los dos no quedaba nadie mirando, y que Quickshell se reiniciaba por su cuenta tras un error de memoria y las caídas no se contaban.
+
 ## Si algo falla
 
-Son cuatro programas separados: el motor de ventanas (niri), el motor de Horyzon, la interfaz y el que dibuja el fondo. `romper` y `partes` rompen cada cosa a propósito y miran que el resto siga.
+Son cuatro programas separados: el motor de ventanas (niri), el motor de Horyzon, la interfaz y el que dibuja el fondo. `romper`, `culpable`, `solo` y `partes` rompen cada cosa a propósito y miran que el resto siga. No hay un "modo seguro": todo esto está siempre prendido y se deshace solo.
 
 | Qué falla | Qué pasa |
 |---|---|
 | El motor se cae o se congela | La interfaz lo levanta: en 1,5 s si se cayó, en 30 s si se congeló |
 | La interfaz se cae o se congela | `iniciar` la levanta: enseguida si se cayó, en 30 s si se congeló (la cierra el motor). Las ventanas siguen |
-| La interfaz se cae tres veces seguidas | Modo seguro: barra, dock, buscador, sesión, permisos y bloqueo. Sigue intentando siempre, cada vez más espaciado |
+| Se congelan los dos a la vez | Lo nota `iniciar` en un minuto y medio como mucho: mientras ambos responden, el motor toca su socket y `iniciar` le mira la hora |
+| La interfaz se cae dos veces con el mismo panel abierto | Ese panel queda cerrado hasta la próxima sesión, con un botón para probarlo; lo demás sigue entero |
+| La interfaz se cae tres veces seguidas sin un culpable claro | Deja lo básico (ventanas, dock, buscador, sesión, permisos y bloqueo) y a los 5 minutos prueba todo de nuevo, solo. Si se cae otra vez, espera el doble |
 | Un panel o una pieza no abre | Falta esa parte y avisa; lo demás anda. Si es el bloqueo, no finge que bloqueó |
 | El fondo no se puede dibujar | Queda una foto |
 | niri se cae | **Se cierra la sesión con todo lo abierto.** En Wayland las ventanas viven en él; pasa igual en GNOME, KDE e Hyprland. La próxima vez arranca el niri del sistema si el propio no llegó a mostrar la barra |
@@ -150,6 +166,7 @@ bash pruebas/todas.sh
 - Erosión: empieza en un mapa de 64 o 128 puntos y afina de a doble, que es como salen los valles grandes sin esperar miles de vueltas. Con `cava` alto o `levanta` bajo se ven más surcos pero las montañas quedan petisas; se eligió lo que conserva las cumbres. Se usa la diferencia con el relieve original, así el detalle fino no se pierde.
 - Los bosques eran una mancha de ruido: de cerca parecían musgo. Ahora hay un árbol por casilla de 9 metros como mucho (pinos y copas redondas, con tronco y sombra), hasta 8 km (`arboles=`, 0 los saca); más lejos queda la mancha, que a esa distancia se ve igual.
 - Lo lento era la erosión y las nubes. Erosión: la cola de prioridad pasó a estantes por altura y una sola pasada ordenada; el resultado salió idéntico punto por punto en 4 mapas, de 2,3 a 1 segundo, y mientras tanto la placa compila. Nubes: el ruido lejano se lee de una versión más chica (mipmaps), donde no hay nube se avanza el doble y se corta cuando ya no pasa luz; contra una imagen de 300 muestras, la diferencia nueva es 0,03 de 255 niveles y el grano que ya había, 3,8.
+- Boost, medido: su cola (`d_ary_heap`) en la erosión tarda entre 2 % menos y 9 % más que los estantes, y la de C++, de 7 a 28 % más; un servidor de líneas con Asio compila en 5,2 s contra 1,3 y pesa 154 KB contra 19. Nada de eso paga 185 MB de encabezados para quien compila. Convendría si hiciera falta red, otro sistema operativo o muchas tareas a la vez.
 - El rayo que busca montañas frena a la altura del pico más alto de ese mapa. Antes era un número fijo (3,2 km) y los lagos llegan a 4,5: los picos salían cortados.
 - Dos manchas viejas que aparecieron mirando muchas imágenes: una raya amarilla en las sierras (la cámara quedaba apenas arriba de la base de las nubes: ahora la base va siempre por encima) y puntos rojos en el agua al anochecer (al rayo del reflejo se le acababan los pasos rozando un cerro y se tomaba como cielo: si termina pegado al suelo, es suelo).
 - El resplandor leía un `std::vector` ya movido de lugar y casi no se veía; arreglado, quemaba el sol, y por eso cada tamaño suma solo un cuarto. Los punteros a elementos de un `vector` no sobreviven a `push_back` ni a `reserve`.
