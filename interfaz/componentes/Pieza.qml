@@ -20,7 +20,7 @@ Item {
     readonly property int borde: !vidrio ? 0 : tira ? 5 : archivo === "Interruptor" || archivo === "Baldosa" ? 0 : 14
     // Si no tiene nada para mostrar (no suena música, nada grabando) no ocupa lugar; editando se ve su ícono para poder agarrarla.
     readonly property bool llena: adentro.item !== null && (adentro.item.hay ?? true)
-    readonly property bool esta: c !== null && (llena || edita)
+    readonly property bool esta: c !== null && (c.si?.() ?? true) && (llena || edita) // lo que esta PC no tiene (batería, bluetooth) no se ve ni editando
     visible: esta
     implicitWidth: (llena ? adentro.width : hueco.implicitWidth) + 2 * borde
     implicitHeight: (llena ? adentro.height : hueco.implicitHeight) + 2 * borde
