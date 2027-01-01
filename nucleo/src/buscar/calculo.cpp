@@ -186,7 +186,7 @@ void numeros(std::string &s) {
     for (size_t i = 0; i < s.size(); ++i) {
         if (s[i] == '.') {
             size_t j = i + 1;
-            while (j < s.size() && std::isdigit((unsigned char)s[j])) ++j;
+            while (j < s.size() && esCifra(s[j])) ++j;
             if (j - i == 4 && j < s.size() && (s[j] == ',' || s[j] == '.')) continue;
         }
         r += s[i] == ',' ? '.' : s[i];
@@ -196,41 +196,56 @@ void numeros(std::string &s) {
 void cambiar(std::string &s, std::string_view a, std::string_view b) {
     for (size_t i = 0; (i = s.find(a, i)) != std::string::npos; i += b.size()) s.replace(i, a.size(), b);
 }
+void sinFinal(std::string &s, std::string_view sobran) { while (!s.empty() && sobran.contains(s.back())) s.pop_back(); }
+
+std::string limpiar(std::string_view texto) { // como lo escribe una persona -> como lo entiende Lector
+    std::string s(texto);
+    cambiar(s, "×", "*"); cambiar(s, "÷", "/"); cambiar(s, "√", "raiz"); cambiar(s, "π", "pi"); cambiar(s, "°", "");
+    s = normalizar(s);
+    sinFinal(s, " =");
+    s.erase(0, std::min(s.find_first_not_of(" ="), s.size()));
+    numeros(s);
+    return s;
+}
+
+// ¿La x de ese lugar multiplica? "3x4" y "3 x (4)" sí; "0xff" y "max" no.
+bool esPor(const std::string &s, size_t i) {
+    size_t a = i, b = i + 1; // lo que hay de cada lado, sin contar espacios
+    while (a && s[a - 1] == ' ') --a;
+    while (b < s.size() && s[b] == ' ') ++b;
+    if (!a || b == s.size()) return false;
+    const bool hexadecimal = s[a - 1] == '0' && a == i && b == i + 1 && (a == 1 || !esCifra(s[a - 2]));
+    return (esCifra(s[a - 1]) || s[a - 1] == ')') && (esCifra(s[b]) || s[b] == '(') && !hexadecimal;
+}
+
+// "10 km a millas": la cuenta de la izquierda puede ser cualquiera.
+std::optional<Cuenta> convertir(const std::string &s) {
+    for (const std::string_view sep : {" a ", " en ", " to ", " in "}) {
+        const size_t p = s.rfind(sep);
+        if (p == std::string::npos) continue;
+        std::string izq = s.substr(0, p);
+        sinFinal(izq, " ");
+        size_t u = izq.size();
+        while (u && ((izq[u - 1] >= 'a' && izq[u - 1] <= 'z') || izq[u - 1] == '/')) --u;
+        const Unidad *a = unidad(std::string_view(izq).substr(u)), *b = unidad(std::string_view(s).substr(p + sep.size()));
+        if (!a || !b || a->tipo != b->tipo || !u) continue;
+        izq.resize(u);
+        sinFinal(izq, " ");
+        const double v = Lector(izq).todo();
+        const double r = a->tipo == 'g' ? grados(v, a->factor, b->factor) : v * a->factor / b->factor;
+        return Cuenta{mostrar(r) + " " + std::string(b->muestra), mostrar(v) + " " + std::string(a->muestra)};
+    }
+    return {};
+}
 }
 
 std::optional<Cuenta> calcular(std::string_view texto) {
     if (texto.size() < 2 || texto.size() > 300) return {};
-    std::string s(texto);
-    cambiar(s, "×", "*"); cambiar(s, "÷", "/"); cambiar(s, "√", "raiz"); cambiar(s, "π", "pi"); cambiar(s, "°", "");
-    s = normalizar(s);
-    while (!s.empty() && (s.back() == ' ' || s.back() == '=')) s.pop_back();
-    s.erase(0, std::min(s.find_first_not_of(" ="), s.size()));
+    std::string s = limpiar(texto);
     if (s.empty()) return {};
-    numeros(s);
-    for (size_t i = 1; i + 1 < s.size(); ++i) { // 3x4, 3 x 4
-        if (s[i] != 'x') continue;
-        size_t a = i, b = i;
-        while (a && s[a - 1] == ' ') --a;
-        while (b + 1 < s.size() && s[b + 1] == ' ') ++b;
-        if (a && (std::isdigit((unsigned char)s[a - 1]) || s[a - 1] == ')') && b + 1 < s.size() && (std::isdigit((unsigned char)s[b + 1]) || s[b + 1] == '(')
-            && !(s[a - 1] == '0' && a == i && b == i && (a == 1 || !std::isdigit((unsigned char)s[a - 2])))) s[i] = '*';
-    }
+    for (size_t i = 1; i + 1 < s.size(); ++i) if (s[i] == 'x' && esPor(s, i)) s[i] = '*';
     try {
-        for (std::string_view sep : {" a ", " en ", " to ", " in "}) {
-            const size_t p = s.rfind(sep);
-            if (p == std::string::npos) continue;
-            std::string hacia = s.substr(p + sep.size()), izq = s.substr(0, p);
-            while (!izq.empty() && izq.back() == ' ') izq.pop_back();
-            size_t u = izq.size();
-            while (u && ((izq[u - 1] >= 'a' && izq[u - 1] <= 'z') || izq[u - 1] == '/')) --u;
-            const Unidad *a = unidad(std::string_view(izq).substr(u)), *b = unidad(hacia);
-            if (!a || !b || a->tipo != b->tipo || !u) continue;
-            izq.resize(u);
-            while (!izq.empty() && izq.back() == ' ') izq.pop_back();
-            const double v = Lector(izq).todo();
-            const double r = a->tipo == 'g' ? grados(v, a->factor, b->factor) : v * a->factor / b->factor;
-            return Cuenta{mostrar(r) + " " + std::string(b->muestra), mostrar(v) + " " + std::string(a->muestra)};
-        }
+        if (auto r = convertir(s)) return r;
         Lector l(s);
         const double v = l.todo();
         if (!l.huboOperacion) return {};
