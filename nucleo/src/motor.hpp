@@ -15,6 +15,7 @@
 #include "equipo/sonido.hpp"
 #include <chrono>
 #include <functional>
+#include <set>
 #include <unordered_map>
 
 namespace horyzon {
@@ -68,6 +69,12 @@ private:
     void medir(const json &p);
     void luz(const json &p);
     void ajustar(const json &p);
+
+    // Lo que cuenta el motor de ventanas
+    void capturada(const json &e);
+    void anotarCerrada(Id id);
+    void abiertas(const std::set<Id> &antes); // las que no estaban
+    void conocerlas();
 
     // Las vueltas de correr()
     struct Aviso { int fd; std::function<void()> atender; };

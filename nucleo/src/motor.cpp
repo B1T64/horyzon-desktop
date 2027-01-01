@@ -187,42 +187,53 @@ void Motor::pantalla() {
 json Motor::curvas() { return {{"mover", {{"curva", Resorte::de(.8, 700).curva()}, {"ms", int(Resorte::de(.8, 700).duracion() * 1000)}}},
                                {"abrir", {{"curva", Resorte::de(.75, 600).curva()}, {"ms", int(Resorte::de(.75, 600).duracion() * 1000)}}}}; }
 
+void Motor::capturada(const json &e) {
+    // Las que van a la carpeta de la sesión son de uso propio y no se anuncian.
+    const auto &r = e.at("path");
+    if (const std::string ruta = r.is_string() ? r.get<std::string>() : ""; !ruta.starts_with(entorno("XDG_RUNTIME_DIR", "/run/"))) decir({{"tipo", "captura"}, {"ruta", ruta}});
+}
+void Motor::anotarCerrada(Id id) { // para poder reabrirla
+    const auto i = estado_.ventanas.find(id);
+    const auto *a = i == estado_.ventanas.end() ? nullptr : apps_.porVentana(i->second.app);
+    if (!a) return;
+    cerradas_.push_back(a->id);
+    if (cerradas_.size() > 10) cerradas_.erase(cerradas_.begin());
+}
+void Motor::abiertas(const std::set<Id> &antes) {
+    for (const auto &[k, v] : estado_.ventanas) {
+        if (antes.contains(k)) continue;
+        cajon_.alAbrir(v);
+        cuadros_.alAbrir(v);
+        const auto *a = apps_.porVentana(v.app);
+        if (const auto n = a ? reabrir_.alAbrir(a->id) : std::nullopt) ordenar(ordenes::accion("MoveWindowToWorkspace", {{"window_id", k}, {"reference", {{"Index", *n}}}, {"focus", false}}));
+    }
+}
+void Motor::conocerlas() { // la primera lista de ventanas: las que ya estaban antes que el motor
+    conocidas_ = true;
+    grupos_.yaEstaban();
+    if (!estado_.ventanas.empty() || !ajustes_.todos().value("reabrir", false)) return;
+    for (const auto &[id, n] : reabrir_.empezar(Reabrir::Reloj::now())) if (const auto *a = apps_.porId(id)) lanzar(*a);
+}
+
 void Motor::evento(const json &e) {
     try {
         const std::string &t = e.begin().key();
-        if (t == "ScreenshotCaptured") {
-            // Las que van a la carpeta de la sesión son de uso propio y no se anuncian.
-            const auto &r = e.begin().value().at("path");
-            if (const std::string ruta = r.is_string() ? r.get<std::string>() : ""; !ruta.starts_with(entorno("XDG_RUNTIME_DIR", "/run/"))) decir({{"tipo", "captura"}, {"ruta", ruta}});
-            return;
-        }
+        if (t == "ScreenshotCaptured") return capturada(e.begin().value());
         if (t == "ConfigLoaded") { grupos_.verFormas(achicar_); return; } // al leer la configuración de nuevo se olvida
-        // Hyprland manda siempre la lista entera; la primera vez no hay ventanas nuevas.
         std::set<Id> antes;
         for (const auto &[k, v] : estado_.ventanas) antes.insert(k);
-        if (t == "WindowClosed")
-            if (const auto i = estado_.ventanas.find(e.begin().value().at("id")); i != estado_.ventanas.end())
-                if (const auto *a = apps_.porVentana(i->second.app)) { cerradas_.push_back(a->id); if (cerradas_.size() > 10) cerradas_.erase(cerradas_.begin()); }
+        if (t == "WindowClosed") anotarCerrada(e.begin().value().at("id"));
         if (!estado_.leer(e)) return;
         cambio_ = true;
         if (t == "WorkspacesChanged") pantalla();
-        if (t == "WindowOpenedOrChanged" || (t == "WindowsChanged" && conocidas_))
-            for (const auto &[k, v] : estado_.ventanas) if (!antes.contains(k)) {
-                cajon_.alAbrir(v);
-                cuadros_.alAbrir(v);
-                const auto *a = apps_.porVentana(v.app);
-                if (const auto n = a ? reabrir_.alAbrir(a->id) : std::nullopt) ordenar(ordenes::accion("MoveWindowToWorkspace", {{"window_id", k}, {"reference", {{"Index", *n}}}, {"focus", false}}));
-            }
-        if (t == "WindowsChanged" && !conocidas_) {
-            conocidas_ = true;
-            grupos_.yaEstaban();
-            if (estado_.ventanas.empty() && ajustes_.todos().value("reabrir", false))
-                for (const auto &[id, n] : reabrir_.empezar(Reabrir::Reloj::now())) if (const auto *a = apps_.porId(id)) lanzar(*a);
-        }
+        // Hyprland manda siempre la lista entera; la primera vez no hay ventanas nuevas.
+        if (t == "WindowOpenedOrChanged" || (t == "WindowsChanged" && conocidas_)) abiertas(antes);
+        if (t == "WindowsChanged" && !conocidas_) conocerlas();
         pegadas_.revisar();
         cuadros_.revisar();
-        if (conocidas_ && ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
-        if (conocidas_) cajon_.ordenar();
+        if (!conocidas_) return;
+        if (ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
+        cajon_.ordenar();
     } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: evento que no entiendo: %s\n", x.what()); }
 }
 
