@@ -10,7 +10,7 @@ function(horyzon_sanitizer nombre cuales)
     COMMAND ${CMAKE_COMMAND} -S ${CMAKE_SOURCE_DIR} -B ${dir} -G ${CMAKE_GENERATOR} -DCMAKE_BUILD_TYPE=RelWithDebInfo
       -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER} -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
       -DHORYZON_SANITIZAR=${cuales} -DHORYZON_SYSROOT=${HORYZON_SYSROOT} ${ARGN}
-      -DFETCHCONTENT_SOURCE_DIR_JSON=${json_SOURCE_DIR} -DFETCHCONTENT_SOURCE_DIR_CATCH2=${Catch2_SOURCE_DIR}
+      -DFETCHCONTENT_SOURCE_DIR_JSON=${json_SOURCE_DIR} -DFETCHCONTENT_SOURCE_DIR_GLVND=${glvnd_SOURCE_DIR} -DFETCHCONTENT_SOURCE_DIR_CATCH2=${Catch2_SOURCE_DIR}
       -DFETCHCONTENT_SOURCE_DIR_RAPIDCHECK=${rapidcheck_SOURCE_DIR}
     COMMAND ${CMAKE_COMMAND} --build ${dir} --target horyzon pruebas -j ${HORYZON_TAREAS}
     COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${dir} --output-on-failure
@@ -23,7 +23,7 @@ string(JOIN "$<SEMICOLON>" HORYZON_MEMCHECK valgrind --quiet --error-exitcode=1 
 horyzon_sanitizer(memcheck "" "-DCMAKE_TEST_LAUNCHER=${HORYZON_MEMCHECK}")
 
 # Las pruebas no: cppcheck no entiende las funciones que llenan una lista por referencia, y Catch2 hace lentísimo a clang-tidy.
-file(GLOB HORYZON_FUENTES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp)
+file(GLOB HORYZON_FUENTES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp ${CMAKE_SOURCE_DIR}/../fondo/*.cpp)
 function(horyzon_analizador nombre programa)
   find_program(HORYZON_${nombre} ${programa})
   if(HORYZON_${nombre})

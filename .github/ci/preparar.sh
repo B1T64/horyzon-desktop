@@ -11,7 +11,7 @@ apt-get update -q
 apt-get install -yq build-essential cmake ninja-build git pkg-config libwayland-dev wayland-protocols libwayland-bin \
   sway foot wtype grim niri quickshell xwayland-satellite xwayland hyprland \
   dbus dbus-daemon bubblewrap pipewire pipewire-bin pipewire-pulse wireplumber \
-  libgl1-mesa-dri libegl-mesa0 libgbm1 mesa-vulkan-drivers \
+  libgl1-mesa-dri libegl-mesa0 libegl1 libgles2 libgbm1 mesa-vulkan-drivers \
   qml6-module-qt5compat-graphicaleffects qml6-module-qtquick qml6-module-qtquick-layouts qt6-wayland libqt6svg6 \
   tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng libtesseract5 libzbar0t64 \
   wf-recorder ffmpeg xdg-user-dirs xdg-utils x11-utils libx11-6 libglib2.0-bin procps psmisc util-linux \

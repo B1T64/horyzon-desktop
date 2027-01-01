@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { control: pruebas, extra: "" }
+          - { control: pruebas, extra: libegl1 libgles2 libgl1-mesa-dri } # Mesa dibuja con el procesador
           - { control: asan, extra: "" }
           - { control: tsan, extra: "" }
           - { control: memcheck, extra: valgrind libc6-dbg }

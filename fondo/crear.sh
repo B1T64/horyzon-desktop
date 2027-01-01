@@ -1,10 +1,17 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Vuelve a dibujar los fondos (unos 6 minutos con dos núcleos). Hace falta solo si cambia horizonte.cpp.
+# Vuelve a hacer las seis fotos de repuesto (las que van si no hay placa de video, y mientras se dibuja la de la sesión). Pide construir.sh antes.
 set -eu
 aca=$(cd "$(dirname "$0")" && pwd); obra="$aca/../.trabajo/fondos"; mkdir -p "$obra"
-g++ -std=c++23 -O3 -march=native -ffast-math -Wall -Wextra "$aca/horizonte.cpp" -o "$obra/horizonte"
-# nombre, grados del sol sobre el horizonte, luz
-printf '%s\n' 'dia 38 2.6' 'tarde 7 1.7' 'puesta 1.2 1.25' 'arrebol -2 1.25' 'crepusculo -5 1.1' 'noche -9 .5' | xargs -P2 -L1 sh -c '
-  HILOS=1 nice -n 19 "$1/horizonte" 2560 1440 "$3" "$1/$2.ppm" 8 "$4"
-  ffmpeg -v error -y -i "$1/$2.ppm" -q:v 3 -pix_fmt yuvj444p "$0/$2.jpg" </dev/null; rm "$1/$2.ppm"; echo "$2 listo"' "$aca" "$obra"
+# nombre, hora (UTC) en Buenos Aires y nubes: el mismo lugar durante un día, y una noche con la Vía Láctea.
+while read -r n h e; do
+  HORYZON_DIBUJO="$aca/dibujo" "$aca/../bin/horyzon-fondo" "$obra/foto.ppm" ancho=2560 alto=1440 muestras=40 descanso=0 semilla=21 lugar=3 aves=0 lat=-34.6 lon=-58.4 cuando="$(date -u -d "$h" +%s)" $e </dev/null
+  ffmpeg -v error -y -i "$obra/foto.ppm" -q:v 3 -pix_fmt yuvj444p "$aca/$n.jpg" </dev/null
+done <<X
+dia 2026-10-14T18:00 nubes=1
+tarde 2026-10-14T21:10 nubes=1
+puesta 2026-10-14T21:45 nubes=1
+arrebol 2026-10-14T22:00 nubes=1
+crepusculo 2026-10-14T22:17 nubes=1
+noche 2026-08-15T00:30 nubes=0
+X

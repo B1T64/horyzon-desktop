@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Achica (lado 0) o agranda (lado 1) para el resplandor de lo muy brillante.
+in vec2 uv; out vec4 sale; uniform sampler2D tFoto; uniform float agranda, tope; uniform vec2 px;
+void main() {
+    vec3 c = vec3(0);
+    if (agranda < .5) { for (int x = 0; x < 4; ++x) for (int y = 0; y < 4; ++y) c += min(texture(tFoto, uv + (vec2(x, y) - 1.5) * px).rgb, vec3(tope > 0. ? tope * 30. : 1e9)) / 16.; if (tope > 0.) c *= smoothstep(tope, tope * 4., max(c.r, max(c.g, c.b))); }
+    else for (int x = -1; x < 2; ++x) for (int y = -1; y < 2; ++y) c += texture(tFoto, uv + vec2(x, y) * px).rgb * float((2 - abs(x)) * (2 - abs(y))) / 16.;
+    sale = vec4(c, 1);
+}

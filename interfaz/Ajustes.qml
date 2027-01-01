@@ -60,15 +60,15 @@ Panel {
                     color: Tema.superficie
                     border { width: puesto ? 3 : 0; color: Tema.acento }
                     Image { anchors { fill: parent; margins: 5 } source: Fondos.imagen(muestra.modelData); asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize { width: 200; height: 112 } }
-                    Rectangle { visible: muestra.modelData === "horizonte"; anchors { left: parent.left; bottom: parent.bottom; margins: 10 } width: sigue.width + 16; height: 22; radius: 11; color: Tema.vidrio; Letra { id: sigue; anchors.centerIn: parent; text: "Sigue la hora"; tamano: 12 } }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Motor.ajustar({ fondo: muestra.modelData, fondoUltimo: Date.now() }); } }
+                    Rectangle { visible: muestra.modelData === "horizonte"; anchors { left: parent.left; bottom: parent.bottom; margins: 10 } width: sigue.width + 16; height: 22; radius: 11; color: Tema.vidrio; Letra { id: sigue; anchors.centerIn: parent; text: muestra.puesto ? "Tocá para otro lugar" : "Siempre nuevo"; tamano: 12 } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (muestra.puesto && Fondos.propio) Fondos.nuevo(); else Motor.ajustar({ fondo: muestra.modelData, fondoUltimo: Date.now() }); } }
                 }
             }
-            Letra { text: "Para sumar los tuyos, ponelos en Imágenes/Fondos."; tamano: 12; color: Tema.tenue }
+            Letra { text: "El primero lo dibuja la PC: otro lugar en cada inicio, con el sol, la luna y las estrellas de este momento. Los tuyos van en Imágenes/Fondos."; width: todo.util; wrapMode: Text.WordWrap; tamano: 12; color: Tema.tenue }
 
             Renglon {
                 texto: "Cambiarlo solo"
-                detalle: "Si pusiste dos o más tuyos, rota entre esos. Jugando no cambia"
+                detalle: "Otro lugar, o rota entre los tuyos si pusiste dos o más. Jugando no cambia"
                 Opciones { lista: [{ t: "No", v: 0 }, { t: "Cada hora", v: 60 }, { t: "Cada día", v: 1440 }]; valor: todo.a.fondoCada ?? 0; onElegido: v => Motor.ajustar({ fondoCada: v, fondoUltimo: Date.now() }) }
             }
 

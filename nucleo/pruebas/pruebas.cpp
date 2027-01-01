@@ -5,6 +5,7 @@
 #include "sistema.hpp"
 #include "aplicaciones.hpp"
 #include "archivos.hpp"
+#include "astros.hpp"
 #include "cajon.hpp"
 #include "calculo.hpp"
 #include "compositor.hpp"
@@ -644,4 +645,25 @@ TEST_CASE("grupos: lo que no hay que acomodar solo") {
     e.ventanas[8] = {.id = 8, .escritorio = 1, .columna = 3, .fila = 1};
     g.revisar();
     CHECK(std::ranges::count(pedidas, "ConsumeOrExpelWindowLeft") == 0); // sigue la forma elegida a mano: una al lado de la otra
+}
+
+TEST_CASE("Astros: el sol, la luna y las estrellas están donde dicen los almanaques") {
+    using namespace astros;
+    const auto separados = [](V a, V b) { return std::acos(std::clamp(punto(a, b), -1., 1.)) / grado; };
+    // Meeus, ejemplo 47.a: la luna el 12-4-1992 a las 0. Eclipses de 2026: de luna el 3-3 (11:34) y de sol el 12-8 (17:46).
+    CHECK(separados(Astros(703036800, 0).luna, de(134.688, 13.768)) < .3);
+    CHECK(Astros(1772537640, 0).llena > .9998);
+    CHECK(separados(Astros(1786556760, 0).luna, Astros(1786556760, 0).sol) < 1.3);
+    // Solsticio de diciembre de 2026: en Buenos Aires el mediodía solar es cerca de las 12:52 y el sol pasa a 78,8 grados.
+    const Astros v(1797868320, -58.4); const Mirada m(v.sideral, -34.6, 0);
+    CHECK(altura(m(v.sol)) == Approx(78.8).margin(.3));
+    // La estrella polar queda al norte y a la altura de la latitud; mirando hacia ella, en el medio de la foto.
+    const Mirada n(v.sideral, 40, 0); const V polar = n(de(37.95, 89.26));
+    CHECK(altura(polar) == Approx(40).margin(.8)); CHECK(std::abs(rumbo(polar)) < 1.1);
+    CHECK(rc::check("girar la cámara no cambia la altura, y el rumbo queda en el medio", [] {
+        const double r = *rc::gen::inRange(-170, 170), lat = *rc::gen::inRange(-80, 80), s = *rc::gen::inRange(0, 360);
+        const V e = de(*rc::gen::inRange(0, 360), *rc::gen::inRange(-80, 80)); const V a = Mirada(s, lat, 0)(e), b = Mirada(s, lat, r)(e);
+        RC_PRE(altura(a) < 89 && altura(a) > -89); // justo arriba no hay rumbo
+        RC_ASSERT(std::abs(altura(a) - altura(b)) < 1e-6); RC_ASSERT(std::abs(cose(rumbo(a) - r) - cose(rumbo(b))) < 1e-6);
+    }));
 }

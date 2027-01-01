@@ -1,0 +1,3 @@
+luna.pgm sale de "CGI Moon Kit" (https://svs.gsfc.nasa.gov/4720), achicado, en gris y solo la cara visible:
+arriba el color (cámara LROC WAC) y abajo el relieve (altímetro LOLA), los dos de la sonda Lunar Reconnaissance Orbiter.
+Crédito: NASA's Scientific Visualization Studio. Es una obra del gobierno de Estados Unidos, sin derechos de autor allá. La NASA no patrocina ni respalda este proyecto.

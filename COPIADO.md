@@ -20,7 +20,7 @@
 | ↑ | Texto y color desde la pantalla | Idea de PowerToys/end-4; Tesseract (Apache-2.0) hace la lectura | Se carga solo al usarlo |
 | ↑ | Editar el escritorio con el mouse | Idea del modo de edición de KDE Plasma 6.1, y de las piezas de Noctalia | Propio. Además deja sacar una parte de un menú y ponerla suelta o en la barra |
 | ↑ | Captura con recuadro que se ajusta | Idea de GNOME Shell (GPL-2.0+); los números y tapar, de Flameshot | Propia. Suma lupa, video de una zona, texto y color en la misma pantalla |
-| ★ | Fondo de pantalla | Propio (`fondo/horizonte.cpp`). La luz del cielo es el modelo de Nishita; la curva, la de Hable | Seis horas del mismo mar |
+| ★ | Fondo de pantalla | Propio (`fondo/`). Ideas y fórmulas publicadas: cielo de Hillaire (2020), montañas gastadas de Iñigo Quilez, nubes de Schneider (Horizon Zero Dawn, 2015), astros de Paul Schlyter y Meeus, curva de Hable. Datos: estrellas y constelaciones de d3-celestial (BSD-3), mapa de la luna de la NASA (sin derechos de autor). Licencias en `fondo/datos/` | Un lugar nuevo por sesión, con el cielo real de esa hora |
 | ↑ | Imágenes en el copiado | Idea de Clipboard Indicator (GNOME) | Quedan en memoria, nunca en el disco; 12 como máximo |
 | ↑ | Luz nocturna | Idea de GNOME y wlsunset (MIT). Protocolo wlr-gamma-control; fórmula de Tanner Helland | En el motor, sin otro programa |
 | ↑ | Efecto "Brasas" | Idea de Burn My Windows (GPL-3.0) | Escrito de cero para niri |

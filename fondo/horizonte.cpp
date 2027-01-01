@@ -1,279 +1,322 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// El fondo de Horyzon: un horizonte de mar calculado con la física de la luz en el aire, sin fotos ni dibujos de nadie.
-//   horizonte ANCHO ALTO SOL SALIDA.ppm [muestras]     SOL: grados sobre el horizonte (-4 = recién se fue)
-// El color del cielo sale de cómo dispersan la luz el aire, el polvo y el ozono (Nishita 1993; Hillaire 2020 para el ozono).
+// Dibuja el fondo de Horyzon con la placa de video: un horizonte distinto para cada semilla, con el cielo de verdad de esa hora y ese lugar.
+// Sin ventana. Va de a pedacitos y con descansos, para que el escritorio no lo note.
+#include "astros.hpp"
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <GLES3/gl3.h>
 #include <algorithm>
-#include <array>
-#include <cmath>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
-#include <numbers>
+#include <dlfcn.h>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <random>
+#include <sstream>
+#include <stdexcept>
+#include <string>
 #include <thread>
 #include <utility>
 #include <vector>
 
 namespace {
-constexpr double pi = std::numbers::pi;
-struct V {
-    double x = 0, y = 0, z = 0;
-    V operator+(V o) const { return {x + o.x, y + o.y, z + o.z}; }
-    V operator-(V o) const { return {x - o.x, y - o.y, z - o.z}; }
-    V operator*(V o) const { return {x * o.x, y * o.y, z * o.z}; }
-    V operator*(double k) const { return {x * k, y * k, z * k}; }
-    V &operator+=(V o) { return *this = *this + o; }
-};
-double punto(V a, V b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-double largo(V a) { return std::sqrt(punto(a, a)); }
-V unidad(V a) { return a * (1 / largo(a)); }
-V expo(V a) { return {std::exp(a.x), std::exp(a.y), std::exp(a.z)}; }
-V mezcla(V a, V b, double k) { return a * (1 - k) + b * k; }
-double suave(double a, double b, double x) { x = std::clamp((x - a) / (b - a), 0., 1.); return x * x * (3 - 2 * x); }
+using namespace astros;
+using Reloj = std::chrono::steady_clock;
 
-// ---- Ruido
-struct Azar { // xorshift: uno por fila, así sale igual con cualquier cantidad de hilos
-    uint64_t s;
-    explicit Azar(uint64_t n) : s(n * 0x9E3779B97F4A7C15ull + 0x1234567) { for (int i = 0; i < 4; ++i) (*this)(); }
-    double operator()() { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return double(s >> 11) * 0x1p-53; }
-};
-double dado(int x, int y, uint32_t semilla = 0) {
-    uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u + semilla * 2246822519u;
-    h = (h ^ (h >> 13)) * 1274126177u; h = (h ^ (h >> 16)) * 2654435769u;
-    return double(h ^ (h >> 15)) / 4294967296.;
-}
-double ruido(double x, double y, uint32_t semilla) {
-    const double fx = std::floor(x), fy = std::floor(y), a = x - fx, b = y - fy, u = a * a * a * (a * (a * 6 - 15) + 10), v = b * b * b * (b * (b * 6 - 15) + 10);
-    const int i = int(fx), j = int(fy);
-    const auto g = [&](int p, int q) { const double t = dado(i + p, j + q, semilla) * 2 * pi; return std::cos(t) * (a - p) + std::sin(t) * (b - q); };
-    return std::lerp(std::lerp(g(0, 0), g(1, 0), u), std::lerp(g(0, 1), g(1, 1), u), v) * 1.4;
-}
-double nube(double x, double y, int octavas, uint32_t semilla) {
-    double r = 0, k = .5;
-    for (int i = 0; i < octavas; ++i) { r += k * ruido(x, y, semilla + uint32_t(i)); const double t = x * .8 - y * .6; y = (x * .6 + y * .8) * 2.03; x = t * 2.03; k *= .5; }
-    return r;
-}
+// ---- La placa. Se carga al usarla: compilar no pide nada, y si no hay, se avisa y listo.
+#define FUNCIONES(X) X(ActiveTexture) X(AttachShader) X(BindBuffer) X(BindFramebuffer) X(BindTexture) X(BindVertexArray) X(BlendFunc) X(BufferData) X(CheckFramebufferStatus) X(Clear) X(ClearColor) \
+    X(CompileShader) X(CreateProgram) X(CreateShader) X(DeleteTextures) X(Disable) X(DrawArrays) X(DrawArraysInstanced) X(Enable) X(EnableVertexAttribArray) X(Finish) X(FramebufferTexture2D) X(FramebufferTextureLayer) \
+    X(GenBuffers) X(GenFramebuffers) X(GenTextures) X(GenVertexArrays) X(GetError) X(GetProgramInfoLog) X(GetProgramiv) X(GetShaderInfoLog) X(GetShaderiv) X(GetString) X(GetUniformLocation) X(LinkProgram) X(PixelStorei) X(ReadPixels) \
+    X(Scissor) X(ShaderSource) X(GenerateMipmap) X(TexImage2D) X(TexParameteri) X(TexStorage2D) X(TexStorage3D) X(Uniform1f) X(Uniform1i) X(Uniform2f) X(Uniform3f) X(UniformMatrix3fv) X(UseProgram) X(VertexAttribDivisor) X(VertexAttribPointer) X(Viewport)
+#define DECLARAR(n) decltype(&::gl##n) n;
+struct GL { FUNCIONES(DECLARAR) } gl;
 
-// ---- El aire (kilómetros)
-constexpr double tierra = 6360, techo = 6460;
-const V rayleigh{5.802e-3, 13.558e-3, 33.1e-3}, ozono{.650e-3, 1.881e-3, .085e-3};
-constexpr double polvo = 3.0e-3, polvoCorta = 3.4e-3;
-double corte(V o, V d, double r) { const double b = punto(o, d), c = punto(o, o) - r * r, q = b * b - c; return q < 0 ? -1 : -b + std::sqrt(q); }
-bool tapa(V o, V d) { const double b = punto(o, d), q = b * b - punto(o, o) + tierra * tierra; return b < 0 && q > 0; }
-struct Aire { double r, m, o; };
-Aire aire(V p) { const double h = std::max(0., largo(p) - tierra); return {std::exp(-h / 8), std::exp(-h / 1.2), std::max(0., 1 - std::abs(h - 25) / 15)}; }
-V pierde(Aire a) { return (rayleigh * a.r + V{1, 1, 1} * ((polvo + polvoCorta * .1) * a.m) + ozono * a.o) * -1; }
-V llega(V p, V sol) { // cuánta luz del sol llega a ese punto
-    if (tapa(p, sol)) return {};
-    const double t = corte(p, sol, techo), dt = t / 40;
-    V s;
-    for (int i = 0; i < 40; ++i) s += pierde(aire(p + sol * ((i + .5) * dt))) * dt;
-    return expo(s);
-}
-V cielo(V d, V sol) {
-    const V o{0, tierra + .02, 0};
-    d.y = std::max(d.y, 5e-4); d = unidad(d);
-    const double t = corte(o, d, techo), mu = punto(d, sol), g = .78;
-    const double fr = 3 / (16 * pi) * (1 + mu * mu), fm = 3 / (8 * pi) * (1 - g * g) * (1 + mu * mu) / ((2 + g * g) * std::pow(1 + g * g - 2 * g * mu, 1.5));
-    V suma, camino;
-    constexpr int n = 160;
-    double antes = 0;
-    for (int i = 0; i < n; ++i) {
-        const double hasta = t * std::pow((i + 1.) / n, 1.8), dt = hasta - antes;
-        const V p = o + d * (antes + dt / 2);
-        antes = hasta;
-        const Aire a = aire(p);
-        camino += pierde(a) * dt;
-        const V luz = llega(p, sol);
-        // Lo que rebota más de una vez, aproximado: sin esto el lado opuesto al sol queda negro.
-        const double alto = largo(p) - tierra;
-        const V rebote = V{.30, .52, 1.} * (.0075 * suave(-10, 5, std::asin(sol.y) * 180 / pi) * std::exp(-alto / 14));
-        suma += expo(camino) * ((rayleigh * (a.r * fr) + V{1, 1, 1} * (polvo * a.m * fm)) * luz + rayleigh * a.r * rebote) * dt;
+struct SinPlaca : std::runtime_error { using std::runtime_error::runtime_error; };
+[[noreturn]] void mal(const std::string &q) { throw std::runtime_error(q); }
+
+struct Placa {
+    void *lib;
+    // Mejor una que no esté mostrando la pantalla, así ni se nota; y una dormida queda para el final: despertarla gasta batería.
+    static int orden(const char *nodo) {
+        if (!nodo) return 9; // sin nodo: dibuja el procesador
+        const std::filesystem::path p = "/sys/class/drm/" + std::filesystem::path(nodo).filename().string();
+        const auto dice = [](const std::filesystem::path &f) { std::string s; std::ifstream(f) >> s; return s; };
+        int o = dice(p / "device/power/runtime_status") == "suspended" ? 2 : 0; std::error_code e;
+        for (const auto &x : std::filesystem::directory_iterator(p, e)) if (dice(x.path() / "status") == "connected") return o + 1;
+        return o;
     }
-    return suma * 20;
+    Placa(int cual, bool programa) : lib(dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL)) {
+        if (!lib) throw SinPlaca("no hay EGL");
+        const auto de = [&]<class F>(F *, const char *n) { return reinterpret_cast<F *>(dlsym(lib, n)); };
+#define EGL(n) const auto n = de(static_cast<decltype(&::n)>(nullptr), #n)
+        EGL(eglGetProcAddress); EGL(eglInitialize); EGL(eglBindAPI); EGL(eglChooseConfig); EGL(eglCreateContext); EGL(eglMakeCurrent); EGL(eglTerminate); EGL(eglGetDisplay);
+#undef EGL
+        const auto pedir = [&]<class F>(F &f, const char *n) { f = reinterpret_cast<F>(eglGetProcAddress(n)); return f != nullptr; };
+        PFNEGLQUERYDEVICESEXTPROC placas = nullptr; PFNEGLGETPLATFORMDISPLAYEXTPROC pantalla = nullptr;
+        std::vector<EGLDisplay> d;
+        if (pedir(placas, "eglQueryDevicesEXT") && pedir(pantalla, "eglGetPlatformDisplayEXT")) {
+            std::array<EGLDeviceEXT, 16> p{}; EGLint n = 0;
+            placas(EGLint(p.size()), p.data(), &n);
+            PFNEGLQUERYDEVICESTRINGEXTPROC dato = nullptr; pedir(dato, "eglQueryDeviceStringEXT");
+            std::vector<std::pair<int, EGLDeviceEXT>> v;
+            for (int i = 0; i < n; ++i) { const int o = orden(dato ? dato(p[size_t(i)], EGL_DRM_DEVICE_FILE_EXT) : nullptr); if (cual < 0 ? programa == (o == 9) : cual == i) v.emplace_back(o, p[size_t(i)]); }
+            std::ranges::stable_sort(v, {}, &std::pair<int, EGLDeviceEXT>::first);
+            for (const auto &x : v) d.push_back(pantalla(EGL_PLATFORM_DEVICE_EXT, x.second, nullptr));
+        } else d.push_back(eglGetDisplay(EGL_DEFAULT_DISPLAY));
+        for (EGLDisplay x : d) {
+            if (x == EGL_NO_DISPLAY || !eglInitialize(x, nullptr, nullptr)) continue;
+            eglBindAPI(EGL_OPENGL_ES_API);
+            const std::array<EGLint, 3> pido{EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_NONE};
+            EGLConfig c = nullptr; EGLint n = 0;
+            eglChooseConfig(x, pido.data(), &c, 1, &n);
+            // Prioridad baja: primero el escritorio.
+            for (const bool baja : {true, false}) {
+                const std::array<EGLint, 5> como{EGL_CONTEXT_CLIENT_VERSION, 3, baja ? EGL_CONTEXT_PRIORITY_LEVEL_IMG : EGL_NONE, EGL_CONTEXT_PRIORITY_LOW_IMG, EGL_NONE};
+                const EGLContext k = eglCreateContext(x, n ? c : nullptr, EGL_NO_CONTEXT, como.data());
+                if (k == EGL_NO_CONTEXT || !eglMakeCurrent(x, EGL_NO_SURFACE, EGL_NO_SURFACE, k)) continue;
+#define CARGAR(n) if (!pedir(gl.n, "gl" #n)) mal("falta gl" #n);
+                FUNCIONES(CARGAR)
+                return;
+            }
+            eglTerminate(x);
+        }
+        throw SinPlaca("ninguna placa sirve");
+    }
+};
+
+struct Tela { GLuint t = 0, f = 0; int w = 0, h = 0; };
+Tela tela(int w, int h, GLenum como, GLint filtro = GL_LINEAR, GLint borde = GL_CLAMP_TO_EDGE) {
+    Tela x{0, 0, w, h};
+    gl.GenTextures(1, &x.t); gl.BindTexture(GL_TEXTURE_2D, x.t); gl.TexStorage2D(GL_TEXTURE_2D, 1, como, w, h);
+    gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filtro); gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filtro);
+    gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, borde); gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    gl.GenFramebuffers(1, &x.f); gl.BindFramebuffer(GL_FRAMEBUFFER, x.f); gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, x.t, 0);
+    if (gl.CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) mal("la placa no dibuja con decimales");
+    gl.ClearColor(0, 0, 0, 0); gl.Clear(GL_COLOR_BUFFER_BIT);
+    return x;
 }
 
-// El cielo entero en una tabla: el mar lo consulta millones de veces.
-class Cielo {
-    static constexpr int na = 720, ne = 400;
-    std::vector<V> t_;
-    static double alto(int j) { const double k = double(j) / (ne - 1); return k * k * pi / 2; }
+class Pasada {
+    GLuint p_;
+    int unidad_ = 0;
+    static std::string leer(const std::string &r) { std::ifstream f(r); if (!f) mal("falta " + r); std::stringstream s; s << f.rdbuf(); return s.str(); }
+    static GLuint parte(GLenum tipo, const std::string &s, const std::string &n) {
+        const GLuint x = gl.CreateShader(tipo); const char *c = s.c_str(); GLint bien = 0;
+        gl.ShaderSource(x, 1, &c, nullptr); gl.CompileShader(x); gl.GetShaderiv(x, GL_COMPILE_STATUS, &bien);
+        if (!bien) { GLsizei l = 0; std::string e(4000, '\0'); gl.GetShaderInfoLog(x, 4000, &l, e.data()); mal(n + ": " + e.substr(0, size_t(l))); }
+        return x;
+    }
+    GLint donde(const char *n) const { return gl.GetUniformLocation(p_, n); }
   public:
-    Cielo(V sol, unsigned hilos) : t_(na * ne) {
-        std::vector<std::jthread> h;
-        for (unsigned k = 0; k < hilos; ++k) h.emplace_back([this, sol, k, hilos] {
-            for (int j = int(k); j < ne; j += int(hilos)) for (int i = 0; i < na; ++i) {
-                const double e = alto(j), a = (double(i) / na - .5) * 2 * pi;
-                t_[size_t(j * na + i)] = cielo({std::sin(a) * std::cos(e), std::sin(e), std::cos(a) * std::cos(e)}, sol);
-            }
-        });
+    Pasada(const std::string &dir, const std::string &n, const std::string &vert = "") : p_(gl.CreateProgram()) {
+        const std::string v = "#version 300 es\n", c = v + leer(dir + "/comun.glsl");
+        gl.AttachShader(p_, parte(GL_VERTEX_SHADER, vert.empty() ? v + "out vec2 uv; void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(uv * 2. - 1., 0, 1); }" : v + "precision highp float;\n" + leer(dir + "/" + vert), n + " (puntas)"));
+        gl.AttachShader(p_, parte(GL_FRAGMENT_SHADER, c + leer(dir + "/" + n + ".glsl"), n));
+        gl.LinkProgram(p_); GLint bien = 0; gl.GetProgramiv(p_, GL_LINK_STATUS, &bien);
+        if (!bien) { GLsizei l = 0; std::string e(4000, '\0'); gl.GetProgramInfoLog(p_, 4000, &l, e.data()); mal(n + ": " + e.substr(0, size_t(l))); }
+        gl.UseProgram(p_);
     }
-    V de(V d) const {
-        const double e = std::sqrt(std::clamp(std::asin(std::clamp(d.y, 0., 1.)) / (pi / 2), 0., 1.)) * (ne - 1), a = (std::atan2(d.x, d.z) / (2 * pi) + .5) * na;
-        const int j = std::min(int(e), ne - 2), i = int(a);
-        const double u = a - i, v = e - j;
-        const auto g = [&](int p, int q) { return t_[size_t((j + q) * na + (i + p) % na)]; };
-        return mezcla(mezcla(g(0, 0), g(1, 0), u), mezcla(g(0, 1), g(1, 1), u), v);
-    }
+    Pasada &usar() { gl.UseProgram(p_); unidad_ = 0; return *this; }
+    Pasada &con(const char *n, double a) { gl.Uniform1f(donde(n), float(a)); return *this; }
+    Pasada &entero(const char *n, int a) { gl.Uniform1i(donde(n), a); return *this; }
+    Pasada &con(const char *n, double a, double b) { gl.Uniform2f(donde(n), float(a), float(b)); return *this; }
+    Pasada &con(const char *n, const V &a) { gl.Uniform3f(donde(n), float(a.x), float(a.y), float(a.z)); return *this; }
+    Pasada &con(const char *n, const Mirada &m) { const std::array<float, 9> a{float(m.x.x), float(m.y.x), float(m.z.x), float(m.x.y), float(m.y.y), float(m.z.y), float(m.x.z), float(m.y.z), float(m.z.z)}; gl.UniformMatrix3fv(donde(n), 1, GL_FALSE, a.data()); return *this; }
+    Pasada &tex(const char *n, GLuint t, GLenum tipo = GL_TEXTURE_2D) { gl.ActiveTexture(GLenum(GL_TEXTURE0 + unidad_)); gl.BindTexture(tipo, t); gl.Uniform1i(donde(n), unidad_++); return *this; }
+    void en(const Tela &x) const { gl.BindFramebuffer(GL_FRAMEBUFFER, x.f); gl.Viewport(0, 0, x.w, x.h); gl.DrawArrays(GL_TRIANGLES, 0, 3); }
 };
 
-struct Escena {
-    V sol;
-    Cielo tabla;
-    double brillo; // de las estrellas: acompaña al cielo, que la foto igual se aclara sola
-    V doradas, altas, directa; // la luz del sol a la altura de las nubes de 3 y de 9 km, y al ras del mar
-    Escena(V s, unsigned hilos) : sol(s), tabla(s, hilos), brillo(std::min(1., std::pow(tabla.de({0, 1, 0}).z / .0125, .8))), doradas(llega({0, tierra + 4.5, 0}, s)), altas(llega({0, tierra + 9, 0}, s)), directa(llega({0, tierra + .3, 0}, unidad({s.x, std::max(s.y, .004), s.z}))) {}
-
-    V fondo(V d, bool estrellas) const {
-        V c = tabla.de(d);
-        const double noche = suave(.05, .004, c.y);
-        if (estrellas && noche > 0 && d.y > .02) c += luces(d) * (noche * brillo * suave(.02, .35, d.y));
-        const double mu = punto(d, sol);
-        if (mu > .9998) {
-            const double q = std::acos(std::min(1., mu)) / .0075; // apenas más grande que el real, como se lo recuerda
-            if (q < 1) c += directa * ((.4 + .6 * std::sqrt(1 - q * q)) * 260 * suave(1, .93, q));
+// Dibuja de a franjas que tardan unos milisegundos, y entre una y otra deja pasar al escritorio.
+void deAPoco(const Pasada &p, const Tela &x, double descanso) {
+    static int alto = 8;
+    gl.Enable(GL_SCISSOR_TEST);
+    const int ancho = std::max(64, x.w / 4);
+    for (int y = 0; y < x.h;) {
+        const int h = std::min(alto, x.h - y); double peor = 0;
+        for (int i = 0; i < x.w; i += ancho) {
+            const auto t = Reloj::now(); gl.Scissor(i, y, ancho, h); p.en(x); gl.Finish();
+            const std::chrono::duration<double> d = Reloj::now() - t; peor = std::max(peor, d.count());
+            if (descanso > 0) std::this_thread::sleep_for(d * descanso);
         }
-        // Cirros: vetas finas y altas, encendidas desde abajo por el sol que ya no se ve.
-        if (d.y > .004) {
-            const double t = 9 / (d.y + .035), x = d.x * t, z = d.z * t;
-            const double tuerce = nube(x * .02, z * .02, 3, 11) * 5;
-            const double n = nube(x * .035 + tuerce * .35, z * .16 + tuerce, 6, 31), banda = nube(x * .012, z * .02, 2, 77);
-            const double q = suave(.02, .62, n + banda * .9 - .02) * suave(.004, .05, d.y) * .75;
-            const V luz = altas * (2.2 + 9 * std::pow(std::max(0., mu), 6)) * .16 + c * .55;
-            c = mezcla(c, luz, q * .8);
-        }
-        // Un banco bajo y lejano, a contraluz.
-        if (d.y > 0 && d.y < .12) {
-            const double a = std::atan2(d.x, d.z), n = nube(a * 5, d.y * 42, 6, 211) + .5 * nube(a * 1.7, d.y * 9, 3, 5);
-            const double q = suave(.05, .42, n) * suave(0, .012, d.y) * suave(.115, .04, d.y);
-            c = mezcla(c, c * .42 + doradas * (.05 + .5 * std::pow(std::max(0., mu), 24)), q * .8);
-        }
-        return c;
+        y += h; alto = std::clamp(peor > .006 ? alto / 2 : peor < .002 ? alto * 2 : alto, 2, 256);
     }
-    static V luces(V d) {
-        V s;
-        for (int capa = 0; capa < 3; ++capa) {
-            const double k = 90 << capa, u = std::atan2(d.x, d.z) * k, v = std::asin(d.y) * k;
-            const int i = int(std::floor(u)), j = int(std::floor(v));
-            const uint32_t m = 900 + uint32_t(capa);
-            if (dado(i, j, m) > .045) continue;
-            const double px = u - i - .2 - .6 * dado(i, j, m + 10), py = v - j - .2 - .6 * dado(i, j, m + 20), r2 = (px * px + py * py) / (k * k) * 1.6e6;
-            const double b = std::pow(dado(i, j, m + 30), 9) * 1.6 + .02, t = dado(i, j, m + 40);
-            s += V{.75 + .4 * t, .85 + .05 * t, 1.15 - .35 * t} * (b * std::exp(-r2 * 1.9));
-        }
-        return s * .10;
-    }
-    // El agua: olas de muchos tamaños que se suman; lejos se ven aplastadas y espejan la franja de luz.
-    V mar(V d, double ojo, Azar &azar) const {
-        const double t = ojo / std::max(1e-5, -d.y), x = d.x * t, z = d.z * t;
-        double px = 0, pz = 0, largoOla = 34, fuerza = .030;
-        for (int i = 0; i < 22; ++i) {
-            const double a = (dado(i, 3, 5) - .5) * 2.2 + .5, kx = std::sin(a), kz = std::cos(a), k = 2 * pi / largoOla;
-            const double se_ve = std::exp(-std::pow(t * .0011 / largoOla * 3, 2)); // las que entran varias por punto se vuelven brillo, abajo
-            const double f = (x * kx + z * kz) * k + dado(i, 9, 5) * 40 + nube(x / largoOla * .23, z / largoOla * .23, 2, 400 + uint32_t(i)) * 5;
-            const double p = fuerza * se_ve * std::exp(std::sin(f) - 1) * std::cos(f) * 2.1;
-            px += p * kx; pz += p * kz;
-            largoOla *= .78; fuerza *= .985;
-        }
-        const double r = std::sqrt(-2 * std::log(1 - azar())), w = 2 * pi * azar(), resto = .020 + .075 * suave(20, 900, t);
-        px += r * std::cos(w) * resto; pz += r * std::sin(w) * resto;
-        V n = unidad({-px, 1, -pz});
-        double c = -punto(d, n);
-        if (c < .01) { n = unidad({px, 1, pz}); c = std::max(.01, -punto(d, n)); } // de lejos solo se ven las caras que miran para acá
-        V e = d + n * (2 * c);
-        e.y = std::abs(e.y);
-        const double f = .02 + .98 * std::pow(1 - std::min(1., c), 5);
-        const V hondo = tabla.de({0, 1, 0}) * V{.10, .36, .50};
-        const V agua = fondo(unidad(e), false) * f + hondo * (1 - f);
-        return mezcla(agua, tabla.de(unidad({d.x, .004, d.z})), 1 - std::exp(-t / 14000)); // la bruma junta el mar con el cielo
-    }
-};
-
-// El resplandor de lo muy brillante, como en un lente: la foto achicada, borrosa y sumada. Tres tamaños.
-void resplandor(std::vector<V> &foto, int W, int H, double tope) {
-    constexpr int k = 8;
-    const int w = W / k, h = H / k;
-    std::vector<V> chica(size_t(w * h)), a, b;
-    for (int y = 0; y < h * k; ++y) for (int x = 0; x < w * k; ++x) {
-        const V c = foto[size_t(y) * size_t(W) + size_t(x)];
-        const double g = std::max({c.x, c.y, c.z});
-        if (g > tope) chica[size_t((y / k) * w + x / k)] += c * (std::min(1., 40 * tope / g) * (1 - tope / g) / (k * k));
-    }
-    for (const auto &[ancho, fuerza] : {std::pair{.006, .30}, {.025, .22}, {.09, .20}}) {
-        const double s = ancho * h; const int r = int(s * 3) + 1;
-        std::vector<double> g; double t = 0;
-        for (int i = -r; i <= r; ++i) t += g.emplace_back(std::exp(-i * i / (2 * s * s)));
-        a = chica;
-        for (const bool lado : {true, false}) {
-            b.assign(a.size(), {});
-            for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) for (int i = -r; i <= r; ++i) {
-                const int u = lado ? x + i : x, v = lado ? y : y + i;
-                if (u >= 0 && v >= 0 && u < w && v < h) b[size_t(y * w + x)] += a[size_t(v * w + u)] * (g[size_t(i + r)] / t);
-            }
-            a.swap(b);
-        }
-        for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
-            const double fx = std::clamp((x + .5) / k - .5, 0., w - 1.001), fy = std::clamp((y + .5) / k - .5, 0., h - 1.001);
-            const int i = int(fx), j = int(fy);
-            const auto q = [&](int m, int n) { return a[size_t((j + n) * w + i + m)]; };
-            foto[size_t(y) * size_t(W) + size_t(x)] += mezcla(mezcla(q(0, 0), q(1, 0), fx - i), mezcla(q(0, 1), q(1, 1), fx - i), fy - j) * fuerza;
-        }
-    }
+    gl.Disable(GL_SCISSOR_TEST);
 }
-// De luz a pantalla: curva de película (Hable), que no quema los naranjas, más contraste al medio, y un poco de grano para que el degradé no se vea a escalones.
-double mezclaS(double x) { return std::lerp(x, x * x * (3 - 2 * x), .55); }
-double pelicula(double x) { const auto h = [](double v) { return (v * (.15 * v + .05) + .004) / (v * (.15 * v + .5) + .06) - .02 / .3; }; return h(x) / h(9.); }
+
+using Puntos = std::vector<std::array<float, 8>>;
+void dibujarPuntos(const Puntos &p, const Tela &x, bool sumar) {
+    if (p.empty()) return;
+    GLuint b = 0, a = 0; gl.GenVertexArrays(1, &a); gl.BindVertexArray(a); gl.GenBuffers(1, &b); gl.BindBuffer(GL_ARRAY_BUFFER, b);
+    gl.BufferData(GL_ARRAY_BUFFER, GLsizeiptr(p.size() * sizeof p[0]), p.data(), GL_STATIC_DRAW);
+    for (GLuint i = 0; i < 2; ++i) { gl.EnableVertexAttribArray(i); gl.VertexAttribPointer(i, 4, GL_FLOAT, GL_FALSE, 32, reinterpret_cast<const void *>(uintptr_t(i * 16))); gl.VertexAttribDivisor(i, 1); }
+    gl.BindFramebuffer(GL_FRAMEBUFFER, x.f); gl.Viewport(0, 0, x.w, x.h); gl.Enable(GL_BLEND); gl.BlendFunc(GL_ONE, sumar ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+    gl.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(p.size())); gl.Disable(GL_BLEND); gl.BindVertexArray(0);
+}
+float f(double x) { return float(x); }
+
+V colorEstrella(double bv) { // de azul a naranja, según su temperatura
+    const double t = 4600 * (1 / (.92 * bv + 1.7) + 1 / (.92 * bv + .62)), k = std::clamp((t - 2900) / 7500, 0., 1.);
+    return V{1.25, .82, .52} * std::max(0., 1 - 2 * k) + V{1, .97, .92} * (1 - std::abs(2 * k - 1)) + V{.68, .82, 1.25} * std::max(0., 2 * k - 1);
+}
+double entre(double x, std::initializer_list<std::pair<double, double>> l) { // une puntos con rectas
+    auto a = l.begin(); if (x <= a->first) return a->second;
+    for (auto b = a + 1; b != l.end(); a = b++) if (x < b->first) return std::lerp(a->second, b->second, (x - a->first) / (b->first - a->first));
+    return a->second;
+}
+
+int dibujar(const std::string &sale, const std::string &dir, std::map<std::string, double> v) {
+    const auto dato = [&](const char *n, double x) { const auto i = v.find(n); return i == v.end() ? x : i->second; };
+    const int W = int(dato("ancho", 1920)), H = int(dato("alto", 1080)), muestras = int(dato("muestras", 16));
+    if (W < 16 || H < 16 || W > 8192 || H > 8192 || muestras < 1 || muestras > 512) mal("medidas que no van");
+    const int mapa = std::clamp(int(dato("mapa", 4096)), 64, 8192); const double lat = dato("lat", -34.6), lon = dato("lon", -58.4), cuando = dato("cuando", double(std::time(nullptr))), descanso = dato("descanso", 1);
+    const auto semilla = uint64_t(dato("semilla", 1));
+    std::mt19937_64 azar(semilla * 7919 + 13);
+    const auto al = [&](double a, double b) { return a + (b - a) * double(azar() >> 11) * 0x1p-53; }; // las distribuciones de la biblioteca cambian según el compilador
+
+    // ---- Qué toca: el orden de los sorteos no puede depender de la hora, o el lugar cambiaría durante el día.
+    const double sLugar = al(0, 1), sNubes = al(0, 1), sCubre = al(0, 1), sCostado = al(0, 1) < .5 ? -1 : 1, sCorre = al(14, 30), sBruma = al(1, 2.4), sNieve = al(.75, 1.7), sNiebla = al(0, 1), sRumbo = al(0, 360), sCirros = al(0, 1);
+    const double corre = std::fmod(cuando, 86400) / 3600 * 4; // el viento, en km: las nubes cambian a lo largo del día
+    const double sx = al(-400, 400), sy = al(-400, 400), sOjo = al(.12, .5);
+    const int lugar = int(dato("lugar", sLugar < .16 ? 0 : sLugar < .38 ? 1 : sLugar < .64 ? 2 : sLugar < .82 ? 3 : 4)); // mar, islas, lago, costa, sierras
+    const int tipo = int(dato("nubes", sNubes < .22 ? 0 : sNubes < .62 ? 1 : sNubes < .90 ? 2 : 3)); // despejado, pocas, muchas, manto
+    const double cubre = tipo == 0 ? 0 : tipo == 1 ? .30 + .10 * sCubre : tipo == 2 ? .44 + .10 * sCubre : .50 + .08 * sCubre;
+
+    const Astros a(cuando, lon);
+    const Mirada norte(a.sideral, lat, 0);
+    const double altoSol = altura(norte(a.sol)), altoLuna = altura(norte(a.luna));
+    std::ifstream fe(dir + "/../datos/estrellas.txt"), fc(dir + "/../datos/constelaciones.txt");
+    struct Linea { std::string id; int rango; std::vector<V> p; };
+    std::vector<Linea> lineas;
+    for (std::string l; std::getline(fc, l);) { std::istringstream s(l); Linea x; s >> x.id >> x.rango; for (double r, d; s >> r >> d;) x.p.push_back(de(r, d)); lineas.push_back(std::move(x)); }
+    static const std::map<std::string, double> gustos{{"Ori", 3}, {"Sco", 3}, {"UMa", 2.4}, {"Cru", 2.6}, {"Cen", 2}, {"Cyg", 2}, {"Leo", 1.8}, {"Tau", 1.9}, {"CMa", 1.7}, {"Cas", 1.8}, {"Peg", 1.5}, {"Gem", 1.6}, {"Sgr", 2.2}};
+    // Hacia dónde mira: al sol; de noche, a la luna, a la Vía Láctea o a la constelación más linda que haya.
+    double mira = sRumbo;
+    const V centro = de(266.405, -28.936), polo = de(192.859, 27.128);
+    if (altoSol > -10) mira = rumbo(norte(a.sol)) - sCostado * sCorre;
+    else if (altoLuna > 4 && altoLuna < 33 && a.llena > .03) mira = rumbo(norte(a.luna)) - sCostado * sCorre;
+    else {
+        double mejor = 0; const double ac = altura(norte(centro));
+        if (ac > 6 && ac < 40) { mejor = 2; mira = rumbo(norte(centro)); }
+        for (const auto &[id, gusto] : gustos) {
+            V m; double bajo = 90; for (const Linea &l : lineas) if (l.id == id) for (const V p : l.p) { m = m + p; bajo = std::min(bajo, altura(norte(p))); }
+            if (bajo > 90 || punto(m, m) == 0) continue;
+            const double h = altura(norte(unidad(m))), g = bajo > 1 && h < 34 ? gusto : 0; if (g > mejor) { mejor = g; mira = rumbo(norte(unidad(m))) + sCostado * 8; }
+        }
+    }
+    mira = dato("rumbo", mira);
+    const Mirada camara(a.sideral, lat, mira);
+    const V sol = camara(a.sol), luna = camara(a.luna);
+    const double lunaE = altoLuna > -1 ? 5e-6 * std::pow(a.llena, 1.6) : 0, noche = entre(altoSol, {{-15, 1}, {-5, 0}});
+    const bool mandaSol = altoSol > -7;
+
+    // ---- Tablas y formas
+    const Placa placa(int(dato("placa", -1)), dato("programa", 0) > 0);
+    const std::string nombre = reinterpret_cast<const char *>(gl.GetString(GL_RENDERER));
+    GLuint va = 0; gl.GenVertexArrays(1, &va); gl.BindVertexArray(0);
+    const double bruma = dato("bruma", sBruma), zoom = .92, horizonte = lugar == 4 ? .46 : .34, lado = 64;
+    const double sole = 20 * std::pow(10, entre(altoSol, {{-18, 4.3}, {-6, 1.5}, {0, 0}}));
+    const auto comun = [&](Pasada &p) -> Pasada & { return p.usar().con("sol", sol).con("luna", luna).con("lunaE", lunaE).con("bruma", bruma).con("SOLE", sole); };
+    const Tela tPasa = tela(512, 128, GL_RGBA16F), tRebote = tela(64, 32, GL_RGBA16F), tCielo = tela(720, 400, GL_RGBA16F, GL_LINEAR, GL_REPEAT), tTierra = tela(lugar ? mapa : 4, lugar ? mapa : 4, GL_R32F);
+    Pasada pPasa(dir, "pasa"), pRebote(dir, "rebote"), pCielo(dir, "cielo"), pTierra(dir, "tierra"), pRuido(dir, "ruido3"), pEscena(dir, "escena"), pPuntos(dir, "puntos", "puntos.vert.glsl"), pAves(dir, "aves", "aves.vert.glsl"), pChico(dir, "chico"), pMide(dir, "mide"), pFinal(dir, "final");
+    if (lugar) { pTierra.usar().con("lado", lado).entero("lugar", lugar).con("sitio", sx, sy).con("abra", sCostado * std::tan(sCorre * grado)); deAPoco(pTierra, tTierra, descanso); }
+    double ojo = lugar == 3 ? .075 : lugar == 2 ? .03 : .014; // en la costa, desde un acantilado
+    if (lugar == 4) { // arriba de lo que haya cerca
+        std::vector<float> q(size_t(mapa) * size_t(mapa) / 50); gl.BindFramebuffer(GL_FRAMEBUFFER, tTierra.f); gl.ReadPixels(mapa * 451 / 1000, 0, mapa * 98 / 1000, mapa * 49 / 1000, GL_RGBA, GL_FLOAT, q.data());
+        double h = 0; for (size_t i = 0; i < q.size(); i += 4) h = std::max(h, double(q[i])); ojo = h + sOjo;
+    }
+    comun(pPasa).en(tPasa);
+    comun(pRebote).tex("tPasa", tPasa.t).en(tRebote);
+    comun(pCielo).tex("tPasa", tPasa.t).tex("tRebote", tRebote.t).con("ojo", ojo); deAPoco(pCielo, tCielo, descanso);
+    constexpr double lunaR = .027; constexpr int N = 128; GLuint ruido = 0, fr = 0;
+    gl.GenTextures(1, &ruido); gl.BindTexture(GL_TEXTURE_3D, ruido); gl.TexStorage3D(GL_TEXTURE_3D, 1, GL_RGBA8, N, N, N);
+    for (const GLenum q : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_TEXTURE_WRAP_R}) gl.TexParameteri(GL_TEXTURE_3D, q, GL_REPEAT);
+    gl.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); gl.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    gl.GenFramebuffers(1, &fr); gl.BindFramebuffer(GL_FRAMEBUFFER, fr); pRuido.usar();
+    for (int z = 0; z < N; ++z) { gl.BindFramebuffer(GL_FRAMEBUFFER, fr); gl.FramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, ruido, 0, z); pRuido.con("capa", (z + .5) / N).en({ruido, fr, N, N}); if (z % 8 == 7) gl.Finish(); }
+
+    GLuint tLuna = 0;
+    { std::ifstream i(dir + "/../datos/luna.pgm", std::ios::binary); std::string t; int w = 0, h = 0, m = 0; i >> t >> w >> h >> m; i.get(); std::vector<char> q(w > 0 && w <= 4096 && h > 0 && h <= 4096 ? size_t(w) * size_t(h) : 0);
+      if (t != "P5" || q.empty() || !i.read(q.data(), std::streamsize(q.size()))) mal("falta el mapa de la luna");
+      gl.GenTextures(1, &tLuna); gl.BindTexture(GL_TEXTURE_2D, tLuna); gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1); gl.TexImage2D(GL_TEXTURE_2D, 0, GL_R8, w, h, 0, GL_RED, GL_UNSIGNED_BYTE, q.data()); gl.GenerateMipmap(GL_TEXTURE_2D);
+      gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); }
+    const Tela tNada = tela(4, 4, GL_RGBA16F);
+    const auto escena = [&](const Tela &estrellas, const Tela &x, double expone, int pasadas) -> Pasada & {
+        return comun(pEscena).tex("tPasa", tPasa.t).tex("tCielo", tCielo.t).tex("tTierra", tTierra.t).tex("tRuido", ruido, GL_TEXTURE_3D).tex("tEstrellas", estrellas.t).tex("tLuna", tLuna)
+            .con("tam", x.w, x.h).con("zoom", zoom).con("horizonte", horizonte).con("ojo", ojo).con("pasadas", pasadas).con("lado", lado).con("maxTierra", lugar == 4 ? 2.3 : 3.2).con("nieve", dato("nieve", sNieve + (lugar == 4 ? .5 : 0)))
+            .con("niebla", dato("niebla", lugar == 4 ? .10 + .25 * sNiebla : lugar == 2 && sNiebla > .5 ? .06 * sNiebla : 0)).entero("lugar", lugar).con("sitio", sx, sy).con("viento", sx * .3 + corre, sy * .3 + corre * .4)
+            .con("cubre", cubre).con("base", tipo == 3 ? 1.5 : 1.3).con("alto", tipo == 1 ? 1.5 : tipo == 2 ? 2.4 : .8).con("cirros", dato("cirros", tipo == 3 ? 0 : tipo == 0 ? .5 + .5 * sCirros : sCirros > .4 ? sCirros * .8 : 0))
+            .con("luz", mandaSol ? sol : luna).con("luzE", mandaSol ? 1 : lunaE).con("polo", camara(polo)).con("centro", camara(centro)).con("lactea", expone > 0 ? .40 * noche * (1 - .7 * (altoLuna > 0 ? a.llena : 0)) / expone : 0)
+            .con("halos", expone > 0 ? .9 / expone : 0, a.llena).con("arriba", tipo == 1 ? 3 : 1, tipo == 1 ? 12 : tipo == 2 ? 9 : 4).con("solR", .0085).con("lunaR", lunaR).con("lunaArriba", camara({0, 0, 1})).con("ceniza", .035 * (1 - a.llena)).con("lunaB", expone > 0 ? entre(altoSol, {{-12, 3.4}, {-3, 2.2}, {8, 1.0}}) / expone : 0);
+    };
+    // Primero una miniatura, para saber cuánta luz hay: la foto se acomoda sola, como un ojo, pero de noche no aclara tanto.
+    const Tela mini = tela(192, 108, GL_RGBA16F), medida = tela(128, 72, GL_RGBA16F);
+    escena(tNada, mini, 0, 1).en(mini); pMide.usar().tex("tFoto", mini.t).en(medida);
+    std::vector<float> m(size_t(128 * 72 * 4)); gl.PixelStorei(GL_PACK_ALIGNMENT, 1); gl.ReadPixels(0, 0, 128, 72, GL_RGBA, GL_FLOAT, m.data());
+    double suma = 0; for (size_t i = 0; i < m.size(); i += 4) suma += double(m[i]);
+    const double expone = dato("luz", 1) * .15 * entre(altoSol, {{-18, .34}, {-9, .5}, {-5, .95}, {-2, 1.15}, {1.2, 1.15}, {7, 1.4}, {38, 2.0}}) / std::exp(suma / (128 * 72));
+
+    // ---- Estrellas de verdad, y las líneas de las constelaciones, apenas
+    const Tela tEstrellas = tela(W, H, GL_RGBA16F, GL_NEAREST);
+    if (noche > 0) {
+        Puntos p; const double k = noche * (1 - .45 * (altoLuna > 0 ? a.llena : 0)) / expone;
+        for (double r, d, mag, bv; fe >> r >> d >> mag >> bv;) { const V x = de(r, d), c = colorEstrella(bv) * (k * 17 * std::pow(10, -.31 * mag)); p.push_back({f(x.x), f(x.y), f(x.z), f(1.15 + .75 * std::max(0., 3.2 - mag)), f(c.x), f(c.y), f(c.z), f(.012 + .03 * std::max(0., 2. - mag))}); }
+        pPuntos.usar().con("ecuatorial", camara).con("tam", W, H).con("zoom", zoom).con("horizonte", horizonte).entero("lineas", 0); dibujarPuntos(p, tEstrellas, true);
+        // Líneas, solo en las tres constelaciones más conocidas que entran enteras: cortadas no se reconocen y ensucian.
+        std::map<std::string, double> va;
+        for (const Linea &l : lineas) { double &g = va.try_emplace(l.id, gustos.contains(l.id) ? gustos.at(l.id) : l.rango == 1 ? 1 : .3).first->second; for (const V e : l.p) { const V c = camara(e); const double x = 2 * c.x / (1 + c.z) * zoom, y = 2 * c.y / (1 + c.z) * zoom + horizonte; if (c.z < .1 || c.y < .09 || y > .97 || std::abs(x) > .48 * W / H) g = 0; } }
+        std::vector<std::pair<double, std::string>> mejores; for (const auto &[id, g] : va) if (g > 0) mejores.emplace_back(-g, id);
+        std::ranges::sort(mejores); mejores.resize(std::min<size_t>(3, mejores.size()));
+        Puntos q; const double kl = dato("lineas", .17) * noche / expone;
+        for (const Linea &l : lineas) if (std::ranges::any_of(mejores, [&](const auto &m2) { return m2.second == l.id; })) for (size_t i = 1; i < l.p.size(); ++i) q.push_back({f(l.p[i - 1].x), f(l.p[i - 1].y), f(l.p[i - 1].z), 0, f(l.p[i].x), f(l.p[i].y), f(l.p[i].z), f(kl)});
+        pPuntos.entero("lineas", 1); dibujarPuntos(q, tEstrellas, true);
+    }
+
+    // ---- La foto
+    const Tela foto = tela(W, H, GL_RGBA16F);
+    Pasada &p = escena(tEstrellas, foto, expone, muestras);
+    gl.BlendFunc(GL_ONE, GL_ONE);
+    for (int i = 0; i < muestras; ++i) { p.con("vuelta", i); gl.Enable(GL_BLEND); deAPoco(p, foto, descanso); gl.Disable(GL_BLEND); }
+
+    // Una bandada, si es de día o casi. Lejos se ven a contraluz.
+    azar.seed(semilla * 31 + uint64_t(cuando / 600)); // van y vienen: cada diez minutos es otra bandada, o ninguna
+    if (dato("aves", altoSol > -5 && al(0, 1) < .6 ? 1 : 0) > 0) {
+        Puntos b; const int n = 7 + int(al(0, 15)); const double e = H / 1440. * al(9, 17), bx = al(.18, .8) * W, by = al(.56, .84) * H, va = (al(0, 1) < .5 ? -1 : 1), sube = al(-.15, .2), t1 = al(.30, .45), t2 = al(.35, .7);
+        for (int i = 0; i < n; ++i) { // en V, con las filas desparejas
+            const double lado2 = i % 2 ? 1 : -1, k = (i + 1) / 2 + al(-.18, .18), lej = 1 - .012 * k;
+            b.push_back({f(bx - va * k * e * 3.0 + al(-.5, .5) * e), f(by + k * e * 2.6 * (lado2 > 0 ? t1 : -t2) - k * va * sube * e + al(-.35, .35) * e), f(e * lej * al(.9, 1.1)), 0, f(sube * va + al(-.12, .12)), f(al(-.7, 1)), f(va * al(.4, .8)), 0});
+        }
+        const double g = .035 / expone; pAves.usar().con("tam", W, H).con("color", V{g, g * .95, g}); dibujarPuntos(b, foto, false);
+    }
+
+    // ---- El resplandor, en varios tamaños, y a pantalla
+    std::vector<Tela> chicos; const Tela *de2 = &foto;
+    for (int i = 0; i < 6; ++i) { chicos.push_back(tela(std::max(2, W >> (i + 1)), std::max(2, H >> (i + 1)), GL_RGBA16F)); pChico.usar().tex("tFoto", de2->t).con("agranda", 0).con("tope", i ? 0 : 1.5 / expone).con("px", 1. / de2->w, 1. / de2->h).en(chicos.back()); de2 = &chicos.back(); if (i == 0) chicos.reserve(6); }
+    gl.BlendFunc(GL_ONE, GL_ONE);
+    for (size_t i = 5; i > 0; --i) { gl.Enable(GL_BLEND); pChico.usar().tex("tFoto", chicos[i].t).con("agranda", 1).con("tope", 0).con("px", 1. / chicos[i].w, 1. / chicos[i].h).en(chicos[i - 1]); gl.Disable(GL_BLEND); }
+    const Tela fin = tela(W, H, GL_RGBA8);
+    pFinal.usar().tex("tFoto", foto.t).tex("tBrillo", chicos[0].t).con("expone", expone).con("satura", entre(altoSol, {{-12, 1.05}, {0, 1.12}, {30, 1.15}})).con("blanco", V{1, 1, 1} + V{-.20, -.06, .16} * noche).en(fin);
+    std::vector<unsigned char> px(size_t(W) * size_t(H) * 4); gl.ReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    if (const GLenum e = gl.GetError()) mal("la placa se quejó: " + std::to_string(e));
+
+    // Se escribe aparte y se cambia de nombre: nunca queda una imagen por la mitad.
+    { std::ofstream o(sale + ".nuevo", std::ios::binary); o << "P6\n" << W << ' ' << H << "\n255\n"; std::vector<char> r(size_t(W) * 3);
+      for (int y = H - 1; y >= 0; --y) { for (int x = 0; x < W; ++x) for (int i = 0; i < 3; ++i) r[size_t(x * 3 + i)] = char(px[(size_t(y) * size_t(W) + size_t(x)) * 4 + size_t(i)]); o.write(r.data(), std::streamsize(r.size())); }
+      if (!o.flush()) mal("no se pudo escribir " + sale); }
+    std::filesystem::rename(sale + ".nuevo", sale);
+    std::printf("lugar=%d nubes=%d sol=%.1f luna=%.1f llena=%.2f rumbo=%.0f placa=%s\n", lugar, tipo, altoSol, altoLuna, a.llena, mira, nombre.c_str());
+    return 0;
+}
 }
 
 int main(int n, char **v) {
-    if (n < 5) { std::puts("horizonte ANCHO ALTO SOL SALIDA.ppm [muestras] [luz]"); return 1; }
-    const int W = std::atoi(v[1]), H = std::atoi(v[2]), muestras = n > 5 ? std::atoi(v[5]) : 16;
-    const double alto = std::atof(v[3]) * pi / 180, lado = .22, luz = n > 6 ? std::atof(v[6]) : 1;
-    const V sol = unidad({std::sin(lado) * std::cos(alto), std::sin(alto), std::cos(lado) * std::cos(alto)});
-    const unsigned hilos = std::max(1, std::atoi(std::getenv("HILOS") ? std::getenv("HILOS") : "2"));
-    const Escena e(sol, hilos);
-    std::vector<V> foto(size_t(W) * size_t(H));
-    const double zoom = 1.25, horizonte = .36; // el horizonte, a esa altura de la pantalla
-    {
-        std::vector<std::jthread> h;
-        for (unsigned k = 0; k < hilos; ++k) h.emplace_back([&, k] {
-            for (int y = int(k); y < H; y += int(hilos)) {
-                Azar azar(uint64_t(y) + 1);
-                for (int x = 0; x < W; ++x) {
-                    V s;
-                    for (int m = 0; m < muestras; ++m) {
-                        const double a = (x + azar() - W / 2.) / H / zoom, b = ((H - y - azar()) / H - horizonte) / zoom;
-                        const V d = unidad({a, b, 1});
-                        s += b >= 0 ? e.fondo(d, true) : e.mar(d, 14, azar);
-                    }
-                    foto[size_t(y) * size_t(W) + size_t(x)] = s * (1. / muestras);
-                }
-            }
-        });
-    }
-    // La luz se acomoda sola a la escena, como un ojo.
-    double suma = 0;
-    for (const V &c : foto) suma += std::log(1e-5 + .2126 * c.x + .7152 * c.y + .0722 * c.z);
-    const double expone = .20 * luz / std::exp(suma / double(foto.size()));
-    resplandor(foto, W, H, 1.6 / expone);
-    std::FILE *f = std::fopen(v[4], "wb");
-    if (!f) { std::perror(v[4]); return 1; }
-    std::fprintf(f, "P6\n%d %d\n255\n", W, H);
-    Azar azar(77);
-    std::vector<unsigned char> fila(size_t(W) * 3);
-    for (int y = 0; y < H; ++y) {
-        for (int x = 0; x < W; ++x) {
-            V c = foto[size_t(y) * size_t(W) + size_t(x)] * expone;
-            const double g = .2126 * c.x + .7152 * c.y + .0722 * c.z;
-            c = mezcla(c, V{1, .93, .80} * g, .85 * suave(1.2, 9, g)); // lo muy brillante se va al blanco
-            const std::array<double, 3> q{c.x, c.y, c.z};
-            const double u = double(x) / W - .5, w = double(y) / H - .5, borde = 1 - .35 * (u * u + w * w);
-            for (size_t i = 0; i < 3; ++i) {
-                const double t = std::max(0., pelicula(std::max(0., g + (q[i] - g) * 1.22) * borde));
-                const double b = std::pow(std::min(1., t), 1 / 2.2), s = mezclaS(b) + (azar() + azar() - 1) * .0035;
-                fila[size_t(x) * 3 + i] = uint8_t(std::clamp(s, 0., 1.) * 255 + .5);
-            }
-        }
-        std::fwrite(fila.data(), 1, fila.size(), f);
-    }
-    return std::fclose(f) ? 1 : 0;
+    if (n < 2) { std::puts("horyzon-fondo SALIDA.ppm [ancho= alto= lat= lon= cuando= semilla= lugar=0..4 nubes=0..3 aves= muestras= luz= placa= descanso= ...]"); return 1; }
+    try {
+        std::map<std::string, double> d;
+        for (int i = 2; i < n; ++i) { const std::string s = v[i]; const size_t k = s.find('='); if (k == std::string::npos) mal("no entiendo " + s); d[s.substr(0, k)] = std::stod(s.substr(k + 1)); }
+        const char *dir = std::getenv("HORYZON_DIBUJO");
+        return dibujar(v[1], dir ? dir : (std::filesystem::canonical("/proc/self/exe").parent_path().parent_path() / "fondo/dibujo").string(), std::move(d));
+    } catch (const SinPlaca &e) { std::fprintf(stderr, "horyzon-fondo: %s\n", e.what()); return 77;
+    } catch (const std::exception &e) { std::fprintf(stderr, "horyzon-fondo: %s\n", e.what()); return 1; }
 }

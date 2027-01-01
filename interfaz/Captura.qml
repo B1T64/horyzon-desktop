@@ -2,7 +2,6 @@
 // Capturar la pantalla: foto, video, copiar texto o un color. IDEA de la captura de GNOME (el recuadro se mueve y se estira de las puntas),
 // de Flameshot (medida y flechas del teclado) y de hyprpicker (la lupa). La pantalla queda quieta mientras se elige.
 import QtQuick
-import QtCore
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -13,11 +12,13 @@ LazyLoader {
     property rect ultima: Qt.rect(0, 0, 0, 0) // el recuadro anterior: casi siempre se repite
     property string forma: "area" // area, ventana, pantalla
     property bool puntero: false
-    readonly property string carpeta: Quickshell.env("HORYZON_IMAGENES") || String(StandardPaths.writableLocation(StandardPaths.PicturesLocation)).replace("file://", "")
+    property string carpeta: Quickshell.env("HORYZON_IMAGENES") || Quickshell.env("HOME")
     function archivo(): string { return carpeta + "/Captura " + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss") + ".png"; }
     active: Motor.panel === "captura" && !Motor.bloqueado
     PanelWindow {
         id: ventana
+        // Sin QtCore, que sabría la carpeta pero en Ubuntu es un paquete aparte.
+        Process { running: !Quickshell.env("HORYZON_IMAGENES"); command: ["xdg-user-dir", "PICTURES"]; stdout: StdioCollector { onStreamFinished: if (text.trim()) raiz.carpeta = text.trim() } }
         readonly property string salida: Motor.escritorios.find(e => e.foco)?.salida ?? ""
         screen: [...Quickshell.screens].find(s => s.name === salida) ?? Quickshell.screens[0]
         anchors { top: true; bottom: true; left: true; right: true }

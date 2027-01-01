@@ -8,7 +8,7 @@ Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jug
 
 ![Rayas del sonido y panel de música](vista%20previa%20novedades.png)
 
-![El fondo propio, a seis horas del día](vista%20previa%20fondos.jpg)
+![El fondo propio: cada sesión dibuja otro lugar, con el cielo real de esa hora](vista%20previa%20fondos.jpg)
 
 ## Partes
 
@@ -16,7 +16,7 @@ Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jug
 - `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia.
 - `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
 - `parches/`: arreglos a niri y al traductor de programas X11, que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
-- `fondo/`: el fondo de pantalla propio y el programa que lo dibuja (`./fondo/crear.sh`, unos 6 minutos).
+- `fondo/`: el fondo de pantalla propio. `horizonte.cpp` maneja la placa y calcula dónde están los astros (`astros.hpp`); `dibujo/` son los sombreadores; `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
 - `COPIADO.md`: qué salió de dónde. `referencias/`: código que no se pudo juntar.
 
 ## Uso
@@ -102,7 +102,11 @@ bash pruebas/todas.sh
 - La captura es propia y no la de niri: la de niri no deja mover el recuadro desde las puntas. La pantalla se congela con `ScreencopyView` y se recorta con `ShaderEffectSource.sourceRect`, que da el tamaño exacto.
 - En QML: una fila o columna escondida mide 0, así que de su tamaño no puede depender si se muestra; y no se acomoda hasta dibujarse, así que antes de mostrar una ventana chica va `forceLayout()`. Un `id` igual a una propiedad (`mesa: mesa`) se apunta a sí mismo adentro de un componente. `Canvas` no siempre carga una imagen: el color se lee de un PPM.
 - La lista de atajos se lee de `niri/horyzon.kdl`: `// == Nombre` abre un grupo, y el nombre es el `hotkey-overlay-title` o el comentario del final.
-- Fondo: es un cálculo de la luz del sol en el aire (Rayleigh, Mie y ozono) y su reflejo en olas, no una foto ni una imagen de IA. El que toca sale de la altura del sol, con la hora y la ciudad de la zona horaria; no usa internet.
+- Fondo: es un cálculo, no una foto ni una imagen de IA; lo único que no se calcula son las estrellas y el mapa de la luna. El lugar y el clima salen de un número al azar por sesión; el sol, la luna con su fase y las estrellas, de la hora y la ciudad de la zona horaria, sin internet. La luna se agranda unas 6 veces y el sol 2: a tamaño real casi no se ven.
+- El fondo lo dibuja otro programa (`horyzon-fondo`) y no la barra: si la placa se queja, no se cae nada. Va en franjas de pocos milisegundos con descansos y prioridad baja, y elige la placa que no está mostrando la pantalla. Se rehace cada 10 minutos (30 con batería), nunca con algo en pantalla completa. Guarda la última imagen en la carpeta de la sesión: por eso reiniciar la barra no cambia el lugar.
+- De noche la luz es tan poca que los decimales cortos de la placa (16 bits) dejaban manchas de colores: toda la cuenta se hace con el sol más fuerte y se compensa al final.
+- Las constelaciones se marcan solo si entran enteras, hasta tres: con todas, cortadas por los bordes, no se reconocía ninguna.
+- La CI falló porque `Captura` usaba `QtCore`, que en Ubuntu es un paquete aparte. Antes de sumar un `import` de Qt, ver si viene con `qml6-module-qtquick`.
 - En las pruebas, si se desconecta el mouse de mentira niri suelta las teclas apretadas: queda uno conectado siempre.
 - Acercarse (`src/desktop_zoom.rs` en `parches/niri.patch`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.
 - Ese atajo no es una acción de la configuración a propósito: con una acción que no conoce, el niri del sistema rechazaría todo el archivo y arrancaría sin nada de Horyzon.
@@ -159,6 +163,8 @@ bash pruebas/todas.sh
 | Con música y el reloj a la vista (8 s) | 30 ms | 400 ms | 440 ms |
 | Juego en pantalla completa | 0 ms | 0 ms | 10 ms |
 | Memoria | 18 MB | 162 MB | 129 MB |
+
+El fondo nuevo tarda entre 3 y 15 segundos según la placa y los descansos, y gasta entre medio segundo y un segundo de procesador, cada 10 minutos.
 
 Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando o con la pantalla bloqueada se apagan. Se pueden sacar en Ajustes.
 
