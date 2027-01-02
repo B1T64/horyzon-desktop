@@ -34,7 +34,7 @@ Column {
         printErrors: false
         watchChanges: true
         onFileChanged: { reload(); if (!pronto.running && text() !== papel.text) papel.text = text(); }
-        Component.onCompleted: { papel.text = text(); raiz.cargado = true; papel.cursorPosition = papel.length; if (raiz.donde !== "fondo" && !raiz.edita) papel.forceActiveFocus(); }
+        Component.onCompleted: { papel.text = text(); raiz.cargado = true; papel.cursorPosition = papel.length; Qt.callLater(() => { if (raiz.donde !== "fondo" && !raiz.edita) papel.forceActiveFocus(); }); } // después: recién creada todavía no sabe dónde está
     }
     Timer { id: pronto; interval: Diseno.msGuardar; onTriggered: raiz.guardar() }
     Item {

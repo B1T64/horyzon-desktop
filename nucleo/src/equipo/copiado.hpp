@@ -40,8 +40,10 @@ public:
     std::vector<int> lecturas() const; // tuberías que se están leyendo
     void leer(int fd);
     void poner(const std::string &texto, const std::string &tipo = "");
+    void ponerSecreto(const std::string &texto); // no queda en la lista, ni en la de otros que respeten la marca
     Historial historial;
 private:
+    void ofrecer(const std::string &texto, const std::string &tipo, bool secreto);
     struct Dentro;
     std::unique_ptr<Dentro> d_;
 };

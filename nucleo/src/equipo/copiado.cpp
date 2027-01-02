@@ -17,6 +17,7 @@
 namespace horyzon {
 namespace {
 constexpr size_t deAPedazos = 16 * kibi; // bytes que se leen por vuelta
+constexpr const char *marcaDeSecreto = "x-kde-passwordManagerHint"; // la de los gestores de contraseñas
 constexpr unsigned esperaAlQuePega = 10; // segundos: si no termina de leer, el hijo que le escribe se va
 }
 bool Historial::agregar(std::string t, std::string tipo) {
@@ -40,7 +41,7 @@ bool Historial::borrar(unsigned long id) { return std::erase_if(copias_, [&](con
 void Historial::vaciar() { std::erase_if(copias_, [](const Copia &c) { return !c.fija; }); }
 const Copia *Historial::por(unsigned long id) const { auto i = std::ranges::find(copias_, id, &Copia::id); return i == copias_.end() ? nullptr : &*i; }
 
-bool esSecreto(const std::vector<std::string> &t) { return std::ranges::find(t, "x-kde-passwordManagerHint") != t.end(); }
+bool esSecreto(const std::vector<std::string> &t) { return std::ranges::find(t, marcaDeSecreto) != t.end(); }
 std::string tipoDeTexto(const std::vector<std::string> &t) {
     for (const char *p : {"text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"}) if (std::ranges::find(t, p) != t.end()) return p;
     return "";
@@ -143,6 +144,11 @@ void Copiado::leer(int fd) {
 
 void Copiado::poner(const std::string &t, const std::string &tipo) {
     if (!activo()) return;
+    ofrecer(t, tipo, false);
+    if (historial.agregar(t, tipo)) d_->aviso();
+}
+void Copiado::ponerSecreto(const std::string &t) { if (activo()) ofrecer(t, "", true); }
+void Copiado::ofrecer(const std::string &t, const std::string &tipo, bool secreto) {
     static const ext_data_control_source_v1_listener f{
         [](void *u, ext_data_control_source_v1 *, const char *, int32_t fd) {
             // Un hijo escribe: si el que pega es lento, el escritorio no espera.
@@ -159,10 +165,10 @@ void Copiado::poner(const std::string &t, const std::string &tipo) {
     ext_data_control_source_v1_add_listener(nueva, &f, d_.get());
     if (!tipo.empty()) ext_data_control_source_v1_offer(nueva, tipo.c_str());
     else for (const char *m : {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"}) ext_data_control_source_v1_offer(nueva, m);
+    if (secreto) ext_data_control_source_v1_offer(nueva, marcaDeSecreto);
     d_->propio = t;
     d_->fuente = nueva;
     ext_data_control_device_v1_set_selection(d_->aparato, nueva);
     wl_display_flush(d_->pantalla);
-    if (historial.agregar(t, tipo)) d_->aviso();
 }
 }

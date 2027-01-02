@@ -244,11 +244,13 @@ const Motor::Pedidos &Motor::pedidos() {
         {"deshacer", [](M &m, J &) { m.grupos_.deshacer(); }},
         // Lo copiado
         {"copiarImagen", &M::copiarImagen},
-        {"copiar", [](M &m, J &p) { m.copiado_.poner(p.at("texto")); }},
+        {"copiar", [](M &m, J &p) { if (p.value("secreto", false)) m.copiado_.ponerSecreto(p.at("texto")); else m.copiado_.poner(p.at("texto")); }},
         {"pegar", [](M &m, J &p) { if (const auto *c = m.copiado_.historial.por(p.at("id"))) m.copiado_.poner(std::string(c->texto), std::string(c->tipo)); }},
         {"fijar", [](M &m, J &p) { m.cambioCopiado_ |= m.copiado_.historial.fijar(p.at("id")); }},
         {"borrar", [](M &m, J &p) { m.cambioCopiado_ |= m.copiado_.historial.borrar(p.at("id")); }},
         {"vaciar", [](M &m, J &) { m.copiado_.historial.vaciar(); m.cambioCopiado_ = true; }},
+        // Una cuenta suelta, para la calculadora: vuelve con su texto, así cada una sabe cuál es la suya
+        {"calcular", [](M &m, J &p) { const std::string t = p.at("texto"); const auto c = calcular(t); m.decir({{"tipo", "calculo"}, {"texto", t}, {"cuenta", c ? c->resultado : ""}}); }},
         // La PC
         {"medir", &M::medir}, {"luz", &M::luz},
         {"pantallas", [](M &m, J &) { m.decirPantallas(); }}, {"probarPantalla", &M::probarPantalla}, {"dejarPantalla", &M::dejarPantalla}, {"teclados", &M::decirTeclados},

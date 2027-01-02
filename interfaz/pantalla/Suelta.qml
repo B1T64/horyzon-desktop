@@ -34,10 +34,12 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.layer: datos.encima ? WlrLayer.Top : WlrLayer.Bottom
     WlrLayershell.namespace: "horyzon-suelta"
-    WlrLayershell.keyboardFocus: ["cuaderno", "tareas", "nota", "faltan"].includes(pid.split(":")[0]) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: teclado.foco
+    Teclado { id: teclado; escribe: !!pieza.c?.escribe; encima: mouse.hovered }
     BackgroundEffect.blurRegion: Region { item: pieza.vidrio ? vuelta : null; radius: Tema.radio }
     Item { id: vuelta; anchors.fill: parent }
     Redibujo { mira: ventana.caja }
+    HoverHandler { id: mouse }
     // Clic derecho en una parte que no lo use para otra cosa.
     MouseArea {
         anchors.fill: parent
@@ -45,6 +47,7 @@ PanelWindow {
         onClicked: e => { Motor.panel = ""; Motor.menu = { pantalla: ventana.screen, x: ventana.caja.x + e.x, y: ventana.caja.y + e.y, lista: [
             { t: "Más grande", i: "zoom-in-symbolic", f: () => Diseno.agrandar(ventana.pid, 1) },
             { t: "Más chico", i: "zoom-out-symbolic", f: () => Diseno.agrandar(ventana.pid, -1) },
+            ...Piezas.menu(ventana.pid, ventana.screen, ventana.caja.x + e.x, ventana.caja.y + e.y),
             { t: "Quitar", i: "list-remove-symbolic", f: () => Diseno.sacar(ventana.pid) },
             { t: "Editar el escritorio", i: "document-edit-symbolic", f: () => { Motor.panel = "editar"; } }] }; }
     }

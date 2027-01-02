@@ -47,6 +47,8 @@ PanelWindow {
     margins.bottom: sube
     color: "transparent"
     WlrLayershell.namespace: "horyzon-dock"
+    WlrLayershell.keyboardFocus: teclado.foco
+    Teclado { id: teclado; encima: zona.hovered }
     WlrLayershell.layer: WlrLayer.Top
     mask: Region { item: fondo }
     BackgroundEffect.blurRegion: Region { item: dock.visto ? fondo : null; radius: Diseno.dockRadio }

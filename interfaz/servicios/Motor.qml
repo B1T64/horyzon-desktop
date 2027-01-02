@@ -36,6 +36,7 @@ Singleton {
     readonly property string temporal: Quickshell.env("XDG_RUNTIME_DIR") + "/horyzon-copias-" + Quickshell.env("WAYLAND_DISPLAY")
     function soltarImagen(ruta: string): void { imagenes = imagenes.filter(x => x !== ruta); }
     property var resultados: []
+    signal calculado(string texto, string resultado) // la respuesta a "calcular"
     property bool miran: false // otro programa está viendo la pantalla
     property string panel: "" // buscador, copiado, avisos, control, notas, ajustes, sesion, musica, sistema, marcar o nada
     property string textoInicial: ""
@@ -128,6 +129,7 @@ Singleton {
             vista = m.vista; completa = m.completa; juego = m.juego; miran = m.miran;
             break;
         case "resultados": resultados = m.lista; break;
+        case "calculo": calculado(m.texto, m.cuenta); break;
         case "fichas": fichas = m.lista.reduce((f, x) => { f[x.id] = x; return f; }, {}); break;
         case "copiado": copias = m.copias; break;
         case "sistema":

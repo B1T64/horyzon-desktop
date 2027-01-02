@@ -3,6 +3,7 @@
 // n nombre, i ícono, c categoría. Además, según qué sea:
 //   barra: archivo de piezas/ para la barra. Si no está, es un botón con su ícono (y dato(), si hay).
 //   tarjeta: archivo de piezas/ para el escritorio, con sus opciones en p. sinVidrio: se dibuja sin recuadro.
+//     escribe: necesita el teclado. op: sus opciones, y tinta: true si se le puede elegir el color, o cuál es el de fábrica (ver Piezas.qml).
 //   panel: el menú que abre. partes: lo que ese menú trae adentro, que se puede sacar afuera.
 //   f: lo que hace al tocarlo. on: si está prendido (entonces es un interruptor). ajuste: prende y apaga ese ajuste; viene es cómo viene.
 pragma Singleton
@@ -16,13 +17,20 @@ import qs.servicios.equipo
 
 Singleton {
     id: raiz
-    readonly property var categorias: [
+    // Una categoría vacía no se muestra.
+    readonly property var categorias: todas.filter(x => ["programas", "otros"].includes(x.c) || partes.some(p => Object.values(p.cosas).some(y => y.c === x.c)))
+    readonly property var todas: [
         { c: "sonido", n: "Sonido y música", i: "audio-speakers-symbolic" },
         { c: "hora", n: "Hora y clima", i: "clock-symbolic" },
+        { c: "salud", n: "Salud y ejercicio", i: "emote-love-symbolic" },
+        { c: "anotar", n: "Anotar", i: "accessories-text-editor-symbolic" },
+        { c: "estudiar", n: "Estudiar", i: "accessories-dictionary-symbolic" },
+        { c: "juegos", n: "Juegos", i: "applications-games-symbolic" },
+        { c: "cocina", n: "Cocina", i: "emoji-food-symbolic" },
+        { c: "programar", n: "Programar", i: "utilities-terminal-symbolic" },
         { c: "pc", n: "La PC", i: "computer-symbolic" },
         { c: "llaves", n: "Prender y apagar", i: "system-shutdown-symbolic" },
         { c: "herramientas", n: "Herramientas", i: "applications-utilities-symbolic" },
-        { c: "anotar", n: "Anotar", i: "accessories-text-editor-symbolic" },
         { c: "ventanas", n: "Ventanas y menús", i: "view-grid-symbolic" },
         { c: "programas", n: "Programas", i: "applications-other-symbolic" },
         { c: "carpetas", n: "Carpetas", i: "folder-symbolic" },
@@ -57,6 +65,11 @@ Singleton {
     readonly property list<QtObject> partes: [
         CosasSonido {},
         CosasHora {},
+        CosasSalud {},
+        CosasEstudiar {},
+        CosasJuegos {},
+        CosasCocina {},
+        CosasProgramar {},
         CosasPc {},
         CosasLlaves {},
         CosasHerramientas {},

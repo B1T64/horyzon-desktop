@@ -9,13 +9,15 @@ Item {
     required property string pid
     property string donde: "barra" // barra, fondo, menu
     property var mesa: null        // el modo de edición, si se está editando
+    property bool enCatalogo: false   // la fotito del catálogo: no sale a internet
     property real libre: 420       // cuánto se puede estirar
     property string salida: ""     // en qué pantalla está
     readonly property bool edita: mesa !== null
     readonly property var c: Catalogo.de(pid)
     readonly property bool barra: donde === "barra"
     readonly property string archivo: !c ? "" : barra ? (c.barra ?? "BotonBarra") : c.tarjeta ?? (c.on ? "Interruptor" : c.app ? "Programa" : c.f || c.panel && !c.barra ? "Baldosa" : c.barra ?? "")
-    readonly property bool vidrio: donde === "fondo" && !(c?.sinVidrio) && archivo !== "Programa"
+    readonly property var elegidas: Piezas.elegidas(pid, c) // lo que se eligió con el clic derecho
+    readonly property bool vidrio: donde === "fondo" && !(c?.sinVidrio) && archivo !== "Programa" && elegidas.recuadro !== "no"
     readonly property bool tira: !barra && archivo.startsWith("Barra") // una de la barra, suelta
     readonly property int borde: !vidrio ? 0 : tira ? 5 : archivo === "Interruptor" || archivo === "Baldosa" ? 0 : 14
     // Si no tiene nada para mostrar (no suena música, nada grabando) no ocupa lugar; editando se ve su ícono para poder agarrarla.
@@ -39,8 +41,11 @@ Item {
             if ("c" in i) i.c = Qt.binding(() => raiz.c);
             if ("libre" in i) i.libre = Qt.binding(() => raiz.libre);
             if ("salida" in i) i.salida = Qt.binding(() => raiz.salida);
+            if ("enCatalogo" in i) i.enCatalogo = Qt.binding(() => raiz.enCatalogo);
             if ("edita" in i) i.edita = Qt.binding(() => raiz.edita);
             if ("donde" in i) i.donde = Qt.binding(() => raiz.donde);
+            if ("o" in i) i.o = Qt.binding(() => raiz.elegidas);
+            if ("tinta" in i && raiz.c?.tinta) i.tinta = Qt.binding(() => Piezas.tinta(raiz.elegidas.color));
             for (const k in raiz.c?.p ?? {}) if (k in i) i[k] = raiz.c.p[k];
         }
     }
