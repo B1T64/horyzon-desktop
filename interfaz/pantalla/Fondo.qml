@@ -30,7 +30,7 @@ PanelWindow {
         fillMode: Image.PreserveAspectCrop
         sourceSize { width: raiz.screen.width; height: raiz.screen.height }
         onStatusChanged: if (status === Image.Ready) raiz.lista(this)
-        Behavior on opacity { enabled: raiz.puesto; NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
+        Behavior on opacity { enabled: raiz.puesto; NumberAnimation { duration: 600 /* ms */; easing.type: Easing.InOutQuad } }
         onOpacityChanged: if (opacity === 0) source = ""
     }
     Capa { id: a; opacity: raiz.turno ? 0 : 1 }

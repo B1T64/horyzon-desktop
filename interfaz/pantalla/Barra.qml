@@ -12,7 +12,7 @@ PanelWindow {
     readonly property int lejos: Diseno.barra.lejos
     screen: modelData
     anchors { top: !Diseno.abajo; bottom: Diseno.abajo; left: true; right: true }
-    margins { top: Diseno.abajo ? 0 : lejos; bottom: Diseno.abajo ? lejos : 0; left: 12; right: 12 }
+    margins { top: Diseno.abajo ? 0 : lejos; bottom: Diseno.abajo ? lejos : 0; left: Diseno.margen; right: Diseno.margen }
     implicitHeight: Diseno.alto
     exclusiveZone: Diseno.reserva ? Diseno.alto : 0
     color: "transparent"
