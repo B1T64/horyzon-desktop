@@ -32,7 +32,7 @@ constexpr V Arena{.46, .27, .13}, FlorAmarilla{.75, .62, .08}, FlorBlanca{.72, .
 constexpr V TinteNoche{-.20, -.06, .16};                                     // de noche, todo tira a azul
 
 class Pintor {
-    static constexpr double LuzSol = 20, GrisMedio = .15, ClareaNieve = .22;  // la luz del sol; a qué gris se lleva el promedio de la foto; y cuánto más con nieve
+    static constexpr double LuzSol = 20, GrisMedio = .15, ClareaNieve = .22, ClareaGris = 1.3;  // la luz del sol; a qué gris se lleva el promedio de la foto; cuánto más con nieve; y cuánto más bajo la lluvia, que es toda gris
     static constexpr double NubesNoche = .22, SobreOjo = .12;                // de noche, menos nubes, para que se vean las estrellas; y siempre por arriba del que mira (km)
     static constexpr double Playa = .012, SinPlaya = 1e-4, LimiteNevado = 1.9, CercaCerro = .05; // km. LimiteNevado: hasta qué alto hay árboles cuando está todo nevado
     static constexpr double LuzEstrella = 17, Magnitud = .31;                // cuánto baja el brillo por magnitud: lo de verdad es .4, pero las débiles no se verían
@@ -60,6 +60,7 @@ class Pintor {
     std::optional<Pasada> pEscena; // tarda en prepararse: se hace mientras llueve
     GLuint tRuido = 0, tLuna = 0;
     std::vector<float> chica; // la miniatura; en el cuarto valor, cuánto cielo se ve
+    static constexpr double VientoCae = 2.5;   // m/s de costado, en lo que cae
     static constexpr double VientoRafaga = 4; // m/s a los que avanzan las ráfagas sobre el pasto
     static constexpr std::array<double, 2> Sopla{-.928, -.371}; // hacia dónde va el viento en el mapa, de largo 1: el mismo para las nubes, el pasto y la nieve
     static constexpr std::array<double, 2> PiedrasOrilla{1.2, .2}, PiedrasCampo{.6, .1}; // hasta cuántos km se dibujan las grandes y las chicas: sobre el agua, lisa, se ven de más lejos
@@ -130,7 +131,7 @@ class Pintor {
         const double corre = std::fmod(h.cuando, SegundosDia) / SegundosHora * 4; const Datos_nubes &nube = cielos[size_t(l.nubes)]; // corre: cuánto llevó el viento a las nubes desde la medianoche, a 4 km/h
         return comun(p).tex("tTierra", tTierra.t).tex("tBosque", tBosque.t).tex("tTecho", tTecho.t).tex("tTecho2", tTecho2.t).tex("tRuido", tRuido, GL_TEXTURE_3D)
             .entero("lugar", l.forma).entero("moja", l.f.agua).con("lado", Lado).con("sitio", l.x, l.y).con("maxTierra", techo).con("desde", cerca).con("ojo", ojo).con("zoom", Zoom).con("horizonte", horizonte).con("nieve", l.nieve).con("sopla", Sopla[0], Sopla[1])
-            .con("cubre", l.cubre * (1 - NubesNoche * h.noche)).con("base", std::max(nube.base, ojo + SobreOjo)).con("alto", nube.alto).con("arriba", nube.abierto, nube.lleno).con("viento", l.x * .3 + corre, l.y * .3 + corre * .4)
+            .con("cubre", l.cubre * (1 - (l.cae.fuerza > 0 ? 0 : NubesNoche) * h.noche)).con("base", std::max(nube.base, ojo + SobreOjo)).con("alto", nube.alto).con("arriba", l.cae.fuerza > 0 ? -2 : nube.abierto, l.cae.fuerza > 0 ? -1 : nube.lleno).con("viento", l.x * .3 + corre, l.y * .3 + corre * .4)
             .con("luz", h.mandaSol() ? h.sol : h.luna).con("luzE", h.mandaSol() ? 1 : h.lunaE);
     }
     // Las sombras de los cerros y de las nubes se calculan una vez: el sol no se mueve, y antes se repetían en cada punto de cada vuelta.
@@ -150,7 +151,8 @@ class Pintor {
             .con("orilla", enLaOrilla()).con("piedras", dato("piedras", l.f.piedras), l.f.orilla).entero("casillas", 2).entero("bajo", bajo).entero("clases", clases).con("llegan", l.f.orilla > 0 ? PiedrasOrilla[0] : PiedrasCampo[0], l.f.orilla > 0 ? PiedrasOrilla[1] : PiedrasCampo[1]).con("cerca", .30).con("pastos", l.c.altoPasto).con("flor1", FlorAmarilla).con("flor2", l.verde > 0 ? FlorBlanca : FlorVioleta).entero("mansa", l.forma == Lago || l.forma == Banado || l.forma == Fiordo)
             .con("tam", x.w, x.h).con("pasadas", pasadas).con("niebla", l.niebla).con("cirros", l.cirros).con("halos", Resplandor * k, h.a.llena).con("solR", SolRadio)
             .con("lunaR", LunaRadio).con("lunaArriba", h.camara({0, 0, 1})).con("ceniza", Ceniza * (1 - h.a.llena)).con("lunaB", entre(h.altoSol, lunaVista) * k)
-            .con("polo", h.camara(poloGalaxia)).con("centro", h.camara(centroGalaxia)).con("lactea", VerLactea * h.noche * (1 - LunaTapa * h.lunaTapa) * k);
+            .con("polo", h.camara(poloGalaxia)).con("centro", h.camara(centroGalaxia)).con("lactea", VerLactea * h.noche * (1 - LunaTapa * h.lunaTapa) * k)
+            .con("tapaCae", l.cae.tapa()).con("fuerzaCae", l.cae.fuerza).con("mojada", l.cae.nieve ? 0 : 1).con("caeCostado", VientoCae / (l.cae.nieve ? 1.1 : 6));
     }
     // Con cada altura del sol, cuánto se aclara: de noche poco, o parecería de día.
     // Primero una miniatura, para saber cuánta luz hay: la foto se acomoda sola, como un ojo, pero de noche no aclara tanto.
@@ -161,7 +163,7 @@ class Pintor {
         double suma = 0; std::vector<float> luces; for (size_t i = 0; i < m.size(); i += 4) { suma += double(m[i]); luces.push_back(m[i]); }
         const auto claro = luces.end() - std::ssize(luces) / 64; std::ranges::nth_element(luces, claro); // lo más claro, sin contar el sol
         const double tope = entre(h.altoSol, topeClaro) / std::exp(double(*claro)), medio = GrisMedio * entre(h.altoSol, clarea) / std::exp(suma / double(luces.size()));
-        expone = dato("luz", 1) * std::min(tope, medio * (1 + ClareaNieve * l.c.nevado)); // la nieve es blanca: si no, el promedio la deja gris
+        expone = dato("luz", 1) * std::min(tope, medio * (1 + ClareaNieve * l.c.nevado)) * (l.cae.fuerza > 0 ? ClareaGris : 1); // la nieve es blanca: si no, el promedio la deja gris
     }
 
     struct EnFoto { V c; double x, y; }; // x, y: de 0 a 1 en el alto de la foto, con x desde el centro
@@ -254,6 +256,13 @@ class Pintor {
         const V a = eje(adelante), c = eje(costado), u = eje(arriba); const double g = .035 / expone;
         pAves.usar().con("tam", W, H).con("color", V{g, g * .95, g}).con("adelante", a.x, a.y).con("costado", c.x, c.y).con("arriba", u.x, u.y).con("uno", std::hypot(u.x, u.y)); dibujarPuntos(b, foto, false);
     }
+    // Las gotas o los copos que pasan cerca.
+    void caen() {
+        if (l.cae.fuerza <= 0) return;
+        const double devuelve = l.cae.nieve ? 5 : 2.6; // cuánta luz junta una gota, que mira para todos lados, o un copo, que es blanco: respecto del gris medio de la foto
+        Pasada p(dir, "caida"); gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); gl.Enable(GL_BLEND);
+        deAPoco(p.usar().con("tam", W, H).con("zoom", Zoom).con("cuantas", l.cae.cuantas()).con("baja", l.cae.baja()).con("minimo", l.cae.minimo()).con("cruza", VientoCae * Sopla[0]).con("claro", GrisMedio * devuelve / expone).entero("nieva", l.cae.nieve), foto, descanso); gl.Disable(GL_BLEND); p.soltar();
+    }
     // El resplandor, en varios tamaños, y a los colores de la pantalla.
     Tela revelar() {
         std::vector<Tela> chicos; Tela antes = foto; const auto pasar = [&](const Tela &de, const Tela &a, double agranda, double tope) { pChico.usar().tex("tFoto", de.t).con("agranda", agranda).con("tope", tope).con("px", 1. / de.w, 1. / de.h).en(a); };
@@ -283,9 +292,9 @@ class Pintor {
         const auto paso = [&](const char *n) { if (!dice) return; gl.Finish(); const auto t = Reloj::now(); std::fprintf(stderr, "%-12s %7.1f ms\n", n, std::chrono::duration<double, std::milli>(t - antes).count()); antes = t; };
         std::future<erosion::Alturas> lluvia = llover(); paso("relieve");
         ruidoDeNubes(); mapaDeLuna(); paso("ruido");
-        plantas.emplace(dir, W, H, l.c.a, l.c.b, l.forma != Mar); paso("plantas"); pEscena.emplace(dir, "escena"); paso("sombreador"); // después de los árboles: juntos piden 30 MB más
+        plantas.emplace(dir, W, H, l.c.a, l.c.b, l.forma != Mar); paso("plantas"); pEscena.emplace(dir, "escena", "", l.cae.fuerza > 0 ? "#define CAE\n" : ""); paso("sombreador"); // después de los árboles: juntos piden 30 MB más
         tierra(std::move(lluvia)); paso("lluvia"); tablas(); sombras(); paso("sombras"); medirLuz(); estrellas(lineas); paso("luz");
-        soltarPasadas(); sacarFoto(); paso("foto"); aves(semilla); soltarLugar(); const Tela fin = revelar(); paso("revelar"); guardar(fin, sale); paso("guardar");
+        soltarPasadas(); sacarFoto(); paso("foto"); aves(semilla); caen(); soltarLugar(); const Tela fin = revelar(); paso("revelar"); guardar(fin, sale); paso("guardar");
     }
     std::string nombre() const { return reinterpret_cast<const char *>(gl.GetString(GL_RENDERER)); }
 };

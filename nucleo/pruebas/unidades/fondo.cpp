@@ -63,3 +63,14 @@ TEST_CASE("Lugar: salen todos los lugares y todos los climas, cada uno donde va"
     for (const int n : climasVan) CHECK(n > 60);
     const Lugar raro(5, Datos{{{"lugar", 99}, {"clima", -3}}}); CHECK(raro.forma == Acantilado); CHECK(raro.clima == Templado); // un número que no existe no rompe nada
 }
+
+TEST_CASE("Lo que cae: las gotas suman la lluvia pedida, y no llueve donde no va") {
+    using namespace caida; // las fórmulas son de autores distintos: si cada gota cae a la velocidad medida, tiene que juntarse el agua que dice el pluviómetro
+    const auto junta = [](const Caida &c, auto cae) { double s = 0; for (double d = .15; d < Caida::Grande; d += .01) s += c.desde() * std::exp(-c.baja() * d) * std::numbers::pi / 6 * d * d * d * cae(d) * .01 * 3600e-6; return s; };
+    for (const double f : {1., 3., 7., 20.}) { const Caida c{false, f}; CHECK(junta(c, [](double d) { return 9.65 - 10.3 * std::exp(-.6 * d); }) == Approx(f).epsilon(.25)); }
+    for (const double f : {.1, .2, 1.}) { const Caida c{true, f}; CHECK(junta(c, [&](double d) { return .79 * std::pow(c.ancho(d), .27); }) == Approx(f).epsilon(.45)); }
+    CHECK(Caida{}.tapa() == 0); CHECK(Caida{}.cuantas() == 0); CHECK((Caida{true, .2}.tapa()) > (Caida{false, 2}.tapa())); // con mucha menos agua, la nieve tapa más
+    using namespace lugar; int llueve = 0, nubladas = 0;
+    for (uint32_t i = 0; i < 2000; ++i) { const Lugar l(i, {}); nubladas += l.nubes == Manto; llueve += l.cae.fuerza > 0; if (l.cae.fuerza > 0) { CHECK(l.nubes == Manto); CHECK(l.forma != Dunas); CHECK(l.clima != Arido); CHECK(l.cae.nieve == (l.clima == Nevado)); } }
+    CHECK(llueve > nubladas / 4); CHECK(llueve < nubladas);
+}

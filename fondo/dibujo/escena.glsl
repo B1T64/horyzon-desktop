@@ -52,6 +52,12 @@ float tocaTierra(vec3 o, vec3 d, float lejos, int n) {
     return t;
 }
 //+ nubes
+const float F0 = .02; // lo que refleja el agua mirada de frente (índice 1,33)
+#ifdef CAE
+//+ lluvia
+#else
+//+ seco
+#endif
 //+ suelo
 //+ cielos
 //+ agua

@@ -21,7 +21,7 @@ vec4 deNubes(vec3 o, vec3 d, int n) {
     float a = hasta(o.y, d.y, base), b = min(hasta(o.y, d.y, base + alto), a + LARGO_NUBE); if (a > LEJOS_NUBE) return vec4(0, 0, 0, 1);
     float dt = (b - a) / float(n), T = 1., mu = dot(d, luz), peso = 0., lejos = 0.; vec3 L = vec3(0);
     vec3 cenit = deCielo(vec3(0, 1, 0)), borde = alrededor();
-    abre = ABRE_SOL * smoothstep(.24, .04, acos(min(1., mu))) * smoothstep(-.02, .01, luz.y);
+    abre = LLUEVE ? 0. : ABRE_SOL * /* si llueve, está cerrado también adelante del sol */ smoothstep(.24, .04, acos(min(1., mu))) * smoothstep(-.02, .01, luz.y);
     float t = a + dt * azar(); const float S = ESPESA;
     for (int i = 0; i < n && T > .01; ++i, t += dt) {
         vec3 p = o + d * t; grueso = log2(t * .27); vacio = false; float y = p.y + curva(t) * (1. - d.y * d.y), h = (y - base) / alto, k = densidad(vec3(p.x, y, p.z), h, true);

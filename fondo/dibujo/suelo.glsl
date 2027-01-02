@@ -13,8 +13,8 @@ float sombraTierra(vec3 p) { if (luz.y < SIN_SOL) return 0.; vec2 s = texture(tS
 float sombraCielo(vec3 p) { return texture(tSombraNube, vec2(p.x / lado + .5, p.z / lado)).r; }
 // Cuánta luz directa llega: cerros y nubes, y aparte lo que tapan árboles y piedras. Se saca una vez por punto, sea lo que sea: así la placa no repite el código en cada uno.
 float sombraLejos(vec3 p) { return sombraTierra(p + vec3(0, ARRIBA, 0)) * sombraCielo(p); }
-vec3 directa(float h, float cuanto) { return pasa(tPasa, max(0., h), luz.y) * SOLE * luzE * cuanto / PI; }
-vec3 delCielo(vec3 n) { return mix(lejania(vec3(n.x, .1, n.z)), deCielo(normalize(vec3(n.x, max(.15, n.y), n.z))), .5 + .5 * n.y) * (.55 + .45 * n.y); }
+vec3 directa(float h, float cuanto) { return pasa(tPasa, max(0., h), luz.y) * SOLE * luzE * cuanto / PI * SOL_TAPADO; }
+vec3 delCielo(vec3 n) { if (LLUEVE) return cieloGris() * (1. + 2. * max(0., n.y)) / 3.; return mix(lejania(vec3(n.x, .1, n.z)), deCielo(normalize(vec3(n.x, max(.15, n.y), n.z))), .5 + .5 * n.y) * (.55 + .45 * n.y); } // todo nublado: de arriba llega el triple que del horizonte (Moon y Spencer, 1942)
 // El campo no es parejo: lomitas de unos metros (yz) y manchones más claros y más oscuros (x). m, en metros; a lo lejos se pierden de a poco.
 vec3 campo(vec2 m, float t) { vec3 a = ruidod(m * LOMA), b = ruidod(m * MATORRAL), c = ruidod(m * TERRON); float l = exp(-t * LOMA_LEJOS), f = exp(-t * TERRON_LEJOS); return vec3(1. + (a.x * .20 + b.x * .20) * l + c.x * .16 * f, (a.yz * .15 + b.yz * .26) * l + c.yz * .20 * f); }
 vec3 verde(float k) { return mix(pasto1, pasto2, clamp(seca + k * .5, 0., 1.)); }
@@ -45,8 +45,10 @@ vec3 deTierra(vec3 p, vec3 d, float t, bool fino, float s) {
     a = mix(a, mix(hojaA1, hojaB1, mezcla) * .9 * (1. + k2), bosque);
     float playa = smoothstep(orilla, orilla * .25, h + k2 * .006) * max(smoothstep(.9, .97, lisa), moja > 0 ? smoothstep(MOJA * 3., MOJA, h) : 0.); if (playa > 0.) a = mix(a, deOrilla(q, h, k2, roca, t), playa);
     a *= mix(1., MOJADO, mojado(h + k2 * .0004));
-    a = mix(a, NIEVE, blanco);
-    return empana(a * (directa(h, max(0., dot(n, luz)) * s) + delCielo(n)), d, t);
+    float charco = fino ? charcos(q, lisa, (.5 - hay.g) * .5) * (1. - hay.b) * (1. - bosque) * (1. - blanco) : 0.; a *= mix(1., mix(TIERRA_MOJADA, ROCA_MOJADA, smoothstep(.95, .8, lisa)), mojada); n = normalize(mix(n, vec3(0, 1, 0), charco));
+    a = mix(a, NIEVE, blanco); vec3 c = a * (directa(h, max(0., dot(n, luz)) * s) + delCielo(n));
+    c = espeja(c, n, d, charco, 1. - TAPA_PASTO * hay.b * (1. - blanco));
+    return empana(c, d, t);
 }
 vec3 dePiedra(Piedra b, vec3 p, vec3 d, float s) {
     vec2 q = p.xz + sitio; vec3 m = vec3(q.x, p.y, q.y) * 1000., r1 = ruidod(m.xz * 2.3 + m.y * 1.7), r2 = ruidod(m.xy * 9. + m.z * 7.), n = normalize(b.n + exp(-b.t * 5.) * vec3(r1.y * .16 + r2.y * .10, r2.z * .10, r1.z * .16)); // picada, de cerca
@@ -54,7 +56,8 @@ vec3 dePiedra(Piedra b, vec3 p, vec3 d, float s) {
     a = mix(a, verde(r1.x), (desierto > 0. ? 0. : .55) * smoothstep(.35, .9, n.y + r1.x * .5) * smoothstep(.1, .7, b.tono) * smoothstep(MOJA, MOJA * 4., h)); // musgo arriba
     a = mix(a, NIEVE, smoothstep(.45, .75, n.y + r1.x * .15) * smoothstep(.1, .6, nieveEn(p.xz)) * (moja > 0 ? smoothstep(MOJA, MOJA * 2., h) : 1.)) * mix(1., MOJADO, mojado(h));
     float hueco = mix(.45, 1., smoothstep(0., .5, b.alto)); // abajo, contra el suelo, llega menos cielo
-    return empana(a * (directa(h, max(0., dot(n, luz)) * s) + delCielo(n) * hueco), d, b.t);
+    a *= mix(1., ROCA_MOJADA, mojada);
+    return empana(espeja(a * (directa(h, max(0., dot(n, luz)) * s) + delCielo(n) * hueco), n, d, .3, 1.), d, b.t);
 }
 vec3 deArbol(Arbol a, vec3 p, vec3 d, float s) {
     float abajo = mix(1., smoothstep(-.1, .85, a.alto), .7 * smoothstep(.1, .6, bosqueEn(p.xz))), c = dot(a.n, luz), hoja = 1. - a.madera;
@@ -68,12 +71,14 @@ vec3 dePasto(vec4 g, vec3 p, vec3 d, float luzS) {
     float t = g.x, s = g.y, k = enBosque(p.xz).g * 2. - 1.; bool flor = g.w >= 1.; float tono = fract(g.w); vec3 j = campo((p.xz + sitio) * 1000., t); vec2 b = -cuesta(p.xz, lado / MAPA * PASO_MAPA) - j.yz; vec3 N = normalize(vec3(b.x, 1, b.y)), H = vec3(sin(g.z), .35, cos(g.z)); if (dot(H, d) > 0.) H.xz = -H.xz;
     vec3 n = normalize(mix(N, H, .45 + .15 * smoothstep(.03, .3, t))), a = verde(k + (tono - .5) * .9) * (.65 + .75 * tono) * mix(vec3(1), vec3(1.25, 1.15, .85), s * s); if (flor && s > FLOR) { a = g.w < 2. ? flor1 : flor2; n = N; }
     a *= j.x * mix(PARADA, ACOSTADA, floor(g.z / (2. * PI) + .5) / ESCALONES);
+    a *= mix(1., HOJA_MOJADA, mojada);
     float hueco = mix(mix(.22, .80, smoothstep(.01, .20, t)), 1., s), sola = luzS * mix(smoothstep(0., .9, s + luz.y * .8), 1., .25);
     return empana(a * (directa(p.y, max(0., dot(n, luz) * (1. - ENVUELVE) + ENVUELVE) * sola * hueco) + delCielo(n) * hueco) + a * LUZ_PASTO * directa(p.y, .55 * pow(max(0., dot(d, luz)), 4.) * sola * s), d, t);
 }
 // Niebla baja, pegada al piso: se junta en los valles.
 uniform float niebla; const float BAJA_NIEBLA = 5.5, GOTITA = .7; // cuánto se pega al piso: a unos 180 m queda la tercera parte; y cuánto manda la luz para adelante
 vec3 conNiebla(vec3 c, vec3 o, vec3 d, float t) {
+    c = cortina(c, o, d, t);
     if (niebla <= 0.) return c;
     float k = BAJA_NIEBLA, y = max(-.15, o.y), q = k * d.y * t, s = niebla * exp(-k * y) * t * (abs(q) < 1e-3 ? 1. : (1. - exp(-q)) / q);
     float mu = dot(d, luz); vec3 L = velo(d, t) * .75 + deCielo(vec3(0, 1, 0)) * .5 + pasa(tPasa, .3, luz.y) * SOLE * luzE * hg(mu, GOTITA) * .22;
