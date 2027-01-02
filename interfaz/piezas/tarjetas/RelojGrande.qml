@@ -3,6 +3,7 @@
 import QtQuick
 import Quickshell
 import qs.componentes
+import qs.servicios
 import qs.servicios.equipo
 
 Item {
@@ -14,7 +15,7 @@ Item {
         anchors { right: parent.right; bottom: parent.bottom }
         width: parent.width
         Sobre { text: reloj.date.toLocaleString(Qt.locale("es_AR"), "HH:mm"); tamano: 104; fuerte: true; lineHeight: 0.85 }
-        Sobre { text: { const t = reloj.date.toLocaleString(Qt.locale("es_AR"), "dddd d 'de' MMMM"); return t[0].toUpperCase() + t.slice(1) + (Clima.ahora ? " · " + Clima.ahora.t + "°" : ""); } tamano: 20 }
+        Sobre { text: { const t = reloj.date.toLocaleString(Qt.locale("es_AR"), "dddd d 'de' MMMM"); return t[0].toUpperCase() + t.slice(1) + (Clima.ahora ? " · " + Clima.ahora.t + "°" : ""); } tamano: Tema.letraPanel }
         Item {
             width: parent.width; height: 56
             Rayas { visible: Sonido.suena; anchors { right: parent.right; bottom: parent.bottom } alto: 46; ancho: 10; espejo: true }

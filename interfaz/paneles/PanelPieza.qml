@@ -14,7 +14,7 @@ Panel {
     lado: Qt.AlignRight
     Item {
         id: caja
-        implicitHeight: pieza.height + 32
-        Pieza { id: pieza; x: 16; y: 16; donde: "menu"; pid: raiz.pid; onWidthChanged: raiz.medida = width + 32; Component.onCompleted: raiz.medida = width + 32 }
+        implicitHeight: pieza.height + 2 * pieza.y
+        Pieza { id: pieza; x: 16; y: 16; donde: "menu"; pid: raiz.pid; onWidthChanged: raiz.medida = width + 2 * x; Component.onCompleted: raiz.medida = width + 2 * x }
     }
 }

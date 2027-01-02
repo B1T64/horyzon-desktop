@@ -9,10 +9,11 @@ Item {
     required property string pid
     required property string de // la zona, "suelta", "dock", "menu" o "catalogo"
     readonly property bool llevada: mesa !== null && mesa.lleva?.pid === pid && mesa.lleva?.de === de
+    readonly property int empieza: 6 // píxeles: menos que esto es un clic con la mano que tiembla
     anchors.fill: parent
     visible: mesa !== null
     onLlevadaChanged: if (parent) parent.opacity = llevada && de !== "catalogo" ? 0.25 : 1
-    Rectangle { anchors { fill: parent; margins: -2 } radius: Math.min(12, height / 2); color: "transparent"; border { width: 2; color: Tema.acento } opacity: zona.containsMouse && !raiz.mesa?.lleva ? 0.9 : 0; Behavior on opacity { NumberAnimation { duration: 90 } } }
+    Rectangle { anchors { fill: parent; margins: -2 } radius: Math.min(Tema.radioCuadro, height / 2); color: "transparent"; border { width: 2; color: Tema.acento } opacity: zona.containsMouse && !raiz.mesa?.lleva ? 0.9 : 0; Behavior on opacity { NumberAnimation { duration: Tema.msRapido } } }
     MouseArea {
         id: zona
         anchors.fill: parent
@@ -27,7 +28,7 @@ Item {
         onPositionChanged: e => {
             if (!(pressedButtons & Qt.LeftButton)) return;
             const p = mapToItem(raiz.mesa.lienzo, e.x, e.y);
-            if (!lejos && Math.hypot(e.x - desde.x, e.y - desde.y) > 6) { lejos = true; raiz.mesa.tomar(raiz.pid, raiz.de, desde.x / width, desde.y / height); }
+            if (!lejos && Math.hypot(e.x - desde.x, e.y - desde.y) > raiz.empieza) { lejos = true; raiz.mesa.tomar(raiz.pid, raiz.de, desde.x / width, desde.y / height); }
             if (lejos) raiz.mesa.mover(p.x, p.y);
         }
         onReleased: if (lejos) raiz.mesa.soltar()

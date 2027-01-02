@@ -11,14 +11,14 @@ Rectangle {
     signal tocado
     implicitWidth: 68
     implicitHeight: 62
-    radius: 14
-    color: activo ? Qt.alpha(Tema.acento, 0.28) : toque.containsMouse ? Qt.alpha(Tema.texto, 0.1) : "transparent"
-    Behavior on color { ColorAnimation { duration: 120 } }
+    radius: Tema.radioTarjeta
+    color: activo ? Tema.elegido : toque.containsMouse ? Tema.sobre : "transparent"
+    Behavior on color { ColorAnimation { duration: Tema.msSuave } }
     Column {
         anchors.centerIn: parent
         spacing: 7
         Simbolo { anchors.horizontalCenter: parent.horizontalCenter; nombre: raiz.icono; implicitSize: 22 }
-        Letra { anchors.horizontalCenter: parent.horizontalCenter; text: raiz.texto; tamano: 12 }
+        Letra { anchors.horizontalCenter: parent.horizontalCenter; text: raiz.texto; tamano: Tema.letraChica }
     }
     MouseArea { id: toque; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.tocado() }
 }

@@ -27,7 +27,7 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    Vidrio { visible: raiz.vidrio; anchors.fill: parent; radius: raiz.tira ? height / 2 : raiz.archivo === "Interruptor" ? 14 : raiz.archivo === "Baldosa" ? 12 : Tema.radio }
+    Vidrio { visible: raiz.vidrio; anchors.fill: parent; radius: raiz.tira ? height / 2 : raiz.archivo === "Interruptor" ? Tema.radioTarjeta : raiz.archivo === "Baldosa" ? Tema.radioCuadro : Tema.radio }
     Loader {
         id: adentro
         x: raiz.borde; y: raiz.borde

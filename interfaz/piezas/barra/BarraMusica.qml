@@ -11,7 +11,7 @@ Boton {
     activo: Motor.panel === "musica"
     onTocado: b => b === Qt.RightButton ? musica.next() : b === Qt.MiddleButton ? musica.togglePlaying() : Motor.alternarPanel("musica")
     Row {
-        spacing: 6
+        spacing: Tema.juntas
         Simbolo { nombre: "audio-x-generic-symbolic"; tinta: Tema.segundo }
         Letra { anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 160); text: raiz.musica?.trackTitle ?? "" }
     }

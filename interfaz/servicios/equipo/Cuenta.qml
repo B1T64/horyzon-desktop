@@ -8,7 +8,7 @@ import qs.servicios
 Singleton {
     id: raiz
     property int falta: 0 // segundos
-    readonly property string texto: Math.floor(falta / 60) + ":" + String(falta % 60).padStart(2, "0")
+    readonly property string texto: Catalogo.reloj(falta, false)
     property int total: 0   // con cuánto empezó, para dibujar cuánto va
     property bool pausada: false
     property double _fin: 0

@@ -8,13 +8,15 @@ Item {
     id: raiz
     property var mesa: null
     property string salida
+    readonly property int punta: 6 // entre las puntas redondas de la barra y la primera pieza
+    readonly property int aireTitulo: 44 // lo que queda libre entre el nombre de la ventana y el medio
     readonly property var rows: ({ izquierda: izq, medio: med, derecha: der })
 
     component Zona: Row {
         id: zona
         required property string cual
         property real libre: 300
-        spacing: cual === "derecha" ? 2 : 6
+        spacing: cual === "derecha" ? 2 : Tema.juntas
         height: raiz.height
         readonly property alias piezas: rep
         // Lo que ocupan las que no se estiran.
@@ -34,14 +36,14 @@ Item {
             }
         }
     }
-    Zona { id: izq; cual: "izquierda"; x: 6; libre: med.x - 6 - fijo - 44 }
+    Zona { id: izq; cual: "izquierda"; x: raiz.punta; libre: med.x - raiz.punta - fijo - raiz.aireTitulo }
     Zona { id: med; cual: "medio"; x: Math.max(izq.fijo + 14, Math.min((raiz.width - width) / 2, der.x - width - 8)) }
-    Zona { id: der; cual: "derecha"; x: raiz.width - width - 6 }
+    Zona { id: der; cual: "derecha"; x: raiz.width - width - raiz.punta }
 
     // Para soltar: la zona y la pieza que queda atrás de donde cae x, y dónde dibujar la marca.
     function destino(x: real, menos: string): var {
         const fin = izq.x + izq.width, m1 = med.width ? med.x : raiz.width / 2, m2 = m1 + med.width;
-        const z = x < (fin + m1) / 2 ? izq : x < (m2 + Math.max(m2, der.width ? der.x : raiz.width - 6)) / 2 ? med : der;
+        const z = x < (fin + m1) / 2 ? izq : x < (m2 + Math.max(m2, der.width ? der.x : raiz.width - raiz.punta)) / 2 ? med : der;
         let ultimo = null;
         for (let i = 0; i < z.piezas.count; ++i) {
             const p = z.piezas.itemAt(i);
@@ -49,6 +51,6 @@ Item {
             if (x < z.x + p.x + p.width / 2) return { zona: z.cual, antes: p.modelData, x: z.x + p.x - z.spacing / 2 };
             ultimo = p;
         }
-        return { zona: z.cual, antes: null, x: ultimo ? z.x + ultimo.x + ultimo.width + z.spacing / 2 : z === der ? raiz.width - 6 : z === med ? raiz.width / 2 : 6 };
+        return { zona: z.cual, antes: null, x: ultimo ? z.x + ultimo.x + ultimo.width + z.spacing / 2 : z === der ? raiz.width - raiz.punta : z === med ? raiz.width / 2 : raiz.punta };
     }
 }
