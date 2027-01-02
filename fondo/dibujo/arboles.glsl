@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Los árboles de cerca, uno por uno: una grilla con a lo sumo uno por casillero. Cada uno es un cartel que mira al rayo, con la silueta, la forma y la sombra de un árbol armado hoja por hoja (planta.vert.glsl).
+uniform int casillas; // cuántas se miran por vez, 2: va de afuera para que la placa no copie el código dos veces
 uniform sampler2D tCopa, tHoja; uniform float arboles, mezcla, tope, pixel, nevado; // hasta qué distancia hay, en km (0 = ninguno); cuánto de la segunda especie; el más alto; un punto de la foto, en radianes
 uniform vec3 tallaA, tallaB, hojaA1, hojaA2, hojaB1, hojaB2, troncoA, troncoB; // talla: medio ancho, y de qué alto a qué alto
 float fin; // y hasta dónde en esta pasada: cambia en cada una, para que no se note el corte
@@ -45,7 +46,11 @@ Arbol tocaArbol(vec3 o, vec3 d, float desde, float hasta, int n, bool fino) {
         if (f < -.004) break;
         if (bosqueEn(p.xz) < POCO_BOSQUE) { t += .012; continue; }
         vec2 g = GIRA * p.xz / CASILLA, c = floor(g), r = g - c, s = (c + step(vec2(0), dg) - g) / dg; Arbol b; b.t = hasta - t; b.alto = t;
-        bool dio = pega(c, p, d, mira, fino, b); float borde = costado ? abs(r.x - .5) : abs(r.y - .5); if (t < 1.5 && borde > .12) { if (!dio) b.alto = t; if (fino || !dio) { Arbol v = b; v.alto = t; if (pega(c + (costado ? vec2(r.x < .5 ? -1 : 1, 0) : vec2(0, r.y < .5 ? -1 : 1)), p, d, mira, fino, v)) { b = v; dio = true; } } }
+        bool dio = false; float borde = costado ? abs(r.x - .5) : abs(r.y - .5); vec2 vecino = c + (costado ? vec2(r.x < .5 ? -1 : 1, 0) : vec2(0, r.y < .5 ? -1 : 1));
+        for (int k = 0; k < casillas; ++k) { // el suyo y el de al lado, con el mismo código: en la placa, repetirlo cuesta más
+            if (k == 1 && (t >= 1.5 || borde <= .12 || (dio && !fino))) break;
+            Arbol v = b; v.alto = t; if (pega(k == 0 ? c : vecino, p, d, mira, fino, v)) { b = v; dio = true; }
+        }
         if (dio) { b.t += t; return b; }
         t += max(min(s.x, s.y), 0.) + .00012;
     }

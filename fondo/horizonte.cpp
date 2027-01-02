@@ -60,7 +60,9 @@ class Pintor {
     std::optional<Pasada> pEscena; // tarda en prepararse: se hace mientras llueve
     GLuint tRuido = 0, tLuna = 0;
     std::vector<float> chica; // la miniatura; en el cuarto valor, cuánto cielo se ve
-    double ojo = l.f.alto, expone = 0, techo = 3.2, cerca = .4; // en km. techo: más alto que eso no hay cerros; cerca: dónde empieza lo que se ve
+    static constexpr std::array<double, 2> PiedrasOrilla{1.2, .2}, PiedrasCampo{.6, .1}; // hasta cuántos km se dibujan las grandes y las chicas: sobre el agua, lisa, se ven de más lejos
+    const bool bajo = l.forma == Islas || l.forma == Lago || l.forma == Volcan || l.forma == Fiordo; // donde la orilla queda lejos puede haber escollos cerca
+    double ojo = l.f.alto, expone = 0, techo = 3.2, cerca = bajo ? CercaCerro : .4; // en km. techo: más alto que eso no hay cerros; cerca: dónde empieza lo que se ve
 
     static std::vector<float> leer(const Tela &t, int x, int y, int w, int a) {
         std::vector<float> q(size_t(w) * size_t(a) * 4); gl.BindFramebuffer(GL_FRAMEBUFFER, t.f); gl.ReadPixels(x, y, w, a, GL_RGBA, GL_FLOAT, q.data()); return q;
@@ -87,7 +89,7 @@ class Pintor {
             gl.GenTextures(1, &gasto); gl.BindTexture(GL_TEXTURE_2D, gasto); gl.TexImage2D(GL_TEXTURE_2D, 0, GL_R32F, n, n, 0, GL_RED, GL_FLOAT, g.data());
             for (const GLenum filtro : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) gl.TexParameteri(GL_TEXTURE_2D, filtro, GL_NEAREST);
         }
-        pTierra.usar().entero("detalle", Capas).entero("gasto", hay).tex("tGasto", gasto); deAPoco(pTierra, tTierra, descanso); gl.DeleteTextures(1, &gasto);
+        pTierra.usar().entero("detalle", Capas).entero("gasto", hay).entero("bajo", bajo).tex("tGasto", gasto); deAPoco(pTierra, tTierra, descanso); gl.DeleteTextures(1, &gasto);
         pTecho.usar().tex("tTierra", tTierra.t).en(tTecho); pTecho.usar().tex("tTierra", tTecho.t).en(tTecho2);
         const double orilla = enLaOrilla(), limite = l.clima == Nevado ? LimiteNevado : l.nieve;
         pBosque.usar().tex("tTierra", tTierra.t).con("lado", Lado).con("sitio", l.x, l.y).con("nieve", l.nieve).con("limite", limite).con("orilla", orilla).con("arboleda", l.c.bosque * l.f.arboleda).con("sueltos", l.c.sueltos * l.f.sueltos); deAPoco(pBosque, tBosque, descanso);
@@ -136,13 +138,14 @@ class Pintor {
     }
     Pasada &escena(const Tela &x, int pasadas) {
         const double k = expone > 0 ? 1 / expone : 0; const Planta &a = lugar::plantas[size_t(l.c.a)], &b = lugar::plantas[size_t(l.c.b)]; // k: cuánto hay que subir lo que no depende del sol
+        const int clases = l.f.piedras + l.f.orilla <= 0 ? 0 : bajo || l.clima == Arido ? 2 : 1; // de piedras: ninguna, las grandes, o también las chicas, que entre el pasto no se verían
         const Datos_clima &c = l.c; const auto talla = [](const Planta &q) { return V{q.ancho, q.bajo, q.alto}; };
         return mundo(*pEscena).tex("tPasa", tPasa.t).tex("tCielo", tCielo.t).tex("tEstrellas", tEstrellas.t).tex("tLuna", tLuna).tex("tSombra", tSombra.t).tex("tSombraNube", tNube.t)
             .tex("tCopa", plantas->copa.t).tex("tHoja", plantas->hoja).tex("tPasto", plantas->pasto.t).con("hayPasto", 0)
             .con("arboles", l.forma == Mar ? 0 : dato("arboles", 8)).con("mezcla", c.mezcla).con("tope", std::max(a.alto, b.alto) * 1.03).con("pixel", 1 / (x.h * Zoom)).con("nevado", c.nevado).con("tallaA", talla(a)).con("tallaB", talla(b))
             .con("hojaA1", c.a1).con("hojaA2", c.a2).con("hojaB1", c.b1).con("hojaB2", c.b2).con("troncoA", a.tronco).con("troncoB", b.tronco)
             .con("pasto1", c.pasto).con("pasto2", c.seco).con("seca", c.sequia + l.verde + (l.forma == Costa ? .15 : 0)).con("roca1", c.roca1).con("roca2", c.roca2).con("arena", Arena).con("desierto", l.forma == Dunas ? 1 : l.clima == Arido ? .75 : 0).con("estratos", l.clima == Arido ? std::max(.5, l.f.estratos) : l.f.estratos)
-            .con("orilla", enLaOrilla()).con("cerca", .30).con("pastos", l.c.altoPasto).con("flor1", FlorAmarilla).con("flor2", l.verde > 0 ? FlorBlanca : FlorVioleta).entero("mansa", l.forma == Lago || l.forma == Banado || l.forma == Fiordo)
+            .con("orilla", enLaOrilla()).con("piedras", dato("piedras", l.f.piedras), l.f.orilla).entero("casillas", 2).entero("bajo", bajo).entero("clases", clases).con("llegan", l.f.orilla > 0 ? PiedrasOrilla[0] : PiedrasCampo[0], l.f.orilla > 0 ? PiedrasOrilla[1] : PiedrasCampo[1]).con("cerca", .30).con("pastos", l.c.altoPasto).con("flor1", FlorAmarilla).con("flor2", l.verde > 0 ? FlorBlanca : FlorVioleta).entero("mansa", l.forma == Lago || l.forma == Banado || l.forma == Fiordo)
             .con("tam", x.w, x.h).con("pasadas", pasadas).con("niebla", l.niebla).con("cirros", l.cirros).con("halos", Resplandor * k, h.a.llena).con("solR", SolRadio)
             .con("lunaR", LunaRadio).con("lunaArriba", h.camara({0, 0, 1})).con("ceniza", Ceniza * (1 - h.a.llena)).con("lunaB", entre(h.altoSol, lunaVista) * k)
             .con("polo", h.camara(poloGalaxia)).con("centro", h.camara(centroGalaxia)).con("lactea", VerLactea * h.noche * (1 - LunaTapa * h.lunaTapa) * k);

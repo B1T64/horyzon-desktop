@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // El mapa de alturas del lugar (km). x: a los costados; y: hacia el horizonte.
 in vec2 uv; out vec4 sale;
-uniform float lado; uniform int lugar; uniform vec2 sitio; uniform float abra; uniform int detalle; uniform sampler2D tGasto; uniform int gasto; // cuántas capas de relieve; lo que se llevó el agua, y si ya se sabe
+uniform float lado; uniform int lugar; uniform vec2 sitio; uniform float abra; uniform int detalle; uniform sampler2D tGasto; uniform int gasto, bajo; // bajo: si puede haber escollos; cuántas capas de relieve; lo que se llevó el agua, y si ya se sabe
 // Montañas gastadas por el agua: donde ya hay mucha pendiente, el detalle nuevo pesa menos (Iñigo Quilez).
 const float DOBLE = 2.02, FRENO = .6; // cada capa, el doble de fina; y cuánto pesa la pendiente que ya hay: más alto, valles más lisos
 float monte(vec2 p, int n) { float a = 0., b = 1.; vec2 d = vec2(0); for (int i = 0; i < n; ++i) { vec3 r = ruidod(p); d += r.yz * FRENO; a += b * (r.x * .5 + .5) / (1. + dot(d, d)); b *= .5; p = GIRA * p * DOBLE; } return a; }
@@ -31,7 +31,7 @@ float unLago(vec2 p, vec2 q, float m, float costa) {
     const float ANCHO = .8, SE_ABRE = .26, ALTO = 2.3, HONDO = -.02, BORDE = .004; // medio ancho acá, y cuánto más por km
     float ancho = ANCHO + p.y * SE_ABRE, x = abs(p.x - abra * p.y + costa * .8) - ancho * (.75 + .4 * nube(q * .05, 2));
     float lados = smoothstep(-.2, 5., x) * 1.15, fondo = smoothstep(13., 24., p.y + costa * 3.) * .55, f = max(lados, fondo);
-    return f > BORDE ? (f - BORDE) * (.25 + m * ALTO) * smoothstep(1.5, 6., p.y) : HONDO;
+    return f > BORDE ? (f - BORDE) * (.25 + m * ALTO) * smoothstep(1.5, 6., p.y) : HONDO * smoothstep(BORDE, 0., f);
 }
 // Costa con sierras a un lado: el contrario al de la luz.
 float costaConSierras(vec2 p, vec2 q, float m, float costa) {
@@ -84,6 +84,13 @@ float acantilado(vec2 p, vec2 q, float m) {
     float s = abra > 0. ? -1. : 1., u = p.x * s + .13 + (.55 * nube(q * .8, 6) + .10 * p.y) * smoothstep(.08, .9, p.y);
     return mix(ABAJO, ALTO + .035 * nube(q * .6, 5) + .16 * smoothstep(0., 5., u) * (.4 + m), smoothstep(-.034, .004, u + .012 * nube(q * 9., 3)));
 }
+// Un bajo de piedras cerca del que mira, del lado contrario a la luz, para que el agua no quede vacía adelante. Algunas semillas lo tienen y otras no.
+float escollos(vec2 p, vec2 q) {
+    const float FALTAN = .3, ASOMA = .0005, PIE_BAJO = -.05; // cuántas semillas no tienen; km sobre el agua en el medio, y el fondo donde ya no se nota
+    uvec3 s = uvec3(ivec3(floor(sitio * 100.), 3)); float r1 = dado(s), r2 = dado(s + 1u), r3 = dado(s + 2u); if (r1 < FALTAN) return PIE_BAJO;
+    vec2 c = vec2((abra > 0. ? -1. : 1.) * mix(.35, .65, r2), 1.) * mix(.13, .24, r3); float r = length((p - c) / c.y) + 1.1 * nube(q * 11., 3);
+    return r < .35 ? ASOMA * (1. - r * 8.) : mix(ASOMA * -1.8, PIE_BAJO, smoothstep(.35, 1.1, r));
+}
 void main() {
     vec2 p = vec2((uv.x - .5) * lado, uv.y * lado), q = p + sitio; float h = -.2;
     int capas = abs(p.x) > p.y * 1.3 + 1.5 ? min(detalle, CAPAS_LEJOS) : detalle;
@@ -102,5 +109,6 @@ void main() {
         case 11: h = acantilado(p, q, m); break;
     }
     if (gasto == 1 && h > 0.) h = max(PISO, h + gastado(uv));
+    if (bajo > 0) h = max(h, escollos(p, q));
     sale = vec4(h, 0, 0, 1);
 }
