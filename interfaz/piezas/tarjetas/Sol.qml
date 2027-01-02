@@ -35,6 +35,7 @@ Column {
         onPintaChanged: requestPaint()
         function lugarDe(f: var): real { return (f.getHours() * 60 + f.getMinutes()) / 1440 * width; }
         onPaint: {
+            if (!raiz.hoy) return; // sin ciudad elegida
             const g = getContext("2d"), h = raiz.hoy, medio = lugarDe(h.sube), y = px => radioSol + cielo / 2 - cielo / 2 * Math.cos((px - medio) / width * 2 * Math.PI), suelo = y(lugarDe(h.sale)), ahora = raiz.parteDelDia * width;
             g.reset();
             const curva = (a, b) => { g.beginPath(); for (let px = a; px <= b; px += 2) px === a ? g.moveTo(px, y(px)) : g.lineTo(px, y(px)); };

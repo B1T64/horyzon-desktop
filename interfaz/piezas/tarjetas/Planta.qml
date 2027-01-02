@@ -16,7 +16,8 @@ Item {
     readonly property int dias: !pid.includes(":") ? adulta : suyo.desde ? Math.max(0, Math.round((Piezas.fecha(Piezas.hoy) - Piezas.fecha(String(suyo.desde))) / Cielo.msDia)) : 0
     readonly property int adulta: 40 // días; en el catálogo, que todavía no es ninguna, se ve ya crecida
     readonly property int florece: 21
-    readonly property real edad: Math.min(1, (dias + 2) / (adulta + 2)) // recién puesta ya asoma
+    readonly property real edad: Math.min(1, (dias + asoma) / (adulta + asoma)) // recién puesta ya tiene sus primeras hojas
+    readonly property int asoma: 6
     readonly property bool flores: o.clase === "flores"
     implicitWidth: 230; implicitHeight: 240
     // La primera vez guarda qué día se plantó, y una semilla suya.
