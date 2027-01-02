@@ -24,7 +24,15 @@ PanelWindow {
         id: fondo
         anchors.fill: parent
         radius: height / 2
-        MouseArea { anchors.fill: parent; onClicked: Motor.panel = "" } // donde no hay nada, cierra lo que esté abierto
+        MouseArea { // donde no hay nada: el clic cierra lo que esté abierto, y el derecho abre el menú del fondo
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: e => {
+                if (e.button === Qt.LeftButton) { Motor.panel = ""; return; }
+                const arriba = Diseno.abajo ? barra.screen.height - barra.lejos - barra.height : barra.lejos;
+                Escritorio.menu(barra.screen, Diseno.margen + e.x, arriba + e.y);
+            }
+        }
         FilaBarra { anchors.fill: parent; salida: barra.screen?.name ?? "" }
     }
 }
