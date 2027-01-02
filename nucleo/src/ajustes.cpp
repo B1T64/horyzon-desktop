@@ -65,10 +65,10 @@ bool Ajustes::cambiar(const json &p) {
 
 bool Ajustes::escribirNiri(const fs::path &destino, const fs::path &efectos) const {
     const json t = todos_.value("tema", json::object());
-    // Solo colores #rrggbb: lo demás no entra en la configuración de niri.
+    constexpr std::string_view molde = "#rrggbb"; // lo demás no entra en la configuración de niri
     const auto color = [&](const char *k, const std::string &si) {
         const std::string c = t.value(k, si);
-        return c.size() == 7 && c[0] == '#' && std::all_of(c.begin() + 1, c.end(), [](unsigned char x) { return std::isxdigit(x); }) ? c : si;
+        return c.size() == molde.size() && c[0] == molde[0] && std::all_of(c.begin() + 1, c.end(), [](unsigned char x) { return std::isxdigit(x); }) ? c : si;
     };
     std::string s = "// Lo escribe Horyzon desde Ajustes. Lo que cambies acá se pierde.\nlayout { focus-ring { active-gradient from=\"" + color("acento", "#b48cff") + "\" to=\"" + color("segundo", "#5fd7c4") + "\" angle=45; }; }\n";
     const std::string e = todos_.value("efecto", "");

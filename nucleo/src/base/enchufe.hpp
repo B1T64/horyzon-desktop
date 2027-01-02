@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Lo mínimo para hablar por sockets Unix y juntar líneas.
 #pragma once
+#include "base/unidades.hpp"
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
@@ -12,6 +13,9 @@
 #include <unistd.h>
 
 namespace horyzon {
+constexpr int esperaAlLento = 30'000;         // ms: al que dejó de leer se lo espera esto, no para siempre
+constexpr int nivelesMaximos = 64;            // de un JSON; los de verdad no pasan de diez
+constexpr size_t lineaMaxima = 16 * mebi;     // bytes sin un fin de línea: eso ya no es un mensaje
 inline std::string entorno(const char *n, std::string si = "") { const char *v = std::getenv(n); return v && *v ? v : std::move(si); }
 inline int conectar(const std::string &ruta) {
     sockaddr_un d{};
@@ -27,9 +31,9 @@ inline bool escribir(int fd, std::string_view t) {
     while (!t.empty()) {
         const ssize_t n = write(fd, t.data(), t.size());
         if (n < 0 && errno == EINTR) continue;
-        if (n < 0 && errno == EAGAIN) { // está lleno: el otro dejó de leer. Se lo espera un rato, no para siempre
+        if (n < 0 && errno == EAGAIN) { // está lleno: el otro dejó de leer
             pollfd p{fd, POLLOUT, 0};
-            if (poll(&p, 1, 30'000) > 0) continue;
+            if (poll(&p, 1, esperaAlLento) > 0) continue;
             return false;
         }
         if (n <= 0) return false;
@@ -37,8 +41,8 @@ inline bool escribir(int fd, std::string_view t) {
     }
     return true;
 }
-// Un JSON con miles de niveles agota la pila al recorrerlo y cierra al motor. Los de verdad no pasan de diez.
-inline bool muyHondo(std::string_view t, int tope = 64) {
+// Un JSON con miles de niveles agota la pila al recorrerlo y cierra al motor.
+inline bool muyHondo(std::string_view t, int tope = nivelesMaximos) {
     int nivel = 0;
     bool texto = false;
     for (size_t i = 0; i < t.size(); ++i) {
@@ -53,7 +57,7 @@ inline bool muyHondo(std::string_view t, int tope = 64) {
 struct Lineas { // junta pedazos y entrega líneas enteras; false = se cerró
     std::string resto;
     template <class F> bool leer(int fd, F &&f) {
-        char b[65536];
+        char b[64 * kibi];
         const ssize_t n = read(fd, b, sizeof b);
         if (n <= 0) return n < 0 && (errno == EINTR || errno == EAGAIN);
         resto.append(b, n);
@@ -61,7 +65,7 @@ struct Lineas { // junta pedazos y entrega líneas enteras; false = se cerró
         for (size_t p; (p = resto.find('\n', i)) != std::string::npos; i = p + 1)
             if (const auto l = std::string_view(resto).substr(i, p - i); !muyHondo(l)) f(l);
         resto.erase(0, i);
-        return resto.size() < (16u << 20);
+        return resto.size() < lineaMaxima;
     }
 };
 }
