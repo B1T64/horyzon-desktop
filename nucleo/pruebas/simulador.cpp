@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Mouse y portapapeles de mentira para las pruebas en la pantalla invisible.
-//   simulador mouse X Y [izq|der|med [veces]]     simulador copiar TEXTO [secreto]     simulador arrastrar X1 Y1 X2 Y2 [der]     simulador imagen ARCHIVO.png     simulador tipos | pegar (qué ofrece lo copiado, o el texto)
+//   simulador mouse X Y [izq|der|med [veces]]     simulador copiar TEXTO [secreto]     simulador arrastrar X1 Y1 X2 Y2 [der|izq [MS]] (MS: cuánto espera antes de soltar)     simulador imagen ARCHIVO.png     simulador tipos | pegar (qué ofrece lo copiado, o el texto)
 #include "ext-data-control.h"
 #include "virtual-pointer.h"
 #include <chrono>
@@ -79,6 +79,7 @@ int main(int n, char **v) {
             zwlr_virtual_pointer_v1_motion_absolute(p, k, uint32_t(a[0] + (a[2] - a[0]) * k / 10), uint32_t(a[1] + (a[3] - a[1]) * k / 10), ancho, alto); listo();
             if (!k) { zwlr_virtual_pointer_v1_button(p, 1, (n >= 7 && v[6][0] == 'd' ? 0x111 : 0x110), 1); listo(); }
         }
+        if (n >= 8) std::this_thread::sleep_for(std::chrono::milliseconds(std::atoi(v[7])));
         zwlr_virtual_pointer_v1_button(p, 12, (n >= 7 && v[6][0] == 'd' ? 0x111 : 0x110), 0); listo();
         return 0;
     }

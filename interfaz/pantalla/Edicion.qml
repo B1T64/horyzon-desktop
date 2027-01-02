@@ -43,7 +43,7 @@ LazyLoader {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
-                if (e.key === Qt.Key_Escape) { if (agregar) agregar = null; else if (adentro) adentro = ""; else Motor.panel = ""; }
+                if (e.key === Qt.Key_Escape) { if (lleva || barra.agarrada) cancelar(); else if (agregar) agregar = null; else if (adentro) adentro = ""; else Motor.panel = ""; }
                 else if (e.key === Qt.Key_Z && e.modifiers & Qt.ControlModifier) Diseno.deshacer();
                 else return;
                 e.accepted = true;
@@ -55,6 +55,7 @@ LazyLoader {
             // ---- Arrastrar
             function tomar(pid: string, de: string, fx: real, fy: real): void { lleva = { pid, de, fx, fy }; aviso = ""; }
             function mover(x: real, y: real): void {
+                if (!lleva) return; // se arrepintió con Escape y todavía no soltó el botón
                 fantasma.dedo = Qt.point(x, y);
                 const c = Catalogo.de(lleva.pid), b = barra;
                 if (x > cesto.x && x < cesto.x + cesto.width && y > cesto.y && y < cesto.y + cesto.height) cae = { donde: "fuera" };
@@ -78,7 +79,7 @@ LazyLoader {
                 const cx = mejor(x, xs), cy = mejor(y, ys);
                 return { x: Math.max(0, Math.min(W - w, cx ? cx[0] : x)), y: Math.max(0, Math.min(H - h, cy ? cy[0] : y)), gx: cx ? cx[1] : -1, gy: cy ? cy[1] : -1 };
             }
-            function cancelar(): void { lleva = null; cae = null; }
+            function cancelar(): void { lleva = null; cae = null; tomaBarra.arrepentida = true; barra.agarrada = false; }
             function soltar(): void {
                 const l = lleva, c = cae, w = fantasma.width, h = fantasma.height;
                 lleva = null; cae = null;
@@ -184,9 +185,10 @@ LazyLoader {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                     property real desde
-                    onPressed: e => { desde = e.y; taller.adentro = ""; }
+                    property bool arrepentida: false // Escape con la barra en la mano: no la sigue más hasta volver a agarrarla
+                    onPressed: e => { desde = e.y; arrepentida = false; taller.adentro = ""; }
                     onPositionChanged: e => {
-                        if (!(pressedButtons & Qt.LeftButton)) return;
+                        if (!(pressedButtons & Qt.LeftButton) || arrepentida) return;
                         barra.agarrada = true;
                         const y = mapToItem(taller, 0, e.y).y - desde, fin = taller.height - barra.height;
                         barra.y = y < taller.bordeBarra ? Diseno.pegada : y > fin - taller.bordeBarra ? fin - Diseno.pegada : Math.round(y);
