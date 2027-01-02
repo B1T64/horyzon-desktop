@@ -1,0 +1,14 @@
+# Fallas conocidas que se aceptan, y por qué. Las mira motor/fallas. Cuando una ya no aparece, lo dice: se saca.
+# No es un agujero: el autor dejó de mantenerlo. Cambiarlo les toca a niri y a xwayland-satellite.
+RUSTSEC-2024-0436 paste, sin quien lo mantenga
+RUSTSEC-2024-0370 proc-macro-error, sin quien lo mantenga
+RUSTSEC-2026-0371 zbus_names, sin quien lo mantenga
+RUSTSEC-2026-0370 zvariant, sin quien lo mantenga
+RUSTSEC-2026-0372 zvariant_derive, sin quien lo mantenga
+RUSTSEC-2026-0542 humantime, sin quien lo mantenga
+RUSTSEC-2026-0192 ttf-parser, sin quien lo mantenga
+# Está, pero nadie le da datos ajenos.
+RUSTSEC-2026-0194 quick-xml: solo al compilar, con archivos que vienen en el paquete
+RUSTSEC-2026-0195 quick-xml: lo mismo
+RUSTSEC-2026-0009 time: falla al leer fechas de un correo; acá solo escribe la hora en el registro
+GHSA-r6v5-fh4h-64xc time: la misma, en la lista de GitHub

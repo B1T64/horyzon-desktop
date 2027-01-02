@@ -11,6 +11,7 @@ El commit entero está en `origen.txt`. Se dejó afuera lo que no entra en el pr
 
 - **Qué es nuestro:** `motor/traer niri` muestra, renglón por renglón, lo que cambiamos contra el original. Los archivos que son enteros de Horyzon lo dicen en su primer renglón.
 - **Traer una versión nueva:** `motor/traer niri v27.05` cambia la de ellos y le vuelve a poner lo nuestro. Si algo choca, dice en qué archivo. Después, `construir-motor.sh` y `pruebas/todas.sh`.
+- **Fallas de seguridad conocidas:** `motor/fallas` busca las de todo lo que baja `cargo`, y GitHub lo corre los lunes. Si hay un arreglo, `cargo update -p zbus --precise 5.19.3` adentro de la carpeta cambia solo eso. Lo que se acepta va en `fallas.txt`, con el motivo.
 - **Compilar:** `construir-motor.sh`, desde la carpeta de Horyzon.
 
 Las reglas de este repo (archivos de unos 500 renglones, encabezado en cada uno, comentarios en español) valen para lo nuestro. A lo de ellos no se le cambia la forma: cada renglón tocado de más es un choque al traer la versión que sigue.

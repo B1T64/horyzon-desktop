@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# ¿Lo que baja cargo para compilar motor/ tiene fallas de seguridad conocidas? Le pregunta a osv.dev, que junta la lista de Rust y la de GitHub.
+# Solo manda nombres y versiones de paquetes públicos. Dice LISTO, o cuáles hay y en qué versión se arreglan. Lo que se aceptó está en fallas.txt, con el motivo.
+import json
+import sys
+import tomllib
+import urllib.request
+from pathlib import Path
+
+ACA = Path(__file__).resolve().parent
+OSV = "https://api.osv.dev/v1/"
+ESPERA = 60  # segundos
+
+
+def pedir(que, datos=None):
+    return json.load(urllib.request.urlopen(OSV + que, datos and json.dumps(datos).encode(), timeout=ESPERA))
+
+
+def paquetes():
+    """(nombre, versión) -> en qué programas está. Solo lo de crates.io: lo demás está fijo a un commit."""
+    r = {}
+    for lista in sorted(ACA.glob("*/Cargo.lock")):
+        for p in tomllib.loads(lista.read_text())["package"]:
+            if p.get("source", "").startswith("registry+"):
+                r.setdefault((p["name"], p["version"]), []).append(lista.parent.name)
+    return r
+
+
+def arreglo(falla, nombre):
+    return sorted({e["fixed"] for a in falla["affected"] if a["package"]["name"] == nombre for g in a.get("ranges", []) for e in g["events"] if "fixed" in e})
+
+
+def main():
+    aceptadas = {r.split()[0] for r in (ACA / "fallas.txt").read_text().splitlines() if r.strip() and not r.startswith("#")}
+    todos = paquetes()
+    pregunta = {"queries": [{"package": {"name": n, "ecosystem": "crates.io"}, "version": v} for n, v in todos]}
+    vistas, nuevas = set(), 0
+    for (nombre, version), r in zip(todos, pedir("querybatch", pregunta)["results"], strict=True):
+        for cual in (f["id"] for f in r.get("vulns", [])):
+            vistas.add(cual)
+            if cual in aceptadas:
+                continue
+            falla = pedir("vulns/" + cual)
+            nuevas += 1
+            print(f"{nombre} {version} ({', '.join(todos[nombre, version])}): {cual}, {falla.get('summary', 'sin título')}. Arreglado en: {', '.join(arreglo(falla, nombre)) or 'nada todavía'}")
+    for sobra in sorted(aceptadas - vistas):
+        print(f"{sobra} ya no aparece: sacala de fallas.txt")
+    print(f"{len(todos)} paquetes, {nuevas} fallas sin mirar", "LISTO" if not nuevas else "ERROR", sep="\n")
+    return 1 if nuevas else 0
+
+
+sys.exit(main())
