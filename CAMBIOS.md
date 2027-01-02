@@ -7,7 +7,7 @@ La de arriba es la más nueva. `horyzon version` dice cuál tenés.
 La primera con número.
 
 - **Actualizar es más seguro.** Te llega la última versión publicada, no lo que se está probando. Si no se puede instalar, queda la que tenías, y con `obtener.sh volver` volvés a la anterior.
-- **Si tu Quickshell es muy viejo, el instalador te lo dice** y no cambia nada de Horyzon. Hace falta el 0.3.0 o uno más nuevo.
+- **Si tu niri o tu Quickshell son muy viejos, el instalador te lo dice** y no cambia nada de Horyzon. Hacen falta niri 26.12 y Quickshell 0.3.0, o más nuevos.
 - **La pantalla bloqueada aguanta más.** La PC no se duerme sin bloquear, y si algo se cae mientras está bloqueada, vuelve para que puedas poner la contraseña.
 - **En la pantalla de ingreso ahora dice «Horyzon».** Si ya lo usabas, sigue abriendo «Niri» hasta que elijas «Horyzon» una vez; es el mismo escritorio.
 - **También en Arch Linux y Linux Mint 27**, con el mismo comando de instalación. Ahí falta que alguien lo use con una pantalla de verdad.
