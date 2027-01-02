@@ -120,7 +120,7 @@ TEST_CASE("pedidos: buscar, fichas y avisos para la interfaz") {
     CHECK(e.dice(R"({"hace":"buscar","texto":"2+2"})")["lista"][0]["cuenta"] == "4");
     CHECK(e.dice(R"({"hace":"buscar","texto":"ñ o"})")["lista"].back()["comando"][1] == "https://duckduckgo.com/?q=%C3%B1%20o");
     CHECK(e.dice(R"({"hace":"buscar","texto":"","maximo":1})")["lista"].size() == 1);
-    CHECK(e.dice(R"({"hace":"buscar","texto":"","maximo":1,"todos":true})")["lista"].size() == 2);
+    CHECK(e.dice(R"({"hace":"buscar","texto":"","maximo":1,"todos":true})")["lista"].size() >= 2); // los dos de acá, y los de snap y flatpak que tenga la PC
     CHECK(e.dice(R"({"hace":"buscar","texto":"uno","todos":true})") == e.dice(R"({"hace":"buscar","texto":"uno"})")); // escribiendo, busca como siempre
     CHECK(e.dice(R"({"hace":"fichas","ids":["nada","uno"]})") == json{{"tipo", "fichas"}, {"lista", {uno}}});
     CHECK(e.dice(R"({"hace":"mostrar","dato":"control"})") == json{{"tipo", "mostrar"}, {"que", "control"}});
