@@ -39,11 +39,16 @@ class Plantas {
         armar(dir, a, b);
         gl.BindFramebuffer(GL_FRAMEBUFFER, pasto.f); const GLuint hondo = imagen(w, h, GL_DEPTH_COMPONENT24, 1); gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, hondo, 0);
     }
+    // De a pedazos: todo junto, sin placa, pide 45 MB más, y con placa no deja pasar al escritorio.
+    static void hojas(Pasada &p, int vertices, int cuantas) {
+        constexpr int pedazo = 32768;
+        for (int i = 0; i < cuantas; i += pedazo) { p.entero("primera", i); gl.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, vertices, std::min(pedazo, cuantas - i)); gl.Finish(); }
+    }
     // empieza: a cuántos km está el suelo más cercano que entra en la foto. Cerca, hojas con curva; lejos, matas de un triángulo.
     void crecer(Pasada &p, double empieza) const {
         constexpr double corte = .03, lejos = 2.2; gl.BindFramebuffer(GL_FRAMEBUFFER, pasto.f); gl.Viewport(0, 0, W_, H_); limpiar(); gl.Enable(GL_DEPTH_TEST);
-        const int cuantas = W_ * H_ / 11; if (empieza < corte) { p.entero("tramos", 3).entero("tanda", 1).con("rango", empieza, corte).con("borde", empieza * .1); gl.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 7, cuantas); gl.Finish(); }
-        p.entero("tramos", 1).entero("tanda", 2).con("rango", std::max(corte * .5, empieza), lejos).con("borde", std::max(corte * .9, empieza * .1)); gl.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 3, empieza < corte ? cuantas : cuantas * 2); gl.Finish(); gl.Disable(GL_DEPTH_TEST);
+        const int cuantas = W_ * H_ / 11; if (empieza < corte) { p.entero("tramos", 3).entero("tanda", 1).con("rango", empieza, corte).con("borde", empieza * .1); hojas(p, 7, cuantas); }
+        p.entero("tramos", 1).entero("tanda", 2).con("rango", std::max(corte * .5, empieza), lejos).con("borde", std::max(corte * .9, empieza * .1)); hojas(p, 3, empieza < corte ? cuantas : cuantas * 2); gl.Disable(GL_DEPTH_TEST);
     }
 };
 }

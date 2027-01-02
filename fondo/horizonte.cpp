@@ -51,7 +51,7 @@ class Pintor {
         pTierra.usar().con("lado", Lado).entero("lugar", l.forma).con("sitio", l.x, l.y).con("abra", l.costado * std::tan(l.corre * grado));
         const int n = !l.f.lluvia ? 0 : std::min(int(dato("erosion", 1024)), int(std::bit_floor(unsigned(mapa / 2)))); if (n <= 0) return {};
         const Tela chico = tela(n, n, GL_R32F); pTierra.entero("detalle", 7).entero("gasto", 0).tex("tGasto", 0); deAPoco(pTierra, chico, descanso);
-        const std::vector<float> q = leer(chico, 0, 0, n, n);
+        const std::vector<float> q = leer(chico, 0, 0, n, n); gl.DeleteTextures(1, &chico.t);
         erosion::Alturas piso(size_t(n) * size_t(n)); for (size_t i = 0; i < piso.size(); ++i) piso[i] = q[i * 4];
         return std::async(std::launch::async, [this, piso = std::move(piso), n] { erosion::Alturas g = erosion::gastar(piso, n, Lado); techo = double(std::ranges::max(g)) + .12; for (size_t i = 0; i < g.size(); ++i) g[i] -= piso[i]; return g; });
     }
@@ -63,7 +63,7 @@ class Pintor {
             gl.GenTextures(1, &gasto); gl.BindTexture(GL_TEXTURE_2D, gasto); gl.TexImage2D(GL_TEXTURE_2D, 0, GL_R32F, n, n, 0, GL_RED, GL_FLOAT, g.data());
             for (const GLenum filtro : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) gl.TexParameteri(GL_TEXTURE_2D, filtro, GL_NEAREST);
         }
-        pTierra.usar().entero("detalle", 13).entero("gasto", hay).tex("tGasto", gasto); deAPoco(pTierra, tTierra, descanso);
+        pTierra.usar().entero("detalle", 13).entero("gasto", hay).tex("tGasto", gasto); deAPoco(pTierra, tTierra, descanso); gl.DeleteTextures(1, &gasto);
         pTecho.usar().tex("tTierra", tTierra.t).en(tTecho); pTecho.usar().tex("tTierra", tTecho.t).en(tTecho2);
         const double orilla = enLaOrilla(), limite = l.clima == Nevado ? 1.9 : l.nieve;
         pBosque.usar().tex("tTierra", tTierra.t).con("lado", Lado).con("sitio", l.x, l.y).con("nieve", l.nieve).con("limite", limite).con("orilla", orilla).con("arboleda", l.c.bosque * (l.forma == Banado ? 0 : l.forma == Pradera ? .55 : l.forma == Acantilado ? .35 : 1)).con("sueltos", l.c.sueltos * (l.forma == Dunas ? .07 : l.forma == Sierras && l.clima != Arido ? 2 : 1)); deAPoco(pBosque, tBosque, descanso);
@@ -137,11 +137,14 @@ class Pintor {
     struct EnFoto { V c; double x, y; }; // x, y: de 0 a 1 en el alto de la foto, con x desde el centro
     EnFoto enFoto(const V &estrella) const { const V c = h.camara(estrella); const double k = 2 / (1 + c.z) * Zoom; return {c, k * c.x, k * c.y + horizonte}; }
     bool cielo(double x, double y) const { return chica[size_t(std::clamp(int(y * mini.h), 0, mini.h - 1) * mini.w + std::clamp(int((x * H / W + .5) * mini.w), 0, mini.w - 1)) * 4 + 3] >= .6F; } // ¿ahí no hay nada adelante?
+    bool entera(const Linea &k) const { return std::ranges::all_of(k.p, [&](const V &e) { const EnFoto q = enFoto(e); return q.c.z >= .1 && q.c.y >= .09 && q.y <= .97 && std::abs(q.x) <= .48 * W / H; }); }
+    bool libre(const Linea &k) const { // sin nada adelante de ninguna raya
+        const auto tapado = [&](const V &e) { const EnFoto q = enFoto(e); return !cielo(q.x, q.y); };
+        for (size_t i = 1; i < k.p.size(); ++i) for (int j = 0; j <= 6; ++j) if (tapado(unidad(k.p[i - 1] * (1 - j / 6.) + k.p[i] * (j / 6.)))) return false;
+        return true;
+    }
     // Solo las tres constelaciones más conocidas que entran enteras y sin nada adelante: cortadas no se reconocen y ensucian.
     std::vector<Linea> visibles(const std::vector<Linea> &lineas) const {
-        const auto entera = [&](const Linea &k) { return std::ranges::all_of(k.p, [&](const V &e) { const EnFoto q = enFoto(e); return q.c.z >= .1 && q.c.y >= .09 && q.y <= .97 && std::abs(q.x) <= .48 * W / H; }); };
-        const auto tapado = [&](const V &e) { const EnFoto q = enFoto(e); return !cielo(q.x, q.y); };
-        const auto libre = [&](const Linea &k) { for (size_t i = 1; i < k.p.size(); ++i) for (int j = 0; j <= 6; ++j) if (tapado(unidad(k.p[i - 1] * (1 - j / 6.) + k.p[i] * (j / 6.)))) return false; return true; };
         std::map<std::string, double> va;
         for (const Linea &k : lineas) { double &g = va.try_emplace(k.id, gustos().contains(k.id) ? gustos().at(k.id) : k.rango == 1 ? 1 : .3).first->second; if (g > 0 && !(entera(k) && libre(k))) g = 0; }
         std::vector<std::pair<double, std::string>> mejores; for (const auto &[id, g] : va) if (g > 0) mejores.emplace_back(-g, id);

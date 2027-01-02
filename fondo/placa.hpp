@@ -35,8 +35,14 @@ inline GL gl;
 struct SinPlaca : std::runtime_error { using std::runtime_error::runtime_error; };
 [[noreturn]] inline void mal(const std::string &q) { throw std::runtime_error(q); }
 
-struct Placa {
+// Lo que abre la placa, sin ventana. Igual que GL: se carga al usarlo.
+#define DE_EGL(X) X(GetProcAddress) X(Initialize) X(BindAPI) X(ChooseConfig) X(CreateContext) X(MakeCurrent) X(Terminate) X(GetDisplay)
+#define DECLARAR_EGL(n) decltype(&::egl##n) n = nullptr;
+
+class Placa {
     void *lib;
+    DE_EGL(DECLARAR_EGL)
+    template <class F> bool pedir(F &f, const char *n) const { f = reinterpret_cast<F>(GetProcAddress(n)); return f != nullptr; }
     // Mejor una que no esté mostrando la pantalla, así ni se nota; y una dormida queda para el final: despertarla gasta batería.
     static int orden(const char *nodo) {
         if (!nodo) return 9; // sin nodo: dibuja el procesador
@@ -46,41 +52,43 @@ struct Placa {
         for (const auto &x : std::filesystem::directory_iterator(p, e)) if (dice(x.path() / "status") == "connected") return o + 1;
         return o;
     }
+    // Las que se pueden usar, de la mejor a la peor.
+    std::vector<EGLDisplay> candidatas(int cual, bool programa) const {
+        PFNEGLQUERYDEVICESEXTPROC placas = nullptr; PFNEGLGETPLATFORMDISPLAYEXTPROC pantalla = nullptr; PFNEGLQUERYDEVICESTRINGEXTPROC dato = nullptr;
+        if (!pedir(placas, "eglQueryDevicesEXT") || !pedir(pantalla, "eglGetPlatformDisplayEXT")) return {GetDisplay(EGL_DEFAULT_DISPLAY)};
+        std::array<EGLDeviceEXT, 16> p{}; EGLint n = 0;
+        placas(EGLint(p.size()), p.data(), &n); pedir(dato, "eglQueryDeviceStringEXT");
+        std::vector<std::pair<int, EGLDeviceEXT>> v;
+        for (int i = 0; i < n; ++i) { const int o = orden(dato ? dato(p[size_t(i)], EGL_DRM_DEVICE_FILE_EXT) : nullptr); if (cual < 0 ? programa == (o == 9) : cual == i) v.emplace_back(o, p[size_t(i)]); }
+        std::ranges::stable_sort(v, {}, &std::pair<int, EGLDeviceEXT>::first);
+        std::vector<EGLDisplay> d; for (const auto &x : v) d.push_back(pantalla(EGL_PLATFORM_DEVICE_EXT, x.second, nullptr));
+        return d;
+    }
+    bool abrir(EGLDisplay x) const {
+        if (x == EGL_NO_DISPLAY || !Initialize(x, nullptr, nullptr)) return false;
+        BindAPI(EGL_OPENGL_ES_API);
+        const std::array<EGLint, 3> pido{EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_NONE};
+        EGLConfig c = nullptr; EGLint n = 0;
+        ChooseConfig(x, pido.data(), &c, 1, &n);
+        // Prioridad baja: primero el escritorio.
+        for (const bool baja : {true, false}) {
+            const std::array<EGLint, 5> como{EGL_CONTEXT_CLIENT_VERSION, 3, baja ? EGL_CONTEXT_PRIORITY_LEVEL_IMG : EGL_NONE, EGL_CONTEXT_PRIORITY_LOW_IMG, EGL_NONE};
+            const EGLContext k = CreateContext(x, n ? c : nullptr, EGL_NO_CONTEXT, como.data());
+            if (k != EGL_NO_CONTEXT && MakeCurrent(x, EGL_NO_SURFACE, EGL_NO_SURFACE, k)) return true;
+        }
+        Terminate(x); return false;
+    }
+    void cargar() const {
+#define CARGAR(n) if (!pedir(gl.n, "gl" #n)) mal("falta gl" #n);
+        FUNCIONES(CARGAR)
+    }
+
+  public:
     Placa(int cual, bool programa) : lib(dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL)) {
         if (!lib) throw SinPlaca("no hay EGL");
-        const auto de = [&]<class F>(F *, const char *n) { return reinterpret_cast<F *>(dlsym(lib, n)); };
-#define EGL(n) const auto n = de(static_cast<decltype(&::n)>(nullptr), #n)
-        EGL(eglGetProcAddress); EGL(eglInitialize); EGL(eglBindAPI); EGL(eglChooseConfig); EGL(eglCreateContext); EGL(eglMakeCurrent); EGL(eglTerminate); EGL(eglGetDisplay);
-#undef EGL
-        const auto pedir = [&]<class F>(F &f, const char *n) { f = reinterpret_cast<F>(eglGetProcAddress(n)); return f != nullptr; };
-        PFNEGLQUERYDEVICESEXTPROC placas = nullptr; PFNEGLGETPLATFORMDISPLAYEXTPROC pantalla = nullptr;
-        std::vector<EGLDisplay> d;
-        if (pedir(placas, "eglQueryDevicesEXT") && pedir(pantalla, "eglGetPlatformDisplayEXT")) {
-            std::array<EGLDeviceEXT, 16> p{}; EGLint n = 0;
-            placas(EGLint(p.size()), p.data(), &n);
-            PFNEGLQUERYDEVICESTRINGEXTPROC dato = nullptr; pedir(dato, "eglQueryDeviceStringEXT");
-            std::vector<std::pair<int, EGLDeviceEXT>> v;
-            for (int i = 0; i < n; ++i) { const int o = orden(dato ? dato(p[size_t(i)], EGL_DRM_DEVICE_FILE_EXT) : nullptr); if (cual < 0 ? programa == (o == 9) : cual == i) v.emplace_back(o, p[size_t(i)]); }
-            std::ranges::stable_sort(v, {}, &std::pair<int, EGLDeviceEXT>::first);
-            for (const auto &x : v) d.push_back(pantalla(EGL_PLATFORM_DEVICE_EXT, x.second, nullptr));
-        } else d.push_back(eglGetDisplay(EGL_DEFAULT_DISPLAY));
-        for (EGLDisplay x : d) {
-            if (x == EGL_NO_DISPLAY || !eglInitialize(x, nullptr, nullptr)) continue;
-            eglBindAPI(EGL_OPENGL_ES_API);
-            const std::array<EGLint, 3> pido{EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_NONE};
-            EGLConfig c = nullptr; EGLint n = 0;
-            eglChooseConfig(x, pido.data(), &c, 1, &n);
-            // Prioridad baja: primero el escritorio.
-            for (const bool baja : {true, false}) {
-                const std::array<EGLint, 5> como{EGL_CONTEXT_CLIENT_VERSION, 3, baja ? EGL_CONTEXT_PRIORITY_LEVEL_IMG : EGL_NONE, EGL_CONTEXT_PRIORITY_LOW_IMG, EGL_NONE};
-                const EGLContext k = eglCreateContext(x, n ? c : nullptr, EGL_NO_CONTEXT, como.data());
-                if (k == EGL_NO_CONTEXT || !eglMakeCurrent(x, EGL_NO_SURFACE, EGL_NO_SURFACE, k)) continue;
-#define CARGAR(n) if (!pedir(gl.n, "gl" #n)) mal("falta gl" #n);
-                FUNCIONES(CARGAR)
-                return;
-            }
-            eglTerminate(x);
-        }
+#define CARGAR_EGL(n) n = reinterpret_cast<decltype(n)>(dlsym(lib, "egl" #n));
+        DE_EGL(CARGAR_EGL)
+        for (EGLDisplay x : candidatas(cual, programa)) if (abrir(x)) { cargar(); return; }
         throw SinPlaca("ninguna placa sirve");
     }
 };

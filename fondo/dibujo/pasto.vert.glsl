@@ -2,10 +2,10 @@
 // El pasto, hoja por hoja: una curva que nace del suelo, con las matas inclinadas para el mismo lado. Cerca es una hoja; lejos, una mata entera.
 // Van repartidas parejo en la foto y no en el campo (más cerca, más juntas), y nunca más finas que un punto: si no, titilan y se pierden.
 //+ comun
-uniform vec2 sitio, tam, corre, rango; uniform float borde, ojo, zoom, horizonte, altoPasto, flores, nieve, brisa; uniform int tramos, tanda;
+uniform vec2 sitio, tam, corre, rango; uniform float borde, ojo, zoom, horizonte, altoPasto, flores, nieve, brisa; uniform int tramos, tanda, primera; // primera: con qué hoja empieza este pedazo
 out vec4 hoja;
 //+ relieve
-float r(int n) { return dado(uvec3(ivec3(gl_InstanceID, tanda, n))); }
+float r(int n) { return dado(uvec3(ivec3(gl_InstanceID + primera, tanda, n))); }
 void main() {
     gl_Position = vec4(9); hoja = vec4(0);
     float t = rango.x * pow(rango.y / rango.x, r(0)), ancho = 2. * atan(.25 * tam.x / tam.y / zoom) * 1.06, a = (r(1) * 2. - 1.) * min(1.4, ancho); vec2 p = vec2(sin(a), cos(a)) * t, m = (p + sitio) * 1000.; // m: en metros
