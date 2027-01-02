@@ -121,7 +121,7 @@ jobs:
           - { grupo: ventanas, guiones: comodidad captura reabrir cerrar vista guardar }
           - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura acercar minimo mismaapp espiral escritorios editar catalogo horizonte }
           - { grupo: simulados, guiones: aparatos bandeja corte juegow juegox inactiva monitores monitoresdos }
-          - { grupo: seguridad, guiones: dormir hondo bloqueocerca bloqueocambia avisabloqueo sinred nombres cerrarventana }
+          - { grupo: seguridad, guiones: dormir hondo bloqueocerca bloqueocambia avisabloqueo sinred nombres cerrarventana programas }
           - { grupo: fallas, guiones: romper culpable solo partes azar caos }
           - { grupo: instalado, guiones: instalado }
     steps:

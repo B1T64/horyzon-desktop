@@ -51,6 +51,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 | Título de la ventana | Windows+O (cuadros) | Acomodar: ancho, plantillas para todas, que flote, llevarla a otro grupo. La rueda pasa de ventana; clic del medio la cierra |
 | Íconos de cada grupo | Windows+1 a 4 | Clic va a la ventana; arrastrar el ícono la lleva a otro grupo; la rueda cambia de grupo; clic derecho la acomoda o la cierra, y clic del medio la cierra |
 | Clic derecho en un programa abierto del buscador | | Cerrarlo, o a la fuerza si no responde. Con un juego a pantalla completa: tecla Windows y clic derecho en su ícono, arriba |
+| Clic derecho en un grupo de la barra | | Ponerle nombre, recordar qué programas tiene y después abrir de una los que falten. Nunca los abre solo |
 | Acomodar → Ordenar todo | Windows+Shift+O | Un grupo por tipo: programar, internet, multimedia, juegos. Se puede deshacer |
 | Clic derecho en el fondo | | Editar el escritorio, volver a abrir lo cerrado, acomodar, otro fondo, terminal, archivos, captura, ajustes |
 | Clic derecho → Editar el escritorio | Windows+Shift+E | Se van las ventanas y se mueve todo con el mouse: la barra (arriba, abajo o donde sea), cada ícono, y las partes de cada menú, que se abren con un clic. Clic derecho en un lugar vacío agrega cosas, por categoría. La rueda agranda, el tacho saca, Ctrl+Z deshace y Esc sale |

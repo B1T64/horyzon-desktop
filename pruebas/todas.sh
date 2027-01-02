@@ -3,7 +3,7 @@
 # Corre todos los guiones de a cuatro. OBRA=obra/asan (u obra/tsan) usa la versión con ese sanitizer. Resultados en .trabajo/prueba/*.txt
 cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
 mkdir -p .trabajo/prueba
-guiones=$(echo "${@:-p1 p2 p3 p4 p5 p6 p7 bloqueo permiso bateria herramientas ajustes hypr hyprvista clima extras instalado novedades rayas musica comodidad captura reabrir cerrar vista guardar completa brave braveespiral botones plantillas grupos fondo iconos bravegpu juegocierra dialogo sincaida basura acercar minimo mismaapp aparatos bandeja corte juegow juegox inactiva monitores monitoresdos dormir hondo bloqueocerca bloqueocambia avisabloqueo avisabloqueohypr bloqueotrabado sinred nombres cerrarventana espiral escritorios congelarx congelarw editar catalogo recorte horizonte romper culpable solo caos partes azar}")
+guiones=$(echo "${@:-p1 p2 p3 p4 p5 p6 p7 bloqueo permiso bateria herramientas ajustes hypr hyprvista clima extras instalado novedades rayas musica comodidad captura reabrir cerrar vista guardar completa brave braveespiral botones plantillas grupos fondo iconos bravegpu juegocierra dialogo sincaida basura acercar minimo mismaapp aparatos bandeja corte juegow juegox inactiva monitores monitoresdos dormir hondo bloqueocerca bloqueocambia avisabloqueo avisabloqueohypr bloqueotrabado sinred nombres cerrarventana programas espiral escritorios congelarx congelarw editar catalogo recorte horizonte romper culpable solo caos partes azar}")
 # Con systemd de usuario cada guion va con tope de memoria; sin él (un contenedor), directo.
 systemd-run --user --scope -q true 2>/dev/null && export TOPE="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0"
 rm -f .trabajo/prueba/*.salida

@@ -19,15 +19,15 @@ static void preparar(Estado &e, json ventanas) {
 TEST_CASE("estado: ventanas, dock y pantalla completa") {
     Estado e;
     preparar(e, {ventana(10, "a", 2, true, true, 100, 100, 300, 300), ventana(11, "b", 1)});
-    CHECK_FALSE(e.tapaDock());
+    CHECK_FALSE(e.tapaDock(*e.enfocado()));
     CHECK(e.resumen()["escritorios"].size() == 2); // el cajón no se ve
     CHECK(e.escondida(e.ventanas[11]));
     e.leer({{"WindowOpenedOrChanged", {{"window", ventana(10, "a", 2, true, true, 800, 900, 300, 300)}}}});
-    CHECK(e.tapaDock());
+    CHECK(e.tapaDock(*e.enfocado()));
     e.leer({{"WindowOpenedOrChanged", {{"window", ventana(12, "c", 2, true, false, 0, 0, 1920, 1080)}}}});
     CHECK(e.pantallaCompleta()); CHECK_FALSE(e.ventanas[10].foco);
     e.leer({{"WorkspaceActivated", {{"id", 3}, {"focused", true}}}});
-    CHECK(e.enfocado()->id == 3); CHECK_FALSE(e.tapaDock());
+    CHECK(e.enfocado()->id == 3); CHECK_FALSE(e.tapaDock(*e.enfocado()));
     // Dos monitores: el dock de cada uno depende de lo que tiene a la vista ese, no del que tiene el foco.
     auto otro = escritorio(4, 1, nullptr, true); otro["output"] = "Y"; otro["is_focused"] = false;
     auto este = escritorio(3, 3, nullptr, true);
@@ -248,9 +248,14 @@ TEST_CASE("reabrir: guarda lo estable, no lo que queda al apagar") {
     }
     Reabrir r(dir / "sesion.json");
     CHECK(r.empezar(t) == Reabrir::Lista{{"code", 2}, {"brave", 3}});
-    CHECK_FALSE(r.alAbrir("otro"));
-    CHECK(r.alAbrir("brave") == 3);
-    CHECK_FALSE(r.alAbrir("brave")); // la segunda ventana queda donde se abrió
+    CHECK(r.alAbrir("otro").is_null());
+    CHECK(r.alAbrir("brave") == json{{"Index", 3}});
+    CHECK(r.alAbrir("brave").is_null()); // la segunda ventana queda donde se abrió
+    // Los de un grupo van por id: el número cambia si se vacía otro. Un segundo clic no los abre de nuevo.
+    CHECK(r.pedir("code", 7, t)); CHECK_FALSE(r.pedir("code", 7, t)); CHECK(r.pedir("code", 8, t));
+    CHECK(r.alAbrir("code") == json{{"Id", 7}}); CHECK(r.alAbrir("code") == json{{"Id", 8}});
+    CHECK(r.alAbrir("code") == json{{"Index", 2}}); // y el de la sesión sigue esperando el suyo
+    CHECK(r.pedir("lento", 7, t)); CHECK(r.pedir("lento", 7, t + std::chrono::seconds(61))); // si no abrió en un minuto, se puede pedir otra vez
     { std::ofstream(dir / "roto.json") << "[[1,2],\"x\",[\"a\"]"; }
     CHECK(Reabrir(dir / "roto.json").empezar(t).empty());
     std::filesystem::remove_all(dir);

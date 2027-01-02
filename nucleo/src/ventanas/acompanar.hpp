@@ -47,14 +47,16 @@ public:
     explicit Reabrir(std::filesystem::path ruta) : ruta_(std::move(ruta)) {}
     static Lista mirar(const Estado &e, const Aplicaciones &a, const Pegadas &p);
     Lista empezar(Reloj::time_point ahora);         // lo guardado; hasta que se abra todo no se pisa
-    std::optional<int> alAbrir(const std::string &programa); // espacio que le toca a esta ventana
+    bool pedir(const std::string &programa, Id espacio, Reloj::time_point ahora); // false si ya se está abriendo ahí
+    json alAbrir(const std::string &programa); // espacio que le toca a esta ventana, como lo nombra niri; vacío si ninguno
     void anotar(Lista l, Reloj::time_point ahora);
     std::optional<Reloj::time_point> pendiente() const;
     void tic(Reloj::time_point ahora);
 private:
     std::filesystem::path ruta_;
     Lista esperando_, guardada_, nueva_;
-    Reloj::time_point hasta_{}, guardar_{};
+    std::vector<std::pair<std::string, Id>> pedidos_; // los que abriste para un grupo
+    Reloj::time_point hasta_{}, hastaPedidos_{}, guardar_{};
     bool falta_ = false;
 };
 }

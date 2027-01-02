@@ -38,7 +38,6 @@ public:
     bool cubre(const Ventana &v) const; // ocupa toda la pantalla, sin barra ni márgenes
     bool pantallaCompleta() const; // la ventana enfocada ocupa toda la pantalla
     bool tapaDock(const Escritorio &e) const; // alguna ventana de ese espacio pisa el lugar del dock
-    bool tapaDock() const { const auto *e = enfocado(); return e && tapaDock(*e); }
     double altoDock = 76, anchoDock = 700;
     double anchoPantalla = 1920, altoPantalla = 1080; // la del foco
     bool vista = false;

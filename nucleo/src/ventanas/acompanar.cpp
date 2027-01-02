@@ -67,12 +67,23 @@ Reabrir::Lista Reabrir::empezar(Reloj::time_point ahora) {
     hasta_ = ahora + 60s;
     return esperando_;
 }
-std::optional<int> Reabrir::alAbrir(const std::string &programa) {
-    const auto i = std::ranges::find(esperando_, programa, &Lista::value_type::first);
-    if (i == esperando_.end() || Reloj::now() > hasta_) return std::nullopt;
-    const int n = i->second;
-    esperando_.erase(i);
-    return n;
+bool Reabrir::pedir(const std::string &programa, Id espacio, Reloj::time_point ahora) {
+    if (ahora > hastaPedidos_) pedidos_.clear();
+    hastaPedidos_ = ahora + 60s;
+    if (std::ranges::contains(pedidos_, std::pair(programa, espacio))) return false; // otro clic mientras abre
+    pedidos_.emplace_back(programa, espacio);
+    return true;
+}
+json Reabrir::alAbrir(const std::string &programa) {
+    const auto sacar = [&](auto &de, auto hasta, const char *como) -> json {
+        const auto i = std::ranges::find(de, programa, [](const auto &x) { return x.first; });
+        if (i == de.end() || Reloj::now() > hasta) return {};
+        const json r{{como, i->second}};
+        de.erase(i);
+        return r;
+    };
+    const json r = sacar(pedidos_, hastaPedidos_, "Id");
+    return r.is_null() ? sacar(esperando_, hasta_, "Index") : r;
 }
 // Se guarda lo que estuvo quieto diez segundos: al apagar, las ventanas se cierran de a una y eso no tiene que quedar.
 void Reabrir::anotar(Lista l, Reloj::time_point ahora) {

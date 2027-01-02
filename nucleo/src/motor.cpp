@@ -225,7 +225,7 @@ void Motor::abiertas(const std::set<Id> &antes) {
         cajon_.alAbrir(v);
         cuadros_.alAbrir(v);
         const auto *a = apps_.porVentana(v.app);
-        if (const auto n = a ? reabrir_.alAbrir(a->id) : std::nullopt) ordenar(ordenes::accion("MoveWindowToWorkspace", {{"window_id", k}, {"reference", {{"Index", *n}}}, {"focus", false}}));
+        if (const json donde = a ? reabrir_.alAbrir(a->id) : json(); !donde.is_null()) ordenar(ordenes::accion("MoveWindowToWorkspace", {{"window_id", k}, {"reference", donde}, {"focus", false}}));
     }
 }
 void Motor::conocerlas() { // la primera lista de ventanas: las que ya estaban antes que el motor
