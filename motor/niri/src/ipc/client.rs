@@ -463,6 +463,9 @@ pub fn handle_msg(mut msg: Msg, json: bool, print_request: bool) -> anyhow::Resu
                              active window changed to {active_window_id:?}"
                         );
                     }
+                    Event::CanvasViewChanged { workspace_id, view } => {
+                        println!("Workspace {workspace_id}: view changed to {view:?}");
+                    }
                     Event::WindowsChanged { windows } => {
                         println!("Windows changed: {windows:?}");
                     }
@@ -745,6 +748,7 @@ fn print_window(window: &Window) {
         tile_size,
         window_size,
         tile_pos_in_workspace_view,
+        pos_in_canvas,
         window_offset_in_tile,
     } = window.layout;
 
@@ -762,6 +766,14 @@ fn print_window(window: &Window) {
     if let Some(pos) = tile_pos_in_workspace_view {
         println!(
             "    Workspace-view position: {}, {}",
+            fmt_rounded(pos.0),
+            fmt_rounded(pos.1)
+        );
+    }
+
+    if let Some(pos) = pos_in_canvas {
+        println!(
+            "    Position on the plane: {}, {}",
             fmt_rounded(pos.0),
             fmt_rounded(pos.1)
         );

@@ -41,6 +41,8 @@ S mouse 960 540; con_ctrl_super 700 S rueda 4; sleep .6; read -r _ _ z < <(plano
 con_ctrl_super 900 S rueda -12; sleep .6; debe "y para el otro lado vuelve al tamaño real, no más" "$(plano camara)" "* 1.00"
 con_ctrl_super 700 S rueda 4; sleep .6
 pedir "{\"hace\":\"isla\",\"que\":\"todo\",\"id\":$(plano grupo)}"; foto 5-todo; read -r x y z < <(plano camara); echo "      ver todo: $x $y $z"
+niri msg action screenshot-window --path "$T/lejos.png" --id "$(niri msg -j windows | python3 -c "import json,sys; print(next(w['id'] for w in json.load(sys.stdin) if w['title']=='B'))")"; sleep 1
+debe "la captura de una ventana sale a tamaño real" "$(python3 -c "from PIL import Image; print(*Image.open('$T/lejos.png').size)")" "942 *"
 # De lejos se agarran sin tecla. Dónde está A en la pantalla sale de la cuenta.
 read -r ax ay < <(plano A); read -r px py < <(python3 -c "print(round(($ax-$x)*$z+60), round(($ay-$y)*$z+60))")
 S arrastrar $px $py $((px+100)) $((py+40)); sleep .5; read -r dx dy < <(plano A)

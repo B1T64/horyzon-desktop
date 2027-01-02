@@ -16,6 +16,7 @@ use smithay::utils::Rectangle;
 use super::*;
 
 mod animations;
+mod canvas;
 mod dwindle;
 mod fullscreen;
 
@@ -167,8 +168,8 @@ impl LayoutElement for TestWindow {
         (0, 0).into()
     }
 
-    fn is_in_input_region(&self, _point: Point<f64, Logical>) -> bool {
-        false
+    fn is_in_input_region(&self, point: Point<f64, Logical>) -> bool {
+        Rectangle::from_size(self.size().to_f64()).contains(point)
     }
 
     fn request_size(
@@ -679,6 +680,24 @@ enum Op {
         #[proptest(strategy = "arbitrary_position_change()")]
         y: PositionChange,
         animate: bool,
+    },
+    SetCanvas(bool),
+    SetCanvasView {
+        #[proptest(strategy = "-20000f64..20000f64")]
+        x: f64,
+        #[proptest(strategy = "-20000f64..20000f64")]
+        y: f64,
+        #[proptest(strategy = "0f64..2f64")]
+        zoom: f64,
+        animate: bool,
+    },
+    ZoomCanvas {
+        #[proptest(strategy = "0.1f64..3f64")]
+        factor: f64,
+        #[proptest(strategy = "-100f64..3000f64")]
+        x: f64,
+        #[proptest(strategy = "-100f64..3000f64")]
+        y: f64,
     },
     SetParent {
         #[proptest(strategy = "1..=5usize")]
@@ -1473,6 +1492,22 @@ impl Op {
             Op::MoveFloatingWindow { id, x, y, animate } => {
                 let id = id.filter(|id| layout.has_window(id));
                 layout.move_floating_window(id.as_ref(), x, y, animate);
+            }
+            Op::SetCanvas(on) => {
+                if let Some(workspace) = layout.active_workspace_mut() {
+                    workspace.set_canvas(on);
+                }
+            }
+            Op::SetCanvasView { x, y, zoom, animate } => {
+                if let Some(workspace) = layout.active_workspace_mut() {
+                    let view = super::canvas::View::new(Point::from((x, y)), zoom);
+                    workspace.floating_mut().set_canvas_view(view, animate);
+                }
+            }
+            Op::ZoomCanvas { factor, x, y } => {
+                if let Some(workspace) = layout.active_workspace_mut() {
+                    workspace.floating_mut().zoom_canvas(factor, Point::from((x, y)));
+                }
             }
             Op::SetParent {
                 id,

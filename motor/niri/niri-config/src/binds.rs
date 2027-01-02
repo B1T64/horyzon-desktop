@@ -532,6 +532,24 @@ pub enum Action {
     MoveWindowToTiling,
     #[knuffel(skip)]
     MoveWindowToTilingById(u64),
+    #[knuffel(skip)]
+    SetWorkspaceCanvas {
+        id: u64,
+        on: bool,
+    },
+    #[knuffel(skip)]
+    PlaceWindowsOnCanvas {
+        id: u64,
+        windows: Vec<(u64, f64, f64)>,
+    },
+    #[knuffel(skip)]
+    SetCanvasView {
+        id: u64,
+        x: f64,
+        y: f64,
+        zoom: f64,
+        animate: bool,
+    },
     FocusFloating,
     FocusTiling,
     SwitchFocusBetweenFloatingAndTiling,
@@ -953,6 +971,23 @@ impl From<niri_ipc::Action> for Action {
             niri_ipc::Action::MoveWindowToTiling { id: Some(id) } => {
                 Self::MoveWindowToTilingById(id)
             }
+            niri_ipc::Action::SetWorkspaceCanvas { id, on } => Self::SetWorkspaceCanvas { id, on },
+            niri_ipc::Action::PlaceWindowsOnCanvas { id, windows } => {
+                Self::PlaceWindowsOnCanvas { id, windows }
+            }
+            niri_ipc::Action::SetCanvasView {
+                id,
+                x,
+                y,
+                zoom,
+                animate,
+            } => Self::SetCanvasView {
+                id,
+                x,
+                y,
+                zoom,
+                animate,
+            },
             niri_ipc::Action::FocusFloating {} => Self::FocusFloating,
             niri_ipc::Action::FocusTiling {} => Self::FocusTiling,
             niri_ipc::Action::SwitchFocusBetweenFloatingAndTiling {} => {

@@ -65,6 +65,12 @@ pub struct Tile<W: LayoutElement> {
     /// Whether the tile should float upon unfullscreening.
     pub(super) restore_to_floating: bool,
 
+    /// Horyzon: it floats only because its workspace has no borders; anywhere else it is tiled.
+    pub(super) returns_to_tiling: bool,
+
+    /// Horyzon: its position is on the plane of a workspace without borders, and not on the screen.
+    pub(super) is_on_canvas: bool,
+
     /// The size that the window should assume when going floating.
     ///
     /// This is generally the last size the window had when it was floating. It can be unknown if
@@ -210,6 +216,8 @@ impl<W: LayoutElement> Tile<W> {
             sizing_mode,
             fullscreen_backdrop: SolidColorBuffer::new((0., 0.), fullscreen_backdrop_color),
             restore_to_floating: false,
+            returns_to_tiling: false,
+            is_on_canvas: false,
             floating_window_size: None,
             floating_pos: None,
             floating_preset_width_idx: None,
@@ -930,6 +938,7 @@ impl<W: LayoutElement> Tile<W> {
             tile_size: self.visual_size().into(),
             window_size: self.window().size().into(),
             tile_pos_in_workspace_view: None,
+            pos_in_canvas: None,
             window_offset_in_tile: self.visual_window_rect().loc.into(),
         }
     }

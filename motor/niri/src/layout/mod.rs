@@ -75,6 +75,7 @@ use crate::utils::{
 };
 use crate::window::ResolvedWindowRules;
 
+pub mod canvas;
 pub mod closing_window;
 pub mod dwindle;
 pub mod floating;
@@ -3026,7 +3027,7 @@ impl<W: LayoutElement> Layout<W> {
                     let ws = &mut mon.workspaces[idx];
                     let pos_within_workspace =
                         (move_.pointer_pos_within_output - geo.loc).downscale(zoom);
-                    let position = if move_.is_floating {
+                    let position = if move_.is_floating || ws.canvas().is_some() {
                         InsertPosition::Floating
                     } else {
                         ws.scrolling_insert_position(pos_within_workspace)
@@ -3363,7 +3364,11 @@ impl<W: LayoutElement> Layout<W> {
         let Some(workspace) = workspace else {
             return;
         };
-        workspace.toggle_window_floating(window);
+        if workspace.canvas().is_some() {
+            workspace.toggle_window_on_canvas(window);
+        } else {
+            workspace.toggle_window_floating(window);
+        }
     }
 
     pub fn set_window_floating(&mut self, window: Option<&W::Id>, floating: bool) {
@@ -4372,6 +4377,10 @@ impl<W: LayoutElement> Layout<W> {
                             InsertWorkspace::Existing(ws_id) => {
                                 let ws_idx = mon.idx_of_ws(ws_id).unwrap();
 
+                                if mon.workspaces[ws_idx].canvas().is_some() {
+                                    move_.tile.returns_to_tiling |= !move_.is_floating;
+                                    move_.is_floating = true;
+                                }
                                 let position = if move_.is_floating {
                                     InsertPosition::Floating
                                 } else {
@@ -5044,10 +5053,11 @@ impl<W: LayoutElement> Layout<W> {
         let mut ongoing_scrolling_dnd = self.dnd.is_some().then_some(true);
 
         if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
+            let is_floating = move_.is_floating && !move_.tile.returns_to_tiling;
             let win = move_.tile.window_mut();
 
             win.set_active_in_column(true);
-            win.set_floating(move_.is_floating);
+            win.set_floating(is_floating);
             win.set_activated(true);
 
             win.set_interactive_resize(None);

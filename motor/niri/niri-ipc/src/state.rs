@@ -175,6 +175,11 @@ impl EventStreamStatePart for WorkspacesState {
                 let ws = ws.expect("changed workspace was missing from the map");
                 ws.active_window_id = active_window_id;
             }
+            Event::CanvasViewChanged { workspace_id, view } => {
+                let ws = self.workspaces.get_mut(&workspace_id);
+                let ws = ws.expect("changed workspace was missing from the map");
+                ws.canvas = Some(view);
+            }
             event => return Some(event),
         }
         None

@@ -43,6 +43,10 @@ impl State {
         if let Some(window) = window {
             self.niri.layout.activate_window(window);
         }
+        let focused = self.niri.layout.focus().map(|mapped| mapped.window.clone());
+        if focused.is_some_and(|window| self.look_at_on_canvas(&window)) {
+            return;
+        }
 
         let Some(output) = self.niri.layout.active_output().cloned() else {
             return;
@@ -90,7 +94,8 @@ impl State {
         let (tile, _, _) = workspace
             .tiles_with_render_positions()
             .find(|(tile, _, _)| tile.window().id() == mapped.id())?;
-        let can = niri.desktop_zoom.is_close_to(mapped.id())
+        let can = !workspace.floating().is_in_full_sight(&mapped.window)
+            || niri.desktop_zoom.is_close_to(mapped.id())
             || crate::desktop_zoom::level_to_fit(size, tile.visual_size()).is_some();
         can.then(|| mapped.window.clone())
     }

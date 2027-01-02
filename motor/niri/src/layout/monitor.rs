@@ -976,11 +976,14 @@ impl<W: LayoutElement> Monitor<W> {
         self.add_column(new_idx, column, activate, Some(config));
 
         let new_idx = self.idx_of_ws(new_id).unwrap();
-        let (column, new_render_pos) = self.workspaces[new_idx]
+        let Some((column, new_render_pos)) = self.workspaces[new_idx]
             .scrolling_mut()
             .columns_with_render_positions_mut()
             .find(|(col, _pos)| col.id() == id)
-            .unwrap();
+        else {
+            // Horyzon: without borders there are no columns, its windows are already on the plane.
+            return;
+        };
         column.animate_move_from_with_config(old_render_pos - new_render_pos, config);
         column.set_anim_y_between_workspaces();
     }
@@ -1773,6 +1776,15 @@ impl<W: LayoutElement> Monitor<W> {
                 };
 
             for (ws, geo) in self.workspaces_with_render_geo_cull(cull) {
+                // Horyzon: without borders, windows can be anywhere at the sides too.
+                let crop_bounds =
+                    if cull && self.overview_progress.is_some() && ws.canvas().is_some() {
+                        let width = (self.view_size.w * scale).ceil() as i32;
+                        Rectangle::from_size(Size::from((width, height)))
+                    } else {
+                        crop_bounds
+                    };
+
                 // Macro instead of closure because ws and insert hint have different elem types.
                 macro_rules! push {
                     () => {{

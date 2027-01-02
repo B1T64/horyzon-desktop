@@ -8,6 +8,7 @@ use niri_ipc::{PositionChange, SizeChange, WindowLayout};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::utils::{Logical, Point, Rectangle, Scale, Serial, Size};
 
+use super::canvas::{within_reach, Canvas};
 use super::closing_window::{ClosingWindow, ClosingWindowRenderElement};
 use super::scrolling::ColumnWidth;
 use super::tile::{Tile, TileRenderElement, TileRenderSnapshot};
@@ -27,6 +28,8 @@ use crate::utils::{
     ensure_min_max_size_maybe_zero, ResizeEdge,
 };
 use crate::window::ResolvedWindowRules;
+
+mod canvas;
 
 /// By how many logical pixels the directional move commands move floating windows.
 pub const DIRECTIONAL_MOVE_PX: f64 = 50.;
@@ -53,6 +56,9 @@ pub struct FloatingSpace<W: LayoutElement> {
 
     /// Windows in the closing animation.
     closing_windows: Vec<ClosingWindow>,
+
+    /// Horyzon: where the camera is, if the workspace has no borders.
+    canvas: Option<Canvas>,
 
     /// View size for this space.
     view_size: Size<f64, Logical>,
@@ -93,6 +99,9 @@ struct Data {
 
     /// Working area used for conversions.
     working_area: Rectangle<f64, Logical>,
+
+    /// Horyzon: on a plane without borders (see [`Tile::is_on_canvas`]), it can be anywhere.
+    is_unbounded: bool,
 }
 
 impl Data {
@@ -106,6 +115,7 @@ impl Data {
             logical_pos: Point::default(),
             size: Size::default(),
             working_area,
+            is_unbounded: tile.is_on_canvas,
         };
         rv.update(tile);
         rv.set_logical_pos(logical_pos);
@@ -136,6 +146,10 @@ impl Data {
 
     fn recompute_logical_pos(&mut self) {
         let mut logical_pos = Self::scale_by_working_area(self.working_area, self.pos);
+        if self.is_unbounded {
+            self.logical_pos = within_reach(logical_pos);
+            return;
+        }
 
         // Make sure the window doesn't go too much off-screen. Numbers taken from Mutter.
         let min_on_screen_hor = f64::clamp(self.size.w / 4., 10., 75.);
@@ -165,6 +179,11 @@ impl Data {
         }
 
         self.working_area = working_area;
+        if self.is_unbounded {
+            // The plane doesn't stretch along with the screen.
+            self.set_logical_pos(self.logical_pos);
+            return;
+        }
         self.recompute_logical_pos();
     }
 
@@ -178,7 +197,10 @@ impl Data {
         self.recompute_logical_pos();
     }
 
-    pub fn set_logical_pos(&mut self, logical_pos: Point<f64, Logical>) {
+    pub fn set_logical_pos(&mut self, mut logical_pos: Point<f64, Logical>) {
+        if self.is_unbounded {
+            logical_pos = within_reach(logical_pos);
+        }
         self.pos = Self::logical_to_size_frac_in_working_area(self.working_area, logical_pos);
 
         // This will clamp the logical position to the current working area.
@@ -214,6 +236,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
             active_window_id: None,
             interactive_resize: None,
             closing_windows: Vec::new(),
+            canvas: None,
             view_size,
             working_area,
             scale,
@@ -256,10 +279,16 @@ impl<W: LayoutElement> FloatingSpace<W> {
             closing.advance_animations();
             closing.are_animations_ongoing()
         });
+
+        if let Some(canvas) = &mut self.canvas {
+            canvas.advance_animations();
+        }
     }
 
     pub fn are_animations_ongoing(&self) -> bool {
-        self.tiles.iter().any(Tile::are_animations_ongoing) || !self.closing_windows.is_empty()
+        self.tiles.iter().any(Tile::are_animations_ongoing)
+            || !self.closing_windows.is_empty()
+            || self.canvas.as_ref().is_some_and(Canvas::are_animations_ongoing)
     }
 
     pub fn are_transitions_ongoing(&self) -> bool {
@@ -273,6 +302,8 @@ impl<W: LayoutElement> FloatingSpace<W> {
         layer: RenderLayer,
     ) {
         let active = self.active_window_id.clone();
+        let origin = self.canvas_origin();
+        let canvas_rect = Rectangle::new(origin, view_rect.size.downscale(self.canvas_zoom()));
         for (tile, offset) in self.tiles_with_offsets_mut() {
             // Skip tiles belonging to a different render layer.
             if layer.is_normal() == tile.is_moving_between_workspaces() {
@@ -282,7 +313,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
             let id = tile.window().id();
             let is_active = is_active && Some(id) == active.as_ref();
 
-            let mut tile_view_rect = view_rect;
+            let mut tile_view_rect = if tile.is_on_canvas { canvas_rect } else { view_rect };
             tile_view_rect.loc -= offset + tile.render_offset();
             tile.update_render_elements(is_active, tile_view_rect);
         }
@@ -311,12 +342,23 @@ impl<W: LayoutElement> FloatingSpace<W> {
     pub fn tiles_with_render_positions(
         &self,
     ) -> impl Iterator<Item = (&Tile<W>, Point<f64, Logical>)> {
+        // The ones that stay on the screen are on top of the ones on the plane.
+        self.tiles_in_order(false).chain(self.tiles_in_order(true))
+    }
+
+    fn tiles_in_order(
+        &self,
+        on_canvas: bool,
+    ) -> impl Iterator<Item = (&Tile<W>, Point<f64, Logical>)> {
         let scale = self.scale;
-        self.tiles_with_offsets().map(move |(tile, offset)| {
+        let origin = if on_canvas { self.canvas_origin() } else { Point::default() };
+        let tiles = self.tiles_with_offsets();
+        let tiles = tiles.filter(move |(tile, _)| tile.is_on_canvas == on_canvas);
+        tiles.map(move |(tile, offset)| {
             let pos = offset + tile.render_offset();
             // Round to physical pixels.
             let pos = pos.to_physical_precise_round(scale).to_logical(scale);
-            (tile, pos)
+            (tile, pos - origin)
         })
     }
 
@@ -325,11 +367,15 @@ impl<W: LayoutElement> FloatingSpace<W> {
         round: bool,
     ) -> impl Iterator<Item = (&mut Tile<W>, Point<f64, Logical>)> {
         let scale = self.scale;
+        let origin = self.canvas_origin();
         self.tiles_with_offsets_mut().map(move |(tile, offset)| {
             let mut pos = offset + tile.render_offset();
             // Round to physical pixels.
             if round {
                 pos = pos.to_physical_precise_round(scale).to_logical(scale);
+            }
+            if tile.is_on_canvas {
+                pos -= origin;
             }
             (tile, pos)
         })
@@ -344,7 +390,10 @@ impl<W: LayoutElement> FloatingSpace<W> {
             let pos = pos.to_physical_precise_round(scale).to_logical(scale);
 
             let layout = WindowLayout {
-                tile_pos_in_workspace_view: Some(pos.into()),
+                // On a plane it depends on the view, which has its own event: otherwise every
+                // window would be sent again on every frame when moving it.
+                tile_pos_in_workspace_view: (!tile.is_on_canvas).then_some(pos.into()),
+                pos_in_canvas: tile.is_on_canvas.then_some(pos.into()),
                 ..tile.ipc_layout_template()
             };
             (tile, layout)
@@ -367,7 +416,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
 
         let window_pos = offset + tile.window_loc();
         let window_size = tile.window_size();
-        let window_rect = Rectangle::new(window_pos, window_size);
+        let window_rect = self.to_screen(tile, Rectangle::new(window_pos, window_size));
 
         self.working_area.intersection(window_rect)
     }
@@ -376,7 +425,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
         for (tile, pos) in self.tiles_with_offsets() {
             if tile.window().id() == id {
                 // Position within the working area.
-                let mut target = self.working_area;
+                let mut target = self.area_for(tile);
                 target.loc -= pos;
                 target.loc -= tile.window_loc();
 
@@ -461,7 +510,8 @@ impl<W: LayoutElement> FloatingSpace<W> {
         }
 
         let pos = self.stored_or_default_tile_pos(&tile).unwrap_or_else(|| {
-            center_preferring_top_left_in_area(self.working_area, tile.tile_size())
+            let pos = center_preferring_top_left_in_area(self.area_for(&tile), tile.tile_size());
+            self.cascade(&tile, pos)
         });
 
         let data = Data::new(self.working_area, &tile, pos);
@@ -474,11 +524,14 @@ impl<W: LayoutElement> FloatingSpace<W> {
     pub fn add_tile_above(&mut self, above: &W::Id, mut tile: Tile<W>, activate: bool) {
         let idx = self.idx_of(above).unwrap();
 
-        let above_pos = self.data[idx].logical_pos;
+        let above_tile = &self.tiles[idx];
+        let above_rect = Rectangle::new(self.data[idx].logical_pos, self.data[idx].size);
+        let above_pos = self.to_screen(above_tile, above_rect).loc;
         let above_size = self.data[idx].size;
         let tile_size = tile.tile_size();
         let pos = above_pos + (above_size.to_point() - tile_size.to_point()).downscale(2.);
         let pos = self.clamp_within_working_area(pos, tile_size);
+        let pos = self.from_screen(&tile, pos);
         tile.floating_pos = Some(self.logical_to_size_frac(pos));
 
         self.add_tile_at(idx, tile, activate);
@@ -588,6 +641,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
         self.raise_window(idx, 0);
         self.active_window_id = Some(id.clone());
         self.bring_up_descendants_of(0);
+        self.bring_active_into_sight();
 
         true
     }
@@ -977,7 +1031,11 @@ impl<W: LayoutElement> FloatingSpace<W> {
 
         let available_width = self.working_area.size.w;
         let available_height = self.working_area.size.h;
-        let working_area_loc = self.working_area.loc;
+        let working_area_loc = if self.tiles[idx].is_on_canvas {
+            Point::default()
+        } else {
+            self.working_area.loc
+        };
 
         const MAX_F: f64 = 10000.;
 
@@ -1017,7 +1075,10 @@ impl<W: LayoutElement> FloatingSpace<W> {
         };
         let idx = self.idx_of(&id).unwrap();
 
-        let new_pos = center_preferring_top_left_in_area(self.working_area, self.data[idx].size);
+        let new_pos = center_preferring_top_left_in_area(
+            self.area_for(&self.tiles[idx]),
+            self.data[idx].size,
+        );
         self.move_to(idx, new_pos, true);
     }
 
@@ -1072,6 +1133,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
         view_rect: Rectangle<f64, Logical>,
         focus_ring: bool,
         layer: RenderLayer,
+        on_canvas: bool,
         push: &mut dyn FnMut(FloatingSpaceRenderElement<R>),
     ) {
         let scale = Scale::from(self.scale);
@@ -1079,7 +1141,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
         // Draw the closing windows on top of the other windows.
         //
         // FIXME: I guess this should rather preserve the stacking order when the window is closed.
-        if layer.is_normal() {
+        if layer.is_normal() && !on_canvas {
             for closing in self.closing_windows.iter().rev() {
                 if let Some(elem) = closing.render(ctx.as_gles(), view_rect, scale) {
                     push(elem.into());
@@ -1088,7 +1150,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
         }
 
         let active = self.active_window_id.clone();
-        for (tile, tile_pos) in self.tiles_with_render_positions() {
+        for (tile, tile_pos) in self.tiles_in_order(on_canvas) {
             // Skip tiles belonging to a different render layer.
             if layer.is_normal() == tile.is_moving_between_workspaces() {
                 continue;
@@ -1183,10 +1245,11 @@ impl<W: LayoutElement> FloatingSpace<W> {
     pub fn refresh(&mut self, is_active: bool, is_focused: bool) {
         let active = self.active_window_id.clone();
         for tile in &mut self.tiles {
+            let tile_returns_to_tiling = tile.returns_to_tiling;
             let win = tile.window_mut();
 
             win.set_active_in_column(true);
-            win.set_floating(true);
+            win.set_floating(!tile_returns_to_tiling);
 
             let mut is_active = is_active && Some(win.id()) == active.as_ref();
             if self.options.deactivate_unfocused_windows {
@@ -1297,7 +1360,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
             tile.window().rules().default_floating_position.map(|pos| {
                 let relative_to = pos.relative_to;
                 let size = tile.tile_size();
-                let area = self.working_area;
+                let area = self.area_for(tile);
 
                 let mut pos = Point::from((pos.x.0, pos.y.0));
                 if relative_to == RelativeTo::TopRight
@@ -1319,7 +1382,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
                     pos.y += area.size.h / 2.0 - size.h / 2.0
                 }
 
-                pos + self.working_area.loc
+                pos + area.loc
             })
         })
     }
