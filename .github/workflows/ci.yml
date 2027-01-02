@@ -137,7 +137,7 @@ jobs:
           - { grupo: 7, guiones: clima grupos espiral catalogo corte juegox }
           - { grupo: 8, guiones: rayas iconos fondo escritorios inactiva sinred caos }
           - { grupo: 9, guiones: musica botones acercar editar dormir actualizar }
-          - { grupo: 10, guiones: guardar aparatos bandeja monitores cerrarventana solo partes }
+          - { grupo: 10, guiones: guardar aparatos bandeja monitores cerrarventana solo partes complementos }
           - { grupo: instalado, guiones: instalado }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -127,6 +127,8 @@ elseif(HORYZON_PRUEBAS)
   target_include_directories(hyprland_en_sway SYSTEM PRIVATE ${WL_INC})
   target_link_libraries(hyprland_en_sway PRIVATE ${WL_LIB})
   set_target_properties(hyprland_en_sway PROPERTIES PREFIX "")
+  add_executable(encierro pruebas/encierro.cpp) # a mano: necesita el systemd de una sesión
+  target_link_libraries(encierro PRIVATE nucleo)
   enable_testing()
   add_test(NAME pruebas COMMAND pruebas)
   horyzon_difuso(repaso)
