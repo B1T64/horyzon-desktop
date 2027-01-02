@@ -12,6 +12,7 @@ constexpr int cano = 512 * 1024; // que entre entero lo que se baja de internet,
 
 Proceso::Proceso(const std::vector<std::string> &orden) {
     std::vector<char *> a; // antes de fork: después no se puede pedir memoria
+    a.reserve(orden.size() + 1);
     for (const auto &x : orden) a.push_back(const_cast<char *>(x.c_str()));
     a.push_back(nullptr);
     int va[2], viene[2];

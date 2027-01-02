@@ -86,7 +86,9 @@ bool Pieza::entender(std::string_view l) {
     if (muyHondo(l)) return false;
     const json j = json::parse(l, nullptr, false);
     if (!j.is_object() || j.size() != 1) return false;
-    const auto &[que, v] = *j.items().begin();
+    const auto i = j.begin(); // no con items(): lo que devuelve se destruye antes de usarlo
+    const std::string &que = i.key();
+    const json &v = i.value();
     if (!saludo_) return saludo_ = que == "hola" && v == Manifiesto::api;
     if (que == "listo") return true;
     return que == "mostrar" && mostrar(v);

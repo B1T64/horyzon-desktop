@@ -15,11 +15,12 @@ struct Senales { // como el motor de verdad: escribirle a una que se fue no lo c
 Pieza guion(const std::string &s) { return Pieza("Prueba", {"/bin/sh", "-c", s}); }
 // Lee hasta que pase algo, a la hora t. false: se cansó de esperar.
 bool hasta(Pieza &p, Pieza::Hora t, auto listo) {
-    for (int i = 0; i < 500 && !listo(); ++i) {
+    for (int i = 0; i < 500; ++i) {
+        if (listo()) return true;
         pollfd x{p.fd(), POLLIN, 0};
         if (poll(&x, 1, 10) > 0) p.leer(t);
     }
-    return listo();
+    return false;
 }
 const std::string saludo = R"(read x; echo '{"hola":1}'; )";
 const auto t0 = Pieza::Reloj::now();
@@ -85,6 +86,7 @@ TEST_CASE("a la que inunda se le deja de leer, sin cerrarla") {
     REQUIRE(hasta(p, t0, [&] { return p.lista() && p.fd() < 0; }));
     CHECK(p.pendiente() == t0 + 1s);
     p.tic(t0 + 1s); // otro segundo: sigue con lo que quedó, y otra vez de más
+    REQUIRE(hasta(p, t0 + 1s, [&] { return p.fd() < 0; }));
     CHECK(p.lista());
     CHECK(p.pendiente() == t0 + 2s);
 }
@@ -105,7 +107,7 @@ TEST_CASE("diez renglones seguidos que no sirven son una falla; nueve no") {
 TEST_CASE("lo que muestra se limpia o se rechaza") {
     Senales s;
     const auto probar = [](const std::string &m) {
-        auto p = guion(saludo + "echo '{\"mostrar\":" + m + "}'; sleep 9");
+        auto p = guion(saludo + "printf '%s\\n' '{\"mostrar\":" + m + "}'; sleep 9");
         p.tic(t0);
         hasta(p, t0, [&] { return p.tomarCambio(); });
         return p.muestra();
@@ -115,7 +117,7 @@ TEST_CASE("lo que muestra se limpia o se rechaza") {
     CHECK(probar(R"({"color":"#ff0000"})").is_null());
     CHECK(probar(R"({"texto":5})").is_null());
     CHECK(probar(R"({"html":"x"})").is_null());
-    CHECK(probar(R"({"texto":"a\n‮b"})")["texto"] == "ab");
+    CHECK(probar(R"({"texto":"a\n\u202eb"})")["texto"] == "ab");
     CHECK(probar("{\"texto\":\"" + std::string(100, 'n') + "\"}")["texto"].get<std::string>().size() == 40);
     CHECK(probar("{\"texto\":\"" + [] { std::string r; for (int i = 0; i < 60; ++i) r += "ñ"; return r; }() + "\"}")["texto"].get<std::string>().size() == 80); // 40 letras, no 40 bytes
 }

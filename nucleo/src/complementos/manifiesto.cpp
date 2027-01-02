@@ -9,7 +9,7 @@ namespace horyzon {
 namespace fs = std::filesystem;
 namespace {
 constexpr size_t letrasNombre = 40, letrasDireccion = 500, masDirecciones = 4, masArchivos = 200;
-constexpr std::uintmax_t masManifiesto = 16 * 1024, masPieza = 20 * 1024 * 1024;
+constexpr std::uintmax_t masManifiesto = 16UL * 1024, masPieza = 20UL * 1024 * 1024;
 constexpr int minutosMenos = 5, minutosMas = 24 * 60;
 
 bool solo(std::string_view t, std::string_view demas, size_t tope, bool mayusculas = false) { // letras comunes, números y lo que se diga
@@ -90,7 +90,7 @@ std::expected<Manifiesto, std::string> leerManifiesto(const fs::path &carpeta, c
     if (!fs::is_regular_file(fs::symlink_status(r)) || fs::file_size(r) > masManifiesto) return std::unexpected("No tiene pieza.json");
     const std::string t = leerEntero(r);
     if (muyHondo(t)) return std::unexpected("pieza.json no se entiende");
-    const Manifiesto f = entender(json::parse(t), id);
+    Manifiesto f = entender(json::parse(t), id);
     if (!fs::is_regular_file(fs::symlink_status(carpeta / f.programa)) || !seEjecuta(carpeta / f.programa)) return std::unexpected("Falta su programa: " + f.programa);
     return f;
 } catch (const json::exception &) { return std::unexpected("pieza.json no se entiende"); } catch (const std::exception &e) { return std::unexpected(e.what()); }

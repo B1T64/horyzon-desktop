@@ -6,7 +6,7 @@
 namespace horyzon {
 namespace fs = std::filesystem;
 namespace {
-constexpr size_t masTexto = 64 * 1024; // de lo que se baja
+constexpr size_t masTexto = 64UL * 1024; // de lo que se baja
 constexpr auto sinEncierro = "En esta PC no se pueden encerrar, así que no corren";
 
 std::vector<std::string> curl(std::string url) {
