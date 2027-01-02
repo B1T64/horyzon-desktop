@@ -323,6 +323,17 @@ bash pruebas/todas.sh
 
 `gasto` mide esto en cada cambio y da rojo si algo se pasa: cuántas veces por segundo despiertan al procesador la interfaz y el motor (quietos, unas 15; con el catálogo abierto, 60), la memoria, el tiempo hasta ver la barra y cada pieza del catálogo. Una sola animación que no para pasa de 1000. Los topes están en `pruebas/gasto.py`; si algo los pasa a propósito, se suben ahí y se dice por qué.
 
+Un solo hilo dibuja todas las ventanas de la interfaz (`QSG_RENDER_LOOP=basic`, en `iniciar`), salvo que no haya placa de video. De fábrica Qt abre uno por ventana, y cada pieza suelta es una. Medido el 2-1-2027, antes y después:
+
+| | Un hilo por ventana | Uno solo |
+| --- | --- | --- |
+| Memoria, sin piezas y con nueve | 213 y 311 MB | 192 y 235 MB |
+| Memoria con 111 piezas, sin placa de video | 709 MB | 423 MB |
+| Abrir el panel: un cuadro cada | 31 ms (1 % peor: 83) | 19 ms (57) |
+| Dos pantallas, de 60 y 24 cuadros | las dos a 24 | cada una a la suya |
+| Procesador con varias cosas moviéndose | 4,9 s | 6 s |
+| Sin placa de video (queda como de fábrica): abrir el panel, un cuadro cada | 57 ms, 2,7 s de procesador | 78 ms, 1,4 s |
+
 Al entrar, el fondo ya hecho se ve medio segundo después de arrancar la interfaz; con dos núcleos al 55 %, como una notebook de 2016, un segundo. Dibujar el de repuesto, sin descansos y a 1080p, tarda de 1,1 a 1,6 segundos en una GTX 1070 (antes, de 2,7 a 3) y de 1,3 a 2,7 en la placa integrada de una Ryzen 5700G (antes, de 4,4 a 7,6), con otro trabajo usando 5 núcleos; con los descansos de siempre, de 2,4 a 4,2. Gasta alrededor de 1 segundo de un núcleo (antes 2,5), una vez cada 3 horas. Imitando una PC de 2016 tardaba de 20 a 45 segundos; no se volvió a medir.
 
 Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando o con la pantalla bloqueada se apagan. Se pueden sacar en Ajustes.

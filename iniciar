@@ -41,6 +41,10 @@ trap 'callar; kill $p 2>/dev/null; exit 0' TERM INT
 rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/horyzon/niri-arrancando" # niri arrancó bien (parches/niri-horyzon)
 # Sin placa de video, copiar la pantalla cierra a Quickshell 0.3.2: la captura avisa y no abre.
 ls /dev/dri/renderD* > /dev/null 2>&1 || export HORYZON_SINPLACA=1
+# Un solo hilo dibuja todas las ventanas. De fábrica Qt abre uno por ventana, cada uno con su lugar en la placa, y cada pieza suelta es una ventana:
+# con nueve son 77 MB más, y con dos pantallas la más lenta frena a la otra. Sin placa queda como de fábrica: el panel abriría con menos cuadros.
+[ -n "$HORYZON_SINPLACA" ] || QSG_RENDER_LOOP=${QSG_RENDER_LOOP:-basic}
+[ -n "$QSG_RENDER_LOOP" ] && export QSG_RENDER_LOOP || unset QSG_RENDER_LOOP
 # Con un error de memoria Quickshell se reiniciaba solo, con un cartel en inglés, y acá no se contaba la caída.
 export QS_DISABLE_CRASH_HANDLER=1
 # Los cambios en la interfaz entran cuando se la lanza de nuevo, no en el momento. Va junto con shell.qml.
