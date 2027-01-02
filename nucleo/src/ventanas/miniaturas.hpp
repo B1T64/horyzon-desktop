@@ -12,6 +12,7 @@ std::vector<Miniatura> miniaturas(const std::vector<Id> &ids, const std::filesys
 // Las saca en otro hilo: tardan unos 16 ms por ventana, y mientras tanto el motor tiene que atender los atajos.
 class Retratista {
 public:
+    static constexpr int ancho = 240, alto = 150; // en puntos, si no se pide otro tamaño: el del dock
     explicit Retratista(std::filesystem::path carpeta);
     ~Retratista();
     Retratista(const Retratista &) = delete;
@@ -24,7 +25,7 @@ private:
     void borrar() const;
     std::filesystem::path carpeta_;
     std::vector<Id> ids_;
-    int ancho_ = 240, alto_ = 150;
+    int ancho_ = ancho, alto_ = alto;
     bool otra_ = false; // cambió el pedido mientras trabajaba
     std::vector<Miniatura> hechas_;
     int fd_;
