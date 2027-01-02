@@ -56,13 +56,20 @@ jobs:
         with: { name: difuso, path: build/difuso/roto-*, retention-days: 30 }
 
   limpia:
-    name: instalar en un Ubuntu limpio
+    name: instalar en ${{ matrix.donde }} limpio
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { donde: Ubuntu, imagen: "ubuntu:26.04", permisos: --privileged }
+          # La del proyecto Mint, la misma con la que compila Cinnamon. Solo instalar, actualizar y sacar: sin abrir el escritorio no hace falta --privileged.
+          - { donde: Mint 27, imagen: "linuxmintd/mint27-amd64@sha256:20fd3ab57a141f5cbc435086d975ab96f5a89d95a3e0fe0bf3145f520251e791", permisos: -e SOLO_INSTALAR=1 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
-      - run: docker run --rm --privileged -v "$PWD:/repo" ubuntu:26.04 /repo/.github/ci/limpia.sh
+      - run: docker run --rm ${{ matrix.permisos }} -v "$PWD:/repo" ${{ matrix.imagen }} /repo/.github/ci/limpia.sh
 
   motor:
     name: niri y xwayland-satellite con parches

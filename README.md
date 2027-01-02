@@ -12,20 +12,33 @@ Acomoda las ventanas y dibuja todo lo demás: barra, menús, avisos, bloqueo y f
 
 ## Instalar
 
-Para **Ubuntu 26.04** de 64 bits. Abrí una terminal, pegá esto y apretá Enter:
+Para **Ubuntu 26.04** o **Linux Mint 27**, de 64 bits. Abrí una terminal, pegá esto y apretá Enter:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/B1T64/horyzon-desktop/main/obtener.sh | bash
 ```
 
-Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Niri** con la rueda de abajo a la derecha. Tu escritorio de siempre queda en esa misma lista.
+Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Niri**: en Ubuntu, con la rueda de abajo a la derecha; en Mint, con el ícono a la derecha de tu nombre. Tu escritorio de siempre queda en esa misma lista.
 
-- El mismo comando lo actualiza; lo nuevo se ve al volver a entrar. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
+- El mismo comando lo actualiza a la última versión publicada; lo nuevo se ve al volver a entrar. `horyzon version` dice cuál tenés, y [CAMBIOS.md](CAMBIOS.md) qué trajo cada una. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
 - Si la versión nueva no compila, queda la que andaba. Para volver a la anterior, sin internet: `~/.local/share/horyzon-desktop/obtener.sh volver`. Vuelve el código de Horyzon y se compila de nuevo; niri, Quickshell y los demás paquetes no cambian de versión.
+- Para probar lo que todavía no se publicó: bajá `obtener.sh` y corrélo con `HORYZON_VERSION=main`. Las `-rc` tampoco le llegan a nadie solas.
+- En Mint se prueba solo la instalación, en la CI: nadie lo usó todavía ahí con una pantalla de verdad. Mint 22 no: su base no tiene Qt ni niri nuevos.
 - Nadie firma las versiones: se confía en GitHub y en el PPA. Git comprueba que lo bajado esté entero, y si la historia del repo fue reescrita, la actualización no la toma.
 - Qué hace: instala [estos paquetes](datos/paquetes.txt), agrega el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell, y compila Horyzon en tu carpeta. El guion entero está en [obtener.sh](obtener.sh).
 - Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero no se puede acercar ni elegir la espiral, una ventana que no acepta ser chica empuja a las otras afuera de la pantalla, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor. Se usa desde la próxima vez que entres, y hay que repetirlo después de actualizar.
 - Es nuevo y lo usa poca gente: lo que falta probar está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
+
+### Publicar una versión
+
+1. En `CAMBIOS.md`, sacarle "(sin publicar)" al título de arriba. En palabras de quien lo usa: qué nota distinto, no qué archivo cambió.
+2. Con la CI de `main` en verde, desde ese commit: `git tag -a v0.1.0 -m "Horyzon 0.1.0" && git push origin v0.1.0`. Desde ahí le llega a todos.
+3. Para lo siguiente, otro título arriba con "(sin publicar)".
+
+- El número del medio sube cuando hay algo nuevo; el último, cuando solo se arregla.
+- Una etiqueta publicada no se mueve ni se borra: el que ya la tiene recibe ERROR hasta la siguiente. Si salió mal, se publica otra con número más alto.
+- `obtener.sh` es lo único que se baja de `main` y no de la versión: un cambio ahí le llega a todos al subirlo, y tiene que andar con la última publicada.
+- Mientras no haya ninguna etiqueta, se baja lo último de `main`, como antes.
 
 ## Partes
 
