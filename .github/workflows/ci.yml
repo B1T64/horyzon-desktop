@@ -128,6 +128,7 @@ jobs:
       HORYZON_LENTO: "2" # los runners dibujan sin placa de video
       HORYZON_TOPE: "240"
       HORYZON_VKMS: ${{ matrix.vkms }}
+      QSG_RENDER_LOOP: ${{ matrix.hilo }} # sin placa la interfaz dibuja con un hilo por ventana; un grupo prueba el hilo único que se usa con placa
       HORYZON_PARALELO: ${{ matrix.vkms && '1' || '2' }} # pantalla virtual hay una sola; en los demás, casi todo el tiempo esperan una animación: de a dos tardan la mitad
     # NO corren acá (en una PC con placa de video sí, con pruebas/todas.sh):
     #   bloqueotrabado  Congela el sway de afuera para trabar el bloqueo, y Hyprland sin placa no entra en sway: pide linux-dmabuf 4 y hay 3.
@@ -153,7 +154,7 @@ jobs:
           - { grupo: 7, guiones: clima grupos espiral catalogo corte juegox todos }
           - { grupo: 8, guiones: rayas iconos fondo escritorios inactiva sinred caos bloqueomonitores lleno teclaya }
           - { grupo: 9, guiones: musica botones acercar editar dormir actualizar avisos noresponde dibujos internet resolucion }
-          - { grupo: 10, guiones: guardar aparatos bandeja monitores cerrarventana solo partes pantallaver entrada tactil }
+          - { grupo: 10, hilo: basic, guiones: guardar aparatos bandeja monitores cerrarventana solo partes pantallaver entrada tactil }
           - { grupo: 11, guiones: piezas piezas2 piezas3 piezasclic piezasver }
           - { grupo: instalado, guiones: instalado gasto }
           - { grupo: hyprland, vkms: "1", guiones: hypr hyprvista avisabloqueohypr, permisos: "--device /dev/dri -v /run/udev:/run/udev:ro --cap-add SYS_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined" }
@@ -171,7 +172,7 @@ jobs:
       # El contenedor es el mismo sistema donde se desarrolla. Privilegiado: bwrap arma sus propios espacios de nombres. El de Hyprland, con lo justo.
       - name: Escenarios
         run: |
-          docker run --rm ${{ matrix.permisos || '--privileged' }} -v "$PWD:/repo" -e HORYZON_LENTO -e HORYZON_TOPE -e HORYZON_PARALELO -e HORYZON_VKMS \
+          docker run --rm ${{ matrix.permisos || '--privileged' }} -v "$PWD:/repo" -e HORYZON_LENTO -e HORYZON_TOPE -e HORYZON_PARALELO -e HORYZON_VKMS -e QSG_RENDER_LOOP \
             ubuntu:26.04 /repo/.github/ci/contenedor.sh ${{ matrix.guiones }}
       - name: Mostrar lo que falló
         if: failure()
