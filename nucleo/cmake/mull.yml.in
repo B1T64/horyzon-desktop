@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Qué cambia Mull y dónde. Lo completa calidad.cmake.
+mutators:
+  - cxx_default          # cuentas, comparaciones, límites (< por <=), ++ y --
+  - cxx_logical          # saca un "no"
+  - cxx_remove_void_call # no llama a una función que no devuelve nada
+includePaths:
+  - "@HORYZON_MUTAR_DONDE@"

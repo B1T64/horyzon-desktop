@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Control de calidad:  cmake --build <carpeta> --target asan | tsan | memcheck | tidy | cppcheck | complejidad | difuso | calidad
-# Todos fallan si encuentran algo.
+# Control de calidad:  cmake --build <carpeta> --target asan | tsan | memcheck | tidy | cppcheck | complejidad | difuso | mutacion | calidad
+# Todos fallan si encuentran algo, menos mutacion, que solo informa.
 set(HORYZON_TAREAS 4 CACHE STRING "Trabajos a la vez en los controles")
 
 # Un sanitizer cambia todo lo que se compila, y ASan, TSan y valgrind no pueden ir juntos: cada uno tiene su carpeta.
@@ -66,6 +66,31 @@ else()
 endif()
 add_custom_target(complejidad COMMAND ${HORYZON_LIZARD} -C 15 -w -W nucleo/cmake/complejas.txt nucleo/src fondo
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/.. USES_TERMINAL VERBATIM)
+
+# Mutation testing con Mull (https://github.com/mull-project/mull), que necesita clang: cambia una cosa por vez en el código y mira si alguna
+# prueba lo nota. No va en "calidad": tarda mucho y no falla nunca por el resultado. El informe queda en <carpeta>/mutacion/resumen.md.
+set(HORYZON_MUTAR_DONDE "nucleo/src/(buscar|ventanas)/" CACHE STRING "Qué archivos cambia, como expresión regular")
+find_program(HORYZON_MULL mull-runner)
+find_file(HORYZON_MULL_CLANG mull-ir-frontend-21 PATHS /usr/lib /usr/local/lib NO_CACHE)
+find_program(HORYZON_PYTHON python3)
+if(HORYZON_MULL AND HORYZON_MULL_CLANG AND HORYZON_PYTHON)
+  set(dir ${CMAKE_BINARY_DIR}/mutacion)
+  configure_file(${CMAKE_CURRENT_LIST_DIR}/mull.yml.in ${CMAKE_BINARY_DIR}/mull.yml @ONLY)
+  string(JOIN "$<SEMICOLON>" HORYZON_MUTAR_OPCIONES -O0 -g -grecord-command-line -fpass-plugin=${HORYZON_MULL_CLANG} -fprofile-instr-generate -fcoverage-mapping)
+  add_custom_target(mutacion
+    COMMAND ${CMAKE_COMMAND} -S ${CMAKE_SOURCE_DIR} -B ${dir} -G ${CMAKE_GENERATOR} -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS_DEBUG=-O2
+      -DCMAKE_CXX_COMPILER=clang++-21 -DCMAKE_C_COMPILER=clang-21 -DHORYZON_MUTAR=${HORYZON_MUTAR_OPCIONES} -DHORYZON_SYSROOT=${HORYZON_SYSROOT}
+      -DFETCHCONTENT_SOURCE_DIR_JSON=${json_SOURCE_DIR} -DFETCHCONTENT_SOURCE_DIR_GLVND=${glvnd_SOURCE_DIR} -DFETCHCONTENT_SOURCE_DIR_CATCH2=${Catch2_SOURCE_DIR}
+      -DFETCHCONTENT_SOURCE_DIR_RAPIDCHECK=${rapidcheck_SOURCE_DIR}
+    COMMAND ${CMAKE_COMMAND} -E env MULL_CONFIG=${CMAKE_BINARY_DIR}/mull.yml
+      ${CMAKE_COMMAND} --build ${dir} --target pruebas repaso-motor repaso-archivos repaso-cuentas repaso-hyprland -j ${HORYZON_TAREAS}
+    COMMAND ${CMAKE_COMMAND} -E env MULL_CONFIG=${CMAKE_BINARY_DIR}/mull.yml
+      ${HORYZON_PYTHON} ${CMAKE_CURRENT_LIST_DIR}/mutacion.py ${HORYZON_MULL} ${CMAKE_CTEST_COMMAND} ${dir} ${CMAKE_SOURCE_DIR}/.. ${HORYZON_MUTAR_DONDE} ${HORYZON_TAREAS}
+    USES_TERMINAL VERBATIM)
+else()
+  add_custom_target(mutacion COMMAND ${CMAKE_COMMAND} -E echo "Falta instalar Mull para clang 21 (mull y mull-21), clang-21, libclang-rt-21-dev o python3: ver .github/workflows/mutacion.yml"
+    COMMAND ${CMAKE_COMMAND} -E false VERBATIM)
+endif()
 
 add_custom_target(calidad)
 add_dependencies(calidad asan tsan memcheck tidy cppcheck complejidad)
