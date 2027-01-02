@@ -10,6 +10,7 @@
 #include <fstream>
 #include <libintl.h>
 #include <sstream>
+#include <tuple>
 #include <unordered_set>
 
 namespace fs = std::filesystem;
@@ -267,6 +268,14 @@ std::vector<const Aplicacion *> Aplicaciones::buscar(std::string_view texto, siz
     std::vector<const Aplicacion *> r;
     r.reserve(n);
     for (size_t i = 0; i < n; ++i) r.push_back(v[i].second);
+    return r;
+}
+
+std::vector<const Aplicacion *> Aplicaciones::porNombre() const {
+    std::vector<const Aplicacion *> r;
+    r.reserve(apps_.size());
+    for (const auto &a : apps_) r.push_back(&a);
+    std::ranges::sort(r, {}, [](const Aplicacion *a) { return std::tie(a->ficha.nombre.t, a->id); }); // sin mayúsculas ni acentos: "Ámbar" va con la A
     return r;
 }
 }

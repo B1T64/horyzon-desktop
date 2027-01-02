@@ -99,6 +99,12 @@ TEST_CASE("aplicaciones: lee, tapa, esconde y recuerda el uso") {
         CHECK(a.buscar("", 5)[0]->id == "dos");
         CHECK_FALSE(a.actualizar());
     }
+    crear("a/arbol.desktop", "Name=Árbol\nExec=arbol\n"); crear("a/zeta.desktop", "Name=abeja\nExec=zeta\n");
+    {
+        std::vector<std::string> orden;
+        for (const Aplicaciones a({d / "a", d / "b"}, d / "uso", "es"); const auto *x : a.porNombre()) orden.push_back(x->id);
+        CHECK(orden == std::vector<std::string>{"zeta", "arbol", "dos", "uno"}); // ni el uso, ni las mayúsculas, ni los acentos cambian el orden
+    }
     CHECK(Aplicaciones({d / "a", d / "b"}, d / "uso", "es").buscar("", 5)[0]->id == "dos");
     fs::remove_all(d);
 }

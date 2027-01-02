@@ -114,7 +114,7 @@ Con Hyprland no van: la vista de todas las ventanas (se abre el buscador), las v
 
 Si queda poca memoria, avisa y ofrece cerrar lo que más ocupa.
 
-El buscador también encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
+El botón Todos del buscador, o Tab, muestra todos los programas de la A a la Z. También encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
 
 Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas si escribís una (nunca el monto) o si agregás la pieza Dólar, la letra de una canción si la pedís (manda título y artista), y la tapa de lo que suena, si el reproductor da una dirección de internet. Menos la tapa, está todo en `interfaz/servicios/equipo/Red.qml`.
 

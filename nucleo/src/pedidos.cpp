@@ -60,7 +60,8 @@ void Motor::buscar(const json &p) {
     if (ajustes_.todos().value("buscarArchivos", true)) { archivos_.refrescar(); buscando_ = true; buscado_ = Reloj::now(); }
     json r = json::array();
     if (const auto c = calcular(t)) r.push_back({{"cuenta", c->resultado}, {"nombre", c->resultado}, {"detalle", c->detalle}, {"icono", "accessories-calculator"}});
-    for (const auto *a : apps_.buscar(t, p.value("maximo", programas))) r.push_back(ficha(*a));
+    const bool todos = t.empty() && p.value("todos", false);
+    for (const auto *a : todos ? apps_.porNombre() : apps_.buscar(t, p.value("maximo", programas))) r.push_back(ficha(*a));
     if (normalizar(t).size() >= letrasParaMas) masResultados(t, r);
     decir({{"tipo", "resultados"}, {"texto", t}, {"lista", r}});
 }
