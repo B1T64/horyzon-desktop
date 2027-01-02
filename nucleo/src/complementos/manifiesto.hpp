@@ -16,6 +16,8 @@ struct Manifiesto {
     std::string id, nombre, icono, programa;
     std::vector<std::string> internet; // direcciones exactas: las baja el motor y le pasa el texto
     int cadaMinutos = mediaHora;
+    int cadaSegundos = 0; // cada cuánto se la despierta; 0, nunca
+    bool sonido = false;  // recibe cuán fuerte suena cada tono
 };
 bool idBuena(std::string_view t);        // el nombre de la carpeta: minúsculas, números y guiones
 bool nombreDeIcono(std::string_view t);  // "money-symbolic"; nunca una ruta ni una dirección

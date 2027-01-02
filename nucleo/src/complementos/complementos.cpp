@@ -74,7 +74,7 @@ void Complementos::preparar(const std::string &id) {
     json r{{"tipo", "permiso"}, {"id", id}, {"error", de.empty() ? "No está instalada" : copiarPieza(de, copia)}};
     if (r["error"] == "") {
         const auto f = leerManifiesto(copia, id); // de la copia: lo que se muestra es lo que va a correr
-        if (f) r.update({{"nombre", f->nombre}, {"icono", f->icono}, {"internet", f->internet}});
+        if (f) r.update({{"nombre", f->nombre}, {"icono", f->icono}, {"internet", f->internet}, {"sonido", f->sonido}});
         else r["error"] = f.error();
     }
     decir_(r);
@@ -99,7 +99,7 @@ void Complementos::poner(const std::vector<std::string> &ids) {
         const auto f = aceptada(id);
         if (!f) { contar(id, nullptr, f.error()); continue; }
         if (encierro_ == Encierro::no) { contar(id, nullptr, sinEncierro); continue; }
-        puestas_.emplace(id, Puesta{*f, Pieza(f->nombre, encerrar_(lugares_.aceptadas / id, f->programa)), std::vector<Bajada>(f->internet.size())});
+        puestas_.emplace(id, Puesta{*f, Pieza(f->nombre, encerrar_(lugares_.aceptadas / id, f->programa), f->sonido), std::vector<Bajada>(f->internet.size())});
         contar(id, nullptr, ""); // ya puede: se va lo que decía antes
     }
     if (puestas_.empty() || encierro_ != Encierro::sinProbar) return;
@@ -135,6 +135,7 @@ void Complementos::hacer(const std::string &id, const std::string &que, Hora t) 
         for (auto &b : i->second.bajadas) b.cuando = {};
     } else if (std::ranges::contains(clics, que)) i->second.pieza.clic(que, t);
 }
+void Complementos::sonar(const std::vector<int> &bandas, Hora t) { for (auto &[id, p] : puestas_) if (p.manifiesto.sonido) p.pieza.sonido(bandas, t); }
 void Complementos::pausar(bool si) {
     if (std::exchange(pausa_, si) == si || !si) return;
     for (auto &[id, p] : puestas_) {
@@ -143,6 +144,12 @@ void Complementos::pausar(bool si) {
     }
 }
 
+void Complementos::despertar(Puesta &p, Hora t) {
+    const std::chrono::seconds cada(p.manifiesto.cadaSegundos);
+    if (cada == cada.zero() || !p.pieza.lista() || t < p.rato) return;
+    p.rato = t - t.time_since_epoch() % cada + cada; // a la misma hora para todas: la PC se despierta una sola vez
+    p.pieza.rato(t);
+}
 void Complementos::bajar(Puesta &p, Hora t) {
     for (size_t i = 0; i < p.bajadas.size(); ++i) {
         auto &b = p.bajadas[i];
@@ -188,6 +195,7 @@ void Complementos::tic(Hora t) {
         const bool lista = p.pieza.lista();
         if (lista && !p.saludada) for (size_t i = 0; i < p.bajadas.size(); ++i) if (p.bajadas[i].tiene) p.pieza.dato(int(i), p.bajadas[i].texto, t); // recién abierta: lo último que se bajó
         p.saludada = p.pieza.lista();
+        despertar(p, t);
         if (p.pieza.tomarCambio()) contar(id, p.pieza.muestra(), p.pieza.apagada() ? "Falló tres veces seguidas" : "");
     }
 }
@@ -198,6 +206,7 @@ std::optional<Complementos::Hora> Complementos::pendiente() const {
     const auto antes = [&](std::optional<Hora> t) { if (t && (!r || *t < *r)) r = t; };
     for (const auto &[id, p] : puestas_) {
         antes(p.pieza.pendiente());
+        if (p.manifiesto.cadaSegundos && p.pieza.lista()) antes(p.rato);
         if (!p.pieza.apagada()) for (const auto &b : p.bajadas) if (!b.curl) antes(b.cuando);
     }
     return r;

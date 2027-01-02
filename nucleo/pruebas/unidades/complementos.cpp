@@ -41,6 +41,45 @@ TEST_CASE("una pieza que se porta bien") {
     CHECK(hasta(p, t0, [&] { return !p.pendiente(); }));
 }
 
+TEST_CASE("el sonido: si está ocupada no se le acumula, y al final le llega el silencio") {
+    Senales s;
+    const std::string responde = R"(echo "{\"mostrar\":{\"texto\":\"$(echo "$x" | tr -dc 0-9,)\"}}"; )";
+    Pieza p("Prueba", {"/bin/sh", "-c", saludo + "while read x; do sleep .05; " + responde + "done"}, true);
+    p.sonido({1, 2}, t0); // todavía no abrió: no hay a quién
+    p.tic(t0);
+    REQUIRE(hasta(p, t0, [&] { return p.tomarCambio(); }));
+    for (int i = 0; i < 50; ++i) p.sonido({i, 9}, t0);
+    p.sonido({0, 0}, t0);
+    REQUIRE(hasta(p, t0, [&] { return p.muestra().is_object() && p.muestra()["texto"] == "0,0,"; }));
+    CHECK_FALSE(p.pendiente()); // contestó todo lo que se le mandó: dos o tres renglones, no cincuenta
+}
+
+TEST_CASE("los dibujos: entran las cuatro formas, acotadas, y nada más") {
+    Senales s;
+    const auto probar = [](const std::string &d) {
+        auto p = guion(saludo + "printf '%s\\n' '{\"mostrar\":{\"dibujo\":" + d + "}}'; sleep 9");
+        p.tic(t0);
+        hasta(p, t0, [&] { return p.muestra().is_object() || p.fd() < 0; });
+        return p.muestra().is_object() ? p.muestra()["dibujo"] : json();
+    };
+    CHECK(probar(R"({"forma":"barras","valores":[-5,0,33.4,33.6,1e300]})")["valores"] == json({0, 0, 33, 34, 100}));
+    CHECK(probar(R"({"forma":"linea","valores":[1,2]})")["forma"] == "linea");
+    CHECK(probar(R"({"forma":"medidor","valores":[50]})").is_object());
+    CHECK(probar(R"({"forma":"espectro","valores":[1]})").is_object());
+    CHECK(probar(json{{"forma", "barras"}, {"valores", std::vector(32, 1)}}.dump()).is_object());
+}
+TEST_CASE("los dibujos que no sirven no se muestran") {
+    Senales s;
+    const auto *d = GENERATE(R"({"forma":"circulo","valores":[1]})", R"({"forma":"barras","valores":[]})", R"({"forma":"linea","valores":[1]})", R"({"forma":"medidor","valores":[1,2]})",
+                             R"({"forma":"barras","valores":["1"]})", R"({"forma":"barras","valores":[[1]]})", R"({"forma":"barras"})", R"({"forma":["barras"],"valores":[1]})", R"({"forma":"barras","valores":[1],"codigo":"x"})", R"("barras")", "null", "[]");
+    CAPTURE(d);
+    auto p = guion(saludo + "printf '%s\\n' '{\"mostrar\":{\"dibujo\":" + d + "}}' '{\"listo\":true}' '{\"mostrar\":{\"texto\":\"fin\"}}'; sleep 9");
+    p.tic(t0);
+    REQUIRE(hasta(p, t0, [&] { return p.muestra().is_object(); }));
+    CHECK(p.muestra()["texto"] == "fin");
+    CHECK(p.muestra()["dibujo"].is_null());
+}
+
 TEST_CASE("la que se cuelga, se cae o miente se relanza, y a la tercera queda apagada") {
     Senales s;
     const auto [nombre, que] = GENERATE(table<std::string, std::string>({{"se cae", "exit 1"}, {"otra versión", R"(echo '{"hola":99}'; read x; read x)"}, {"basura", "echo basura; sleep 9"},
@@ -141,6 +180,8 @@ TEST_CASE("pieza.json: lo que falta o sobra se rechaza y se dice") {
     CHECK_FALSE(con("api", 2)); CHECK_FALSE(con("api", "1")); CHECK_FALSE(con("programa", "../dolar")); CHECK_FALSE(con("programa", "..")); CHECK_FALSE(con("programa", "/bin/sh"));
     CHECK_FALSE(con("icono", "/a.svg")); CHECK_FALSE(con("nombre", "")); CHECK_FALSE(con("pantalla", true)); CHECK_FALSE(con("internet", {"http://a.com/"})); CHECK_FALSE(con("internet", "x"));
     CHECK(con("cadaMinutos", 0)->cadaMinutos == 5);
+    CHECK(con("cadaSegundos", -3)->cadaSegundos == 0); CHECK(con("cadaSegundos", 99999)->cadaSegundos == 3600); CHECK_FALSE(con("cadaSegundos", "1"));
+    CHECK(con("sonido", true)->sonido); CHECK_FALSE(probar(bien)->sonido); CHECK_FALSE(con("sonido", "no"));
     for (const auto *j : {"", "[]", "null", "{", R"({"api":1})"}) { CAPTURE(j); CHECK_FALSE(probar(j)); }
     CHECK_FALSE(probar(std::string(3000, '[')));
     CHECK_FALSE(probar(bien, "Mayúscula"));
@@ -226,6 +267,26 @@ TEST_CASE("el encargado: no corre nada sin aceptar, y si cambia vuelve a pregunt
         m.poner({});
         for (auto &[f, hacer] : l) hacer();
         CHECK(m.avisos().empty());
+    }
+    SECTION("la despierta cada tanto, y solo la que pide el sonido lo recibe") {
+        const auto otra = [&](const std::string &id, const std::string &pide) {
+            c.escribir("piezas/" + id + "/pieza.json", R"({"api":1,"nombre":"Otra","icono":"x","programa":"p")" + pide + "}");
+            c.escribir("piezas/" + id + "/p", "#!/bin/sh\n" + saludo + R"(while read x; do echo "{\"mostrar\":{\"texto\":\"$(echo "$x" | tr -dc a-z)\"}}"; done)");
+            std::filesystem::permissions(c.r / "piezas" / id / "p", std::filesystem::perms::owner_all);
+            m.hacer(id, "preparar", t0);
+            CHECK(dijo.back()["sonido"] == (id == "oye"));
+            m.hacer(id, "aceptar", t0);
+        };
+        const auto dice = [&](const std::string &id, const std::string &t) { return std::ranges::any_of(dijo, [&](const json &j) { return j["tipo"] == "complemento" && j["id"] == id && j["muestra"].is_object() && j["muestra"]["texto"] == t; }); };
+        otra("oye", R"(,"sonido":true)"); otra("rato", R"(,"cadaSegundos":1)");
+        m.poner({"oye", "rato"});
+        REQUIRE(vueltas([&] { return dice("rato", "datorato"); }));
+        REQUIRE(m.pendiente()); // dentro del segundo que viene, en punto
+        CHECK(*m.pendiente() - Pieza::Reloj::now() <= 1s);
+        CHECK(vueltas([&] { m.sonar({1, 2}, Pieza::Reloj::now()); return dice("oye", "bandasdatosonido"); }));
+        CHECK_FALSE(dice("rato", "bandasdatosonido"));
+        m.poner({});
+        for (const auto *id : {"oye", "rato"}) borrarPieza(c.r / "aceptadas" / id);
     }
     SECTION("cambió") {
         c.escribir("piezas/uno/uno", prog + "\n# otra cosa\n");

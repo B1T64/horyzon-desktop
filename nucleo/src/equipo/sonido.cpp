@@ -22,7 +22,6 @@ constexpr float silencio = .001f;   // -60 dB
 constexpr float contraste = .7f;    // menos de 1 levanta lo suave
 constexpr float sube = .75f, baja = .09f; // por paso: sube tres cuartos de lo que falta; baja parejo, así cae y no titila
 constexpr float apagada = .01f;
-constexpr int alturas = 24;         // más no se distingue
 constexpr int noEsta = 127;         // lo que devuelve una terminal cuando el programa no existe
 void fourier(std::vector<std::complex<float>> &a) {
     const size_t n = a.size();
@@ -102,7 +101,7 @@ bool Oido::leer(std::array<int, Rayas::cuantas> &r, bool &cambio) {
         if ((hay_ += n) < sizeof bloque_) continue;
         hay_ = 0;
         const auto &v = rayas_.sumar(bloque_);
-        for (int i = 0; i < Rayas::cuantas; ++i) r[i] = int(std::lround(v[i] * alturas));
+        for (int i = 0; i < Rayas::cuantas; ++i) r[i] = int(std::lround(v[i] * Rayas::alturas));
         if (r != ultimo_) { ultimo_ = r; cambio = true; }
     }
     return errno == EAGAIN || errno == EINTR;

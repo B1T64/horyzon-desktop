@@ -101,6 +101,8 @@ private:
     void leerCliente(int c);
     void llegaronArchivos();
     void llegaronRayas();
+    void contarSonido(const std::array<int, Rayas::cuantas> &r); // a la interfaz y a las piezas que lo piden
+    void dejarDeOir();
     void llegaronMiniaturas();
     void faltaMemoria();
     void noContesta(int proceso, const std::string &titulo, const std::string &app);

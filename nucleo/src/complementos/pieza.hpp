@@ -15,11 +15,13 @@ class Pieza {
 public:
     using Reloj = std::chrono::steady_clock;
     using Hora = Reloj::time_point;
-    Pieza(std::string nombre, std::vector<std::string> orden) : nombre_(std::move(nombre)), orden_(std::move(orden)) {}
+    Pieza(std::string nombre, std::vector<std::string> orden, bool oye = false) : nombre_(std::move(nombre)), orden_(std::move(orden)), masPorSegundo_(oye ? conSonido : sinSonido) {}
 
     void tic(Hora t);  // lanzarla, relanzarla, o darla por colgada
     void leer(Hora t); // hay algo en fd()
     void dato(int direccion, const std::string &texto, Hora t);
+    void sonido(const std::vector<int> &bandas, Hora t); // de grave a agudo, de 0 a 100. Si todavía debe una respuesta, espera, y solo cuenta lo último
+    void rato(Hora t);                                   // pasaron los segundos que pidió; si debe una respuesta, se saltea
     void clic(const std::string &cual, Hora t); // izquierdo, derecho, medio, arriba o abajo
     void parar();                               // un juego, el bloqueo: no cuenta como falla
     void probarDeNuevo() { fallas_.clear(); sigue_ = {}; cambio_ = true; }
@@ -29,9 +31,10 @@ public:
     bool lista() const { return saludo_; }   // ya se le puede mandar algo
     bool apagada() const;                    // falló demasiado: no se lanza más
     bool tomarCambio() { return std::exchange(cambio_, false); }
-    const json &muestra() const { return muestra_; } // icono, texto, color, ayuda; null si no hay nada que mostrar
+    const json &muestra() const { return muestra_; } // icono, texto, color, ayuda y dibujo; null si no hay nada que mostrar
 
     static constexpr int letrasTexto = 40, letrasAyuda = 200;
+    static constexpr int sinSonido = 10, conSonido = 40; // renglones por segundo; el sonido llega 30 veces
 
 private:
     void decir(const json &j, Hora t, std::chrono::milliseconds paciencia);
@@ -43,9 +46,11 @@ private:
 
     std::string nombre_;
     std::vector<std::string> orden_;
+    int masPorSegundo_;
     std::unique_ptr<Proceso> proceso_;
     std::string resto_;
     json muestra_;
+    std::vector<int> bandas_;     // el sonido que falta mandarle
     bool saludo_ = false, cambio_ = false;
     int malos_ = 0, leidos_ = 0;  // renglones que no sirven, seguidos; y los de este segundo
     std::optional<Hora> espera_;  // para cuándo tiene que haber contestado
