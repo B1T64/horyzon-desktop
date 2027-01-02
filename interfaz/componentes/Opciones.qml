@@ -14,7 +14,7 @@ Row {
         Boton {
             required property var modelData
             activo: modelData.v === raiz.valor
-            color: activo ? fondoActivo : Qt.alpha(Tema.superficie, encima ? 1 : 0.7)
+            relleno: true
             implicitWidth: rotulo.implicitWidth + 24
             onTocado: raiz.elegido(modelData.v)
             Letra { id: rotulo; text: parent.parent.modelData.t }
