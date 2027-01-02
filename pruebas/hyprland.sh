@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Para los guiones de Hyprland: lo mismo que comun.sh, preguntándole a hyprctl.
-# Suelto, sin probar.sh, mandaría teclas y clics a la sesión de verdad: el 2 de enero de 2027 pasó. Acá no sigue.
-[ "$(cat /proc/1/comm)" = bwrap ] || { echo "ERROR: esto se corre con pruebas/probar.sh. Suelto tocaría la sesión de verdad: no sigo"; exit 1; }
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 # Cada ventana con su espacio, tamaño y lugar: "A:2/936x493@15,61" (f flota, t en pestañas). Al final, el foco y el espacio donde estás.
 donde() { python3 -c "

@@ -4,6 +4,7 @@
 cd "$(dirname "$(readlink -f "$0")")/.." || exit 1; T=$PWD/.trabajo/prueba/$(basename "$1" .sh); mkdir -p "$T"; rm -f "$T"/*.png "$T"/san.*
 # Bus propio y vacío: no arranca servicios ni toca los de la sesión real.
 if [ -z "$HORYZON_BUS" ]; then
+  bash pruebas/traba.sh "$1" || exit 1
   R=$(mktemp -d "/run/user/$(id -u)/tXXXX") || exit 1; export R HORYZON_BUS=1
   printf '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd"><busconfig><type>session</type><listen>unix:dir=%s</listen><policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>' "$R" > "$T/bus.conf"
   # Siempre con procesos aparte: ningún guion ve los programas de verdad, así que no los puede cerrar ni frenar por error.
@@ -17,7 +18,7 @@ if [ -z "$HORYZON_BUS" ]; then
   XDG_RUNTIME_DIR=$R exec "${J[@]}" dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"
 fi
 # Si por lo que sea no quedó aislado, no se prueba nada: el 1 de enero de 2027 una prueba sin aislar cerró programas reales.
-[ "$(cat /proc/1/comm)" = bwrap ] || { echo "MAL   la prueba ve los procesos de verdad: no sigo"; exit 1; }
+. pruebas/encerrado.sh || exit 1
 # Sin un idioma con acentos, como en la CI, wtype no puede escribir una "í"; y con coma decimal, sleep no entiende las esperas.
 [ "$(locale charmap)" = UTF-8 ] || export LC_ALL=C.UTF-8; export LC_NUMERIC=C
 # HORYZON_LENTO=2 duplica todas las esperas, para máquinas lentas (la CI). Sin la variable no cambia nada.
