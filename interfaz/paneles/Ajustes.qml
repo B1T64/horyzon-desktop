@@ -3,6 +3,8 @@ import QtQuick
 import QtQml.Models
 import Quickshell
 import qs.componentes
+import qs.componentes as Comp
+import qs.paneles.ajustes
 import qs.servicios
 import qs.servicios.equipo
 
@@ -11,43 +13,33 @@ Panel {
     nombre: "ajustes"
     ancho: 720
     arriba: 70
+    alCerrar: () => { if (Pantallas.quedan) Pantallas.volver(); else Motor.panel = ""; } // con un cambio de pantalla a prueba, Escape lo vuelve atrás
     // Al cerrarse, Qt tira las muestras de los fondos, y achicar fotos 4K es casi todo lo que cuesta abrir esto: las que ya se vieron quedan acá, chiquitas (88 KB cada una).
+    readonly property size muestra: Qt.size(200, 112)
     property var vistas: []
     property Instantiator guardadas: Instantiator { model: ScriptModel { values: panel.vistas } delegate: Muestra { required property string modelData; de: modelData } }
-    component Muestra: Image { property string de; source: Fondos.imagen(de); asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize { width: 200; height: 112 } }
+    component Muestra: Image { property string de; source: Fondos.imagen(de); asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize: panel.muestra }
     Flickable {
+        id: vista
         implicitHeight: todo.implicitHeight
         contentHeight: todo.implicitHeight
         clip: true
         // Las ciudades aparecen al final: que se vean sin tener que bajar.
         onContentHeightChanged: if (Clima.encontradas.length) contentY = Math.max(0, contentHeight - height)
+        SeVeBien { parent: vista; z: 1; anchors.fill: parent }
         Column {
             id: todo
             readonly property var a: Motor.ajustes
-            readonly property real util: 672
+            readonly property real util: panel.ancho - 2 * padding
             padding: 24
             spacing: 18
 
             function elegirCiudad(c: var): void { ciudad.texto = ""; Clima.encontradas = []; Motor.ajustar({ clima: { nombre: c.nombre, lat: c.lat, lon: c.lon } }); }
 
-            component Renglon: Item {
-                property string texto
-                property string detalle
-                default property alias contenido: derecha.data
-                width: todo.util
-                height: Math.max(derecha.childrenRect.height, rotulos.height)
-                Column {
-                    id: rotulos
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: todo.util - derecha.width - 16
-                    Letra { text: parent.parent.texto; tamano: 14 }
-                    Letra { visible: text; width: parent.width; text: parent.parent.detalle; tamano: 12; color: Tema.tenue }
-                }
-                Item { id: derecha; anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: childrenRect.width; height: childrenRect.height }
-            }
-            component Titulo: Letra { tamano: 12; fuerte: true; color: Tema.acento; topPadding: 4 }
+            component Renglon: Comp.Renglon { width: todo.util }
+            component Titulo: Seccion { topPadding: 4 }
 
-            Letra { text: "Ajustes"; tamano: 20; fuerte: true }
+            Letra { text: "Ajustes"; tamano: Tema.letraPanel; fuerte: true }
 
             Titulo { text: "FONDO" }
             ListView {
@@ -69,11 +61,11 @@ Panel {
                     color: Tema.superficie
                     border { width: puesto ? 3 : 0; color: Tema.acento }
                     Muestra { anchors { fill: parent; margins: 5 } de: muestra.modelData; onStatusChanged: if (status === Image.Ready && !panel.vistas.includes(de)) panel.vistas = [...panel.vistas, de] }
-                    Rectangle { visible: muestra.modelData === "horizonte"; anchors { left: parent.left; bottom: parent.bottom; margins: 10 } width: sigue.width + 16; height: 22; radius: 11; color: Tema.vidrio; Letra { id: sigue; anchors.centerIn: parent; text: muestra.puesto ? "Tocá para otro lugar" : "Siempre nuevo"; tamano: 12 } }
+                    Rectangle { visible: muestra.modelData === "horizonte"; anchors { left: parent.left; bottom: parent.bottom; margins: 10 } width: sigue.width + 16; height: 22; radius: height / 2; color: Tema.vidrio; Letra { id: sigue; anchors.centerIn: parent; text: muestra.puesto ? "Tocá para otro lugar" : "Siempre nuevo"; tamano: Tema.letraChica } }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (muestra.puesto && Fondos.propio) Horizonte.nuevo(); else Motor.ajustar({ fondo: muestra.modelData, fondoUltimo: Date.now() }); } }
                 }
             }
-            Letra { text: "El primero lo dibuja la PC: un lugar que no existe, con el sol, la luna y las estrellas de ese momento. Los tuyos van en Imágenes/Fondos."; width: todo.util; wrapMode: Text.WordWrap; tamano: 12; color: Tema.tenue }
+            Letra { text: "El primero lo dibuja la PC: un lugar que no existe, con el sol, la luna y las estrellas de ese momento. Los tuyos van en Imágenes/Fondos."; width: todo.util; wrapMode: Text.WordWrap; tamano: Tema.letraChica; color: Tema.tenue }
 
             Renglon {
                 texto: "Cambiarlo solo"
@@ -85,7 +77,7 @@ Panel {
             Renglon {
                 texto: "Acomodarlo con el mouse"
                 detalle: "Mover la barra y los íconos, y agregar relojes, notas, medidores…"
-                Boton { implicitHeight: 32; activo: true; onTocado: Motor.panel = "editar"; Letra { text: "Editar el escritorio" } }
+                Boton { implicitHeight: Tema.altoBoton; activo: true; onTocado: Motor.panel = "editar"; Letra { text: "Editar el escritorio" } }
             }
 
             Titulo { text: "COLORES" }
@@ -99,7 +91,7 @@ Panel {
                         Rectangle {
                             required property var modelData
                             readonly property bool puesto: String(Tema.acento) === modelData[0] && String(Tema.segundo) === modelData[1]
-                            width: 32; height: 32; radius: 16
+                            width: 32; height: width; radius: width / 2
                             border { width: puesto ? 3 : 0; color: Tema.texto }
                             gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0.35; color: modelData[0] } GradientStop { position: 1; color: modelData[1] } }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Motor.ajustar({ coloresDelFondo: false, tema: { acento: parent.modelData[0], segundo: parent.modelData[1], fondo: null, superficie: null } }) }
@@ -125,7 +117,7 @@ Panel {
             Renglon {
                 texto: "Tamaño"
                 detalle: "Clic derecho en un ícono del dock para fijarlo o ponerlo en el cajón"
-                Opciones { lista: [{ t: "Chico", v: 34 }, { t: "Mediano", v: 42 }, { t: "Grande", v: 52 }]; valor: todo.a.dockIcono ?? 42; onElegido: v => Motor.ajustar({ dockIcono: v }) }
+                Opciones { lista: [{ t: "Chico", v: 34 }, { t: "Mediano", v: 42 }, { t: "Grande", v: 52 }]; valor: Diseno.dockIcono; onElegido: v => Motor.ajustar({ dockIcono: v }) }
             }
 
             Titulo { text: "COMODIDAD" }
@@ -146,6 +138,7 @@ Panel {
             }
 
             Titulo { text: "PANTALLA" }
+            Pantalla { width: todo.util; spacing: todo.spacing }
             Renglon {
                 texto: "Bloquear si no la usás"
                 detalle: "Mientras jugás no se bloquea"
@@ -159,7 +152,13 @@ Panel {
             Renglon {
                 visible: Noche.modo !== "no"
                 texto: "Qué tan cálida"
-                Deslizador { width: 260; valor: (6000 - Noche.calida) / 4000; onCambiado: v => { tibio.k = Math.round((6000 - v * 4000) / 100) * 100; tibio.restart(); valor = v; } Timer { id: tibio; property int k; interval: 120; onTriggered: Motor.ajustar({ noche: { kelvin: k } }) } }
+                Deslizador {
+                    readonly property int rango: Noche.menosCalida - Noche.masCalida
+                    width: 260
+                    valor: (Noche.menosCalida - Noche.calida) / rango
+                    onCambiado: v => { tibio.k = Math.round((Noche.menosCalida - v * rango) / 100) * 100; tibio.restart(); valor = v; }
+                    Timer { id: tibio; property int k; interval: 120 /* ms: que no mande uno por cada píxel que se arrastra */; onTriggered: Motor.ajustar({ noche: { kelvin: k } }) }
+                }
             }
 
             Titulo { text: "CLIMA Y BUSCADOR" }
@@ -168,15 +167,15 @@ Panel {
                 detalle: Clima.error || (Clima.lugar ? Clima.lugar.nombre + (Clima.ahora ? " · " + Clima.ahora.t + "°" : "") : "Sin ciudad no se conecta a nada")
                 Row {
                     spacing: 8
-                    Campo { id: ciudad; width: 230; implicitHeight: 34; vacio: "Escribí y dale Enter"; onAceptado: Clima.buscar(texto) }
-                    Boton { visible: Clima.lugar !== null; implicitHeight: 34; onTocado: { Motor.ajustar({ clima: null }); Clima.encontradas = []; } Letra { text: "Quitar"; color: Tema.tenue } }
+                    Campo { id: ciudad; width: 230; implicitHeight: Tema.altoFila; vacio: "Escribí y dale Enter"; onAceptado: Clima.buscar(texto) }
+                    Boton { visible: Clima.lugar !== null; implicitHeight: Tema.altoFila; onTocado: { Motor.ajustar({ clima: null }); Clima.encontradas = []; } Letra { text: "Quitar"; color: Tema.tenue } }
                 }
             }
             Column {
                 visible: Clima.encontradas.length > 0
                 Repeater {
                     model: Clima.encontradas
-                    Boton { required property var modelData; implicitHeight: 32; onTocado: { todo.elegirCiudad(modelData); } Letra { text: parent.parent.modelData.nombre + ", " + parent.parent.modelData.detalle } }
+                    Boton { required property var modelData; implicitHeight: Tema.altoBoton; onTocado: { todo.elegirCiudad(modelData); } Letra { text: parent.parent.modelData.nombre + ", " + parent.parent.modelData.detalle } }
                 }
             }
             Renglon {

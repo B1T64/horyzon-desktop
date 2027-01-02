@@ -6,10 +6,11 @@ import qs.servicios
 Item {
     id: raiz
     property string donde
+    readonly property int cabecera: 38 // el título y los botones
     property real alto: 0 // lo pone el menú grande, para llegar hasta abajo
     implicitWidth: 386
-    implicitHeight: Math.max(alto, donde === "menu" && alto ? 0 : 150, Math.min(lista.contentHeight + 40, donde === "fondo" ? 420 : 620))
-    Letra { x: 8; y: 5; text: "Avisos"; tamano: 15; fuerte: true }
+    implicitHeight: Math.max(alto, donde === "menu" && alto ? 0 : 150, Math.min(lista.contentHeight + raiz.cabecera + 2, donde === "fondo" ? 420 : 620))
+    Letra { x: 8; y: 5; text: "Avisos"; tamano: Tema.letraGrande; fuerte: true }
     Row {
         anchors.right: parent.right
         spacing: 4
@@ -19,10 +20,10 @@ Item {
     Letra { visible: !lista.count; anchors.centerIn: parent; text: "No hay avisos"; color: Tema.tenue }
     ListView {
         id: lista
-        anchors { fill: parent; topMargin: 38 }
-        model: Avisos.lista
+        anchors { fill: parent; topMargin: raiz.cabecera }
+        model: Avisos.todos
         clip: true
-        spacing: 6
+        spacing: Tema.juntas
         delegate: Aviso { required property var modelData; aviso: modelData; width: lista.width; onCerrado: modelData.dismiss() }
     }
 }

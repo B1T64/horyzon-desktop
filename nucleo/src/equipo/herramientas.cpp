@@ -2,6 +2,7 @@
 // Texto desde una captura: IDEA de Text Extractor / Frog y de end-4. La captura la hace Captura.qml.
 // Tesseract se carga solo cuando se usa, así no ocupa memoria ni es obligatorio tenerlo.
 #include "equipo/herramientas.hpp"
+#include <climits>
 #include <cstdio>
 #include <dlfcn.h>
 #include <memory>
@@ -34,6 +35,8 @@ struct Leptonica : Biblioteca { // las imágenes
 };
 // IDEA de "screen-toolkit" (Noctalia): el mismo recorte sirve para un código QR.
 struct Zbar : Biblioteca {
+    static constexpr int todos = 0, qr = 64;             // zbar_symbol_type_t, de zbar.h
+    static constexpr int leerlo = 0, bytesTalCual = 4;   // zbar_config_t
     void *(*lector)(), (*sinLector)(void *), *(*crear)(), (*borrar)(void *);
     int (*ajuste)(void *, int, int, int), (*mirar)(void *, void *);
     void (*formato)(void *, unsigned long), (*medida)(void *, unsigned, unsigned), (*datos)(void *, const void *, unsigned long, void (*)(void *));
@@ -65,6 +68,15 @@ using Propio = std::unique_ptr<void, Soltar>;
 Propio propio(void *p, void (*soltar)(void *)) { return {p, {.una = soltar}}; }
 Propio propio(void *p, void (*soltar)(void **)) { return {p, {.porDireccion = soltar}}; }
 
+// El código de un formato de imagen (fourcc): sus cuatro letras, la primera en el byte de abajo.
+constexpr unsigned long cuatroLetras(const char (&l)[5]) {
+    unsigned long r = 0;
+    for (int i = 0; i < 4; ++i) r |= static_cast<unsigned long>(l[i]) << (CHAR_BIT * i);
+    return r;
+}
+constexpr float agrandado = 3;         // la letra de pantalla es chica para Tesseract
+constexpr size_t largoDelAviso = 200;  // bytes: el aviso muestra el comienzo
+
 std::string puntos(const Leptonica &lep, void *g) { // la imagen en gris, un byte por punto
     const int w = lep.ancho(g), h = lep.alto(g);
     std::string b(size_t(w) * h, '\0');
@@ -81,10 +93,10 @@ std::string leerQr(const std::string &imagen) {
     if (!g) return "";
     std::string b = puntos(lep, g.get());
     const auto lector = propio(z.lector(), z.sinLector), i = propio(z.crear(), z.borrar);
-    z.ajuste(lector.get(), 0, 0, 0);  // ninguno...
-    z.ajuste(lector.get(), 64, 0, 1); // ...salvo QR: los de barras se confunden con texto
-    z.ajuste(lector.get(), 64, 4, 1); // los bytes tal cual: si no, adivina el idioma y rompe la ñ
-    z.formato(i.get(), 'Y' | '8' << 8 | '0' << 16 | '0' << 24);
+    z.ajuste(lector.get(), Zbar::todos, Zbar::leerlo, 0);  // ninguno...
+    z.ajuste(lector.get(), Zbar::qr, Zbar::leerlo, 1); // ...salvo QR: los de barras se confunden con texto
+    z.ajuste(lector.get(), Zbar::qr, Zbar::bytesTalCual, 1); // los bytes tal cual: si no, adivina el idioma y rompe la ñ
+    z.formato(i.get(), cuatroLetras("Y800")); // gris, un byte por punto
     z.medida(i.get(), lep.ancho(g.get()), lep.alto(g.get()));
     z.datos(i.get(), b.data(), b.size(), nullptr);
     const void *s = z.mirar(lector.get(), i.get()) > 0 ? z.primero(i.get()) : nullptr;
@@ -98,7 +110,7 @@ std::string leerTexto(const std::string &imagen, std::string &error) {
     if (!lep.sirve() || !tes.sirve()) { error = "Esta versión de Tesseract no sirve"; return ""; }
     const auto pix = propio(lep.leer(imagen.c_str()), lep.tirar);
     if (!pix) { error = "No pude abrir la captura"; return ""; }
-    const auto grande = propio(lep.agrandar(pix.get(), 3, 3), lep.tirar); // la letra de pantalla es chica para Tesseract
+    const auto grande = propio(lep.agrandar(pix.get(), agrandado, agrandado), lep.tirar);
     const auto api = propio(tes.crear(), tes.borrar);
     if (tes.empezar(api.get(), nullptr, "spa+eng") != 0) { error = "Falta el idioma: instalá tesseract-ocr-spa y tesseract-ocr-eng"; return ""; }
     tes.imagen(api.get(), grande ? grande.get() : pix.get());
@@ -115,7 +127,7 @@ int copiarTexto(const Mandar &mandar, const std::string &ruta) {
     if (!qr) t = leerTexto(ruta, error);
     if (t.empty()) { nota(mandar, "Sin texto", error, "dialog-warning"); return 1; }
     mandar({{"hace", "copiar"}, {"texto", t}});
-    nota(mandar, qr ? "Código QR copiado" : "Texto copiado", t.substr(0, 200), "edit-copy");
+    nota(mandar, qr ? "Código QR copiado" : "Texto copiado", t.substr(0, largoDelAviso), "edit-copy");
     return 0;
 }
 }

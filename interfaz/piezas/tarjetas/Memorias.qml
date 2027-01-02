@@ -10,6 +10,7 @@ Column {
     property string donde
     property var lista: []
     readonly property bool hay: donde !== "menu" || lista.length > 0
+    readonly property int msMirar: 5000
     spacing: 2
     Letra { visible: !discos.lista.length; text: "No hay ninguna memoria USB"; color: Tema.tenue }
     Process {
@@ -24,20 +25,20 @@ Column {
         }
     }
     // Suelta en el escritorio tiene que enterarse sola de que enchufaste una.
-    Timer { interval: 5000; repeat: true; running: discos.donde === "fondo" && !Motor.completa; onTriggered: mirar.running = true }
+    Timer { interval: discos.msMirar; repeat: true; running: discos.donde === "fondo" && !Motor.completa; onTriggered: mirar.running = true }
     Repeater {
         model: discos.lista
         Row {
             id: disco
             required property var modelData
             Fila {
-                width: 340
+                width: Tema.anchoUtil - sacarla.width
                 icono: "drive-removable-media-symbolic"
                 texto: (disco.modelData.label || "Memoria USB") + "  " + disco.modelData.size
                 detalle: ""
                 onTocado: Motor.correr(["sh", "-c", 'm=$2; [ -n "$m" ] || { udisksctl mount --no-user-interaction -b "$1"; m=$(lsblk -no MOUNTPOINT "$1"); }; xdg-open "$m"', "horyzon", disco.modelData.path, disco.modelData.mountpoint ?? ""])
             }
-            Boton { width: 40; height: 34; onTocado: { sacar.command = ["sh", "-c", 'udisksctl unmount --no-user-interaction -b "$1" && udisksctl power-off --no-user-interaction -b "$1"', "horyzon", disco.modelData.path]; sacar.running = true; } Simbolo { nombre: "media-eject-symbolic" } }
+            Boton { id: sacarla; width: 40; height: Tema.altoFila; onTocado: { sacar.command = ["sh", "-c", 'udisksctl unmount --no-user-interaction -b "$1" && udisksctl power-off --no-user-interaction -b "$1"', "horyzon", disco.modelData.path]; sacar.running = true; } Simbolo { nombre: "media-eject-symbolic" } }
         }
     }
     Process { id: sacar; onExited: c => { Avisos.nota(c === 0 ? "Ya la podés sacar" : "No se pudo expulsar", c === 0 ? "" : "Algún programa la está usando", "drive-removable-media", false); mirar.running = true; } }

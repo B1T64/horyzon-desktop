@@ -12,21 +12,24 @@ Acomoda las ventanas y dibuja todo lo demás: barra, menús, avisos, bloqueo y f
 
 ## Instalar
 
-Para **Ubuntu 26.04** o **Linux Mint 27**, de 64 bits. Abrí una terminal, pegá esto y apretá Enter:
+Para **Ubuntu 26.04**, **Linux Mint 27** o **Arch Linux**, de 64 bits. Abrí una terminal, pegá esto y apretá Enter:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/B1T64/horyzon-desktop/main/obtener.sh | bash
 ```
 
-Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Niri**: en Ubuntu, con la rueda de abajo a la derecha; en Mint, con el ícono a la derecha de tu nombre. Tu escritorio de siempre queda en esa misma lista.
+Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Horyzon**: en Ubuntu, con la rueda de abajo a la derecha; en Mint, con el ícono a la derecha de tu nombre; en Arch depende de tu pantalla de ingreso, y si no tenés ninguna, escribí `niri-session` en la consola. Tu escritorio de siempre queda en esa misma lista, y también **Niri**, que abre lo mismo y sirve de salida si algo falla.
 
-- El mismo comando lo actualiza a la última versión publicada; lo nuevo se ve al volver a entrar. `horyzon version` dice cuál tenés, y [CAMBIOS.md](CAMBIOS.md) qué trajo cada una. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
+- El mismo comando lo actualiza a la última versión publicada; lo nuevo se ve al volver a entrar. `horyzon version` dice cuál tenés, y [CAMBIOS.md](CAMBIOS.md) qué trajo cada una. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan; pide la contraseña solo para sacar «Horyzon» de la pantalla de ingreso, y si no la ponés te dice qué falta).
+- Si ya lo usabas, la PC sigue entrando por Niri hasta que elijas **Horyzon** una vez. Es el mismo escritorio: cambia el nombre de la lista.
 - Si la versión nueva no compila, queda la que andaba. Para volver a la anterior, sin internet: `~/.local/share/horyzon-desktop/obtener.sh volver`. Vuelve el código de Horyzon y se compila de nuevo; niri, Quickshell y los demás paquetes no cambian de versión.
 - Para probar lo que todavía no se publicó: bajá `obtener.sh` y corrélo con `HORYZON_VERSION=main`. Las `-rc` tampoco le llegan a nadie solas.
-- En Mint se prueba solo la instalación, en la CI: nadie lo usó todavía ahí con una pantalla de verdad. Mint 22 no: su base no tiene Qt ni niri nuevos.
+- **Qué se probó de verdad:** en Ubuntu se usa todos los días. En Mint y en Arch nadie lo usó todavía con una pantalla: cada cambio se prueba solo, en GitHub, en un sistema recién creado. En Arch se instala, se abre el escritorio, se actualiza y se saca; en Mint, lo mismo sin abrirlo. Mint 22 no: su base no tiene Qt ni niri nuevos.
+- **En Arch**, si falta algún programa se actualiza el sistema entero (`pacman -Syu`), porque agregar uno solo con la lista nueva puede romperlo. Lo avisa y espera 10 segundos antes de empezar. Si no falta nada, no lo toca. Todo sale de los repositorios oficiales. Los íconos son los de GNOME, porque Yaru no está. Ahí, tres contraseñas mal puestas traban la cuenta 10 minutos, también en la pantalla bloqueada, que lo dice. No instala nada para la red ni el sonido de los programas: usa lo que ya tengas (NetworkManager y PipeWire).
+- Los que se basan en Arch (CachyOS, EndeavourOS, Manjaro) no están probados: el comando lo dice y no toca nada. SteamOS no se puede: su sistema es de solo lectura.
 - Nadie firma las versiones: se confía en GitHub y en el PPA. Git comprueba que lo bajado esté entero, y si la historia del repo fue reescrita, la actualización no la toma.
-- Qué hace: instala [estos paquetes](datos/paquetes.txt), agrega el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell, y compila Horyzon en tu carpeta. El guion entero está en [obtener.sh](obtener.sh).
-- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero no se puede acercar ni elegir la espiral, una ventana que no acepta ser chica empuja a las otras afuera de la pantalla, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor. Se usa desde la próxima vez que entres, y hay que repetirlo después de actualizar.
+- Qué hace: instala estos paquetes ([Ubuntu y Mint](datos/paquetes.txt), [Arch](datos/paquetes-arch.txt)) y compila Horyzon en tu carpeta. En Ubuntu y Mint agrega además el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell. El guion entero está en [obtener.sh](obtener.sh).
+- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`, por ahora solo en Ubuntu y Mint. Sin eso anda, pero no se puede acercar ni elegir la espiral, una ventana que no acepta ser chica empuja a las otras afuera de la pantalla, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor. Se usa desde la próxima vez que entres, y hay que repetirlo después de actualizar.
 - Es nuevo y lo usa poca gente: lo que falta probar está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
 
 ### Publicar una versión
@@ -110,11 +113,15 @@ La primera vez que entrás, una tarjeta muestra cuatro cosas que se hacen con el
 | Íconos de los programas (Steam, Discord…) | | Clic lo abre; clic derecho, su menú |
 | Avisitos en la barra | | Salen solos: grabando, micrófono en uso, alguien mirando la pantalla, batería, cuenta regresiva |
 
+En Arch, Hyprland todavía no: trae la 0.57, y la configuración de Horyzon llega hasta la 0.56.
+
 Con Hyprland no van: la vista de todas las ventanas (se abre el buscador), las vistas previas, capturar una ventana sola, el doble clic de la rueda (en su lugar, tecla Windows y clic de la rueda), Ctrl+Windows, Alt con la tecla de arriba de Tab, ponerle nombre a un grupo, Windows+coma o punto, Windows+R, y Mayús o Alt con ImprPant.
 
 Si queda poca memoria, avisa y ofrece cerrar lo que más ocupa.
 
-El buscador también encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
+En Ajustes, Pantalla, se elige el tamaño de las cosas, la resolución y las veces por segundo de cada monitor. El cambio vuelve solo a los 15 segundos si no decís que se ve bien, o antes con Escape. Por ahora, solo con niri.
+
+El botón Todos del buscador, o Tab, muestra todos los programas de la A a la Z. También encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
 
 Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas si escribís una (nunca el monto) o si agregás la pieza Dólar, la letra de una canción si la pedís (manda título y artista), y la tapa de lo que suena, si el reproductor da una dirección de internet. Menos la tapa, está todo en `interfaz/servicios/equipo/Red.qml`.
 
@@ -244,6 +251,7 @@ bash pruebas/todas.sh
 - La PC no se duerme sin bloquear. El botón de encendido, la tapa y `systemctl suspend` no pasan por el menú: se le pide a logind un freno de suspender ("delay") y se suelta cuando la pantalla ya está tapada. logind espera como mucho 5 s.
 - El motor saltea los pedidos con más de 64 niveles: un JSON con miles agota la pila y lo cerraba.
 - Lo que viene de afuera (avisos, títulos, nombres de archivos) va como texto común. Qt, si el texto "parece" HTML, baja las imágenes que nombra: avisaría a otro que se leyó.
+- Los avisos sobreviven a una caída de la interfaz: se guardan hasta 50 en `$XDG_RUNTIME_DIR`, que es memoria y no disco, y solo los lee el usuario. Vuelven sin botones, porque el programa ya no los espera; los pasajeros no se guardan, y "Vaciar" los borra también de ahí.
 - `ManagedOOMPreference=avoid` con `systemctl set-property` se anota pero no se aplica hasta que cambia otra propiedad del grupo (systemd 259): se ve con `getfattr`, no con `systemctl show`. Por eso va junto con `MemoryLow=0`.
 - En Quickshell 0.3.2, un `IdleMonitor` al que se le cambia el tiempo no avisa nunca más: hay que crear uno nuevo.
 - Quickshell recarga la interfaz sola al cambiar un archivo y eso destruye el bloqueo: va con QS_DISABLE_FILE_WATCHER=1. La marca de bloqueada no alcanza para probarlo, hay que mirar la pantalla.

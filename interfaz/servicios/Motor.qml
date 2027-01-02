@@ -27,7 +27,8 @@ Singleton {
     property var fichas: ({})
     property var sistema: ({})
     property var detalle: ({}) // red y programas, solo con el monitor abierto
-    property var historia: []  // las últimas 60 mediciones
+    property var historia: []  // las últimas mediciones
+    readonly property int mediciones: 60 // tres minutos
     property string terminado: ""
     property var miniaturas: ({}) // ventana -> { ruta, ancho, alto }
     property string captura: ""
@@ -46,8 +47,9 @@ Singleton {
     property var sin: (Quickshell.env("HORYZON_SIN") ?? "").split(" ").filter(x => x)
     readonly property int basico: Number(Quickshell.env("HORYZON_BASICO")) || 0 // minutos, o 0
     onEmpezo: if (basico) Avisos.nota("La barra se cayó varias veces", "Dejé lo básico y tus ventanas siguen igual. En " + basico + " minutos vuelve todo solo.", "dialog-warning-symbolic", true, null,
-        [{ identifier: "volver", text: "Probar ahora", invoke: () => Qt.exit(3) }])
-    Timer { interval: raiz.basico * 2000 * raiz.paciencia; repeat: true; running: raiz.basico > 0; onTriggered: if (!raiz.bloqueado && !raiz.panel && !raiz.completa) Qt.exit(3) }
+        [{ identifier: "volver", text: "Probar ahora", invoke: () => Qt.exit(raiz.empezarDeNuevo) }])
+    // Los minutos de "basico". Con la paciencia de fábrica, 30 s, 2000 * 30 es un minuto justo; las pruebas la achican y esto se apura igual.
+    Timer { interval: raiz.basico * 2000 * raiz.paciencia; repeat: true; running: raiz.basico > 0; onTriggered: if (!raiz.bloqueado && !raiz.panel && !raiz.completa) Qt.exit(raiz.empezarDeNuevo) }
     // Antes de abrir un panel queda anotado cuál es: si se cae todo, "iniciar" sabe por cuál fue.
     property string anotado: ""
     FileView { id: anotador; path: Quickshell.env("HORYZON_ANOTADO") ?? ""; blockWrites: true; atomicWrites: false; printErrors: false }
@@ -72,13 +74,23 @@ Singleton {
         if (bloqueado && sinBloqueo) { bloqueado = false; Avisos.nota("No pude bloquear la pantalla", "La pantalla de bloqueo no abrió. Cerrá la sesión si te vas.", "dialog-error-symbolic", true); return; }
         panel = ""; menu = null; Quickshell.execDetached(bloqueado ? ["touch", marca] : ["rm", "-f", marca]); }
     signal empezo
+    readonly property int empezarDeNuevo: 3 // con este código "iniciar" levanta la interfaz entera, y no lo cuenta como caída
 
     property string alCapturar: "" // qué hacer con la captura que está por llegar: guardar o marcar
     function capturada(ruta: string, luego: string): void {
         captura = ruta;
         if (luego === "marcar") { panel = "marcar"; return; }
         const marcar = () => { captura = ruta; panel = "marcar"; }, fijar = { identifier: "fijar", text: "Fijar", invoke: () => { imagenes = [...imagenes.filter(x => x !== ruta), ruta]; } };
-        Avisos.nota(luego === "copiar" ? "Captura copiada" : "Captura guardada", luego === "copiar" ? "Sin guardar: pegala donde quieras" : "También quedó copiada", "camera-photo-symbolic", false, marcar, [{ identifier: "marcar", text: "Dibujar", invoke: marcar }, ...(luego === "copiar" ? [] : [fijar, { identifier: "carpeta", text: "Ver en la carpeta", invoke: () => Quickshell.execDetached(["dbus-send", "--type=method_call", "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems", "array:string:file://" + encodeURI(ruta), "string:"]) }])], ruta);
+        const dibujar = { identifier: "marcar", text: "Dibujar", invoke: marcar };
+        if (luego === "copiar") {
+            Avisos.nota("Captura copiada", "Sin guardar: pegala donde quieras", "camera-photo-symbolic", false, marcar, [dibujar], ruta);
+            return;
+        }
+        // Abre la carpeta con el archivo ya elegido, en el explorador que tenga la PC.
+        const carpeta = { identifier: "carpeta", text: "Ver en la carpeta", invoke: () => Quickshell.execDetached([
+            "dbus-send", "--type=method_call", "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
+            "org.freedesktop.FileManager1.ShowItems", "array:string:file://" + encodeURI(ruta), "string:"]) };
+        Avisos.nota("Captura guardada", "También quedó copiada", "camera-photo-symbolic", false, marcar, [dibujar, fijar, carpeta], ruta);
     }
 
     function ajustar(parche: var): void { pedir("ajustar", { parche }); }
@@ -117,7 +129,7 @@ Singleton {
         case "sistema":
             sistema = m;
             if (m.programas) detalle = m;
-            historia = [...historia.slice(-59), { cpu: m.cpu, placa: m.placa ?? 0, memoria: m.memoria, red: m.baja }];
+            historia = [...historia.slice(1 - mediciones), { cpu: m.cpu, placa: m.placa ?? 0, memoria: m.memoria, red: m.baja }];
             break;
         case "terminado": terminado = m.nombre; break;
         case "rayas": Sonido.rayas = Sonido.escuchar ? m.v : Sonido.nada; break;
@@ -131,13 +143,15 @@ Singleton {
         case "memoria": faltaMemoria(m.quedan, m.programa); break;
         case "noContesta": noContesta(m.proceso, m.titulo, m.icono); break;
         case "sinLuz": Noche.sirve = false; break;
+        case "pantallas": Pantallas.leer(m); break;
         case "mostrar": mostrar(String(m.que)); break;
         }
     }
     function faltaMemoria(quedan: real, programa: var): void {
         const gb = n => n.toFixed(1).replace(".", ",") + " GB";
         const cerrar = programa ? [{ identifier: "cerrar", text: "Cerrar " + programa.titulo, invoke: () => pedir("terminar", { nombre: programa.nombre, procesos: programa.procesos }) }] : [];
-        Avisos.nota("Queda poca memoria: " + gb(quedan), programa ? "Lo que más ocupa es " + programa.titulo + ", con " + gb(programa.mb / 1024) + ". Guardá lo que tengas abierto ahí antes de cerrarlo." : "Cerrá algo que no uses.", programa?.icono || "dialog-warning-symbolic", true, null, cerrar);
+        const consejo = programa ? "Lo que más ocupa es " + programa.titulo + ", con " + gb(programa.mb / Catalogo.kb) + ". Guardá lo que tengas abierto ahí antes de cerrarlo." : "Cerrá algo que no uses.";
+        Avisos.nota("Queda poca memoria: " + gb(quedan), consejo, programa?.icono || "dialog-warning-symbolic", true, null, cerrar);
     }
     function noContesta(proceso: int, titulo: string, icono: string): void { // nunca se fuerza solo
         Avisos.nota("No responde: " + titulo, "Le pediste que se cierre y no contesta. Forzar cierra el programa con todas sus ventanas, y perdés lo que no guardaste.", icono || "dialog-warning-symbolic", true, null,
@@ -175,14 +189,18 @@ Singleton {
         onRunningChanged: raiz.sinRespuesta = 0
         onExited: revivir.start()
     }
-    Timer { id: revivir; interval: 1500; onTriggered: proceso.running = true }
+    readonly property int msRevivir: 1500 // si se cae apenas arranca, que no sea sin parar
+    Timer { id: revivir; interval: raiz.msRevivir; onTriggered: proceso.running = true }
     // Se vigilan entre los dos: si el motor se congela se lo cierra acá, y si se congela la interfaz la cierra él (motor.cpp).
     property int sinRespuesta: 0
+    readonly property int preguntas: 6 // cuántas quedan sin respuesta antes de darlo por congelado; entre todas suman la paciencia
+    readonly property int matar: 9 // SIGKILL: a uno congelado no le llega otra señal
     readonly property int paciencia: Number(Quickshell.env("HORYZON_PACIENCIA")) || 30 // segundos
     Timer {
-        interval: raiz.paciencia * 1000 / 6; repeat: true; running: proceso.running
-        onTriggered: { if (raiz.sinRespuesta++ >= 6) proceso.signal(9); else raiz.pedir("vivo"); }
+        interval: raiz.paciencia * 1000 / raiz.preguntas; repeat: true; running: proceso.running
+        onTriggered: { if (raiz.sinRespuesta++ >= raiz.preguntas) proceso.signal(raiz.matar); else raiz.pedir("vivo"); }
     }
+    readonly property int msMedir: 3000 // más seguido gasta y no se nota
     // Con un juego en pantalla completa no se mide nada.
-    Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: proceso.running && !raiz.completa && !raiz.bloqueado && raiz.panel !== "sistema"; onTriggered: raiz.pedir("medir", raiz.detallan > 0 ? { detalle: true } : {}) }
+    Timer { interval: raiz.msMedir; repeat: true; triggeredOnStart: true; running: proceso.running && !raiz.completa && !raiz.bloqueado && raiz.panel !== "sistema"; onTriggered: raiz.pedir("medir", raiz.detallan > 0 ? { detalle: true } : {}) }
 }

@@ -8,7 +8,8 @@ namespace horyzon {
 struct Gaveta {
     std::string nombre, titulo, icono;
     std::vector<std::string> apps, comando;
-    double ancho = .62, alto = .7;
+    static constexpr double anchoComun = .62, altoComun = .7; // parte de la pantalla que ocupa si no se dice otra cosa
+    double ancho = anchoComun, alto = altoComun;
     bool propia = false; // solo la ventana que abrió el cajón (así no se lleva otra terminal)
     std::optional<Id> ventana{};
 };
@@ -20,7 +21,8 @@ public:
     using Reloj = std::chrono::steady_clock;
     Cajon(Estado &e, Enviar enviar) : estado_(e), enviar_(std::move(enviar)) {}
     std::vector<Gaveta> gavetas;
-    double arriba = 56; // espacio de la barra
+    static constexpr double barra = 56; // lo que se le deja arriba: mide 38, y un poco de aire
+    double arriba = barra;
     void alternar(const std::string &nombre);
     void traer(Id v);                // la que se guardó acomodada vuelve acomodada; la flotante, flotando
     void guardarEnfocada();          // manda la ventana actual al cajón, o devuelve la última guardada

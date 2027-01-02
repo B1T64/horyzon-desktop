@@ -10,7 +10,8 @@ import qs.servicios
 Singleton {
     id: raiz
     readonly property var nada: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    property var rayas: nada // de 0 a 24, de graves a agudos
+    property var rayas: nada // de graves a agudos
+    readonly property int rayaLlena: 24 // las manda de 0 a esto (nucleo/src/equipo/sonido.cpp)
     readonly property bool suena: rayas.some(x => x > 0)
     property string elegido: ""
     readonly property var lista: Mpris.players.values

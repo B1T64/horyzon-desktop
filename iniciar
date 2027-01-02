@@ -31,6 +31,10 @@ if ! command -v quickshell >/dev/null; then
 fi
 # Programas con arreglos propios antes que los del sistema.
 export XDG_DATA_DIRS="$aca/datos/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+# Los íconos son los de Yaru. Donde no está, como en Arch, van los de GNOME, y los que le faltan salen de datos/share/icons.
+# Se elige acá y no en shell.qml: lo escrito ahí le gana a esta variable.
+iconos=Yaru-purple-dark; [ -d "/usr/share/icons/$iconos" ] || iconos=Adwaita
+export QS_ICON_THEME=${QS_ICON_THEME:-$iconos}
 marca=$XDG_RUNTIME_DIR/horyzon-bloqueado-$WAYLAND_DISPLAY; rm -f "$marca"
 v=; callar() { [ -n "$v" ] && { pkill -P "$v"; kill "$v"; } 2>/dev/null; }
 trap 'callar; kill $p 2>/dev/null; exit 0' TERM INT

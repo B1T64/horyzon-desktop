@@ -19,7 +19,7 @@ PanelWindow {
     // las filas y columnas recién se acomodan al dibujarse, así que se las acomoda a mano antes.
     property bool lista: false
     function acomodar(i: Item): void { for (const h of i.children) acomodar(h); if (i.forceLayout) i.forceLayout(); }
-    Timer { interval: 120; running: pieza.esta && !ventana.lista; onTriggered: { ventana.acomodar(pieza); ventana.lista = true; } }
+    Timer { interval: 120 /* ms: que carguen sus datos */; running: pieza.esta && !ventana.lista; onTriggered: { ventana.acomodar(pieza); ventana.lista = true; } }
     Connections { target: pieza; function onEstaChanged(): void { if (!pieza.esta) ventana.lista = false; } }
     visible: lista && pieza.esta
     anchors { top: true; left: true }

@@ -9,6 +9,11 @@
 
 namespace horyzon {
 using namespace std::chrono_literals;
+namespace {
+constexpr double margen = 14;      // entre la barra y la ventana que bajó
+constexpr auto loQueTarda = 170ms; // en salir de la vista con el resorte de niri; recién entonces se guarda
+constexpr auto esperaAbrir = 20s;  // si en esto el programa no abrió su ventana, se puede volver a pedir
+}
 
 const Ventana *Cajon::ventanaDe(const Gaveta &g) const {
     if (g.ventana) if (const auto i = estado_.ventanas.find(*g.ventana); i != estado_.ventanas.end()) return &i->second;
@@ -31,7 +36,7 @@ void Cajon::mostrar(Id id, double ancho, double alto) {
     for (const auto &o : ordenes::tamano(id, w, h)) enviar_(o);
     enviar_(ordenes::posicion(id, x, -h)); // arranca arriba, fuera de la vista
     enviar_(ordenes::mover(id, e->id, true));
-    enviar_(ordenes::posicion(id, x, 14)); // niri la baja con su propio resorte
+    enviar_(ordenes::posicion(id, x, margen)); // niri la baja con su propio resorte
     enviar_(ordenes::enfocar(id));
 }
 
@@ -41,7 +46,7 @@ void Cajon::esconder(Id id) {
     if (saliendo_ && *saliendo_ != id) tic(sale_); // termina la anterior ya
     enviar_(ordenes::posicion(id, i->second.x, -i->second.alto));
     saliendo_ = id;
-    sale_ = Reloj::now() + 170ms;
+    sale_ = Reloj::now() + loQueTarda;
 }
 
 void Cajon::alternar(const std::string &nombre) {
@@ -50,7 +55,7 @@ void Cajon::alternar(const std::string &nombre) {
         if (const auto *v = ventanaDe(g)) return visible(*v) ? esconder(v->id) : mostrar(v->id, g.ancho, g.alto);
         if (esperando_ == nombre && Reloj::now() < esperandoHasta_) return; // ya se está abriendo
         esperando_ = nombre;
-        esperandoHasta_ = Reloj::now() + 20s;
+        esperandoHasta_ = Reloj::now() + esperaAbrir;
         enviar_(ordenes::lanzar(g.comando));
         return;
     }
@@ -74,7 +79,7 @@ void Cajon::traer(Id id) {
     const auto i = estado_.ventanas.find(id);
     const auto *e = estado_.enfocado();
     if (i == estado_.ventanas.end() || !e) return;
-    if (i->second.flotante && i->second.y < 0) return mostrar(id, .62, .7); // salió deslizándose: vuelve igual
+    if (i->second.flotante && i->second.y < 0) return mostrar(id, Gaveta::anchoComun, Gaveta::altoComun); // salió deslizándose: vuelve igual
     enviar_(ordenes::mover(id, e->id, true));
     enviar_(ordenes::enfocar(id));
 }
@@ -122,7 +127,7 @@ std::set<Id> Cajon::coladas(const Escritorio &c) { // las que están en el cajó
 }
 
 void Cajon::dejarDeSerlo(const Escritorio &c) { // pasa a ser un escritorio más y lo que había queda a la vista
-    for (const Id k : guardadas_) if (const auto &v = estado_.ventanas.at(k); v.flotante && v.y < 0) enviar_(ordenes::posicion(k, std::max(0., v.x), 14));
+    for (const Id k : guardadas_) if (const auto &v = estado_.ventanas.at(k); v.flotante && v.y < 0) enviar_(ordenes::posicion(k, std::max(0., v.x), margen));
     enviar_(ordenes::accion("UnsetWorkspaceName", {{"reference", {{"Id", c.id}}}}));
 }
 

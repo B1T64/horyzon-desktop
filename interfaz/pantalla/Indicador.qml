@@ -12,6 +12,8 @@ Scope {
     id: raiz
     property string cual: ""
     property bool listo: false
+    readonly property int msAsentar: 1500 // al empezar, o con otro parlante, el volumen llega después: no es un cambio
+    readonly property int msQueda: 1400
     readonly property var parlante: Sonido.parlante?.audio ?? null
     readonly property var micro: Sonido.micro?.audio ?? null
     readonly property real volumen: parlante?.volume ?? 0
@@ -23,8 +25,8 @@ Scope {
     onMudoChanged: avisar("volumen")
     onMicroMudoChanged: avisar("micro")
     PwObjectTracker { objects: [Sonido.parlante, Sonido.micro] }
-    Timer { id: asentar; interval: 1500; running: true; onTriggered: raiz.listo = true } // al empezar no es un cambio
-    Timer { id: apagar; interval: 1400; onTriggered: raiz.cual = "" }
+    Timer { id: asentar; interval: raiz.msAsentar; running: true; onTriggered: raiz.listo = true }
+    Timer { id: apagar; interval: raiz.msQueda; onTriggered: raiz.cual = "" }
     LazyLoader {
         active: raiz.cual !== ""
         PanelWindow {
@@ -47,8 +49,8 @@ Scope {
                 Rectangle {
                     visible: raiz.cual === "volumen" && !raiz.mudo
                     anchors { left: dibujo.right; leftMargin: 14; right: numero.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                    height: 6; radius: 3; color: Qt.alpha(Tema.texto, 0.14)
-                    Rectangle { height: 6; radius: 3; color: Tema.acento; width: parent.width * Math.min(1, raiz.volumen); Behavior on width { NumberAnimation { duration: 80 } } }
+                    height: 6; radius: height / 2; color: Qt.alpha(Tema.texto, 0.14)
+                    Rectangle { height: parent.height; radius: height / 2; color: Tema.acento; width: parent.width * Math.min(1, raiz.volumen); Behavior on width { NumberAnimation { duration: 80 } } }
                 }
                 Letra { id: numero; visible: raiz.cual === "volumen" && !raiz.mudo; width: 26; horizontalAlignment: Text.AlignRight; anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } text: Math.round(raiz.volumen * 100) }
             }

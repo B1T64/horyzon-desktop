@@ -4,6 +4,8 @@
 #include "buscar/archivos.hpp"
 #include "buscar/calculo.hpp"
 #include "base/texto.hpp"
+#include <clocale>
+#include <libintl.h>
 #include <thread>
 using namespace horyzon;
 
@@ -97,6 +99,12 @@ TEST_CASE("aplicaciones: lee, tapa, esconde y recuerda el uso") {
         CHECK(a.buscar("", 5)[0]->id == "dos");
         CHECK_FALSE(a.actualizar());
     }
+    crear("a/arbol.desktop", "Name=Árbol\nExec=arbol\n"); crear("a/zeta.desktop", "Name=abeja\nExec=zeta\n");
+    {
+        std::vector<std::string> orden;
+        for (const Aplicaciones a({d / "a", d / "b"}, d / "uso", "es"); const auto *x : a.porNombre()) orden.push_back(x->id);
+        CHECK(orden == std::vector<std::string>{"zeta", "arbol", "dos", "uno"}); // ni el uso, ni las mayúsculas, ni los acentos cambian el orden
+    }
     CHECK(Aplicaciones({d / "a", d / "b"}, d / "uso", "es").buscar("", 5)[0]->id == "dos");
     fs::remove_all(d);
 }
@@ -113,6 +121,40 @@ TEST_CASE("aplicaciones: cada dato de un .desktop, también los repetidos y los 
     CHECK(a.detalle == "Igual que el nombre"); CHECK(a.tipo == "Varios"); CHECK_FALSE(a.terminal);
     CHECK(leida(base + "NoDisplay=false\nOnlyShowIn=KDE;GNOME;\n").nombre == "Uno");
     for (const char *t : {"NoDisplay=true\n", "Hidden=1\n", "NoDisplay=true\nNoDisplay=false\n", "OnlyShowIn=KDE;\n", "Type=Link\n", "Exec=\n", "Exec=@@ @@\n", "Name=\n"}) { CAPTURE(t); CHECK(leida(base + t).id.empty()); }
+}
+
+// Un catálogo de gettext (.mo): cabecera, dónde está cada texto, y los textos. Ordenados por el original.
+static std::string catalogo(const std::map<std::string, std::string> &textos) {
+    std::string tabla[2], cuerpo;
+    const auto n = std::uint32_t(textos.size()), empieza = 28 + 16 * n;
+    const auto numero = [](std::uint32_t x) { return std::string(reinterpret_cast<const char *>(&x), sizeof x); };
+    for (int cual : {0, 1}) for (const auto &[de, a] : textos) {
+        const std::string &t = cual ? a : de;
+        tabla[cual] += numero(t.size()) + numero(empieza + cuerpo.size());
+        cuerpo += t + '\0';
+    }
+    return numero(0x950412de) + numero(0) + numero(n) + numero(28) + numero(28 + 8 * n) + numero(0) + numero(empieza) + tabla[0] + tabla[1] + cuerpo;
+}
+
+TEST_CASE("aplicaciones: las de Ubuntu, con la traducción en un catálogo aparte") {
+    const char *puesto = nullptr;
+    for (const char *l : {"es_ES.UTF-8", "es_AR.UTF-8", "es_US.UTF-8", "es_MX.UTF-8"}) if (!puesto) puesto = std::setlocale(LC_MESSAGES, l);
+    if (!puesto) SKIP("este sistema no tiene el español instalado: gettext no traduce");
+    Carpeta c;
+    c.escribir("l/es/LC_MESSAGES/horyzon-prueba.mo", catalogo({{"", "Content-Type: text/plain; charset=UTF-8\n"}, {"Clocks", "Relojes"}, {"time;alarm;", "hora;despertador;"}, {"Tell the time", "Qué hora es acá"}}));
+    bindtextdomain("horyzon-prueba", (c.r / "l").c_str());
+    const auto leida = [&](const std::string &t) { c.escribir("a/x.desktop", "[Desktop Entry]\nType=Application\nExec=x\n" + t); const Aplicaciones a({c.r / "a"}, c.r / "uso", "es"); return a.todas().empty() ? Aplicacion{} : a.todas()[0]; };
+    const std::string ingles = "Name=Clocks\nComment=Tell the time\nKeywords=time;alarm;\n";
+    for (const char *clave : {"X-Ubuntu", "X-GNOME", "X-Debian"}) {
+        CAPTURE(clave);
+        const auto a = leida(ingles + clave + "-Gettext-Domain=horyzon-prueba\n");
+        CHECK(a.nombre == "Relojes"); CHECK(a.detalle == "Qué hora es acá"); // la tilde llega entera
+        for (const char *q : {"relojes", "clocks", "despertador", "alarm"}) { CAPTURE(q); CHECK(Consulta(q).puntaje(a.ficha) > 0); }
+    }
+    CHECK(leida(ingles + "Name[es]=Horas\nX-Ubuntu-Gettext-Domain=horyzon-prueba\n").nombre == "Horas"); // manda el archivo
+    for (const char *t : {"", "X-Ubuntu-Gettext-Domain=\n", "X-Ubuntu-Gettext-Domain=no-existe\n"}) { CAPTURE(t); CHECK(leida(ingles + t).nombre == "Clocks"); }
+    CHECK(leida("Name=\nX-Ubuntu-Gettext-Domain=horyzon-prueba\n").id.empty()); // el vacío no trae la cabecera del catálogo
+    std::setlocale(LC_MESSAGES, "C");
 }
 
 TEST_CASE("archivos: encuentra lo propio y saltea lo generado y lo oculto") {

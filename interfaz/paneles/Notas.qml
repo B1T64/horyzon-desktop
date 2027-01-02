@@ -7,5 +7,5 @@ Panel {
     nombre: "notas"
     ancho: 460
     lado: Qt.AlignRight
-    Item { focus: true; implicitHeight: papel.height + 32; Papel { id: papel; x: 16; y: 16; donde: "menu" } }
+    Item { focus: true; implicitHeight: papel.height + 2 * papel.y; Papel { id: papel; x: 16; y: 16; donde: "menu" } }
 }

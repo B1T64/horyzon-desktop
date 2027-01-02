@@ -10,15 +10,16 @@ Item {
     property string donde
     readonly property var m: Sonido.musica
     readonly property bool hay: donde !== "menu" || m !== null
-    implicitWidth: 380
+    implicitWidth: Tema.anchoUtil
+    readonly property int ladoTapa: 52
     implicitHeight: 72
-    Rectangle { visible: raiz.donde === "menu"; anchors.fill: parent; radius: 14; color: Qt.alpha(Tema.superficie, 0.7) }
-    Image { id: tapa; x: 10; y: 10; width: 52; height: 52; source: raiz.m?.trackArtUrl ?? ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize { width: 104; height: 104 } }
+    Rectangle { visible: raiz.donde === "menu"; anchors.fill: parent; radius: Tema.radioTarjeta; color: Tema.tarjeta }
+    Image { id: tapa; x: (raiz.height - raiz.ladoTapa) / 2; y: x; width: raiz.ladoTapa; height: raiz.ladoTapa; source: raiz.m?.trackArtUrl ?? ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize { width: 2 * raiz.ladoTapa; height: 2 * raiz.ladoTapa } }
     Icono { visible: tapa.status !== Image.Ready; anchors.fill: tapa; nombre: raiz.m?.desktopEntry || "audio-x-generic" }
     Column {
         anchors { left: tapa.right; leftMargin: 12; right: controles.left; verticalCenter: parent.verticalCenter }
         Letra { width: parent.width; text: raiz.m ? raiz.m.trackTitle || raiz.m.identity : "No suena nada"; fuerte: true }
-        Letra { width: parent.width; text: raiz.m?.trackArtist ?? ""; color: Tema.tenue; tamano: 12 }
+        Letra { width: parent.width; text: raiz.m?.trackArtist ?? ""; color: Tema.tenue; tamano: Tema.letraChica }
     }
     Row {
         id: controles

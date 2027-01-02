@@ -6,15 +6,17 @@ Rectangle {
     id: raiz
     default property alias contenido: caja.data
     property bool activo
+    property bool relleno // con fondo propio, aunque no esté prendido ni tenga el mouse encima
     property alias encima: zona.containsMouse
-    property color fondoActivo: Qt.alpha(Tema.acento, 0.28)
+    property color fondoActivo: Tema.elegido
     signal tocado(var boton)
     signal rueda(int pasos)
-    implicitHeight: 28
-    implicitWidth: caja.childrenRect.width + 16
+    readonly property int aire: 8 // de cada lado
+    implicitHeight: Tema.altoPieza
+    implicitWidth: caja.childrenRect.width + 2 * aire
     radius: height / 2
-    color: activo ? fondoActivo : zona.containsMouse ? Qt.alpha(Tema.texto, 0.1) : "transparent"
-    Behavior on color { ColorAnimation { duration: 120 } }
+    color: activo ? fondoActivo : relleno ? (encima ? Tema.superficie : Tema.tarjeta) : encima ? Tema.sobre : "transparent"
+    Behavior on color { ColorAnimation { duration: Tema.msSuave } }
     Item { id: caja; anchors.centerIn: parent; width: childrenRect.width; height: childrenRect.height }
     MouseArea {
         id: zona

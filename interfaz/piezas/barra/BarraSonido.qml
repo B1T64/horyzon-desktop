@@ -11,9 +11,9 @@ Boton {
     PwObjectTracker { objects: [Sonido.parlante] }
     activo: Motor.panel === "sonido"
     onTocado: b => { if (b === Qt.LeftButton) Motor.alternarPanel("sonido"); else if (audio) audio.muted = !audio.muted; }
-    onRueda: p => { if (audio) audio.volume = Math.max(0, Math.min(1, audio.volume + p * 0.05)); }
+    onRueda: p => { if (audio) audio.volume = Math.max(0, Math.min(1, audio.volume + p * Muesca.paso)); }
     Row {
-        spacing: 6
+        spacing: Tema.juntas
         readonly property real v: raiz.audio?.volume ?? 0
         readonly property bool mudo: raiz.audio?.muted ?? true
         Rayas { visible: Sonido.suena && !parent.mudo; anchors.verticalCenter: parent.verticalCenter }

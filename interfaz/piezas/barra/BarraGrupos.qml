@@ -11,11 +11,13 @@ Row {
     property var llevada: null // la ventana que se arrastra de un grupo a otro
     property var encima: null
     property real dedo: 0
-    spacing: 6
-    height: 28
+    spacing: Tema.juntas
+    height: Tema.altoPieza
+    readonly property int alcance: 30 // píxeles: soltar así de cerca de un grupo cuenta como adentro
+    readonly property int enLaMano: 26 // el ícono que se lleva
     Component.onCompleted: Nombres.revisar() // que vuelvan los de la última vez
     function grupoEn(x: real): var {
-        let mejor = null, d = 30;
+        let mejor = null, d = alcance;
         for (let i = 0; i < grupos.count; ++i) { const g = grupos.itemAt(i); if (!g) continue; const p = g.mapToItem(null, 0, 0).x, l = Math.max(p - x, x - p - g.width, 0); if (l < d) { d = l; mejor = g; } }
         return mejor;
     }
@@ -36,5 +38,5 @@ Row {
         }
     }
     // Fuera de la fila, para que no la corra.
-    Item { visible: raiz.llevada !== null; width: 0; height: 28; Icono { nombre: raiz.llevada?.icono ?? ""; implicitSize: 26; x: raiz.dedo - 13 - parent.mapToItem(null, 0, 0).x; y: 1 } }
+    Item { visible: raiz.llevada !== null; width: 0; height: Tema.altoPieza; Icono { nombre: raiz.llevada?.icono ?? ""; implicitSize: raiz.enLaMano; x: raiz.dedo - raiz.enLaMano / 2 - parent.mapToItem(null, 0, 0).x; y: 1 } }
 }

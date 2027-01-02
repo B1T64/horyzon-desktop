@@ -21,30 +21,32 @@ LazyLoader {
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: Motor.menu = null }
         Vidrio {
             id: caja
+            readonly property int margen: 6
+            readonly property int borde: 8 // lo menos que queda entre el menú y el borde de la pantalla
             width: 270
-            height: columna.height + 12
-            x: Math.max(8, Math.min(ventana.width - width - 8, Motor.menu?.x ?? 0))
-            y: Math.max(8, Math.min(ventana.height - height - 8, Motor.menu?.y ?? 0))
+            height: columna.height + 2 * margen
+            x: Math.max(borde, Math.min(ventana.width - width - borde, Motor.menu?.x ?? 0))
+            y: Math.max(borde, Math.min(ventana.height - height - borde, Motor.menu?.y ?? 0))
             focus: true
             Keys.onEscapePressed: Motor.menu = null
-            NumberAnimation on opacity { from: 0; to: 1; duration: 90 }
+            NumberAnimation on opacity { from: 0; to: 1; duration: Tema.msRapido }
             Column {
                 id: columna
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: caja.margen }
                 Repeater {
                     model: Motor.menu?.lista ?? []
                     Boton {
                         id: opcion
                         required property var modelData
                         width: columna.width
-                        height: 34
-                        radius: 10
+                        height: Tema.altoFila
+                        radius: Tema.radioFila
                         onTocado: { const f = modelData.f; Motor.menu = null; f(); }
                         Row {
                             width: columna.width - 24; height: 20
                             spacing: 12
                             Simbolo { nombre: opcion.modelData.i; anchors.verticalCenter: parent.verticalCenter }
-                            Letra { width: parent.width - 30; text: opcion.modelData.t; anchors.verticalCenter: parent.verticalCenter }
+                            Letra { width: parent.width - 30 /* el ícono y el aire */; text: opcion.modelData.t; anchors.verticalCenter: parent.verticalCenter }
                         }
                     }
                 }

@@ -30,6 +30,7 @@ public:
     const Aplicacion *porVentana(const std::string &appId) const; // ventana -> aplicación
     const Aplicacion *porProceso(const std::string &nombre) const;
     std::vector<const Aplicacion *> buscar(std::string_view texto, size_t maximo) const;
+    std::vector<const Aplicacion *> porNombre() const; // todas, de la A a la Z
     void usar(const std::string &id);
     void importarGnome(const std::filesystem::path &estado); // arranque con lo que ya usaba en GNOME
 
