@@ -1,0 +1,38 @@
+# TEMPORAL, no se une: corre unos pocos guiones y deja las fotos.
+name: Ensayo (temporal)
+on:
+  push:
+    branches: [velocidad-ensayo]
+permissions:
+  contents: read
+concurrency:
+  group: velocidad-ensayo
+  cancel-in-progress: true
+jobs:
+  ensayo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { vez: [1, 2, 3, 4, 5] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: bin
+          key: motor-ubuntu2604-${{ hashFiles('motor/**', 'nucleo/src/reparto/**', 'construir-motor.sh') }}
+          fail-on-cache-miss: true # lo compila la CI de main
+      - run: docker run --rm --privileged -v "$PWD:/repo" -e HORYZON_LENTO=2 -e HORYZON_TOPE=240 -e HORYZON_PARALELO=1 ubuntu:26.04 /repo/.github/ci/contenedor.sh $(sed -n ${{ matrix.vez }}p .github/ensayo.txt)
+      - if: always()
+        run: sudo chown -R "$USER" .; grep -a '^bien\|^MAL\|fallas' .trabajo/prueba/*.txt || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ensayo-${{ matrix.vez }}
+          path: |
+            .trabajo/prueba/**/*.txt
+            .trabajo/prueba/**/*.log
+            .trabajo/prueba/**/*.png
+            .trabajo/construir.log
+            bin/*
+          include-hidden-files: true
+          retention-days: 3
