@@ -1,0 +1,15 @@
+# Qué cambió en cada versión
+
+La de arriba es la más nueva. `horyzon version` dice cuál tenés.
+
+## 0.1.0 (sin publicar)
+
+La primera con número.
+
+- **Actualizar es más seguro.** Te llega la última versión publicada, no lo que se está probando. Si no se puede instalar, queda la que tenías, y con `obtener.sh volver` volvés a la anterior.
+- **La pantalla bloqueada aguanta más.** La PC no se duerme sin bloquear, y si algo se cae mientras está bloqueada, vuelve para que puedas poner la contraseña.
+- **Las ventanas se acomodan en cuadros** parejos, y arrastrás una al lugar donde la soltás.
+- **Grupos con nombre:** clic derecho en un grupo de la barra. También recuerda sus programas y los abre juntos cuando se lo pedís.
+- **Cerrar una ventana con el mouse** desde la barra y desde el buscador, y a la fuerza si no responde.
+- **Una tarjeta la primera vez** muestra cuatro cosas que se hacen con el mouse.
+- Falta probar en más PC: lo pendiente está en https://github.com/B1T64/horyzon-desktop/issues
