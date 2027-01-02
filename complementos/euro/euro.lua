@@ -4,12 +4,17 @@
 local c = require("complemento")
 local compra, venta, veCompra
 
+local function pesos(n) -- 1500 -> $1.500
+    local t = ("%.0f"):format(n):reverse():gsub("%d%d%d", "%0."):reverse():gsub("^%.", "")
+    return "$" .. t
+end
+
 local function mostrar()
     if not venta then return c.muestra { icono = "money-symbolic", texto = "—", color = "tenue", ayuda = "sin datos todavía" } end
     return c.muestra {
         icono = "money-symbolic",
-        texto = ("€ $%.0f"):format(veCompra and compra or venta),
-        ayuda = ("compra $%.0f, venta $%.0f"):format(compra, venta),
+        texto = "€ " .. pesos(veCompra and compra or venta),
+        ayuda = "compra " .. pesos(compra) .. ", venta " .. pesos(venta),
     }
 end
 

@@ -29,7 +29,7 @@ hasta "pidió la dirección exacta" "grep -c 'GET /v1/dolares/blue ' '$T/web.log
 # Las de ejemplo en Lua y en Python, con lo que bajó de cada dirección.
 acepta euro; acepta brecha; barra '"otro:euro","otro:brecha"'; hasta "corre la de Lua" "corre euro" 1; hasta "corre la de Python" "corre brecha" 1
 hasta "se baja lo de las dos" "grep -cE 'GET /v1/(cotizaciones/eur|dolares/oficial) ' '$T/web.log'" 2; sleep 1; foto 11-lenguajes; pulsa 60 27; sleep 1; foto 12-euro; mover 960 700
-hasta "la ayuda de Lua entiende cualquier JSON" "cd complementos; lua -e 'local c = require(\"complemento\"); local j = c.leer([[ {\"a\":[1,-2.5e3,true,\"x\"],\"b\":{\"c\":\"A\\u00f1o \\ud83d\\ude00\\\\\"}} ]]); print(j.a[1], j.a[2], j.a[4], j.b.c, pcall(c.leer, \"[1,\") and 1 or 0)' | tr '\t' ' '" '1 -2500 x Año 😀\ 0'
+hasta "la ayuda de Lua entiende cualquier JSON" "cd complementos; lua -e 'local c = require(\"complemento\"); local j = c.leer([[ {\"a\":[1,-2.5e3,true,\"x\"],\"b\":{\"c\":\"A\\u00f1o \\ud83d\\ude00\\\\\"}} ]]); print(j.a[1], j.a[2] == -2500, j.a[4], j.b.c, pcall(c.leer, \"[1,\") and 1 or 0)' | tr '\t' ' '" '1 true x Año 😀\ 0'
 
 pieza cuelga Cuelga face-smile-symbolic <<'P'
 read x; echo '{"hola":1}'; echo '{"mostrar":{"icono":"face-smile-symbolic","texto":"viva"}}'; read x; while :; do :; done
@@ -75,6 +75,14 @@ P
 python3 -c "import json,sys; f=sys.argv[1]; j=json.load(open(f)); j['internet']=['https://dolarapi.com.'+'a'*60+'.'+'b'*40+'.otro.com/v1']; json.dump(j,open(f,'w'))" "$T/datos/horyzon/complementos/larga/pieza.json"
 barra '"otro:larga"'; hasta "pregunta por la del sitio largo" "capa complemento" 1; sleep .5; foto 10-largo
 permite; hasta "y era la tarjeta de esa" "corre larga" 1
+
+# Como la agrega una persona: editar, clic derecho en un lugar vacío, elegirla y salir.
+pieza mano Amano face-cool-symbolic <<'P'
+read x; echo '{"hola":1}'; read x
+P
+horyzon mostrar editar; sleep 1; pulsa 400 300 der; sleep .8; foto 13-catalogo; wtype amano; sleep .4; foto 14-elegida; wtype -k Return; sleep .5
+hasta "mientras edita no pregunta" "capa complemento" 0; wtype -k Escape; hasta "al salir de editar, sí" "capa complemento" 1; sleep .5; foto 15-mano
+permite; hasta "y queda andando" "corre mano" 1
 
 # Sin el servidor no hay datos: lo dice y no se cae.
 kill "$(pgrep -f 'http.server 18765' | head -1)"; kill $(interfaz); sleep 4; pulsa 1886 27 der; hasta "sin internet sigue, y lo cuenta" "corre dolar" 1; sleep .5; foto 9-sininternet
