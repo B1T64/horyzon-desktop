@@ -6,6 +6,6 @@ import qs.servicios.equipo
 Item {
     readonly property bool hay: Sonido.suena
     implicitWidth: rayas.width + 12
-    implicitHeight: 28
+    implicitHeight: Tema.altoPieza
     Rayas { id: rayas; anchors.centerIn: parent; alto: 20; espejo: true }
 }

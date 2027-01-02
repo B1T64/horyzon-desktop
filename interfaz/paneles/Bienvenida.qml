@@ -19,11 +19,12 @@ LazyLoader {
         Vidrio {
             id: caja
             anchors.fill: parent
-            NumberAnimation on opacity { from: 0; to: 1; duration: 90 }
+            NumberAnimation on opacity { from: 0; to: 1; duration: Tema.msRapido }
             Column {
                 id: todo
                 width: parent.width
                 padding: 24
+                readonly property int dibujo: 40
                 spacing: 18
                 Letra { text: "Cuatro cosas para hacer con el mouse"; tamano: 20; fuerte: true }
                 Repeater {
@@ -35,7 +36,7 @@ LazyLoader {
                     Row {
                         required property var modelData
                         spacing: 14
-                        Rectangle { width: 40; height: 40; radius: 12; color: Qt.alpha(Tema.acento, 0.22); Simbolo { anchors.centerIn: parent; nombre: modelData.i; implicitSize: 20 } }
+                        Rectangle { width: todo.dibujo; height: todo.dibujo; radius: 12; color: Qt.alpha(Tema.acento, 0.22); Simbolo { anchors.centerIn: parent; nombre: modelData.i; implicitSize: 20 } }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 2
@@ -44,7 +45,7 @@ LazyLoader {
                         }
                     }
                 }
-                Boton { x: parent.width - width - 24; activo: true; implicitHeight: 34; Letra { text: "Entendido" } }
+                Boton { x: parent.width - width - todo.padding; activo: true; implicitHeight: 34; Letra { text: "Entendido" } }
             }
             MouseArea { id: cierra; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Motor.ajustar({ bienvenida: false }) }
         }

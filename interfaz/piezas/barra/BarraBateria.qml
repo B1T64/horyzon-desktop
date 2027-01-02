@@ -9,7 +9,7 @@ Boton {
     activo: Motor.panel === "pieza:bateria"
     onTocado: Motor.alternarPanel("pieza:bateria")
     Row {
-        spacing: 6
+        spacing: Tema.juntas
         Simbolo { anchors.verticalCenter: parent.verticalCenter; nombre: Bateria.icono; tinta: Bateria.poca ? Tema.alerta : Bateria.enchufada ? Tema.segundo : Tema.texto }
         Letra { anchors.verticalCenter: parent.verticalCenter; text: Bateria.nivel + "%"; color: Bateria.poca ? Tema.alerta : Tema.texto }
     }

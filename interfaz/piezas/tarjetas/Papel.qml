@@ -26,15 +26,15 @@ Column {
         onFileChanged: { reload(); if (!pronto.running && text() !== papel.text) papel.text = text(); }
         Component.onCompleted: { papel.text = text(); raiz.cargado = true; papel.cursorPosition = papel.length; if (raiz.donde !== "fondo" && !raiz.edita) papel.forceActiveFocus(); }
     }
-    Timer { id: pronto; interval: 600; onTriggered: raiz.guardar() }
+    Timer { id: pronto; interval: Diseno.msGuardar; onTriggered: raiz.guardar() }
     Item {
         width: raiz.ancho; height: 26
-        Letra { text: "Notas"; tamano: 15; fuerte: true; anchors.verticalCenter: parent.verticalCenter }
+        Letra { text: "Notas"; tamano: Tema.letraGrande; fuerte: true; anchors.verticalCenter: parent.verticalCenter }
         Boton { anchors.right: parent.right; onTocado: { raiz.guardar(); Motor.correr(["xdg-open", raiz.ruta]); } Letra { text: raiz.donde === "fondo" ? "Abrir" : "Abrir como archivo"; color: Tema.tenue } }
     }
     Rectangle {
-        width: raiz.ancho; height: raiz.donde === "fondo" ? 220 : 380; radius: 11
-        color: Qt.alpha(Tema.superficie, 0.7)
+        width: raiz.ancho; height: raiz.donde === "fondo" ? 220 : 380; radius: Tema.radioCampo
+        color: Tema.tarjeta
         Flickable {
             id: rollo
             anchors { fill: parent; margins: 12 }
@@ -50,11 +50,11 @@ Column {
                 selectByMouse: true
                 color: Tema.texto
                 selectionColor: Tema.acento
-                font { family: Tema.letra; pixelSize: 14 }
+                font { family: Tema.letra; pixelSize: Tema.letraMedia }
                 onTextChanged: if (raiz.cargado && activeFocus) pronto.restart()
                 onCursorRectangleChanged: rollo.seguir(cursorRectangle)
             }
         }
-        Letra { visible: !papel.text; x: 12; y: 12; text: "Escribí lo que quieras recordar"; color: Tema.tenue; tamano: 14 }
+        Letra { visible: !papel.text; x: 12; y: 12; text: "Escribí lo que quieras recordar"; color: Tema.tenue; tamano: Tema.letraMedia }
     }
 }

@@ -14,6 +14,11 @@ Scope {
     property string clave: ""
     property string mensaje: ""
     property int temblor: 0
+    readonly property int seApaga: 60 // segundos sin tocar nada, ya bloqueada
+    readonly property int msOtraGuardia: 5000
+    readonly property int msInsistir: 500
+    readonly property int sacudon: 9 // píxeles que se corre el campo con una contraseña equivocada
+    readonly property size borrosa: Qt.size(960, 540) // la foto de atrás: va desenfocada, así que chica alcanza
     readonly property string pamPropio: Quickshell.env("HORYZON_PAM") ?? "" // solo para las pruebas
     readonly property int minutos: Motor.ajustes.bloquearMinutos ?? 5
 
@@ -36,9 +41,9 @@ Scope {
     // Uno nuevo por cada tiempo elegido: a Quickshell 0.3.2, si se le cambia, no avisa nunca más. Con un juego o "No apagar" se mira acá: niri no cuenta el freno de la barra si está tapada.
     Variants {
         model: raiz.minutos > 0 ? [raiz.minutos] : []
-        IdleMonitor { required property int modelData; enabled: !Motor.bloqueado && !Motor.juego && !Motor.cafe; timeout: modelData * 60; respectInhibitors: true; onIsIdleChanged: if (isIdle) Motor.bloqueado = true }
+        IdleMonitor { required property int modelData; enabled: !Motor.bloqueado && !Motor.juego && !Motor.cafe; timeout: modelData * 60 /* minutos */; respectInhibitors: true; onIsIdleChanged: if (isIdle) Motor.bloqueado = true }
     }
-    IdleMonitor { enabled: Motor.bloqueado; timeout: 60; respectInhibitors: false; onIsIdleChanged: if (isIdle) Motor.pedir("apagarPantallas") }
+    IdleMonitor { enabled: Motor.bloqueado; timeout: raiz.seApaga; respectInhibitors: false; onIsIdleChanged: if (isIdle) Motor.pedir("apagarPantallas") }
     SystemClock { id: reloj; precision: SystemClock.Minutes }
 
     // El botón de encendido, la tapa o "systemctl suspend" duermen la PC sin pasar por el menú: se los demora hasta que la pantalla esté tapada.
@@ -56,10 +61,10 @@ Scope {
         stdout: SplitParser { onRead: l => { if (l.startsWith(raiz.sesion + ": org.freedesktop.login1.Session.Lock (")) Motor.bloqueado = true; else if (l.includes(".PrepareForSleep (true")) raiz.durmiendo = true; else if (!raiz.durmiendo) guardia.sirve = true; } }
         onExited: if (sirve) otraGuardia.start()
     }
-    Timer { id: otraGuardia; interval: 5000; onTriggered: { raiz.durmiendo = false; guardia.running = true; } } // no corre con la PC dormida: es al despertar
+    Timer { id: otraGuardia; interval: raiz.msOtraGuardia; onTriggered: { raiz.durmiendo = false; guardia.running = true; } } // no corre con la PC dormida: es al despertar
 
     // Hyprland rechaza el bloqueo si en 5 s no pudo dibujarlo: quedaba un cartel de error, sin dónde poner la contraseña. Se insiste hasta que entre.
-    Timer { id: otraVez; interval: 500; onTriggered: if (Motor.bloqueado) candado.locked = Qt.binding(() => Motor.bloqueado) }
+    Timer { id: otraVez; interval: raiz.msInsistir; onTriggered: if (Motor.bloqueado) candado.locked = Qt.binding(() => Motor.bloqueado) }
     WlSessionLock {
         id: candado
         locked: Motor.bloqueado
@@ -72,7 +77,7 @@ Scope {
         }
         WlSessionLockSurface {
             color: Tema.fondo
-            Image { id: foto; anchors.fill: parent; source: Tema.fondoPantalla; fillMode: Image.PreserveAspectCrop; sourceSize { width: 960; height: 540 } visible: false }
+            Image { id: foto; anchors.fill: parent; source: Tema.fondoPantalla; fillMode: Image.PreserveAspectCrop; sourceSize: raiz.borrosa; visible: false }
             FastBlur { anchors.fill: foto; source: foto; radius: 48; visible: foto.status === Image.Ready }
             Rectangle { anchors.fill: parent; color: Qt.alpha(Tema.fondo, 0.5) }
             Column {
@@ -83,7 +88,7 @@ Scope {
             Column {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: parent.height * 0.2 }
                 spacing: 12
-                Letra { anchors.horizontalCenter: parent.horizontalCenter; text: Quickshell.env("USER") ?? ""; tamano: 17; fuerte: true }
+                Letra { anchors.horizontalCenter: parent.horizontalCenter; text: Quickshell.env("USER") ?? ""; tamano: Tema.letraTitulo; fuerte: true }
                 Campo {
                     id: campo
                     width: 320
@@ -103,8 +108,8 @@ Scope {
                     SequentialAnimation {
                         id: sacudir
                         loops: 3
-                        NumberAnimation { target: corrido; property: "x"; to: 9; duration: 45 }
-                        NumberAnimation { target: corrido; property: "x"; to: -9; duration: 70 }
+                        NumberAnimation { target: corrido; property: "x"; to: raiz.sacudon; duration: 45 }
+                        NumberAnimation { target: corrido; property: "x"; to: -raiz.sacudon; duration: 70 }
                         NumberAnimation { target: corrido; property: "x"; to: 0; duration: 45 }
                     }
                 }

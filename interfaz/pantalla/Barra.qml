@@ -12,7 +12,7 @@ PanelWindow {
     readonly property int lejos: Diseno.barra.lejos
     screen: modelData
     anchors { top: !Diseno.abajo; bottom: Diseno.abajo; left: true; right: true }
-    margins { top: Diseno.abajo ? 0 : lejos; bottom: Diseno.abajo ? lejos : 0; left: 12; right: 12 }
+    margins { top: Diseno.abajo ? 0 : lejos; bottom: Diseno.abajo ? lejos : 0; left: Diseno.margen; right: Diseno.margen }
     implicitHeight: Diseno.alto
     exclusiveZone: Diseno.reserva ? Diseno.alto : 0
     color: "transparent"
@@ -24,7 +24,15 @@ PanelWindow {
         id: fondo
         anchors.fill: parent
         radius: height / 2
-        MouseArea { anchors.fill: parent; onClicked: Motor.panel = "" } // donde no hay nada, cierra lo que esté abierto
+        MouseArea { // donde no hay nada: el clic cierra lo que esté abierto, y el derecho abre el menú del fondo
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: e => {
+                if (e.button === Qt.LeftButton) { Motor.panel = ""; return; }
+                const arriba = Diseno.abajo ? barra.screen.height - barra.lejos - barra.height : barra.lejos;
+                Escritorio.menu(barra.screen, Diseno.margen + e.x, arriba + e.y);
+            }
+        }
         FilaBarra { anchors.fill: parent; salida: barra.screen?.name ?? "" }
     }
 }

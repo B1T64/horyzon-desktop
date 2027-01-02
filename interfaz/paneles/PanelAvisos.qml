@@ -13,7 +13,7 @@ Panel {
         Column {
             id: izquierda
             width: 300
-            spacing: 14
+            spacing: Tema.entrePartes
             Pieza { pid: "calendario"; donde: "menu" }
             Rectangle { width: parent.width; height: 1; color: Tema.borde }
             Pieza { pid: "clima"; donde: "menu" }

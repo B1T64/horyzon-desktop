@@ -10,7 +10,7 @@ import qs.servicios.equipo
 
 Panel {
     nombre: "control"
-    ancho: 412
+    ancho: Tema.anchoUtil + 2 * 16
     lado: Qt.AlignRight
     Flickable {
         id: rollo
@@ -20,11 +20,12 @@ Panel {
         Column {
             id: todo
             property string abierto: "" // red, bluetooth
-            readonly property real util: 380
+            readonly property real util: Tema.anchoUtil
+            readonly property int masCercanas: 8 // redes o aparatos que se muestran
             readonly property var wifi: Catalogo.wifi
             readonly property var azul: Catalogo.azul
             padding: 16
-            spacing: 14
+            spacing: Tema.entrePartes
             function abrir(que: string): void { abierto = abierto === que ? "" : que; }
 
             Grid {
@@ -42,7 +43,7 @@ Panel {
                 Fila { visible: todo.wifi !== null; icono: "network-wireless-symbolic"; texto: "Wifi"; detalle: Networking.wifiEnabled ? "Apagar" : "Prender"; onTocado: Networking.wifiEnabled = !Networking.wifiEnabled }
                 Repeater {
                     // Con ScriptModel cada fila queda como está al cambiar la señal de otra: si no, se borraba la clave a medio escribir.
-                    model: ScriptModel { values: (todo.wifi?.networks.values ?? []).filter(r => r.name && Networking.wifiEnabled).sort((x, y) => y.connected - x.connected || y.signalStrength - x.signalStrength).slice(0, 8) }
+                    model: ScriptModel { values: (todo.wifi?.networks.values ?? []).filter(r => r.name && Networking.wifiEnabled).sort((x, y) => y.connected - x.connected || y.signalStrength - x.signalStrength).slice(0, todo.masCercanas) }
                     Column {
                         id: red
                         required property var modelData
@@ -71,7 +72,7 @@ Panel {
                 Fila { icono: "bluetooth-active-symbolic"; texto: "Bluetooth"; detalle: todo.azul?.enabled ? "Apagar" : "Prender"; onTocado: todo.azul.enabled = !todo.azul.enabled }
                 Fila { visible: todo.azul?.enabled ?? false; icono: "list-add-symbolic"; texto: todo.azul?.discovering ? "Buscando…" : "Buscar aparatos"; onTocado: todo.azul.discovering = !todo.azul.discovering }
                 Repeater {
-                    model: (todo.azul?.devices.values ?? []).filter(d => d.deviceName).sort((x, y) => y.connected - x.connected || y.paired - x.paired).slice(0, 8)
+                    model: (todo.azul?.devices.values ?? []).filter(d => d.deviceName).sort((x, y) => y.connected - x.connected || y.paired - x.paired).slice(0, todo.masCercanas)
                     Fila {
                         required property var modelData
                         icono: "bluetooth-active-symbolic"

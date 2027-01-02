@@ -2,4 +2,4 @@
 import QtQuick
 import qs.servicios
 
-Item { implicitWidth: 11; implicitHeight: 28; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: Qt.alpha(Tema.texto, 0.3) } }
+Item { implicitWidth: 11; implicitHeight: Tema.altoPieza; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: Qt.alpha(Tema.texto, 0.3) } }

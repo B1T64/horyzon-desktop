@@ -15,6 +15,8 @@ LazyLoader {
     property var alCerrar: () => { Motor.panel = ""; }
     default property Component contenido
     active: abierto
+    readonly property int separa: 6 // entre la barra, o la pieza que lo abre, y el panel
+    readonly property int sobra: 60 // lo que queda libre de pantalla del otro lado, para que se vea dónde tocar para cerrarlo
 
     PanelWindow {
         id: ventana
@@ -40,15 +42,15 @@ LazyLoader {
             readonly property rect junto: pieza ?? Qt.rect(0, bordeBarra, 0, Diseno.alto)
             readonly property bool encima: junto.y + junto.height / 2 > ventana.height / 2 // se abre para arriba
             readonly property bool fijo: cargador.arriba >= 0
-            height: Math.min(adentro.implicitHeight, fijo ? ventana.height - y - 60 : encima ? junto.y - 18 : ventana.height - junto.y - junto.height - 66)
-            y: fijo ? cargador.arriba : encima ? junto.y - 6 - height : junto.y + junto.height + 6
-            x: pieza ? Math.max(12, Math.min(ventana.width - width - 12, pieza.x + (pieza.width - width) / 2)) : lado === Qt.AlignRight ? ventana.width - width - 12 : lado === Qt.AlignLeft ? 12 : (ventana.width - width) / 2
+            height: Math.min(adentro.implicitHeight, fijo ? ventana.height - y - cargador.sobra : encima ? junto.y - cargador.separa - Diseno.margen : ventana.height - junto.y - junto.height - cargador.separa - cargador.sobra)
+            y: fijo ? cargador.arriba : encima ? junto.y - cargador.separa - height : junto.y + junto.height + cargador.separa
+            x: pieza ? Math.max(Diseno.margen, Math.min(ventana.width - width - Diseno.margen, pieza.x + (pieza.width - width) / 2)) : lado === Qt.AlignRight ? ventana.width - width - Diseno.margen : lado === Qt.AlignLeft ? Diseno.margen : (ventana.width - width) / 2
             clip: true
             focus: true
             Keys.onEscapePressed: cargador.alCerrar()
             MouseArea { anchors.fill: parent }
             Loader { id: adentro; anchors { left: parent.left; right: parent.right } height: parent.height; sourceComponent: cargador.contenido; focus: true }
-            NumberAnimation on opacity { from: 0; to: 1; duration: 90 }
+            NumberAnimation on opacity { from: 0; to: 1; duration: Tema.msRapido }
             Mover on scale { from: 0.96; to: 1; tipo: "abrir" }
         }
     }

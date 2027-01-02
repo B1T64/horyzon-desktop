@@ -15,6 +15,6 @@ Boton {
         Dato { text: reloj.date.toLocaleString(Qt.locale("es_AR"), "ddd d MMM  HH:mm") }
         Simbolo { visible: Clima.ahora !== null; nombre: (Clima.ahora?.icono ?? "weather-clear") + "-symbolic"; tinta: Tema.tenue }
         Dato { visible: Clima.ahora !== null; text: (Clima.ahora?.t ?? 0) + "°"; color: Tema.tenue }
-        Rectangle { visible: Avisos.lista.length > 0; width: 7; height: 7; radius: 4; color: Tema.segundo; anchors.verticalCenter: parent.verticalCenter }
+        Rectangle { visible: Avisos.lista.length > 0; width: 7; height: width; radius: width / 2; color: Tema.segundo; anchors.verticalCenter: parent.verticalCenter }
     }
 }

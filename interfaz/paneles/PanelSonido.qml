@@ -6,7 +6,7 @@ import qs.servicios
 
 Panel {
     nombre: "sonido"
-    ancho: 412
+    ancho: Tema.anchoUtil + 2 * 16
     lado: Qt.AlignRight
     Flickable {
         implicitHeight: todo.implicitHeight
@@ -15,8 +15,8 @@ Panel {
         Column {
             id: todo
             padding: 16
-            spacing: 6
-            Letra { text: "Sonido"; tamano: 15; fuerte: true; leftPadding: 10 }
+            spacing: Tema.juntas
+            Letra { text: "Sonido"; tamano: Tema.letraGrande; fuerte: true; leftPadding: 10 }
             Repeater { model: Catalogo.cosas.sonido.partes; Pieza { required property string modelData; pid: modelData; donde: "menu" } }
         }
     }

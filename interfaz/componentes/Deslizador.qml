@@ -6,22 +6,18 @@ Item {
     id: raiz
     property real valor: 0
     signal cambiado(real nuevo)
+    readonly property int perilla: 14
     implicitHeight: 24
-    Rectangle {
-        anchors.verticalCenter: parent.verticalCenter
-        width: parent.width; height: 6; radius: 3
-        color: Qt.alpha(Tema.texto, 0.14)
-        Rectangle { width: Math.max(6, parent.width * Math.min(1, raiz.valor)); height: 6; radius: 3; color: Tema.acento }
-    }
-    Rectangle { x: (raiz.width - width) * Math.min(1, raiz.valor); anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; radius: 7; color: Tema.texto; scale: zona.containsMouse || zona.pressed ? 1.2 : 1 }
+    Nivel { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; valor: Math.min(1, raiz.valor); color: Qt.alpha(Tema.texto, 0.14) }
+    Rectangle { x: (raiz.width - width) * Math.min(1, raiz.valor); anchors.verticalCenter: parent.verticalCenter; width: raiz.perilla; height: width; radius: width / 2; color: Tema.texto; scale: zona.containsMouse || zona.pressed ? 1.2 : 1 }
     MouseArea {
         id: zona
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        function poner(x: real): void { raiz.cambiado(Math.max(0, Math.min(1, (x - 7) / (width - 14)))); }
+        function poner(x: real): void { raiz.cambiado(Math.max(0, Math.min(1, (x - raiz.perilla / 2) / (width - raiz.perilla)))); }
         onPressed: e => poner(e.x)
         onPositionChanged: e => { if (pressed) poner(e.x); }
-        onWheel: e => { const n = Muesca.sumar(e.angleDelta.y); if (n) raiz.cambiado(Math.max(0, Math.min(1, raiz.valor + n * 0.05))); }
+        onWheel: e => { const n = Muesca.sumar(e.angleDelta.y); if (n) raiz.cambiado(Math.max(0, Math.min(1, raiz.valor + n * Muesca.paso))); }
     }
 }

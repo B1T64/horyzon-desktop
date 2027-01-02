@@ -8,18 +8,22 @@ import qs.servicios
 Rectangle {
     id: raiz
     required property var grupo
-    readonly property int maximo: 5
+    readonly property int maximo: 5 // íconos; los demás se cuentan: "+3"
+    readonly property int icono: 20
+    readonly property int bolita: 12 // un grupo vacío
+    readonly property int nombreMaximo: 96
+    readonly property int arrastra: 10 // píxeles: menos que esto es un clic
     readonly property var suyas: Motor.ventanas.filter(v => v.escritorio === grupo.id).sort((a, b) => a.orden - b.orden || a.id - b.id)
     signal lleva(var ventana, real x) // mientras se arrastra, en coordenadas de la ventana
     signal suelta(var ventana, real x)
     property bool destino: false // le van a soltar un ícono encima
     readonly property bool lleno: suyas.length > 0 || grupo.nombre !== ""
-    height: lleno ? 28 : 12
-    width: lleno ? fila.width + 12 + (rotulo.visible ? 6 : 0) : grupo.activo ? 30 : 12
+    height: lleno ? Tema.altoPieza : bolita
+    width: lleno ? fila.width + 12 + (rotulo.visible ? 6 : 0) : grupo.activo ? 30 : bolita
     radius: height / 2
     color: destino ? Qt.alpha(Tema.segundo, 0.5) : grupo.urgente ? Qt.alpha(Tema.alerta, 0.5) : lleno ? Qt.alpha(grupo.activo ? Tema.acento : Tema.texto, grupo.activo ? 0.28 : zona.containsMouse ? 0.12 : 0.06) : grupo.activo ? Tema.acento : Qt.alpha(Tema.tenue, 0.35)
     Behavior on width { Mover {} }
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Tema.msSuave } }
     MouseArea {
         id: zona
         anchors { fill: parent; margins: raiz.lleno ? 0 : -6 }
@@ -30,10 +34,10 @@ Rectangle {
         property real desde: 0
         property bool lejos: false
         function en(x: real): var { return raiz.suyas[cual(x)] ?? null; }
-        function cual(x: real): int { return Math.floor((x - fila.x - (rotulo.visible ? rotulo.width + fila.spacing : 0)) / 24); }
+        function cual(x: real): int { return Math.floor((x - fila.x - (rotulo.visible ? rotulo.width + fila.spacing : 0)) / (raiz.icono + fila.spacing)); }
         onPressed: e => { desde = e.x; lejos = false; tomada = e.button === Qt.LeftButton ? tocada(e.x) : null; }
         function tocada(x: real): var { return cual(x) < raiz.maximo ? en(x) : null; }
-        onPositionChanged: e => { if (!pressed || !tomada) return; lejos = lejos || Math.abs(e.x - desde) > 10; if (lejos) raiz.lleva(tomada, mapToItem(null, e.x, 0).x); }
+        onPositionChanged: e => { if (!pressed || !tomada) return; lejos = lejos || Math.abs(e.x - desde) > raiz.arrastra; if (lejos) raiz.lleva(tomada, mapToItem(null, e.x, 0).x); }
         onCanceled: { if (lejos) raiz.suelta(null, 0); tomada = null; }
         onReleased: e => { if (lejos) raiz.suelta(tomada, mapToItem(null, e.x, 0).x); }
         onClicked: e => {
@@ -50,17 +54,17 @@ Rectangle {
         id: fila
         anchors.centerIn: parent
         spacing: 4
-        Letra { id: rotulo; visible: text; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 96); text: raiz.grupo.nombre; tamano: 12; fuerte: true; opacity: raiz.grupo.activo ? 1 : 0.7 }
+        Letra { id: rotulo; visible: text; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, raiz.nombreMaximo); text: raiz.grupo.nombre; tamano: Tema.letraChica; fuerte: true; opacity: raiz.grupo.activo ? 1 : 0.7 }
         Repeater {
             model: ScriptModel { values: raiz.suyas.slice(0, raiz.maximo); objectProp: "id" }
             Icono {
                 required property var modelData
                 nombre: modelData.icono
-                implicitSize: 20
+                implicitSize: raiz.icono
                 opacity: modelData.id === Motor.actual || !raiz.grupo.activo ? 1 : 0.6
                 Rectangle { visible: parent.modelData.id === Motor.actual; anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom } width: 8; height: 2; radius: 1; color: Tema.acento }
             }
         }
-        Letra { visible: raiz.suyas.length > raiz.maximo; anchors.verticalCenter: parent.verticalCenter; text: "+" + (raiz.suyas.length - raiz.maximo); tamano: 12; color: Tema.tenue }
+        Letra { visible: raiz.suyas.length > raiz.maximo; anchors.verticalCenter: parent.verticalCenter; text: "+" + (raiz.suyas.length - raiz.maximo); tamano: Tema.letraChica; color: Tema.tenue }
     }
 }
