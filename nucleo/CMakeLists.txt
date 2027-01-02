@@ -81,7 +81,7 @@ add_executable(horyzon src/main.cpp)
 target_link_libraries(horyzon PRIVATE nucleo)
 
 # Las piezas de ejemplo: cada una queda en su carpeta con su pieza.json, lista para copiar.
-foreach(p dolar)
+foreach(p dolar procesador espectro)
   set(de ${CMAKE_CURRENT_SOURCE_DIR}/../complementos/${p})
   add_executable(pieza-${p} ${de}/${p}.cpp)
   target_include_directories(pieza-${p} PRIVATE ${de}/..)
@@ -89,9 +89,9 @@ foreach(p dolar)
   set_target_properties(pieza-${p} PROPERTIES OUTPUT_NAME ${p} RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/complementos/${p})
   configure_file(${de}/pieza.json ${CMAKE_CURRENT_BINARY_DIR}/complementos/${p}/pieza.json COPYONLY)
 endforeach()
-# Las que no se compilan llevan al lado la ayuda de su lenguaje. Lua no viene con el sistema: sin él, ese ejemplo no se ofrece.
+# Las que no se compilan llevan al lado la ayuda de su lenguaje. Lua no viene con el sistema: sin él, esos ejemplos no se ofrecen.
 find_program(HORYZON_LUA lua)
-foreach(p brecha.py euro.lua)
+foreach(p brecha.py inflacion.py euro.lua memoria.lua)
   get_filename_component(n ${p} NAME_WE)
   get_filename_component(lenguaje ${p} LAST_EXT)
   if(lenguaje STREQUAL ".lua" AND NOT HORYZON_LUA)

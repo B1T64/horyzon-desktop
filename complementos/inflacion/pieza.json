@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "nombre": "Inflación",
+  "icono": "view-sort-ascending-symbolic",
+  "programa": "inflacion.py",
+  "internet": [
+    "https://api.argentinadatos.com/v1/finanzas/indices/inflacion"
+  ],
+  "cadaMinutos": 720
+}

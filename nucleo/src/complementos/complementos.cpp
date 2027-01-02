@@ -135,7 +135,10 @@ void Complementos::hacer(const std::string &id, const std::string &que, Hora t) 
         for (auto &b : i->second.bajadas) b.cuando = {};
     } else if (std::ranges::contains(clics, que)) i->second.pieza.clic(que, t);
 }
-void Complementos::sonar(const std::vector<int> &bandas, Hora t) { for (auto &[id, p] : puestas_) if (p.manifiesto.sonido) p.pieza.sonido(bandas, t); }
+void Complementos::sonar(const std::vector<int> &bandas, Hora t) {
+    bandas_ = bandas;
+    for (auto &[id, p] : puestas_) if (p.manifiesto.sonido) p.pieza.sonido(bandas, t);
+}
 void Complementos::pausar(bool si) {
     if (std::exchange(pausa_, si) == si || !si) return;
     for (auto &[id, p] : puestas_) {
@@ -194,6 +197,7 @@ void Complementos::tic(Hora t) {
         }
         const bool lista = p.pieza.lista();
         if (lista && !p.saludada) for (size_t i = 0; i < p.bajadas.size(); ++i) if (p.bajadas[i].tiene) p.pieza.dato(int(i), p.bajadas[i].texto, t); // recién abierta: lo último que se bajó
+        if (lista && !p.saludada && p.manifiesto.sonido) p.pieza.sonido(bandas_, t); // aunque no suene nada: así ya dibuja algo
         p.saludada = p.pieza.lista();
         despertar(p, t);
         if (p.pieza.tomarCambio()) contar(id, p.pieza.muestra(), p.pieza.apagada() ? "Falló tres veces seguidas" : "");

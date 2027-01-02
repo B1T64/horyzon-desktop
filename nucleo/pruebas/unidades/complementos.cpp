@@ -188,8 +188,10 @@ TEST_CASE("pieza.json: lo que falta o sobra se rechaza y se dice") {
     CHECK_FALSE(con("programa", ".dolar"));
     c.escribir("dolar/dolar.py", "#!/usr/bin/env python3\n");
     std::filesystem::permissions(c.r / "dolar/dolar.py", std::filesystem::perms::owner_all);
-    for (const auto *l : {"#!/usr/bin/env no-existe", "#!/usr/bin/no-existe -x", "#! /opt/no-existe"}) { CAPTURE(l); c.escribir("dolar/dolar.py", l + std::string("\n")); CHECK(con("programa", "dolar.py").error() == "Para usarla hay que instalar no-existe"); }
-    for (const auto *l : {"#!/usr/bin/env sh", "#!/bin/sh -e", "\x7f" "ELF"}) { CAPTURE(l); c.escribir("dolar/dolar.py", l + std::string("\n")); CHECK(con("programa", "dolar.py")); }
+    for (const auto *l : {"#!/usr/bin/env no-existe", "#!/usr/bin/env -S no-existe -u", "#!/usr/bin/env -S A=1 no-existe", "#!/usr/bin/no-existe -x", "#! /opt/no-existe"}) { CAPTURE(l); c.escribir("dolar/dolar.py", l + std::string("\n")); CHECK(con("programa", "dolar.py").error() == "Para usarla hay que instalar no-existe"); }
+    for (const auto *l : {"#!/usr/bin/env sh", "#!/usr/bin/env -S sh -e", "#!/bin/sh -e", "\x7f" "ELF"}) { CAPTURE(l); c.escribir("dolar/dolar.py", l + std::string("\n")); CHECK(con("programa", "dolar.py")); }
+    c.escribir("dolar/dolar.py", "#!" + std::string(300, 'x') + "\n");
+    CHECK(con("programa", "dolar.py").error().size() < 300); // no se lee entero antes de aceptarla
     std::filesystem::remove(c.r / "dolar/dolar");
     std::filesystem::create_symlink("/bin/sh", c.r / "dolar/dolar");
     CHECK_FALSE(probar(bien));
@@ -271,7 +273,7 @@ TEST_CASE("el encargado: no corre nada sin aceptar, y si cambia vuelve a pregunt
     SECTION("la despierta cada tanto, y solo la que pide el sonido lo recibe") {
         const auto otra = [&](const std::string &id, const std::string &pide) {
             c.escribir("piezas/" + id + "/pieza.json", R"({"api":1,"nombre":"Otra","icono":"x","programa":"p")" + pide + "}");
-            c.escribir("piezas/" + id + "/p", "#!/bin/sh\n" + saludo + R"(while read x; do echo "{\"mostrar\":{\"texto\":\"$(echo "$x" | tr -dc a-z)\"}}"; done)");
+            c.escribir("piezas/" + id + "/p", "#!/bin/sh\n" + saludo + R"(while read x; do echo "{\"mostrar\":{\"texto\":\"$(echo "$x" | tr -dc a-z0-9)\"}}"; done)");
             std::filesystem::permissions(c.r / "piezas" / id / "p", std::filesystem::perms::owner_all);
             m.hacer(id, "preparar", t0);
             CHECK(dijo.back()["sonido"] == (id == "oye"));
@@ -283,8 +285,10 @@ TEST_CASE("el encargado: no corre nada sin aceptar, y si cambia vuelve a pregunt
         REQUIRE(vueltas([&] { return dice("rato", "datorato"); }));
         REQUIRE(m.pendiente()); // dentro del segundo que viene, en punto
         CHECK(*m.pendiente() - Pieza::Reloj::now() <= 1s);
-        CHECK(vueltas([&] { m.sonar({1, 2}, Pieza::Reloj::now()); return dice("oye", "bandasdatosonido"); }));
-        CHECK_FALSE(dice("rato", "bandasdatosonido"));
+        CHECK(vueltas([&] { return dice("oye", "bandas0000000000datosonido"); })); // recién abierta, aunque no suene nada
+        m.sonar({1, 2}, Pieza::Reloj::now());
+        CHECK(vueltas([&] { return dice("oye", "bandas12datosonido"); }));
+        CHECK_FALSE(dice("rato", "bandas12datosonido"));
         m.poner({});
         for (const auto *id : {"oye", "rato"}) borrarPieza(c.r / "aceptadas" / id);
     }

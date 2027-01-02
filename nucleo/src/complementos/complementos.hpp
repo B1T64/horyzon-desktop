@@ -3,6 +3,7 @@
 #pragma once
 #include "complementos/manifiesto.hpp"
 #include "complementos/pieza.hpp"
+#include "equipo/sonido.hpp"
 #include <functional>
 #include <map>
 
@@ -49,6 +50,7 @@ private:
     std::function<void(const json &)> decir_;
     Encerrar encerrar_;
     std::map<std::string, Puesta> puestas_;
+    std::vector<int> bandas_ = std::vector<int>(Rayas::cuantas); // lo último que sonó
     bool pausa_ = false;
     Encierro encierro_ = Encierro::sinProbar;
     std::unique_ptr<Proceso> prueba_;
