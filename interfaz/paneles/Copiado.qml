@@ -33,7 +33,7 @@ Panel {
             HoverHandler { id: zona }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Motor.pedir("pegar", { id: copia.modelData.id }); Motor.panel = ""; } }
             Text { id: texto; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 9; rightMargin: lista.botones } text: copia.modelData.texto.trim(); textFormat: Text.PlainText; maximumLineCount: 3; wrapMode: Text.Wrap; elide: Text.ElideRight; color: Tema.texto; font { family: Tema.letra; pixelSize: Tema.letraNormal } }
-            Image { visible: !!copia.modelData.imagen; source: copia.modelData.imagen ? "file://" + copia.modelData.imagen : ""; asynchronous: true; fillMode: Image.PreserveAspectFit; horizontalAlignment: Image.AlignLeft; anchors { fill: parent; margins: 8; rightMargin: lista.botones } sourceSize.height: 160 }
+            Image { visible: !!copia.modelData.imagen; source: Motor.direccion(copia.modelData.imagen ?? ""); asynchronous: true; fillMode: Image.PreserveAspectFit; horizontalAlignment: Image.AlignLeft; anchors { fill: parent; margins: 8; rightMargin: lista.botones } sourceSize.height: 160 }
             Row {
                 anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                 Boton { visible: zona.hovered || copia.modelData.fija; onTocado: Motor.pedir("fijar", { id: copia.modelData.id }); Simbolo { nombre: "view-pin-symbolic"; tinta: copia.modelData.fija ? Tema.acento : Tema.tenue; implicitSize: 15 } }

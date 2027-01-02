@@ -12,7 +12,7 @@ Singleton {
     property var alLeer: null
 
     readonly property bool propio: Motor.ajustes.fondo === "horizonte"
-    function imagen(f: string): string { const i = f === "horizonte" ? Horizonte.imagen : f; return i ? "file://" + i : ""; }
+    function imagen(f: string): string { return Motor.direccion(f === "horizonte" ? Horizonte.imagen : f); }
 
     readonly property int cada: propio ? Horizonte.cada : Math.max(0, parseInt(Motor.ajustes.fondoCada) || 0) // minutos; 0 = nunca
     readonly property bool tenir: Motor.ajustes.coloresDelFondo ?? false

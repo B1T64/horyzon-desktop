@@ -85,7 +85,7 @@ Singleton {
     }
     // Cartelito propio: no pasa por el sistema de avisos, y queda en la lista.
     function nota(titulo: string, texto: string, icono: string, largo: bool, alTocar: var, botones: var, imagen: var): void {
-        const n = suelto({ propio: true, summary: titulo, body: texto, appIcon: icono, image: imagen ? "file://" + encodeURI(imagen) : "", expireTimeout: largo ? msLargo : msCorto, alTocar });
+        const n = suelto({ propio: true, summary: titulo, body: texto, appIcon: icono, image: Motor.direccion(imagen ?? ""), expireTimeout: largo ? msLargo : msCorto, alTocar });
         // En la lista queda sin botones: "Deshacer" o "Cerrar" un rato después harían otra cosa.
         const guardado = suelto(n);
         n.actions = botones ?? [];

@@ -94,7 +94,7 @@ Panel {
                 height: foto.implicitHeight
                 scale: todo.escala
                 transformOrigin: Item.TopLeft
-                Image { id: foto; source: Motor.captura ? "file://" + encodeURI(Motor.captura) : ""; cache: false }
+                Image { id: foto; source: Motor.direccion(Motor.captura); cache: false }
                 Canvas {
                     id: lienzo
                     anchors.fill: parent

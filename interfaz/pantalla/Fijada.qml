@@ -20,7 +20,7 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "horyzon-fijada"
     WlrLayershell.layer: WlrLayer.Top
-    Image { id: foto; anchors.fill: parent; source: "file://" + encodeURI(raiz.modelData); fillMode: Image.PreserveAspectFit }
+    Image { id: foto; anchors.fill: parent; source: Motor.direccion(raiz.modelData); fillMode: Image.PreserveAspectFit }
     Rectangle { anchors.fill: parent; color: "transparent"; border { width: 2; color: Tema.acento } }
     MouseArea {
         id: mano

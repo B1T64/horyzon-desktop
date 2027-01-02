@@ -91,7 +91,7 @@ Singleton {
         // Abre la carpeta con el archivo ya elegido, en el explorador que tenga la PC.
         const carpeta = { identifier: "carpeta", text: "Ver en la carpeta", invoke: () => Quickshell.execDetached([
             "dbus-send", "--type=method_call", "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
-            "org.freedesktop.FileManager1.ShowItems", "array:string:file://" + encodeURI(ruta), "string:"]) };
+            "org.freedesktop.FileManager1.ShowItems", "array:string:" + direccion(ruta), "string:"]) };
         Avisos.nota("Captura guardada", "También quedó copiada", "camera-photo-symbolic", false, marcar, [dibujar, fijar, carpeta], ruta);
     }
 
@@ -106,9 +106,11 @@ Singleton {
         textoInicial = "";
         panel = panel === que ? "" : que;
     }
+    // Los nombres de archivo llevan signos que en una dirección son otra cosa: "foto #1.jpg", "50%.png", "¿qué?.jpg".
+    function direccion(ruta: string): string { return ruta ? "file://" + encodeURIComponent(ruta).replace(/%2F/g, "/") : ""; }
     function icono(nombre: string): string {
         if (!nombre) return Quickshell.iconPath("application-x-executable");
-        return nombre.startsWith("/") ? "file://" + nombre : Quickshell.iconPath(nombre, "application-x-executable");
+        return nombre.startsWith("/") ? direccion(nombre) : Quickshell.iconPath(nombre, "application-x-executable");
     }
 
     function leer(m: var): void {

@@ -261,7 +261,7 @@ PanelWindow {
                         Letra { x: 10; y: 8; width: parent.width - 44; text: tira.modelData.titulo }
                         Item {
                             anchors { fill: parent; topMargin: 32; margins: 8 }
-                            Image { anchors.centerIn: parent; visible: tira.foto !== null; source: tira.foto ? "file://" + tira.foto.ruta : ""; width: tira.foto?.ancho ?? 0; height: tira.foto?.alto ?? 0; cache: false }
+                            Image { anchors.centerIn: parent; visible: tira.foto !== null; source: Motor.direccion(tira.foto?.ruta ?? ""); width: tira.foto?.ancho ?? 0; height: tira.foto?.alto ?? 0; cache: false }
                             Icono { anchors.centerIn: parent; visible: tira.foto === null; nombre: tira.modelData.icono; implicitSize: 56 }
                         }
                         MouseArea { id: sobre; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.MiddleButton; onClicked: e => { Motor.pedir(e.button === Qt.MiddleButton ? "cerrar" : "enfocar", { id: tira.modelData.id }); if (e.button === Qt.LeftButton) vistas.visible = false; } }
