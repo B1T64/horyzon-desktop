@@ -1,0 +1,3 @@
+# Lo de otros, para que GitHub no lo cuente como nuestro
+motor/niri/** linguist-vendored
+motor/xwayland-satellite/** linguist-vendored

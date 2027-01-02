@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ventanas a las que se les pidió cerrarse y no contestan. Solo avisa y, si la persona lo elige, fuerza: nunca solo.
-// Quién no contesta lo averiguan niri y el traductor de X11 (parches/) con un saludo: un programa que pregunta si guardar contesta, y no cuenta.
+// Quién no contesta lo averiguan niri y el traductor de X11 (motor/) con un saludo: un programa que pregunta si guardar contesta, y no cuenta.
 #pragma once
 #include "ventanas/estado.hpp"
 #include <chrono>

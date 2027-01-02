@@ -1,23 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "ajustes.hpp"
+#include "base/archivos.hpp"
 #include "equipo/aparatos.hpp"
 #include <algorithm>
 #include <cstdio>
-#include <fstream>
-#include <iterator>
 
 namespace horyzon {
 namespace fs = std::filesystem;
 using nlohmann::json;
-
-bool guardarArchivo(const fs::path &ruta, const std::string &t) {
-    std::error_code e;
-    fs::create_directories(ruta.parent_path(), e);
-    fs::path nuevo = ruta; nuevo += ".nuevo";
-    { std::ofstream f(nuevo); if (!(f << t) || !f.flush()) return false; }
-    fs::rename(nuevo, ruta, e);
-    return !e;
-}
 
 namespace {
 // Lo que el usuario puso con otra forma que lo de fábrica (un número donde va una lista) se saltea: un solo valor
@@ -38,18 +28,27 @@ json conForma(const json &fabrica, const json &propio, const std::string &donde 
 }
 }
 
-Ajustes::Ajustes(json fabrica, fs::path propio) : fabrica_(std::move(fabrica)), ruta_(std::move(propio)) {
-    if (std::ifstream f(ruta_); f) {
-        propios_ = json::parse(f, nullptr, false, true);
-        if (!propios_.is_object()) { // no se pisa: queda al lado por si lo escribió a mano
-            std::error_code e;
-            fs::path roto = ruta_; roto += ".roto";
-            fs::rename(ruta_, roto, e);
-            std::fprintf(stderr, "horyzon: %s no es JSON válido; se guardó como %s\n", ruta_.c_str(), roto.c_str());
-            propios_ = json::object();
-        }
+Ajustes::Ajustes(json fabrica, fs::path propio) : fabrica_(std::move(fabrica)), ruta_(std::move(propio)) { leerPropios(); juntar(); }
+
+void Ajustes::leerPropios() {
+    std::error_code e;
+    fs::path anterior = ruta_, roto = ruta_; anterior += ".anterior"; roto += ".roto";
+    const auto entender = [&](const std::optional<std::string> &t) { propios_ = t ? json::parse(*t, nullptr, false, true) : json(); return propios_.is_object(); };
+    const auto t = leerArchivo(ruta_);
+    if (!t && fs::exists(ruta_, e)) { // está, y no se puede leer: no se pisa
+        intocable_ = true;
+        mal_ = "No los pude leer, y no los toco: " + ruta_.string();
     }
-    juntar();
+    if (entender(t)) { if (t && t != leerArchivo(anterior)) guardarArchivo(anterior, *t); }
+    else if (t || intocable_) {
+        if (t) { // queda al lado, por si lo escribió a mano
+            fs::rename(ruta_, roto, e);
+            mal_ = "No se entendían. Los guardé en " + roto.string();
+        }
+        if (entender(leerArchivo(anterior))) mal_ += ". Sigo con los últimos que anduvieron";
+        std::fprintf(stderr, "horyzon: ajustes: %s\n", mal_.c_str());
+    }
+    if (!propios_.is_object()) propios_ = json::object();
 }
 
 void Ajustes::juntar() {
@@ -61,7 +60,7 @@ bool Ajustes::cambiar(const json &p) {
     if (!p.is_object()) return false;
     propios_.merge_patch(p);
     juntar();
-    return guardarArchivo(ruta_, propios_.dump(2) + "\n");
+    return !intocable_ && guardarArchivo(ruta_, propios_.dump(2) + "\n");
 }
 
 bool Ajustes::escribirNiri(const fs::path &destino, const fs::path &efectos) const {
@@ -75,8 +74,6 @@ bool Ajustes::escribirNiri(const fs::path &destino, const fs::path &efectos) con
     const std::string e = todos_.value("efecto", "");
     if (!e.empty() && std::ranges::all_of(e, [](unsigned char c) { return std::isalpha(c); }) && fs::exists(efectos / (e + ".kdl"))) s += "include \"" + (efectos / (e + ".kdl")).string() + "\"\n";
     s += pantallasNiri(todos_.value("pantallas", json::object())); // va antes que pc.kdl: de un mismo monitor, niri usa lo primero que lee
-    std::ifstream f(destino);
-    if (std::string(std::istreambuf_iterator<char>(f), {}) == s) return true;
-    return guardarArchivo(destino, s);
+    return leerArchivo(destino) == s || guardarArchivo(destino, s);
 }
 }

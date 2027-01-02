@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 trap '[ $? = 0 ] && echo LISTO || echo ERROR' EXIT
-r=.trabajo/fuentes/niri/resources
+r=motor/niri/resources
 # origen destino permisos
 lista="bin/niri /usr/local/bin/niri 755
 $r/niri-session /usr/local/bin/niri-session 755

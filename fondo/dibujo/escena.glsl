@@ -7,8 +7,14 @@ uniform float nieve, cirros, hayPasto; uniform vec2 sitio, halos;
 uniform vec3 luz; uniform float luzE;              // la que manda: sol o luna
 uniform vec3 polo, centro; uniform float lactea;   // la Vía Láctea
 uniform float solR, lunaR;
-uint semilla;
-float azar() { semilla = semilla * 747796405u + 2891336453u; uint w = ((semilla >> ((semilla >> 28) + 4u)) ^ semilla) * 277803737u; return float(((w >> 22) ^ w) >> 8) / 16777216.; }
+uint semilla; int cual = 0;
+// Al azar, pero repartido parejo entre las vueltas: cada punto arranca de un lugar cualquiera y de ahí avanza siempre lo mismo (Roberts 2018, la secuencia R de seis dimensiones). Del séptimo número en más, azar común.
+const float PASO[6] = float[6](.8986537, .8075785, .7257334, .6521830, .5860867, .5266890);
+float azar() {
+    if (cual == 6) { semilla += uint(vuelta) * 26699u; ++cual; }
+    semilla = semilla * 747796405u + 2891336453u; uint w = ((semilla >> ((semilla >> 28) + 4u)) ^ semilla) * 277803737u; float x = float(((w >> 22) ^ w) >> 8) / 16777216.;
+    return cual < 6 ? fract(x + vuelta * PASO[cual++]) : x;
+}
 
 const float AIRE_CERCA = 2., AIRE_LEJOS = 60.;                         // km: entre estas distancias el aire pasa del color de alrededor al del horizonte de atrás
 const float VELA = 1.6;                                                // cuánto más vela que el aire de verdad: con 1, las montañas parecen de juguete
@@ -47,7 +53,7 @@ float tocaTierra(vec3 o, vec3 d, float lejos, int n) {
 //+ agua
 
 void main() {
-    semilla = uint(gl_FragCoord.x) * 1973u + uint(gl_FragCoord.y) * 9277u + uint(vuelta) * 26699u + 1u; azar();
+    semilla = uint(gl_FragCoord.x) * 1973u + uint(gl_FragCoord.y) * 9277u + 1u; azar(); cual = 0;
     vec2 p = (gl_FragCoord.xy - .5 + vec2(azar(), azar())) / tam.y, q = vec2(p.x - .5 * tam.x / tam.y, p.y - horizonte) / zoom; float r2 = dot(q, q);
     vec3 d = vec3(4. * q, 4. - r2) / (4. + r2), o = vec3(0, ojo, 0), c; float libre = 0.; // cuánto cielo se ve: dice si una constelación queda tapada
     vec4 g = hayPasto > 0. ? texelFetch(tPasto, ivec2(gl_FragCoord.xy), 0) : vec4(0);

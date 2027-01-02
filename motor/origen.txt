@@ -1,0 +1,2 @@
+niri v26.12 916ab0abcf2f5cb1021fd9c8e10689c01908aa54 https://github.com/niri-wm/niri.git
+xwayland-satellite v0.8.3 b83eab900644e4c7c77982ce3d44cb490f0c5e1d https://github.com/Supreeeme/xwayland-satellite.git

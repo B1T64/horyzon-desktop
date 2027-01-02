@@ -4,8 +4,8 @@
 
 | | Parte | De dónde | Qué se hizo |
 |---|---|---|---|
-| ★ | Ventanas en fila, vista general, espacios automáticos, desenfoque | niri (GPL-3.0) | Se usa niri entero como motor, con arreglos propios (`parches/`) |
-| ★ | Cada ventana nueva se queda con la mitad de otra | Idea de Hyprland, `DwindleAlgorithm.cpp` (BSD-3) | Propio, adentro de niri: `src/layout/dwindle.rs` del parche. Ahí las ventanas no bajan de un tamaño legible: se dibujan más chicas |
+| ★ | Ventanas en fila, vista general, espacios automáticos, desenfoque | niri (GPL-3.0) | Se usa niri entero como motor, con arreglos propios. Su código está en `motor/niri/` |
+| ★ | Cada ventana nueva se queda con la mitad de otra | Idea de Hyprland, `DwindleAlgorithm.cpp` (BSD-3) | Propio, adentro de niri: `motor/niri/src/layout/dwindle/`. Ahí las ventanas no bajan de un tamaño legible: se dibujan más chicas |
 | ★ | Resorte de las animaciones | niri, `src/animation/spring.rs` (deriva de libadwaita, LGPL-2.1+, y RBBAnimation, MIT) | Es la solución exacta de la ecuación. Pasado de Rust a C++ en `nucleo/src/base/resorte.hpp`. Agregado: se convierte en curva para que la interfaz se mueva igual que las ventanas |
 | ★ | Catorce íconos de líneas, para donde no está el tema de Ubuntu | Yaru, de Sam Hewitt (CC-BY-SA-4.0) | Van tal cual en `datos/share/icons`, con su licencia en cada archivo. Son los que el tema de GNOME no trae |
 | ★ | No guardar contraseñas en el copiado | Klipper (KDE, GPL-2.0+) y Dux (MIT) | Misma regla: `x-kde-passwordManagerHint` |
@@ -56,4 +56,4 @@
 
 `referencias/` conserva cada licencia y no se compila. El conjunto es GPL-3.0-only porque el comparador de KDE solo permite la versión 3.
 
-`parches/` agrega a niri (GPL-3.0-or-later) acercarse y la espiral, y agrega arrastrar, agrandar y minimizar a xwayland-satellite (MPL-2.0). `construir-motor.sh` baja el código original y le aplica los parches; en el repo van solo los parches.
+`motor/` tiene el código de niri (GPL-3.0-or-later, de Ivan Molodetskikh y colaboradores) y de xwayland-satellite (MPL-2.0, de Shawn Wallace y colaboradores), con su licencia en cada carpeta. Horyzon le agrega a niri acercarse, los cuadros y la espiral, y al otro arrastrar, agrandar y minimizar. Los archivos del segundo siguen siendo MPL-2.0, también lo que les cambiamos. De qué commit salió cada uno: `motor/README.md`. Qué cambiamos: `motor/traer niri` y `motor/traer xwayland-satellite`.

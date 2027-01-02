@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Arranca el niri con los arreglos de parches/. Si no está compilado, o la última vez no llegó a mostrar la barra, usa el del sistema.
+# Arranca el niri con los arreglos de Horyzon (motor/). Si no está compilado, o la última vez no llegó a mostrar la barra, usa el del sistema.
 aca=$(dirname "$(dirname "$(readlink -f "$0")")")
 marca=${XDG_STATE_HOME:-$HOME/.local/state}/horyzon/niri-arrancando
 propio=$aca/bin/niri
 if [ -x "$propio" ] && [ ! -e "$marca" ] && "$propio" --version >/dev/null 2>&1; then
   mkdir -p "${marca%/*}" && : > "$marca" # la borra "iniciar" cuando la barra ya está
-  exec "$propio" "$@"
-fi
-rm -f "$marca"
-[ -x /usr/bin/niri ] && exec /usr/bin/niri "$@"
-exec /usr/local/bin/niri "$@" # el de instalar-niri.sh
+  niri=$propio
+else niri=/usr/bin/niri; [ -x "$niri" ] || niri=/usr/local/bin/niri; rm -f "$marca"; fi # el de /usr/local es el de instalar-niri.sh
+otra=$("$aca/niri/configuracion" "$niri"); [ -z "$otra" ] || set -- "$@" -c "$otra"
+exec "$niri" "$@"
