@@ -13,10 +13,10 @@ ShellRoot {
         id: pam
         config: "login"
         configDirectory: "/etc/pam.d"
-        onPamMessage: if (!responseRequired && message) raiz.mensaje = message
+        onPamMessage: if (!responseRequired && message) raiz.mensaje = (raiz.mensaje + " " + message).trim() // puede llegar en varios renglones
         onResponseRequiredChanged: if (responseRequired) respond(raiz.claves[0])
         onCompleted: r => {
-            console.log(raiz.claves.shift() + ": " + (r === PamResult.Success ? "entra" : "no entra") + " " + raiz.mensaje.replace(/\n/g, " "));
+            console.log(raiz.claves.shift() + ": " + (r === PamResult.Success ? "entra" : "no entra") + " " + raiz.mensaje);
             raiz.mensaje = "";
             if (raiz.claves.length) siguiente.start(); else Qt.quit();
         }
