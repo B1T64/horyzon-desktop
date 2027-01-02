@@ -14,7 +14,7 @@ import time
 SEGUNDOS = 9  # lo que dura cada medición larga
 SEGUNDOS_PIEZA = 6
 VENTANA = 3  # la barra mide la PC cada tres
-DE_A = 16  # piezas que se miden juntas; si se pasan, de a una
+DE_A = 16  # piezas que se miden juntas; si se pasan, de a la mitad
 ASENTARSE = 3  # lo que tarda en terminar de dibujarse lo recién puesto
 # Despertares por segundo de la interfaz y el motor juntos. Dibujar un cuadro son unos diez; una animación que no para, más de quinientos.
 TOPE_QUIETO = 40
@@ -26,8 +26,8 @@ TOPE_BARRA = 3000  # ms desde que se abre la interfaz hasta que se ve la barra. 
 SIN_PLACA = not list(pathlib.Path("/dev/dri").glob("renderD*"))
 TOPE_CATALOGO = 900 if SIN_PLACA else 120  # el cursor que titila en el buscador dibuja la pantalla entera
 TOPE_MEMORIA = 340 if SIN_PLACA else 260  # MB, interfaz y motor
-TOPE_DESPUES = 640 if SIN_PLACA else 300  # MB, después de haber puesto y sacado todas las piezas
-TOPE_QUEDA = 40  # MB que puede dejar tomados abrir y cerrar el catálogo
+TOPE_POR_PIEZA = 4 if SIN_PLACA else 1  # MB que puede dejar cada pieza después de puesta y sacada: cada una es una ventana, y sin placa se dibujan en la memoria
+TOPE_CRECE = 30  # MB que puede sumar abrir el catálogo otra vez. La primera carga lo que no estaba cargado, y eso queda; si la segunda también suma, es una fuga
 SIN_RED = {"dolar"}  # salen a internet, y las pruebas no
 
 carpeta, enchufe = sys.argv[1:3]
@@ -141,41 +141,51 @@ if not decir("con el panel abierto", contar("panel", medir(SEGUNDOS)), TOPE_PANE
 mostrar("nada")
 time.sleep(1)
 
-antes = memoria(interfaz)
-gasto = procesador(interfaz)
-mostrar("editar")
-time.sleep(1)
-subprocess.run(["bash", "-c", abrir_catalogo], check=False)  # clic derecho en lo vacío: el catálogo
-time.sleep(ASENTARSE)
-print(f"   catálogo abierto: {procesador(interfaz) - gasto:.0f} ms de procesador, {memoria(interfaz) - antes:+.0f} MB")
-decir("con el catálogo abierto", contar("catálogo", medir(SEGUNDOS)), TOPE_CATALOGO, "despertares por segundo")
-subprocess.run(["grim", f"{carpeta}/1-catalogo.png"], check=False)
-mostrar("nada")
-time.sleep(ASENTARSE)
-decir("lo que deja el catálogo al cerrarse", memoria(interfaz) - antes, TOPE_QUEDA, "MB")
+
+
+def catalogo(mirar):  # abre el catálogo, mide si hay que mirar, y lo cierra; devuelve la memoria que quedó
+    antes, gasto = memoria(interfaz), procesador(interfaz)
+    mostrar("editar")
+    time.sleep(1)
+    subprocess.run(["bash", "-c", abrir_catalogo], check=False)  # clic derecho en lo vacío
+    time.sleep(ASENTARSE)
+    if mirar:
+        print(f"   catálogo abierto: {procesador(interfaz) - gasto:.0f} ms de procesador, {memoria(interfaz) - antes:+.0f} MB")
+        decir("con el catálogo abierto", contar("catálogo", medir(SEGUNDOS)), TOPE_CATALOGO, "despertares por segundo")
+        subprocess.run(["grim", f"{carpeta}/1-catalogo.png"], check=False)
+    mostrar("nada")
+    time.sleep(ASENTARSE)
+    return memoria(interfaz)
+
+
+primera = catalogo(True)
+# La menor de dos: según cuándo Qt junte la basura, una sola baila más de 20 MB.
+decir("lo que suma abrir el catálogo otra vez", min(catalogo(False), catalogo(False)) - primera, TOPE_CRECE, "MB")
 
 todas = piezas()
 print(f"   {len(todas)} piezas")
-pasadas = []
-for i in range(0, len(todas), DE_A):
-    junta = todas[i : i + DE_A]
+
+
+def revisar(junta):  # las que se pasan juntas se parten a la mitad, hasta dar con la que gasta
     poner(junta)
     m = medir(SEGUNDOS_PIEZA)
     suma = m[0][0] + m[1][0] - base
     print(f"   {' '.join(junta)}: {suma:+.1f} despertares, {m[0][1] + m[1][1]:.2f} ms por segundo, niri {m[2][0]:.1f}", flush=True)
-    if suma > TOPE_JUNTAS:
-        pasadas += junta
-subprocess.run(["grim", f"{carpeta}/2-piezas.png"], check=False)
-for n in pasadas:
-    poner([n])
-    m = medir(SEGUNDOS_PIEZA)
-    suma = m[0][0] + m[1][0] - base
-    print(f"   {n}: {suma:+.1f} despertares, {m[0][1] + m[1][1]:.2f} ms por segundo")
-    if suma > TOPE_PIEZA:
-        decir(f"la pieza {n}", suma, TOPE_PIEZA, "despertares por segundo")
+    if len(junta) == 1:
+        if suma > TOPE_PIEZA:
+            decir(f"la pieza {junta[0]}", suma, TOPE_PIEZA, "despertares por segundo")
+    elif suma > TOPE_JUNTAS:
+        revisar(junta[: len(junta) // 2])
+        revisar(junta[len(junta) // 2 :])
+
+
+for i in range(0, len(todas), DE_A):
+    revisar(todas[i : i + DE_A])
+    if i == 0:
+        subprocess.run(["grim", f"{carpeta}/2-piezas.png"], check=False)
 poner([])
 time.sleep(ASENTARSE)
 decir("quieto otra vez, después de todas", contar("al final", medir(SEGUNDOS)), TOPE_QUIETO, "despertares por segundo")
-decir("memoria después de todas", memoria(interfaz) + memoria(motor), TOPE_DESPUES, "MB")
+decir("memoria después de todas", memoria(interfaz) + memoria(motor), TOPE_MEMORIA + TOPE_POR_PIEZA * len(todas), "MB")
 print(f"fallas: {mal}")
 sys.exit(mal > 0)
