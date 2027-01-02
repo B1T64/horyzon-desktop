@@ -26,7 +26,8 @@ Singleton {
         { c: "programas", n: "Programas", i: "applications-other-symbolic" },
         { c: "carpetas", n: "Carpetas", i: "folder-symbolic" },
         { c: "sesion", n: "Apagar y salir", i: "system-lock-screen-symbolic" },
-        { c: "adornos", n: "Adornos", i: "applications-graphics-symbolic" }
+        { c: "adornos", n: "Adornos", i: "applications-graphics-symbolic" },
+        { c: "otros", n: "Hechos por otros", i: "application-x-addon-symbolic" }
     ]
     // Segundos como en un reloj: 4:05. Con horas, 1:02:05; sin ellas los minutos siguen de largo, 62:05.
     function reloj(s: real, conHoras: bool): string {
@@ -171,17 +172,18 @@ Singleton {
             const a = DesktopEntries.byId(id.slice(4));
             return a ? { c: "programas", n: a.name, app: a.icon, f: () => Motor.pedir("abrir", { id: id.slice(4) }) } : null;
         }
+        if (Complementos.es(id)) return Complementos.de(id);
         const c = cosas[id.split(":")[0]];
         if (!c) return null;
         if (c.ajuste) { const va = () => Motor.ajustes[c.ajuste] ?? c.viene; return Object.assign({ on: va, f: () => Motor.ajustar({ [c.ajuste]: !va() }) }, c); }
         return c.carpeta ? Object.assign({ f: () => Motor.correr(["sh", "-c", 'xdg-open "$(xdg-user-dir "$1")"', "horyzon", c.carpeta]) }, c) : c;
     }
     readonly property var programas: [...DesktopEntries.applications.values].filter(a => !a.noDisplay).sort((a, b) => a.name.localeCompare(b.name)).map(a => "app:" + a.id)
-    function suyas(cat: string): var { return cat === "programas" ? programas : Object.keys(cosas).filter(k => cosas[k].c === cat && (cosas[k].si?.() ?? true)); }
+    function suyas(cat: string): var { return cat === "programas" ? programas : cat === "otros" ? Complementos.ids : Object.keys(cosas).filter(k => cosas[k].c === cat && (cosas[k].si?.() ?? true)); }
     function llano(t: string): string { return t.toLowerCase().replace(/[áéíóúü]/g, c => "aeiouu"["áéíóúü".indexOf(c)]); }
     function buscar(texto: string): var {
         const t = llano(texto.trim());
-        return [...Object.keys(cosas).filter(k => cosas[k].si?.() ?? true), ...programas].filter(k => llano(de(k)?.n ?? "").includes(t));
+        return [...Object.keys(cosas).filter(k => cosas[k].si?.() ?? true), ...Complementos.ids, ...programas].filter(k => llano(de(k)?.n ?? "").includes(t));
     }
     function capturar(que: string): void { Motor.textoInicial = que; Motor.panel = "captura"; }
     function nuevo(id: string): string { return cosas[id]?.varias ? id + ":" + Date.now() : id; }

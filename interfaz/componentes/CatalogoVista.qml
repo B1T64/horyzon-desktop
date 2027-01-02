@@ -15,7 +15,7 @@ Vidrio {
     x: Math.max(Diseno.margen, Math.min(mesa.width - width - Diseno.margen, (mesa.agregar?.x ?? 0) + Diseno.margen))
     y: Math.max(Diseno.margen, Math.min(mesa.height - height - Diseno.margen, (mesa.agregar?.y ?? 0) + Diseno.margen))
     color: Qt.alpha(Tema.fondo, 0.95)
-    onVisibleChanged: { buscar.texto = ""; if (visible) buscar.entrada.forceActiveFocus(); else mesa.forceActiveFocus(); }
+    onVisibleChanged: { buscar.texto = ""; if (visible) { Complementos.mirar(); buscar.entrada.forceActiveFocus(); } else mesa.forceActiveFocus(); }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
     Letra { x: 20; y: 18; text: "Agregar"; tamano: Tema.letraTitulo; fuerte: true }
     Campo { id: buscar; anchors { right: parent.right; top: parent.top; margins: 12 } width: 300; implicitHeight: Tema.altoFila; vacio: "Buscar"; onAceptado: if (raiz.lista.length) raiz.mesa.sumar(raiz.lista[0]) }

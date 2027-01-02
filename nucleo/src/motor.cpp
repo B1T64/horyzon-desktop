@@ -23,6 +23,7 @@ bool esPropio(int c) {
     return getsockopt(c, SOL_SOCKET, SO_PEERCRED, &u, &n) == 0 && u.uid == getuid();
 }
 fs::path deEstado() { return fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon"; } // lo que se recuerda entre sesiones
+fs::path deDatos() { return fs::path(entorno("XDG_DATA_HOME", entorno("HOME") + "/.local/share")) / "horyzon"; } // lo que instala la persona
 constexpr int decimal = 10; // en qué base se leen los números
 // Cuánto puede estar callada la interfaz antes de darla por congelada. Motor.qml usa el mismo número para vigilar al motor.
 std::chrono::milliseconds paciencia() { return std::chrono::seconds(std::max(1L, std::strtol(entorno("HORYZON_PACIENCIA", "30").c_str(), nullptr, decimal))); }
@@ -38,7 +39,8 @@ Motor::Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
       cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }),
       cuadros_(estado_, [this](const json &o) { ordenar(o); }), cierre_(estado_, [this](int p, const std::string &t, const std::string &a) { noContesta(p, t, a); }),
       grupos_(estado_, [this](const json &o) { return ordenar(o); }),
-      reabrir_(deEstado() / "sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
+      reabrir_(deEstado() / "sesion.json"), copiado_([this] { cambioCopiado_ = true; }),
+      complementos_({{deDatos() / "complementos", fs::path(entorno("HORYZON_CARPETA")) / "bin/complementos"}, deEstado() / "complementos"}, [this](const json &j) { decir(j); }) {
     std::error_code e;
     // La primera vez: ni ajustes propios ni programas abiertos desde acá. Se mira antes de traer lo de GNOME, que crea ese archivo, y queda anotado hasta que cierre la tarjeta.
     if (!fs::exists(config_ / "ajustes.json", e) && !fs::exists(deEstado() / "uso", e) && ajustes_.todos().value("bienvenida", true))
@@ -89,6 +91,7 @@ int Motor::espera() const { // hasta lo próximo que hay que hacer a una hora; -
     const auto hasta = [&](std::optional<Reloj::time_point> t) { if (t) ms = ms < 0 ? falta(*t) : std::min(ms, falta(*t)); };
     hasta(cajon_.pendiente());
     hasta(reabrir_.pendiente());
+    hasta(complementos_.pendiente());
     hasta(cierre_.pendiente());
     if (buscando_) hasta(buscado_ + olvidarArchivos);
     hasta(prueba_.pendiente());
@@ -159,6 +162,7 @@ std::vector<Motor::Aviso> Motor::avisos(int puerta) {
         {apuro_ ? apuro_->fd() : -1, [this] { faltaMemoria(); }, POLLPRI}};
     for (const auto &[c, l] : clientes_) r.push_back({c, [this, c] { leerCliente(c); }});
     for (const int t : copiado_.lecturas()) r.push_back({t, [this, t] { copiado_.leer(t); }});
+    for (auto &[f, atender] : complementos_.avisos()) r.push_back({f, std::move(atender)});
     return r;
 }
 
@@ -190,6 +194,7 @@ int Motor::correr() {
         sinCaerse([&] {
             atenderVencidos();
             for (size_t i = 0; i < p.size(); ++i) if (p[i].revents) quienes[i].atender();
+            complementos_.tic(Reloj::now()); // después de leer: la que contestó justo no cuenta como colgada
             avisar();
         });
     }

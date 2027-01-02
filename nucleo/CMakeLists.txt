@@ -80,6 +80,16 @@ endif()
 add_executable(horyzon src/main.cpp)
 target_link_libraries(horyzon PRIVATE nucleo)
 
+# Las piezas de ejemplo: cada una queda en su carpeta con su pieza.json, lista para copiar.
+foreach(p dolar)
+  set(de ${CMAKE_CURRENT_SOURCE_DIR}/../complementos/${p})
+  add_executable(pieza-${p} ${de}/${p}.cpp)
+  target_include_directories(pieza-${p} PRIVATE ${de}/..)
+  target_link_libraries(pieza-${p} PRIVATE nlohmann_json::nlohmann_json)
+  set_target_properties(pieza-${p} PROPERTIES OUTPUT_NAME ${p} RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/complementos/${p})
+  configure_file(${de}/pieza.json ${CMAKE_CURRENT_BINARY_DIR}/complementos/${p}/pieza.json COPYONLY)
+endforeach()
+
 # El fondo de pantalla. De libglvnd usa solo las cabeceras de EGL y OpenGL ES: la biblioteca se busca al abrir.
 FetchContent_Declare(glvnd URL https://github.com/NVIDIA/libglvnd/archive/refs/tags/v1.7.0.tar.gz
   URL_HASH SHA256=073e7292788d4d3eeb45ea6c7bdcce9bfdb3b3eef8d7dbd47f2f30dce046ef98)
@@ -122,6 +132,8 @@ elseif(HORYZON_PRUEBAS)
   target_include_directories(hyprland_en_sway SYSTEM PRIVATE ${WL_INC})
   target_link_libraries(hyprland_en_sway PRIVATE ${WL_LIB})
   set_target_properties(hyprland_en_sway PROPERTIES PREFIX "")
+  add_executable(encierro pruebas/encierro.cpp) # a mano: necesita el systemd de una sesión
+  target_link_libraries(encierro PRIVATE nucleo)
   enable_testing()
   add_test(NAME pruebas COMMAND pruebas)
   horyzon_difuso(repaso)

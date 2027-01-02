@@ -245,6 +245,10 @@ const Motor::Pedidos &Motor::pedidos() {
         {"oir", [](M &m, J &p) { if (p.at("dato") != "si") m.oido_.reset(); else if (!m.oido_) m.oido_ = std::make_unique<Oido>(); }},
         {"apagarPantallas", [](M &m, J &) { m.ordenar(ordenes::accion("PowerOffMonitors")); }},
         {"salir", [](M &m, J &) { m.ordenar(ordenes::accion("Quit", {{"skip_confirmation", true}})); }},
+        // Las piezas hechas por otros
+        {"complementos", [](M &m, J &p) { m.complementos_.pausar(p.value("pausa", false)); m.complementos_.poner(p.at("puestas")); }},
+        {"complementosHay", [](M &m, J &) { m.decir({{"tipo", "complementos"}, {"lista", m.complementos_.lista()}}); }},
+        {"complemento", [](M &m, J &p) { m.complementos_.hacer(p.at("id"), p.at("que"), Reloj::now()); }},
         // La interfaz
         {"ajustar", &M::ajustar}, {"captura", &M::captura},
         {"vivo", [](M &m, J &) { m.latido_ = Reloj::now(); m.decir({{"tipo", "vivo"}}); utimensat(AT_FDCWD, rutaPropia().c_str(), nullptr, 0); }}, // la puerta tocada: "iniciar" ve que respondemos los dos

@@ -12,5 +12,5 @@ raiz=(); pkg-config --exists wayland-client wayland-protocols 2>/dev/null || rai
 if cmake -S nucleo -B .trabajo/obra -G Ninja "${raiz[@]}" >.trabajo/construir.log 2>&1 &&
    nice -n 10 ninja -C .trabajo/obra -j4 >>.trabajo/construir.log 2>&1 &&
    (cd .trabajo/obra && ./pruebas >>../construir.log 2>&1); then
-  install -m755 .trabajo/obra/horyzon bin/horyzon && install -m755 .trabajo/obra/horyzon-fondo bin/horyzon-fondo && { version > bin/version || rm -f bin/version; } && echo LISTO
+  cp -rT .trabajo/obra/complementos bin/complementos && install -m755 .trabajo/obra/horyzon bin/horyzon && install -m755 .trabajo/obra/horyzon-fondo bin/horyzon-fondo && { version > bin/version || rm -f bin/version; } && echo LISTO
 else tail -25 .trabajo/construir.log; echo ERROR; exit 1; fi
