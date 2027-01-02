@@ -6,6 +6,10 @@ use crate::animation::{Animation, Clock};
 
 /// Windows are not asked to be smaller than this, they are drawn smaller instead.
 const READABLE: (f64, f64) = (640., 360.);
+/// What gaps and borders may take from half of the screen, in logical pixels.
+const HALF_MARGIN: f64 = 20.;
+/// Places closer than this are the same one, in logical pixels.
+const PLACE_TOLERANCE: f64 = 0.01;
 
 /// Where a window is drawn, relative to its column.
 #[derive(Debug)]
@@ -19,8 +23,8 @@ pub struct Slot {
 impl Slot {
     pub fn new(place: Rectangle<f64, Logical>, min_size: Size<f64, Logical>, area: Size<f64, Logical>) -> Self {
         // On a small screen, four windows still fit without shrinking them.
-        let need_w = f64::max(f64::min(READABLE.0, area.w / 2. - 20.), min_size.w);
-        let need_h = f64::max(f64::min(READABLE.1, area.h / 2. - 20.), min_size.h);
+        let need_w = f64::max(f64::min(READABLE.0, area.w / 2. - HALF_MARGIN), min_size.w);
+        let need_h = f64::max(f64::min(READABLE.1, area.h / 2. - HALF_MARGIN), min_size.h);
         let shrink = f64::max(need_w / place.size.w, need_h / place.size.h);
         Self {
             place,
@@ -50,10 +54,10 @@ impl Slot {
 
     pub fn is_same_place(&self, other: &Self) -> bool {
         let (a, b) = (self.place, other.place);
-        (a.loc.x - b.loc.x).abs() < 0.01
-            && (a.loc.y - b.loc.y).abs() < 0.01
-            && (a.size.w - b.size.w).abs() < 0.01
-            && (a.size.h - b.size.h).abs() < 0.01
+        (a.loc.x - b.loc.x).abs() < PLACE_TOLERANCE
+            && (a.loc.y - b.loc.y).abs() < PLACE_TOLERANCE
+            && (a.size.w - b.size.w).abs() < PLACE_TOLERANCE
+            && (a.size.h - b.size.h).abs() < PLACE_TOLERANCE
     }
 
     pub fn take_animation(&mut self, other: &mut Self) {

@@ -178,7 +178,7 @@ index d553e3b..550d4ff 100644
      fn new_decoration(&mut self, toplevel: ToplevelSurface) {
          // If we want CSD, we hide this global altogether.
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index f7660b6..972c17e 100644
+index f7660b6..cf1750d 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
 @@ -78,6 +78,7 @@ pub mod scroll_tracker;
@@ -335,7 +335,7 @@ index f7660b6..972c17e 100644
              // We received an event for the regular pointer, so show it now.
              self.niri.pointer_visibility = PointerVisibility::Visible;
              self.niri.tablet_cursor_location = None;
-@@ -3828,6 +3890,16 @@ impl State {
+@@ -3828,6 +3890,17 @@ impl State {
              vertical_amount_v120.unwrap_or(0.0) / 120. * 15.
          });
  
@@ -345,14 +345,15 @@ index f7660b6..972c17e 100644
 +            && !self.niri.is_locked()
 +            && self.niri.desktop_zoom.level() > 1.
 +        {
-+            self.zoom_desktop(1.25_f64.powf(-vertical_amount / 15.));
++            let notches = -vertical_amount / window_zoom::WHEEL_NOTCH;
++            self.zoom_desktop(window_zoom::WHEEL_ZOOM.powf(notches));
 +            return;
 +        }
 +
          // Check the contents before updating them as pointer binds are supposed to act on the
          // previous focus.
          //
-@@ -4972,6 +5044,39 @@ impl State {
+@@ -4972,6 +5045,39 @@ impl State {
          evt: &impl AbsolutePositionEvent<I>,
      ) -> Option<Point<f64, Logical>> {
          self.compute_absolute_location(evt, self.niri.output_for_touch())
@@ -460,7 +461,7 @@ index 52b9089..08613c0 100644
              f64::clamp(pointer_offset_within_window.x / window_size.w, 0., 1.),
              f64::clamp(pointer_offset_within_window.y / window_size.h, 0., 1.),
 diff --git a/src/layout/scrolling.rs b/src/layout/scrolling.rs
-index 045722b..ff46ee9 100644
+index 045722b..2a54da3 100644
 --- a/src/layout/scrolling.rs
 +++ b/src/layout/scrolling.rs
 @@ -7,10 +7,12 @@ use niri_config::utils::MergeWith as _;
@@ -1353,7 +1354,7 @@ index 045722b..ff46ee9 100644
              let mut pos = origin;
  
              if center {
-@@ -5601,6 +6061,22 @@ impl<W: LayoutElement> Column<W> {
+@@ -5601,6 +6061,24 @@ impl<W: LayoutElement> Column<W> {
                  assert!(self.options.layout.preset_window_heights.len() > idx);
              }
  
@@ -1362,7 +1363,9 @@ index 045722b..ff46ee9 100644
 +                let area = self.dwindle_area();
 +                let end = place.loc + place.size.to_point();
 +                let area_end = area.loc + area.size.to_point();
-+                let deep = place.size.w < 30. || place.size.h < 30.;
++                // After many splits, places stop getting smaller and may not fit in the area.
++                const TOO_SMALL: f64 = 30.;
++                let deep = place.size.w < TOO_SMALL || place.size.h < TOO_SMALL;
 +                assert!(
 +                    deep || (place.loc.x >= area.loc.x - 1.
 +                        && place.loc.y >= area.loc.y - 1.

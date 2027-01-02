@@ -231,7 +231,7 @@ index fa70c7d..9cae354 100644
      }
  
 diff --git a/src/xstate/mod.rs b/src/xstate/mod.rs
-index 6f08eb9..008aa7e 100644
+index 6f08eb9..ba57718 100644
 --- a/src/xstate/mod.rs
 +++ b/src/xstate/mod.rs
 @@ -1,4 +1,6 @@
@@ -241,7 +241,17 @@ index 6f08eb9..008aa7e 100644
  use settings::Settings;
  mod selection;
  use selection::{Selection, SelectionState};
-@@ -291,8 +293,12 @@ impl XState {
+@@ -16,6 +18,9 @@ use wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1
+ use xcb::{Xid, XidNew, x};
+ use xcb_util_cursor::{Cursor, CursorContext};
+ 
++/// How many states of `_NET_WM_STATE` are read from a window; the standard has 13.
++const MAX_STATES: u32 = 16;
++
+ // Sometimes we'll get events on windows that have already been destroyed
+ #[derive(Debug)]
+ enum MaybeBadWindow {
+@@ -291,8 +296,12 @@ impl XState {
              &[
                  self.atoms.active_win,
                  self.atoms.motif_wm_hints,
@@ -254,7 +264,7 @@ index 6f08eb9..008aa7e 100644
                  self.atoms.moveresize,
              ],
          );
-@@ -356,7 +362,7 @@ impl XState {
+@@ -356,7 +365,7 @@ impl XState {
                          e.window(),
                          e.override_redirect(),
                          (&e).into(),
@@ -263,7 +273,7 @@ index 6f08eb9..008aa7e 100644
                      );
                  }
                  xcb::Event::X(x::Event::ReparentNotify(e)) => {
-@@ -383,7 +389,7 @@ impl XState {
+@@ -383,7 +392,7 @@ impl XState {
                                  width: geometry.width(),
                                  height: geometry.height(),
                              },
@@ -272,7 +282,7 @@ index 6f08eb9..008aa7e 100644
                          );
                      } else {
                          debug!("destroying window since its parent is no longer root!");
-@@ -463,9 +469,17 @@ impl XState {
+@@ -463,9 +472,17 @@ impl XState {
                              data: &[WmState::Withdrawn as u32, x::Window::none().resource_id()],
                          }
                      ));
@@ -290,7 +300,7 @@ index 6f08eb9..008aa7e 100644
                      server_state.destroy_window(e.window());
                  }
                  xcb::Event::X(x::Event::PropertyNotify(e)) => {
-@@ -538,6 +552,15 @@ impl XState {
+@@ -538,6 +555,15 @@ impl XState {
                  };
                  server_state.set_window_serial(e.window(), [data[0], data[1]]);
              }
@@ -306,7 +316,7 @@ index 6f08eb9..008aa7e 100644
              x if x == self.atoms.net_wm_state => {
                  let x::ClientMessageData::Data32(data) = e.data() else {
                      unreachable!();
-@@ -559,6 +582,19 @@ impl XState {
+@@ -559,6 +585,19 @@ impl XState {
                          _ => {}
                      }
                  }
@@ -326,7 +336,7 @@ index 6f08eb9..008aa7e 100644
              }
              x if x == self.atoms.active_win => {
                  server_state.activate_window(e.window());
-@@ -576,7 +612,8 @@ impl XState {
+@@ -576,7 +615,8 @@ impl XState {
                  let button = data[3];
                  // XXX: This can technically be driven by keyboard events and other mouse buttons as well,
                  // but I haven't found an application that does this yet. We'll cross that bridge when we get to it.
@@ -336,7 +346,7 @@ index 6f08eb9..008aa7e 100644
                      warn!(
                          "Attempted move/resize of {:?} with non left click button ({button})",
                          e.window()
-@@ -677,6 +714,13 @@ impl XState {
+@@ -677,6 +717,13 @@ impl XState {
              );
          }
          server_state.set_window_role(window, role);
@@ -350,12 +360,13 @@ index 6f08eb9..008aa7e 100644
          if let Some(parent) = transient_for.and_then(|t| (!role.is_popup()).then_some(t)) {
              server_state.set_transient_for(window, parent);
          }
-@@ -801,6 +845,12 @@ impl XState {
+@@ -801,6 +848,13 @@ impl XState {
          PropertyCookieWrapper::new(&self.connection, cookie).resolve(resolver)
      }
  
 +    fn get_net_wm_state(&self, window: x::Window) -> XResult<Option<Vec<x::Atom>>> {
-+        let cookie = self.get_property_cookie(window, self.atoms.net_wm_state, x::ATOM_ATOM, 16);
++        let cookie =
++            self.get_property_cookie(window, self.atoms.net_wm_state, x::ATOM_ATOM, MAX_STATES);
 +        let resolver = |reply: x::GetPropertyReply| reply.value::<x::Atom>().to_vec();
 +        PropertyCookieWrapper::new(&self.connection, cookie).resolve(resolver)
 +    }
@@ -363,7 +374,7 @@ index 6f08eb9..008aa7e 100644
      fn get_override_redirect(&self, window: x::Window) -> XResult<bool> {
          self.connection
              .wait_for_reply(
-@@ -811,24 +861,6 @@ impl XState {
+@@ -811,24 +865,6 @@ impl XState {
              .map_err(MaybeBadWindow::from)
      }
  
@@ -388,7 +399,7 @@ index 6f08eb9..008aa7e 100644
      fn handle_property_change(
          &mut self,
          event: x::PropertyNotifyEvent,
-@@ -896,6 +928,7 @@ xcb::atoms_struct! {
+@@ -896,6 +932,7 @@ xcb::atoms_struct! {
          wm_protocols => b"WM_PROTOCOLS" only_if_exists = false,
          wm_take_focus => b"WM_TAKE_FOCUS" only_if_exists = false,
          wm_delete_window => b"WM_DELETE_WINDOW" only_if_exists = false,
@@ -396,7 +407,7 @@ index 6f08eb9..008aa7e 100644
          wm_transient_for => b"WM_TRANSIENT_FOR" only_if_exists = false,
          wm_state => b"WM_STATE" only_if_exists = false,
          wm_s0 => b"WM_S0" only_if_exists = false,
-@@ -905,6 +938,10 @@ xcb::atoms_struct! {
+@@ -905,6 +942,10 @@ xcb::atoms_struct! {
          wm_pid => b"_NET_WM_PID" only_if_exists = false,
          net_wm_state => b"_NET_WM_STATE" only_if_exists = false,
          wm_fullscreen => b"_NET_WM_STATE_FULLSCREEN" only_if_exists = false,
@@ -407,7 +418,7 @@ index 6f08eb9..008aa7e 100644
          active_win => b"_NET_ACTIVE_WINDOW" only_if_exists = false,
          client_list => b"_NET_CLIENT_LIST" only_if_exists = false,
          supported => b"_NET_SUPPORTED" only_if_exists = false,
-@@ -1272,11 +1309,29 @@ pub enum MoveResizeDirection {
+@@ -1272,11 +1313,29 @@ pub enum MoveResizeDirection {
      Cancel,
  }
  
@@ -437,7 +448,7 @@ index 6f08eb9..008aa7e 100644
  }
  
  impl RealConnection {
-@@ -1286,6 +1341,7 @@ impl RealConnection {
+@@ -1286,6 +1345,7 @@ impl RealConnection {
              connection,
              outputs: Default::default(),
              primary_output: Xid::none(),
@@ -445,7 +456,7 @@ index 6f08eb9..008aa7e 100644
          }
      }
  
-@@ -1357,12 +1413,23 @@ impl XConnection for RealConnection {
+@@ -1357,12 +1417,23 @@ impl XConnection for RealConnection {
          true
      }
  
@@ -475,7 +486,7 @@ index 6f08eb9..008aa7e 100644
  
          if let Err(e) = self
              .connection
-@@ -1371,7 +1438,7 @@ impl XConnection for RealConnection {
+@@ -1371,7 +1442,7 @@ impl XConnection for RealConnection {
                  window,
                  property: self.atoms.net_wm_state,
                  r#type: x::ATOM_ATOM,
@@ -484,7 +495,7 @@ index 6f08eb9..008aa7e 100644
              })
          {
              warn!("Failed to set fullscreen state on {window:?} ({e})");
-@@ -1453,7 +1520,7 @@ impl XConnection for RealConnection {
+@@ -1453,7 +1524,7 @@ impl XConnection for RealConnection {
          }));
      }
  
@@ -493,7 +504,7 @@ index 6f08eb9..008aa7e 100644
          let cookie = self.connection.send_request(&x::GetProperty {
              window,
              delete: false,
-@@ -1463,28 +1530,39 @@ impl XConnection for RealConnection {
+@@ -1463,28 +1534,39 @@ impl XConnection for RealConnection {
              long_length: 10,
          });
          let reply = unwrap_or_skip_bad_window_ret!(self.connection.wait_for_reply(cookie));
