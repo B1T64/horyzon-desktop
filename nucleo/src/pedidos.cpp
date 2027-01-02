@@ -7,11 +7,28 @@
 #include <csignal>
 #include <cstdio>
 #include <fcntl.h>
+#include <format>
 #include <fstream>
 #include <set>
 #include <sys/stat.h>
 
 namespace horyzon {
+namespace {
+// Cuántas filas da cada parte del buscador: todas entran sin tener que bajar mucho.
+constexpr int programas = 8, proyectos = 2, archivos = 5, archivosConMuchosProgramas = 2;
+constexpr size_t muchosProgramas = 4; // más que estos, ya encontraste lo que buscabas: los archivos van de a pocos
+constexpr size_t letrasParaMas = 3;   // con menos letras, los archivos y la web serían cualquier cosa
+constexpr int todoElAncho = 100;      // por ciento
+constexpr int letrasDeGrupo = 24;     // el nombre tiene que entrar en la barra
+constexpr char suprimir = 0x7F;       // el único carácter de control que no está antes del espacio
+
+std::string paraWeb(std::string_view t) { // lo que no es letra ni número, como %XX
+    std::string r;
+    for (const unsigned char x : t) if (std::isalnum(x)) r += char(x); else r += std::format("%{:02X}", x);
+    return r;
+}
+}
+
 json Motor::ficha(const Aplicacion &a) const { return {{"id", a.id}, {"nombre", a.nombre}, {"detalle", a.detalle}, {"icono", a.icono}}; }
 void Motor::lanzar(const Aplicacion &a) {
     auto c = a.comando;
@@ -26,12 +43,13 @@ void Motor::masResultados(const std::string &t, json &r) {
     const auto casa = entorno("HOME");
     const auto corta = [&](const std::string &x) { return x.starts_with(casa) ? "~" + x.substr(casa.size()) : x; };
     std::set<std::string> vistos;
-    for (const auto &x : archivos_.proyectos(c, 2)) { vistos.insert(x.ruta); r.push_back({{"nombre", x.nombre}, {"detalle", "Proyecto en VS Code · " + corta(x.ruta)}, {"icono", "vscode"}, {"comando", {"code", x.ruta}}}); }
-    for (const auto &x : archivos_.buscar(c, apps > 4 ? 2 : 5))
+    for (const auto &x : archivos_.proyectos(c, proyectos)) {
+        vistos.insert(x.ruta);
+        r.push_back({{"nombre", x.nombre}, {"detalle", "Proyecto en VS Code · " + corta(x.ruta)}, {"icono", "vscode"}, {"comando", {"code", x.ruta}}});
+    }
+    for (const auto &x : archivos_.buscar(c, apps > muchosProgramas ? archivosConMuchosProgramas : archivos))
         if (!vistos.contains(x.ruta())) r.push_back({{"nombre", x.nombre}, {"detalle", corta(x.carpeta)}, {"icono", x.esCarpeta ? "folder" : "text-x-generic"}, {"archivo", x.ruta()}, {"comando", {"xdg-open", x.ruta()}}});
-    std::string q;
-    for (const unsigned char x : t) { if (std::isalnum(x)) q += char(x); else { char b[4]; std::snprintf(b, sizeof b, "%%%02X", x); q += b; } }
-    r.push_back({{"nombre", "Buscar “" + t + "” en la web"}, {"detalle", ""}, {"icono", "web-browser"}, {"comando", {"xdg-open", ajustes_.todos().value("buscadorWeb", "https://duckduckgo.com/?q=") + q}}});
+    r.push_back({{"nombre", "Buscar “" + t + "” en la web"}, {"detalle", ""}, {"icono", "web-browser"}, {"comando", {"xdg-open", ajustes_.todos().value("buscadorWeb", "https://duckduckgo.com/?q=") + paraWeb(t)}}});
 }
 
 // Los que llevan más de un paso. Los demás están enteros en la tabla de abajo.
@@ -42,8 +60,8 @@ void Motor::buscar(const json &p) {
     if (ajustes_.todos().value("buscarArchivos", true)) { archivos_.refrescar(); buscando_ = true; buscado_ = Reloj::now(); }
     json r = json::array();
     if (const auto c = calcular(t)) r.push_back({{"cuenta", c->resultado}, {"nombre", c->resultado}, {"detalle", c->detalle}, {"icono", "accessories-calculator"}});
-    for (const auto *a : apps_.buscar(t, p.value("maximo", 8))) r.push_back(ficha(*a));
-    if (normalizar(t).size() >= 3) masResultados(t, r);
+    for (const auto *a : apps_.buscar(t, p.value("maximo", programas))) r.push_back(ficha(*a));
+    if (normalizar(t).size() >= letrasParaMas) masResultados(t, r);
     decir({{"tipo", "resultados"}, {"texto", t}, {"lista", r}});
 }
 void Motor::fichas(const json &p) {
@@ -59,7 +77,7 @@ void Motor::enfocar(const json &p) {
 void Motor::ancho(const json &p) {
     const double parte = p.at("dato");
     ordenar(ordenes::accion("UnsetWindowMaximizedToEdges", {{"id", p.at("id")}}));
-    if (parte < 100) ordenar(ordenes::accion("SetWindowWidth", {{"id", p.at("id")}, {"change", {{"SetProportion", parte}}}}));
+    if (parte < todoElAncho) ordenar(ordenes::accion("SetWindowWidth", {{"id", p.at("id")}, {"change", {{"SetProportion", parte}}}}));
     else ordenar(ordenes::accion("MaximizeWindowToEdges", {{"id", p.at("id")}})); // en los cuadros, el ancho entero aplastaría a las demás
 }
 void Motor::andar(const json &p) {
@@ -108,8 +126,8 @@ void Motor::medir(const json &p) {
 void Motor::luz(const json &p) {
     if (!luz_) luz_ = std::make_unique<Luz>();
     const int k = p.at("kelvin");
-    if (!luz_->poner(k) && k < 6500) decir({{"tipo", "sinLuz"}});
-    if (k >= 6500) luz_.reset();
+    if (!luz_->poner(k) && k < Luz::normal) decir({{"tipo", "sinLuz"}});
+    if (k >= Luz::normal) luz_.reset();
 }
 void Motor::ajustar(const json &p) {
     if (!ajustes_.cambiar(p.at("parche"))) decir({{"tipo", "nota"}, {"titulo", "No pude guardar los ajustes"}, {"texto", (config_ / "ajustes.json").string()}, {"icono", "dialog-error"}});
@@ -119,7 +137,7 @@ void Motor::ajustar(const json &p) {
 void Motor::forzar(const json &p) {
     const auto i = estado_.ventanas.find(p.at("id"));
     if (i == estado_.ventanas.end() || i->second.proceso <= 1) return;
-    std::string programa;
+    std::string programa; // Linux corta este nombre a las 15 letras: entero es xwayland-satellite
     std::getline(std::ifstream("/proc/" + std::to_string(i->second.proceso) + "/comm"), programa);
     if (programa != "xwayland-satell") { kill(i->second.proceso, SIGKILL); return; }
     // Las ventanas X11 figuran todas con el proceso del traductor: matarlo las cerraría a todas.
@@ -127,15 +145,16 @@ void Motor::forzar(const json &p) {
     decir({{"tipo", "nota"}, {"titulo", "Le pedí que se cierre"}, {"texto", "A este programa no se lo puede forzar sin cerrar otros"}, {"icono", "dialog-warning"}});
 }
 namespace {
-std::string nombreDeGrupo(std::string_view s) { // una línea, sin espacios de sobra y de hasta 24 letras
+std::string nombreDeGrupo(std::string_view s) { // una línea, sin espacios de sobra y corta
     std::string r;
     int letras = 0;
     for (const char c : s) {
-        const auto b = static_cast<unsigned char>(c);
-        if ((b & 0xC0) == 0x80) { r += c; continue; } // sigue la letra anterior
-        if (b <= ' ' || b == 0x7F) { if (!r.empty() && r.back() != ' ') { if (letras == 24) break; r += ' '; ++letras; } continue; }
-        if (letras == 24) break;
-        r += c; ++letras;
+        if (sigueLetra(c)) { r += c; continue; }
+        const bool hueco = static_cast<unsigned char>(c) <= ' ' || c == suprimir;
+        if (hueco && (r.empty() || r.back() == ' ')) continue;
+        if (letras == letrasDeGrupo) break;
+        r += hueco ? ' ' : c;
+        ++letras;
     }
     if (r.ends_with(' ')) r.pop_back();
     return r;
@@ -182,7 +201,7 @@ const Motor::Pedidos &Motor::pedidos() {
         {"agrandar", aVentana("MaximizeWindowToEdges")}, {"flotar", aVentana("ToggleWindowFloating")}, {"completa", aVentana("FullscreenWindow")},
         {"acercar", [](M &m, J &p) { m.ordenar(ordenes::accion("ToggleWindowZoom", {{"id", p.contains("id") ? p["id"] : json()}})); }},
         {"cerrar", [](M &m, J &p) { m.ordenar(ordenes::cerrar(p.at("id"))); }},
-        {"miniaturas", [](M &m, J &p) { if (!m.retratista_) m.retratista_ = std::make_unique<Retratista>(m.copias_); m.retratista_->pedir(p.at("ids"), p.value("ancho", 240), p.value("alto", 150)); }},
+        {"miniaturas", [](M &m, J &p) { if (!m.retratista_) m.retratista_ = std::make_unique<Retratista>(m.copias_); m.retratista_->pedir(p.at("ids"), p.value("ancho", Retratista::ancho), p.value("alto", Retratista::alto)); }},
         // El cajón
         {"cajon", [](M &m, J &p) { m.cajon_.alternar(p.at("dato")); }},
         {"guardar", [](M &m, J &) { m.cajon_.guardarEnfocada(); }},

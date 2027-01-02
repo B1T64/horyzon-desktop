@@ -19,6 +19,10 @@
 namespace horyzon {
 namespace {
 using namespace std::chrono_literals;
+constexpr auto plazo = 400ms;         // para toda la tanda: si el motor de ventanas no contesta, se sigue sin fotos
+constexpr uint32_t ladoMaximo = 8192; // en puntos: más que eso no es una ventana, es un dato roto
+constexpr int bytesPorPunto = 4;      // los cuatro formatos que se aceptan: 8 bits por color y uno de relleno
+
 struct Todo {
     wl_shm *shm = nullptr;
     ext_foreign_toplevel_list_v1 *lista = nullptr;
@@ -58,7 +62,7 @@ void guardar(const std::string &ruta, const uint8_t *p, uint32_t an, uint32_t al
         for (int x = 0; x < w; ++x) {
             const uint32_t x0 = uint64_t(x) * an / w, x1 = std::max<uint32_t>(x0 + 1, uint64_t(x + 1) * an / w), y0 = uint64_t(y) * al / h, y1 = std::max<uint32_t>(y0 + 1, uint64_t(y + 1) * al / h);
             uint32_t c[3]{};
-            for (uint32_t j = y0; j < y1; ++j) for (uint32_t i = x0; i < x1; ++i) for (int k = 0; k < 3; ++k) c[k] += p[(size_t(j) * an + i) * 4 + (rgb ? k : 2 - k)];
+            for (uint32_t j = y0; j < y1; ++j) for (uint32_t i = x0; i < x1; ++i) for (int k = 0; k < 3; ++k) c[k] += p[(size_t(j) * an + i) * bytesPorPunto + (rgb ? k : 2 - k)];
             for (const uint32_t v : c) s += char(v / ((x1 - x0) * (y1 - y0)));
         }
     std::ofstream(ruta, std::ios::binary) << s;
@@ -101,7 +105,7 @@ const ext_image_copy_capture_frame_v1_listener alCopiar{
 struct Conexion {
     wl_display *d = wl_display_connect(nullptr);
     wl_registry *registro = nullptr;
-    std::chrono::steady_clock::time_point fin = std::chrono::steady_clock::now() + 400ms;
+    std::chrono::steady_clock::time_point fin = std::chrono::steady_clock::now() + plazo;
     Todo t;
     bool sirve = false; // contestó y sabe copiar ventanas
     Conexion() {
@@ -137,13 +141,13 @@ struct Memoria { // donde el motor de ventanas deja la copia
 
 bool abrir(const Conexion &c, ext_image_copy_capture_session_v1 *ses, Sesion &s) {
     ext_image_copy_capture_session_v1_add_listener(ses, &alAbrir, &s);
-    return esperar(c.d, c.fin, [&] { return s.lista || s.cerrada; }) && !s.cerrada && s.hayFormato && s.ancho && s.alto && s.ancho <= 8192 && s.alto <= 8192;
+    return esperar(c.d, c.fin, [&] { return s.lista || s.cerrada; }) && !s.cerrada && s.hayFormato && s.ancho && s.alto && s.ancho <= ladoMaximo && s.alto <= ladoMaximo;
 }
 
 bool copiar(const Conexion &c, ext_image_copy_capture_session_v1 *ses, Sesion &s, const Memoria &m) {
     if (m.m == MAP_FAILED) return false;
     auto *fondo = wl_shm_create_pool(c.t.shm, m.fd, int(m.largo));
-    auto *b = wl_shm_pool_create_buffer(fondo, 0, int(s.ancho), int(s.alto), int(s.ancho) * 4, s.formato);
+    auto *b = wl_shm_pool_create_buffer(fondo, 0, int(s.ancho), int(s.alto), int(s.ancho) * bytesPorPunto, s.formato);
     auto *f = ext_image_copy_capture_session_v1_create_frame(ses);
     ext_image_copy_capture_frame_v1_add_listener(f, &alCopiar, &s);
     ext_image_copy_capture_frame_v1_attach_buffer(f, b);
@@ -177,7 +181,7 @@ std::vector<Miniatura> miniaturas(const std::vector<Id> &ids, const std::filesys
         auto *fuente = ext_foreign_toplevel_image_capture_source_manager_v1_create_source(c.t.fuentes, cual);
         auto *ses = ext_image_copy_capture_manager_v1_create_session(c.t.copias, fuente, 0);
         if (abrir(c, ses, s))
-            if (const Memoria m(size_t(s.ancho) * s.alto * 4); copiar(c, ses, s, m)) r.push_back(achicar(s, m, id, carpeta, maxAncho, maxAlto));
+            if (const Memoria m(size_t(s.ancho) * s.alto * bytesPorPunto); copiar(c, ses, s, m)) r.push_back(achicar(s, m, id, carpeta, maxAncho, maxAlto));
         ext_image_copy_capture_session_v1_destroy(ses);
         ext_image_capture_source_v1_destroy(fuente);
         // Los oyentes apuntan a la sesión de esta vuelta: que no quede ningún mensaje viejo en camino.
