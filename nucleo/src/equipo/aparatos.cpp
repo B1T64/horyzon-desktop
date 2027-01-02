@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "equipo/aparatos.hpp"
 #include "ajustes.hpp"
+#include "base/texto.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -39,7 +40,7 @@ struct Pantalla {
     json lugar;         // dónde está y cómo está girada, para no perderlo al guardar
 };
 
-bool nombreLimpio(const std::string &s) { return !s.empty() && std::ranges::none_of(s, [](unsigned char c) { return c < ' ' || c == 0x7F || c == '"' || c == '\\'; }); }
+bool nombreLimpio(const std::string &s) { return !s.empty() && std::ranges::none_of(s, [](unsigned char c) { return c < ' ' || c == suprimir || c == '"' || c == '\\'; }); }
 std::string texto(const json &o, const char *k) { const auto i = o.find(k); return i != o.end() && i->is_string() ? i->get<std::string>() : "Unknown"; }
 bool igual(double a, double b) { return std::abs(a - b) < parecidas; }
 

@@ -4,6 +4,7 @@
 #include <string_view>
 
 namespace horyzon {
+constexpr char suprimir = 0x7F; // el único carácter de control que no está antes del espacio
 constexpr unsigned char finAscii = 0x80; // desde acá, los bytes de UTF-8 son pedazos de una letra
 
 // Minúsculas y sin acentos ("Programación" -> "programacion"). Lo que no es latino se deja igual.
