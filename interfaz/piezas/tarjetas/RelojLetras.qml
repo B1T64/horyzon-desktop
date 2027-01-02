@@ -42,7 +42,7 @@ Item {
     }
     implicitWidth: cuadro ? ancho * casilla : 260
     implicitHeight: cuadro ? renglones.length * casilla : dicho.implicitHeight
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     Letra { id: dicho; visible: !raiz.cuadro; width: parent.width; text: raiz.frase; wrapMode: Text.Wrap; tamano: 30; fuerte: true; color: raiz.tinta; lineHeight: 0.95 }
     Grid {
         visible: raiz.cuadro

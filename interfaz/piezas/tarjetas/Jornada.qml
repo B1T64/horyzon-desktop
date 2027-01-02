@@ -21,7 +21,7 @@ Column {
     readonly property int falta: adentro ? largo - van : trabaja && ahora < entra ? entra - ahora : 0
     function enHoras(m: int): string { const h = Math.floor(m / minutosHora), r = m % minutosHora; return h ? h + " h" + (r ? " " + r + " min" : "") : r + " min"; }
     function enReloj(m: int): string { return Math.floor(m / minutosHora) + ":" + String(m % minutosHora).padStart(2, "0"); }
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     width: 220
     spacing: 8
     Letra { text: raiz.adentro ? "Para salir falta" : raiz.falta ? "Entrás en" : "Por hoy"; color: Tema.tenue }

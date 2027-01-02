@@ -30,8 +30,8 @@ Column {
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 6
-        Boton { implicitHeight: Tema.altoFila; width: 44; relleno: true; onTocado: raiz.poner(raiz.va - raiz.paso); Simbolo { nombre: "list-remove-symbolic" } }
-        Boton { implicitHeight: Tema.altoFila; width: 72; activo: true; onTocado: raiz.poner(raiz.va + raiz.paso); Simbolo { nombre: "list-add-symbolic" } }
+        Boton { implicitHeight: Tema.altoFila; width: 44; relleno: true; seguido: true; onTocado: raiz.poner(raiz.va - raiz.paso); Simbolo { nombre: "list-remove-symbolic" } }
+        Boton { implicitHeight: Tema.altoFila; width: 72; activo: true; seguido: true; onTocado: raiz.poner(raiz.va + raiz.paso); Simbolo { nombre: "list-add-symbolic" } }
         Boton { implicitHeight: Tema.altoFila; width: 44; onTocado: raiz.poner(0); Simbolo { nombre: "edit-undo-symbolic"; tinta: Tema.tenue } }
     }
 }

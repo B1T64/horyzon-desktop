@@ -28,6 +28,6 @@ Column {
     Row {
         spacing: 6
         Boton { implicitHeight: Tema.altoBoton; activo: true; onTocado: { Motor.pedir("copiar", { texto: raiz.clave, secreto: true }); raiz.copiada = true; } Row { spacing: Tema.juntas; Simbolo { nombre: raiz.copiada ? "object-select-symbolic" : "edit-copy-symbolic" } Letra { text: raiz.copiada ? "Copiada" : "Copiar" } } }
-        Boton { implicitHeight: Tema.altoBoton; relleno: true; onTocado: azar.running = true; Letra { text: "Otra" } }
+        Boton { implicitHeight: Tema.altoBoton; relleno: true; seguido: true; onTocado: azar.running = true; Letra { text: "Otra" } }
     }
 }

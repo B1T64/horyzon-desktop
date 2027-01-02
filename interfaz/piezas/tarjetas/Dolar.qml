@@ -5,9 +5,11 @@ import qs.servicios
 import qs.servicios.equipo
 
 Row {
+    id: raiz
+    property bool enCatalogo: false // en el catálogo no pide nada: se ve lo que ya se sabía
     spacing: 22
-    Component.onCompleted: Moneda.pedir()
-    Renovar { falta: !Moneda.blue || !Moneda.tasas; running: !Motor.juego; onTriggered: Moneda.pedir() }
+    Component.onCompleted: Qt.callLater(() => { if (!enCatalogo) Moneda.pedir(); }) // recién después sabe si está ahí
+    Renovar { falta: !Moneda.blue || !Moneda.tasas; running: !Motor.juego && !raiz.enCatalogo; onTriggered: Moneda.pedir() }
     Repeater {
         model: [["Blue, compra", Moneda.blue?.compra ?? 0], ["Blue, venta", Moneda.blue?.venta ?? 0], ["Oficial", Moneda.tasas?.ARS ?? 0]]
         Column {

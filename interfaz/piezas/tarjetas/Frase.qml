@@ -18,5 +18,5 @@ Column {
     spacing: 8
     FileView { path: Quickshell.shellPath("../datos/piezas/refranes.json"); onLoaded: { raiz.todas = JSON.parse(text()); } }
     Letra { width: parent.width; wrapMode: Text.Wrap; text: raiz.todas.length ? raiz.todas[((raiz.dia + raiz.corrida) * raiz.salto) % raiz.todas.length] : ""; tamano: raiz.o.tamano ?? 18; fuerte: true; color: raiz.tinta }
-    Boton { x: -8; onTocado: ++raiz.corrida; Letra { text: "Otro"; tamano: Tema.letraChica; color: Tema.tenue } }
+    Boton { x: -8; seguido: true; onTocado: ++raiz.corrida; Letra { text: "Otro"; tamano: Tema.letraChica; color: Tema.tenue } }
 }

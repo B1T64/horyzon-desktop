@@ -70,7 +70,7 @@ Vidrio {
                     opacity: celda.puesta ? Tema.apagado : 1
                     x: (marco.width - width) / 2
                     y: (marco.height - raiz.pie - height) / 2 + 2
-                    sourceComponent: Pieza { pid: celda.modelData; donde: "fondo"; mesa: raiz.mesa }
+                    sourceComponent: Pieza { pid: celda.modelData; donde: "fondo"; mesa: raiz.mesa; enCatalogo: true }
                 }
                 readonly property bool conFoto: foto.item?.llena ?? false
                 Icono { visible: !!celda.c?.app; nombre: celda.c?.app ?? ""; implicitSize: 48; anchors.horizontalCenter: parent.horizontalCenter; y: 30 }

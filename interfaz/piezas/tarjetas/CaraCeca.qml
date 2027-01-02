@@ -32,5 +32,5 @@ Column {
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (!tiro.running) { raiz.cara = Math.random() < 0.5; tiro.to = 2 * raiz.vueltas + (raiz.cara ? 0 : 1); tiro.start(); } }
     }
     Letra { anchors.horizontalCenter: parent.horizontalCenter; text: tiro.running ? "…" : raiz.caras + raiz.cecas ? (raiz.cara ? "Cara" : "Ceca") : "Tocá la moneda"; tamano: Tema.letraGrande; fuerte: true; color: raiz.caras + raiz.cecas ? raiz.tinta : Tema.tenue }
-    Letra { anchors.horizontalCenter: parent.horizontalCenter; text: raiz.caras + " caras · " + raiz.cecas + " cecas"; tamano: Tema.letraMini; color: Tema.tenue }
+    Letra { anchors.horizontalCenter: parent.horizontalCenter; text: raiz.caras + (raiz.caras === 1 ? " cara · " : " caras · ") + raiz.cecas + (raiz.cecas === 1 ? " ceca" : " cecas"); tamano: Tema.letraMini; color: Tema.tenue }
 }

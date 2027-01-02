@@ -21,7 +21,7 @@ Column {
     function largo(m: real): string { return Math.floor(m / 60) + " h " + Math.floor(m % 60) + " min"; }
     width: 250
     spacing: 6
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     Boton { visible: !raiz.lugar; onTocado: Motor.panel = "ajustes"; Letra { text: "Elegir ciudad para ver el sol"; color: Tema.tenue } }
     Letra { visible: raiz.hoy !== null; text: raiz.polar ? (raiz.esDia ? "Hoy el sol no se pone" : "Hoy el sol no sale") : raiz.esDia ? "Quedan " + raiz.largo(raiz.quedan) + " de sol" : raiz.quedan > 0 ? "Sale a las " + raiz.hora(raiz.hoy.sale) : "Ya se puso el sol"; tamano: Tema.letraGrande; fuerte: true }
     Canvas {

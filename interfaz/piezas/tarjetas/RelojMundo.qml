@@ -25,7 +25,7 @@ Column {
     function sumar(c: var): void { if (!c) return; poner([...puestas, c.n]); buscar.texto = ""; suma = false; }
     width: 250
     spacing: 4
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     FileView { path: Quickshell.shellPath("../datos/piezas/ciudades.json"); onLoaded: { raiz.todas = JSON.parse(text()); } }
     Process {
         id: zonas

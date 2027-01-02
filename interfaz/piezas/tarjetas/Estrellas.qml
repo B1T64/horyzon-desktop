@@ -18,7 +18,7 @@ Canvas {
     readonly property string cambia: [todas.length, Math.floor(reloj.minutes / cadaMinutos), reloj.hours, lugar?.lat, lugar?.lon, tinta, Tema.texto, o.nombres].join()
     implicitWidth: 230; implicitHeight: 230
     onCambiaChanged: requestPaint()
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     FileView { path: Quickshell.shellPath("../datos/piezas/estrellas.json"); onLoaded: { raiz.todas = JSON.parse(text()); } }
     // Altura sobre el horizonte y rumbo, en radianes.
     function altura(ar: real, dec: real, hora: real, lat: real): var {

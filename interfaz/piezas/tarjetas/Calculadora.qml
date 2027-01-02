@@ -35,6 +35,7 @@ Column {
                 width: raiz.lado; height: 36
                 radius: Tema.radioCuadro
                 relleno: cifra
+                seguido: true
                 activo: modelData === "="
                 onTocado: raiz.tecla(modelData)
                 Letra { text: boton.modelData; tamano: Tema.letraTitulo; fuerte: boton.cifra; color: boton.cifra || boton.activo ? Tema.texto : raiz.tinta }

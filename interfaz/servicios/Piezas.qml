@@ -4,6 +4,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import qs.componentes
 
 // Va en los ajustes, en "piezas": { "agua": { color: "segundo", vasos: 8 } }. Al sacar una pieza queda guardado, así vuelve como estaba; no se limpia solo, porque puede tener cosas escritas.
 // Las opciones se declaran en el catálogo: op: [{ k: "vasos", n: "Vasos por día", l: [6, 8, 10] }]. La primera es la de fábrica.
@@ -25,7 +26,7 @@ Singleton {
     property var conTeclado: null // la ventana del escritorio donde se está escribiendo: ver Teclado.qml
 
     // El día, como "2027-01-02": para lo que empieza de nuevo cada mañana.
-    SystemClock { id: reloj; precision: SystemClock.Hours }
+    Reloj { id: reloj }
     readonly property string hoy: dia(reloj.date)
     function dia(f: date): string { return Qt.formatDate(f, "yyyy-MM-dd"); }
     function fecha(d: string): date { return new Date(d + "T12:00"); }

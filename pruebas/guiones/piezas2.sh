@@ -6,7 +6,11 @@ CL='"clima":{"nombre":"Buenos Aires","lat":-34.6,"lon":-58.4}'
 poner "{$CL,\"sueltas\":[{\"id\":\"calculadora\",\"x\":0.02,\"y\":0.1},{\"id\":\"conversor\",\"x\":0.22,\"y\":0.1},{\"id\":\"dividir\",\"x\":0.45,\"y\":0.1},{\"id\":\"contador:1\",\"x\":0.65,\"y\":0.1},{\"id\":\"clave\",\"x\":0.9,\"y\":0.1},{\"id\":\"dados\",\"x\":0.22,\"y\":0.75},{\"id\":\"moneda\",\"x\":0.45,\"y\":0.75},{\"id\":\"sorteo\",\"x\":0.65,\"y\":0.75}],\"piezas\":{\"contador:1\":{\"va\":1233,\"nombre\":\"Vueltas\"},\"sorteo\":{\"nombres\":\"Ana, Beto, Caro\"}}}"
 pulsa 960 480; foto 1-herramientas
 pulsa 1212 212; debe "el contador suma" "a['piezas']['contador:1']['va']" 1234
+rapido 1212 212; debe "dos clics seguidos suman dos" "a['piezas']['contador:1']['va']" 1236
 pulsa 443 121; debe "pasar medidas: peso" "a['piezas']['conversor']['clase']" Peso
+rapido 85 326; wtype -M ctrl -k a -k c -m ctrl; copiado "la tecla 1 dos veces rápido" 11; pulsa 85 200
+# El punto: con tres cifras atrás son miles, y si no, centavos. Entre dos, con 10 de propina y redondeado para arriba.
+for c in "12.50 \$7" "12.500 \$6.875" "1.234,50 \$679"; do pulsa 870 130; wtype -M ctrl -k a -m ctrl "${c% *}"; sleep .4; pulsa 840 244; copiado "dividir ${c% *}" "${c#* }"; done; pulsa 870 130; wtype -M ctrl -k a -m ctrl -k Delete
 # 7 x 8 con los botones y 25% con el teclado; el resultado se ve en la foto.
 pulsa 85 242; pulsa 259 242; pulsa 142 242; pulsa 259 368; sleep .3; wtype "+10"; sleep .4
 pulsa 870 130; wtype "4500+3200"; pulsa 902 207

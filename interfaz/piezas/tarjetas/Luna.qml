@@ -18,7 +18,7 @@ Column {
     function cuando(f: date): string { return f.toLocaleString(Qt.locale("es_AR"), "ddd d/M"); }
     width: 190
     spacing: 6
-    SystemClock { id: reloj; precision: SystemClock.Hours }
+    Reloj { id: reloj }
     Canvas {
         id: disco
         readonly property int lado: 132

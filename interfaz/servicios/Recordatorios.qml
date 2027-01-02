@@ -4,11 +4,12 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import qs.componentes
 import Quickshell.Wayland
 
 Singleton {
     id: raiz
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     readonly property string hora: Qt.formatTime(reloj.date, "HH:mm")
 
     // Los remedios: { n: nombre, h: "08:00", tomado: "2027-01-02" }.
