@@ -244,6 +244,7 @@ bash pruebas/todas.sh
 - La PC no se duerme sin bloquear. El botón de encendido, la tapa y `systemctl suspend` no pasan por el menú: se le pide a logind un freno de suspender ("delay") y se suelta cuando la pantalla ya está tapada. logind espera como mucho 5 s.
 - El motor saltea los pedidos con más de 64 niveles: un JSON con miles agota la pila y lo cerraba.
 - Lo que viene de afuera (avisos, títulos, nombres de archivos) va como texto común. Qt, si el texto "parece" HTML, baja las imágenes que nombra: avisaría a otro que se leyó.
+- Los avisos sobreviven a una caída de la interfaz: se guardan hasta 50 en `$XDG_RUNTIME_DIR`, que es memoria y no disco, y solo los lee el usuario. Vuelven sin botones, porque el programa ya no los espera; los pasajeros no se guardan, y "Vaciar" los borra también de ahí.
 - `ManagedOOMPreference=avoid` con `systemctl set-property` se anota pero no se aplica hasta que cambia otra propiedad del grupo (systemd 259): se ve con `getfattr`, no con `systemctl show`. Por eso va junto con `MemoryLow=0`.
 - En Quickshell 0.3.2, un `IdleMonitor` al que se le cambia el tiempo no avisa nunca más: hay que crear uno nuevo.
 - Quickshell recarga la interfaz sola al cambiar un archivo y eso destruye el bloqueo: va con QS_DISABLE_FILE_WATCHER=1. La marca de bloqueada no alcanza para probarlo, hay que mirar la pantalla.
