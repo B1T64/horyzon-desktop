@@ -182,6 +182,28 @@ TEST_CASE("nombrar: los grupos llevan nombre, sin repetir ni pisar el del cajón
     CHECK(nombra("Otro", 5).empty());                                 // el cajón no se toca
 }
 
+TEST_CASE("sin bordes: con un niri que no sabe no pasa nada, y con uno que sí se prende en ese grupo") {
+    Escena e;
+    CHECK(e.pedir(R"({"hace":"acomodar","dato":"sinbordes"})").empty());
+    const auto grupo = [&](const char *lienzo) { e.cuenta(R"({"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"X","is_active":true,"is_focused":true,"canvas":)" + std::string(lienzo) + "}]}}"); };
+    grupo("null");
+    CHECK(e.pedir(R"({"hace":"acomodar","dato":"sinbordes"})") == Lineas_{R"(SetWorkspaceCanvas {"id":1,"on":true})"});
+    grupo(R"({"x":-10,"y":5.5,"zoom":0.5})");
+    for (const auto &[id, x] : {std::pair(2, 0), std::pair(3, 1000), std::pair(4, 9000)})
+        e.cuenta(R"({"WindowLayoutsChanged":{"changes":[[)" + std::to_string(id) + R"(,{"pos_in_scrolling_layout":null,"window_size":[900,900],"tile_pos_in_workspace_view":[5,2],"pos_in_canvas":[)" + std::to_string(x) + ",0]}]]}}");
+    const json g = e.estadoDespuesDe(R"({"hace":"isla","que":"nueva","id":1})")["escritorios"][0]["lienzo"];
+    CHECK(g["camara"] == json{{"x", -10}, {"y", 5.5}, {"zoom", .5}}); CHECK(g["ventanas"].size() == 3); CHECK(g["islas"][0]["cuantas"] == 2);
+    CHECK(e.dice(R"({"hace":"isla","que":"nueva","id":1})")["titulo"] == "No hay ventanas para juntar");
+    CHECK(e.estadoDespuesDe(R"({"hace":"isla","que":"nombrar","id":1,"nombre":"  Mi   estudio "})")["escritorios"][0]["lienzo"]["islas"][0]["nombre"] == "Mi estudio");
+    CHECK(e.pedir(R"({"hace":"isla","que":"mover","id":1,"x":0,"y":0})").empty());
+    const auto movida = e.en([&] { e.m->avisar(); });
+    CHECK(movida.front().starts_with(R"(PlaceWindowsOnCanvas {"id":1,"windows":[[)")); CHECK(movida.size() == 2); // y cómo quedó
+    CHECK(e.pedir(R"({"hace":"isla","dato":"todo"})").at(0).contains("SetCanvasView")); // con la tecla no se dice de qué grupo
+    CHECK(json::parse(e.cuenta(R"({"CanvasViewChanged":{"workspace_id":1,"x":1,"y":2,"zoom":1}})").at(0))["tipo"] == "camara");
+    const auto r = e.pedir(R"({"hace":"acomodar","dato":"grilla"})"); // elegir otra forma es salir
+    REQUIRE_FALSE(r.empty()); CHECK(r[0] == R"(SetWorkspaceCanvas {"id":1,"on":false})");
+}
+
 TEST_CASE("abrirGrupo: cada uno va a su grupo, y lo que no está instalado se saca y se avisa una vez") {
     Escena e;
     e.cuenta(R"({"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"X","is_active":true,"is_focused":true},{"id":5,"idx":2,"name":"Taller","output":"X","is_active":false,"is_focused":false}]}})");

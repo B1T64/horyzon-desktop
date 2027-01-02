@@ -99,7 +99,7 @@ void Grupos::yaEstaban() {
 void Grupos::revisar() {
     std::erase_if(vistas_, [&](const auto &x) { return !estado_.escritorios.contains(x.first); });
     const auto *e = estado_.enfocado();
-    if (!e || e->nombre == Estado::cajon) return;
+    if (!e || e->nombre == Estado::cajon || e->lienzo) return; // sin bordes, cada una queda donde la pusieron
     const auto cuales = [](const auto &vs) { std::set<Id> s; for (const auto *v : vs) s.insert(v->id); return s; };
     auto &vista = vistas_[e->id];
     abrirEn(cual(vista.forma));

@@ -12,6 +12,7 @@
 #include "equipo/aparatos.hpp"
 #include "equipo/copiado.hpp"
 #include "ventanas/grupos.hpp"
+#include "ventanas/lienzo.hpp"
 #include "equipo/luz.hpp"
 #include "equipo/memoria.hpp"
 #include "ventanas/miniaturas.hpp"
@@ -85,6 +86,8 @@ private:
     void noSePuedeForzar();
     void nombrar(const json &p);
     void abrirGrupo(const json &p);
+    void acomodar(const json &p);
+    void isla(const json &p);
 
     // Lo que cuenta el motor de ventanas
     void capturada(const json &e);
@@ -130,6 +133,7 @@ private:
     Cuadros cuadros_;
     Cierre cierre_;
     Grupos grupos_;
+    Lienzo lienzo_;
     bool achicar_ = false; // que las ventanas se achiquen para entrar todas
     std::vector<std::string> cerradas_; // programas que cerraste, el último al final
     Reabrir reabrir_;

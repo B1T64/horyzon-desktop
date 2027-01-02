@@ -201,6 +201,27 @@ void Motor::nombrar(const json &p) { // vacío: vuelve a no tener nombre
         return decir({{"tipo", "nota"}, {"titulo", "Ese nombre ya está usado"}, {"texto", "Probá con otro"}, {"icono", "dialog-warning"}});
     ordenar(ordenes::accion("SetWorkspaceName", {{"name", n}, {"workspace", cual}}));
 }
+void Motor::acomodar(const json &p) {
+    const std::string forma = p.at("dato");
+    const Id id = p.value("id", Id{});
+    const auto *e = estado_.enfocado();
+    if (const bool sin = forma == "sinbordes"; e && (sin || e->lienzo)) { lienzo_.prender(e->id, sin); if (sin) return; }
+    if (!ventanas_->acomodar(forma, id)) grupos_.acomodar(forma, id);
+}
+void Motor::isla(const json &p) { // en un grupo sin bordes: qué hacer con una isla, o con la vista
+    const auto *e = estado_.enfocado();
+    const std::string que = p.contains("dato") ? p["dato"] : p.at("que"); // dato: con una tecla (horyzon isla todo)
+    const Id id = p.contains("id") || !e ? p.at("id").get<Id>() : e->id;  // de la isla; para "nueva", "todo" y "mirar", del grupo
+    const auto punto = [&] { return Punto{p.at("x"), p.at("y")}; };
+    if (que == "nueva" && !lienzo_.juntar(id, p.value("ventanas", std::set<Id>{}))) decir({{"tipo", "nota"}, {"titulo", "No hay ventanas para juntar"}, {"texto", "Mové la vista hasta que se vean las que querés en la isla"}, {"icono", "dialog-information"}});
+    else if (que == "deshacer") lienzo_.deshacer(id);
+    else if (que == "nombrar") lienzo_.nombrar(id, nombreDeGrupo(p.at("nombre").get<std::string>()));
+    else if (que == "mover") lienzo_.mover(id, punto());
+    else if (que == "ver") lienzo_.verIsla(id);
+    else if (que == "todo") lienzo_.verTodo(id);
+    else if (que == "mirar") lienzo_.mirar(id, punto(), p.value("suave", true));
+    cambio_ |= que != "mirar"; // la vista la cuenta niri, y es mucho más corta que mandar todo
+}
 
 const Motor::Pedidos &Motor::pedidos() {
     using M = Motor;
@@ -227,7 +248,7 @@ const Motor::Pedidos &Motor::pedidos() {
         {"andar", &M::andar}, {"ordenar", &M::porGrupos}, {"nombrar", &M::nombrar}, {"abrirGrupo", &M::abrirGrupo},
         {"escritorio", [](M &m, J &p) { m.ordenar(ordenes::accion("FocusWorkspace", {{"reference", {{"Id", p.at("id")}}}})); }},
         {"vista", [](M &m, J &) { m.ordenar(ordenes::accion("ToggleOverview")); }},
-        {"acomodar", [](M &m, J &p) { const Id id = p.value("id", Id{}); if (!m.ventanas_->acomodar(p.at("dato"), id)) m.grupos_.acomodar(p.at("dato"), id); }},
+        {"acomodar", &M::acomodar}, {"isla", &M::isla},
         {"llevar", [](M &m, J &p) { m.grupos_.llevar(p.at("id"), p.contains("escritorio") ? std::optional(p["escritorio"].get<Id>()) : std::nullopt); }},
         {"deshacer", [](M &m, J &) { m.grupos_.deshacer(); }},
         // Lo copiado
