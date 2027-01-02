@@ -126,7 +126,7 @@ Si queda poca memoria, avisa y ofrece cerrar lo que más ocupa.
 
 En Ajustes, Pantalla, se elige el tamaño de las cosas, la resolución y las veces por segundo de cada monitor. El cambio vuelve solo a los 15 segundos si no decís que se ve bien, o antes con Escape. Por ahora, solo con niri.
 
-En Mouse y teclado: velocidad, aceleración, rueda al revés, para zurdos y el idioma del teclado, que se busca por su nombre. Se aplica al momento. Mientras no elijas nada manda tu `pc.kdl`; lo que elijas del mouse reemplaza entera su sección `mouse`, porque niri no las mezcla, y «Olvidar» vuelve a la tuya. También solo con niri.
+En Mouse y teclado: velocidad, aceleración, rueda al revés, para zurdos y el idioma del teclado, que se busca por su nombre. En una notebook también el panel táctil: velocidad, tocar para hacer clic, hacia dónde va la página y que quede quieto mientras escribís; de fábrica, como en Ubuntu. Se aplica al momento. Mientras no elijas nada manda tu `pc.kdl`; lo que elijas del mouse reemplaza entera su sección `mouse`, porque niri no las mezcla, y «Olvidar» vuelve a la tuya. También solo con niri.
 
 En Ajustes, Llevarme mi escritorio, **Guardar** deja lo que acomodaste en un archivo `.horyzon` y **Traer** lo pone en otra PC. No van la foto de fondo propia, las fotos del escritorio, las pantallas, el mouse y el teclado, el tiempo de bloqueo ni los atajos que escribiste en `pc.kdl`. Lo que escribiste en las piezas (notas, tareas, fechas, ciudad) va solo si lo elegís. El de otra persona se puede abrir: no trae programas para ejecutar, y las piezas hechas por otros piden permiso de nuevo.
 

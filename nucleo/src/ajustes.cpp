@@ -83,7 +83,7 @@ bool Ajustes::escribirNiri(const fs::path &destino, const fs::path &efectos) con
     return leerArchivo(destino) == s || guardarArchivo(destino, s);
 }
 bool Ajustes::escribirEntrada(const fs::path &destino) const {
-    const std::string s = "// Lo escribe Horyzon desde Ajustes: mouse y teclado. Lo que cambies acá se pierde.\n" + entradaNiri(todos_.value("mouse", json()), todos_.value("teclado", json()));
+    const std::string s = "// Lo escribe Horyzon desde Ajustes: mouse, panel táctil y teclado. Lo que cambies acá se pierde.\n" + entradaNiri(todos_.value("mouse", json()), todos_.value("teclado", json()), todos_.value("tactil", json()));
     return leerArchivo(destino) == s || guardarArchivo(destino, s);
 }
 }
