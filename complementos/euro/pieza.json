@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "nombre": "Euro",
+  "icono": "money-symbolic",
+  "programa": "euro.lua",
+  "internet": ["https://dolarapi.com/v1/cotizaciones/eur"],
+  "cadaMinutos": 30
+}

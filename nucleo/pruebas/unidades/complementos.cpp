@@ -144,6 +144,11 @@ TEST_CASE("pieza.json: lo que falta o sobra se rechaza y se dice") {
     for (const auto *j : {"", "[]", "null", "{", R"({"api":1})"}) { CAPTURE(j); CHECK_FALSE(probar(j)); }
     CHECK_FALSE(probar(std::string(3000, '[')));
     CHECK_FALSE(probar(bien, "Mayúscula"));
+    CHECK_FALSE(con("programa", ".dolar"));
+    c.escribir("dolar/dolar.py", "#!/usr/bin/env python3\n");
+    std::filesystem::permissions(c.r / "dolar/dolar.py", std::filesystem::perms::owner_all);
+    for (const auto *l : {"#!/usr/bin/env no-existe", "#!/usr/bin/no-existe -x", "#! /opt/no-existe"}) { CAPTURE(l); c.escribir("dolar/dolar.py", l + std::string("\n")); CHECK(con("programa", "dolar.py").error() == "Para usarla hay que instalar no-existe"); }
+    for (const auto *l : {"#!/usr/bin/env sh", "#!/bin/sh -e", "\x7f" "ELF"}) { CAPTURE(l); c.escribir("dolar/dolar.py", l + std::string("\n")); CHECK(con("programa", "dolar.py")); }
     std::filesystem::remove(c.r / "dolar/dolar");
     std::filesystem::create_symlink("/bin/sh", c.r / "dolar/dolar");
     CHECK_FALSE(probar(bien));
@@ -161,6 +166,12 @@ TEST_CASE("la copia es igual, nota cualquier cambio y no acepta enlaces") {
     CHECK((fs::status(b / "datos/uno").permissions() & fs::perms::owner_write) == fs::perms::none);
     SECTION("contenido") { c.escribir("a/datos/uno", "2"); CHECK_FALSE(mismaPieza(a, b)); }
     SECTION("uno más") { c.escribir("a/otro", ""); CHECK_FALSE(mismaPieza(a, b)); }
+    SECTION("lo que deja Python al probarla a mano") {
+        c.escribir("a/__pycache__/x.pyc", "1");
+        CHECK(mismaPieza(a, b));
+        REQUIRE(copiarPieza(a, b) == "");
+        CHECK_FALSE(fs::exists(b / "__pycache__"));
+    }
     SECTION("permiso de ejecución") { fs::permissions(a / "pieza.json", fs::perms::owner_all); CHECK_FALSE(mismaPieza(a, b)); }
     SECTION("un enlace") { fs::create_symlink("/etc/passwd", a / "enlace"); CHECK_FALSE(mismaPieza(a, b)); CHECK(copiarPieza(a, b).contains("archivo común")); }
     SECTION("demasiados") { for (int i = 0; i < 210; ++i) c.escribir("a/n" + std::to_string(i), ""); CHECK(copiarPieza(a, b).contains("demasiados")); }

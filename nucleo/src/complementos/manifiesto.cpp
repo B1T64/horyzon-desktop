@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <fstream>
 #include <map>
+#include <sstream>
 
 namespace horyzon {
 namespace fs = std::filesystem;
@@ -21,10 +22,21 @@ bool solo(std::string_view t, std::string_view demas, size_t tope, bool mayuscul
 std::string leerEntero(const fs::path &r) { std::ifstream f(r, std::ios::binary); return {std::istreambuf_iterator<char>(f), {}}; }
 bool seEjecuta(const fs::path &r) { return (fs::status(r).permissions() & fs::perms::owner_exec) != fs::perms::none; }
 
+// "#!/usr/bin/env lua" -> "lua", si no está instalado. Adentro del encierro solo hay lo de /usr.
+std::string leFalta(const fs::path &programa) {
+    std::string renglon, quien, otro;
+    std::ifstream f(programa, std::ios::binary);
+    if (f.get() != '#' || f.get() != '!' || !std::getline(f, renglon)) return "";
+    std::istringstream(renglon) >> quien >> otro;
+    const auto nombre = fs::path(quien.ends_with("/env") ? otro : quien).filename();
+    return fs::exists("/usr/bin" / nombre) ? "" : limpio(nombre.string(), letrasNombre);
+}
+
 // Lo que hay adentro, por su nombre desde la carpeta. Sin seguir enlaces: aparecen como lo que son.
 std::map<fs::path, fs::file_status> adentro(const fs::path &c) {
     std::map<fs::path, fs::file_status> r;
-    for (const auto &x : fs::recursive_directory_iterator(c)) {
+    for (auto i = fs::recursive_directory_iterator(c); const auto &x : i) {
+        if (x.path().filename() == "__pycache__") { i.disable_recursion_pending(); continue; } // lo deja Python al probarla a mano: ni se copia ni es un cambio
         r[x.path().lexically_relative(c)] = x.symlink_status();
         if (r.size() > masArchivos) break; // ya no va a pasar
     }
@@ -48,7 +60,7 @@ Manifiesto entender(const json &j, const std::string &id) { // tira el motivo si
     Manifiesto f{id, limpio(j.at("nombre").get<std::string>(), letrasNombre), j.at("icono"), j.at("programa"), j.value("internet", std::vector<std::string>{}), j.value("cadaMinutos", Manifiesto{}.cadaMinutos)};
     if (f.nombre.empty()) no("No tiene nombre");
     if (!nombreDeIcono(f.icono)) no("El ícono va por su nombre");
-    if (!solo(f.programa, "-_", letrasNombre, true)) no("El programa tiene que estar en su carpeta");
+    if (!solo(f.programa, "-_.", letrasNombre, true) || f.programa.starts_with('.')) no("El programa tiene que estar en su carpeta");
     if (f.internet.size() > masDirecciones || !std::ranges::all_of(f.internet, direccionBuena)) no("Pide una dirección de internet que no se acepta");
     f.cadaMinutos = std::clamp(f.cadaMinutos, minutosMenos, minutosMas);
     return f;
@@ -97,6 +109,7 @@ std::expected<Manifiesto, std::string> leerManifiesto(const fs::path &carpeta, c
     if (muyHondo(t)) return std::unexpected("pieza.json no se entiende");
     Manifiesto f = entender(json::parse(t), id);
     if (!fs::is_regular_file(fs::symlink_status(carpeta / f.programa)) || !seEjecuta(carpeta / f.programa)) return std::unexpected("Falta su programa: " + f.programa);
+    if (const auto que = leFalta(carpeta / f.programa); !que.empty()) return std::unexpected("Para usarla hay que instalar " + que);
     return f;
 } catch (const json::exception &) { return std::unexpected("pieza.json no se entiende"); } catch (const std::exception &e) { return std::unexpected(e.what()); }
 

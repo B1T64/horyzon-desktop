@@ -89,6 +89,19 @@ foreach(p dolar)
   set_target_properties(pieza-${p} PROPERTIES OUTPUT_NAME ${p} RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/complementos/${p})
   configure_file(${de}/pieza.json ${CMAKE_CURRENT_BINARY_DIR}/complementos/${p}/pieza.json COPYONLY)
 endforeach()
+# Las que no se compilan llevan al lado la ayuda de su lenguaje. Lua no viene con el sistema: sin él, ese ejemplo no se ofrece.
+find_program(HORYZON_LUA lua)
+foreach(p brecha.py euro.lua)
+  get_filename_component(n ${p} NAME_WE)
+  get_filename_component(lenguaje ${p} LAST_EXT)
+  if(lenguaje STREQUAL ".lua" AND NOT HORYZON_LUA)
+    continue()
+  endif()
+  foreach(f ${n}/${p} ${n}/pieza.json complemento${lenguaje})
+    get_filename_component(nombre ${f} NAME)
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../complementos/${f} ${CMAKE_CURRENT_BINARY_DIR}/complementos/${n}/${nombre} COPYONLY)
+  endforeach()
+endforeach()
 
 # El fondo de pantalla. De libglvnd usa solo las cabeceras de EGL y OpenGL ES: la biblioteca se busca al abrir.
 FetchContent_Declare(glvnd URL https://github.com/NVIDIA/libglvnd/archive/refs/tags/v1.7.0.tar.gz
