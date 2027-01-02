@@ -8,5 +8,7 @@ wf-recorder leptonica tesseract tesseract-data-spa tesseract-data-eng zbar
 xdg-utils xdg-user-dirs glib2 gtk3 pipewire pipewire-audio wireplumber zenity nautilus ptyxis gnome-system-monitor ttf-ubuntu-font-family adwaita-icon-theme upower
 # niri pide "alguno" de estos para compartir la pantalla y elegir archivos; sin nombrarlos, pacman elige el primero que encuentra.
 xdg-desktop-portal-gnome xdg-desktop-portal-gtk
+# Piezas de la barra hechas por otros: encerrarlas y bajarles sus datos
+bubblewrap curl
 # Para compilar el motor
 base-devel cmake ninja git wayland wayland-protocols

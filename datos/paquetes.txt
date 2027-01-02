@@ -7,5 +7,7 @@ libegl1 libgles2 libgl1-mesa-dri libturbojpeg0
 wf-recorder libtesseract5 tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng libzbar0t64
 # Programas que abre la interfaz
 xdg-utils xdg-user-dirs pipewire-bin zenity nautilus ptyxis fonts-ubuntu yaru-theme-icon upower
+# Piezas de la barra hechas por otros: encerrarlas y bajarles sus datos
+bubblewrap curl
 # Para compilar el motor
 build-essential cmake ninja-build git pkg-config libwayland-dev libwayland-bin wayland-protocols
