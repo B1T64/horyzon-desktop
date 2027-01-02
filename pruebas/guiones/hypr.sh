@@ -1,4 +1,5 @@
 # motor: hyprland
+# antes: for p in brave-browser:Network steam:Game code:Graphics org.gnome.Ptyxis:TerminalEmulator; do n=${p%:*}; printf '[Desktop Entry]\nType=Application\nName=%s\nIcon=calculator\nCategories=%s;\nExec=foot -a %s -T %s sleep 90\n' $n ${p#*:} $n $n > "$T/datos/applications/$n.desktop"; done
 # Acomodar en Hyprland: cuadros parejos solos, las cinco formas, anchos, arrastrar, ordenar por tipo, el cajón y una ventana que no acepta ser chica.
 . pruebas/hyprland.sh
 igual "errores de configuración" "$(hyprctl configerrors | tr -d '\n')" ""

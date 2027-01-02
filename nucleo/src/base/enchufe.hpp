@@ -14,6 +14,7 @@
 
 namespace horyzon {
 constexpr int esperaAlLento = 30'000;         // ms: al que dejó de leer se lo espera esto, no para siempre
+constexpr size_t deUnaVez = 64 * kibi;        // lo que entra en una tubería de Linux
 constexpr int nivelesMaximos = 64;            // de un JSON; los de verdad no pasan de diez
 constexpr size_t lineaMaxima = 16 * mebi;     // bytes sin un fin de línea: eso ya no es un mensaje
 inline std::string entorno(const char *n, std::string si = "") { const char *v = std::getenv(n); return v && *v ? v : std::move(si); }
@@ -57,7 +58,7 @@ inline bool muyHondo(std::string_view t, int tope = nivelesMaximos) {
 struct Lineas { // junta pedazos y entrega líneas enteras; false = se cerró
     std::string resto;
     template <class F> bool leer(int fd, F &&f) {
-        char b[64 * kibi];
+        char b[deUnaVez];
         const ssize_t n = read(fd, b, sizeof b);
         if (n <= 0) return n < 0 && (errno == EINTR || errno == EAGAIN);
         resto.append(b, n);

@@ -16,6 +16,7 @@
 
 namespace horyzon {
 namespace {
+constexpr size_t deAPedazos = 16 * kibi; // bytes que se leen por vuelta
 constexpr unsigned esperaAlQuePega = 10; // segundos: si no termina de leer, el hijo que le escribe se va
 }
 bool Historial::agregar(std::string t, std::string tipo) {
@@ -126,7 +127,7 @@ std::vector<int> Copiado::lecturas() const { std::vector<int> r; for (auto &[fd,
 void Copiado::leer(int fd) {
     const auto i = d_->tuberias.find(fd);
     if (i == d_->tuberias.end()) return;
-    char b[16 * kibi];
+    char b[deAPedazos];
     for (;;) {
         const ssize_t n = read(fd, b, sizeof b);
         auto &l = i->second;

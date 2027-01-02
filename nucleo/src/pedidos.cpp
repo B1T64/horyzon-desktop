@@ -20,7 +20,6 @@ constexpr size_t muchosProgramas = 4; // más que estos, ya encontraste lo que b
 constexpr size_t letrasParaMas = 3;   // con menos letras, los archivos y la web serían cualquier cosa
 constexpr int todoElAncho = 100;      // por ciento
 constexpr int letrasDeGrupo = 24;     // el nombre tiene que entrar en la barra
-constexpr char suprimir = 0x7F;       // el único carácter de control que no está antes del espacio
 
 std::string paraWeb(std::string_view t) { // lo que no es letra ni número, como %XX
     std::string r;

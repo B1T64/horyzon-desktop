@@ -69,9 +69,9 @@ Propio propio(void *p, void (*soltar)(void *)) { return {p, {.una = soltar}}; }
 Propio propio(void *p, void (*soltar)(void **)) { return {p, {.porDireccion = soltar}}; }
 
 // El código de un formato de imagen (fourcc): sus cuatro letras, la primera en el byte de abajo.
-constexpr unsigned long cuatroLetras(const char (&l)[5]) {
+constexpr unsigned long cuatroLetras(std::string_view letras) {
     unsigned long r = 0;
-    for (int i = 0; i < 4; ++i) r |= static_cast<unsigned long>(l[i]) << (CHAR_BIT * i);
+    for (size_t i = 0; i < letras.size(); ++i) r |= static_cast<unsigned long>(letras[i]) << (CHAR_BIT * i);
     return r;
 }
 constexpr float agrandado = 3;         // la letra de pantalla es chica para Tesseract
@@ -96,7 +96,8 @@ std::string leerQr(const std::string &imagen) {
     z.ajuste(lector.get(), Zbar::todos, Zbar::leerlo, 0);  // ninguno...
     z.ajuste(lector.get(), Zbar::qr, Zbar::leerlo, 1); // ...salvo QR: los de barras se confunden con texto
     z.ajuste(lector.get(), Zbar::qr, Zbar::bytesTalCual, 1); // los bytes tal cual: si no, adivina el idioma y rompe la ñ
-    z.formato(i.get(), cuatroLetras("Y800")); // gris, un byte por punto
+    constexpr auto gris = cuatroLetras("Y800");
+    z.formato(i.get(), gris); // un byte por punto
     z.medida(i.get(), lep.ancho(g.get()), lep.alto(g.get()));
     z.datos(i.get(), b.data(), b.size(), nullptr);
     const void *s = z.mirar(lector.get(), i.get()) > 0 ? z.primero(i.get()) : nullptr;

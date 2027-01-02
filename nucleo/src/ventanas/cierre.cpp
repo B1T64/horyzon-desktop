@@ -20,11 +20,12 @@ constexpr std::string_view traductor = "xwayland-satell"; // el núcleo corta lo
 
 struct Datos { std::string nombre; uid_t dueno = uid_t(-1); };
 Datos datos(int proceso) {
+    constexpr std::string_view nombre = "Name:\t", dueno = "Uid:\t";
     Datos d;
     std::ifstream f("/proc/" + std::to_string(proceso) + "/status");
     for (std::string l; std::getline(f, l);) {
-        if (l.starts_with("Name:\t")) d.nombre = l.substr(6);
-        else if (l.starts_with("Uid:\t")) { d.dueno = uid_t(std::stoul(l.substr(5))); break; }
+        if (l.starts_with(nombre)) d.nombre = l.substr(nombre.size());
+        else if (l.starts_with(dueno)) { d.dueno = uid_t(std::stoul(l.substr(dueno.size()))); break; }
     }
     return d;
 }
