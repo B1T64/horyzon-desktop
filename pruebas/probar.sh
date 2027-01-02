@@ -48,6 +48,7 @@ for g in a['cajon']:
     g['comando']=['foot','-a',g['apps'][0],'-T',g['titulo'],'sleep','90']
 f='/usr/share/backgrounds/mizuno-as-Big_Dipper.jpg'
 if os.path.exists(f): a['fondo']=f
+a['bienvenida']=False # sin ajustes propios saldría en todas las pruebas
 json.dump(a,open(sys.argv[1]+'/ajustes.json','w'))
 P
 # Programas de mentira: tapan a los reales con el mismo nombre e ícono, pero abren una terminal vacía.
