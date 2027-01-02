@@ -22,6 +22,12 @@ constexpr size_t letrasParaMas = 3;   // con menos letras, los archivos y la web
 constexpr int todoElAncho = 100;      // por ciento
 constexpr int letrasDeGrupo = 24;     // el nombre tiene que entrar en la barra
 
+// Un pedazo de lo que contestó niri. Si no contestó no hay nada, y ahí json::value() cortaría el pedido entero.
+json parte(const json &r, const char *donde, json siNo) {
+    const json::json_pointer p(donde);
+    return r.contains(p) ? r[p] : std::move(siNo);
+}
+
 std::string paraWeb(std::string_view t) { // lo que no es letra ni número, como %XX
     std::string r;
     for (const unsigned char x : t) if (std::isalnum(x)) r += char(x); else r += std::format("%{:02X}", x);
@@ -136,14 +142,13 @@ void Motor::ajustar(const json &p) {
     decirAjustes();
 }
 void Motor::decirPantallas() {
-    json r{{"tipo", "pantallas"}, {"lista", pantallas(ordenar("Outputs").value("/Ok/Outputs"_json_pointer, json()))}};
+    json r{{"tipo", "pantallas"}, {"lista", pantallas(parte(ordenar("Outputs"), "/Ok/Outputs", nullptr))}};
     if (const auto t = prueba_.pendiente()) r["quedan"] = std::max(0., std::chrono::duration<double>(*t - Reloj::now()).count()); // segundos para decir que se ve bien
     decir(r);
 }
 void Motor::decirTeclados(const json &p) { // el que está puesto lo dice niri, venga de Ajustes o de pc.kdl
-    constexpr const char *hay = "/Ok/KeyboardLayouts/names", *cual = "/Ok/KeyboardLayouts/current_idx";
-    const json r = ordenar("KeyboardLayouts"), nombres = r.contains(json::json_pointer(hay)) ? r[json::json_pointer(hay)] : json::array(); // si niri no contesta, no hay nombre, pero sí lista
-    const size_t i = r.contains(json::json_pointer(cual)) ? r[json::json_pointer(cual)].get<size_t>() : 0;
+    const json r = ordenar("KeyboardLayouts"), nombres = parte(r, "/Ok/KeyboardLayouts/names", json::array());
+    const size_t i = parte(r, "/Ok/KeyboardLayouts/current_idx", 0);
     decir({{"tipo", "teclados"}, {"puesto", i < nombres.size() ? nombreTeclado(nombres[i]) : ""}, {"lista", teclados(p.value("dato", ""))}});
 }
 void Motor::probarPantalla(const json &p) {
