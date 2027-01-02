@@ -18,6 +18,8 @@ void lugar(Ventana &v, const json &l) {
     v.x = q.is_array() ? q.at(0).get<double>() : 0;
     v.y = q.is_array() ? q.at(1).get<double>() : 0;
     v.ancho = t.at(0); v.alto = t.at(1);
+    const auto c = l.find("pos_in_canvas"); // como los de abajo de "canvas", lo agrega nuestro niri
+    v.lugar = c != l.end() && c->is_array() ? std::optional(Punto{c->at(0), c->at(1)}) : std::nullopt;
 }
 Ventana ventana(const json &j) {
     Ventana v;
@@ -29,6 +31,7 @@ Ventana ventana(const json &j) {
     return v;
 }
 
+Camara camara(const json &j) { return {j.at("x"), j.at("y"), j.at("zoom")}; }
 void enfocar(Estado &e, std::optional<Id> id) { for (auto &[k, v] : e.ventanas) v.foco = id && k == *id; }
 // Lo que tiene ese id, o null: un aviso puede nombrar algo que ya no está.
 auto *buscar(auto &donde, const json &id) { const auto i = donde.find(id.get<Id>()); return i != donde.end() ? &i->second : nullptr; }
@@ -52,6 +55,8 @@ bool escritorios(Estado &e, const json &d) {
     e.escritorios.clear();
     for (const auto &j : d.at("workspaces")) {
         Escritorio x{j.at("id"), j.at("idx"), texto(j, "name"), texto(j, "output"), j.at("is_active"), j.at("is_focused"), j.value("is_urgent", false), numero(j, "active_window_id")};
+        e.lienzos = j.contains("canvas");
+        if (e.lienzos && j["canvas"].is_object()) x.lienzo = camara(j["canvas"]);
         e.escritorios[x.id] = std::move(x);
     }
     return true;
@@ -65,6 +70,13 @@ bool adelante(Estado &e, const json &d) { // pasó a verse en su pantalla, y qui
         if (foco) x.foco = &x == cual;
     }
     return true;
+}
+bool mirada(Estado &e, const json &d) { // pasa en cada cuadro mientras se mueve la vista: no es para rehacer todo
+    auto *x = buscar(e.escritorios, d.at("workspace_id"));
+    if (!x) return false;
+    const bool antes = e.tapaDock(*x);
+    x->lienzo = camara(d);
+    return e.tapaDock(*x) != antes;
 }
 bool mirando(Estado &e, const json &c) { e.capturas[c.at("stream_id")] = c.value("is_active", false); return true; }
 
@@ -82,6 +94,7 @@ const std::unordered_map<std::string_view, Aviso> &avisos() {
         {"WorkspaceActivated", adelante},
         {"WorkspaceActiveWindowChanged", [](Estado &e, const json &d) { if (auto *x = buscar(e.escritorios, d.at("workspace_id"))) x->ventana = numero(d, "active_window_id"); return false; }},
         {"WorkspaceUrgencyChanged", [](Estado &e, const json &d) { if (auto *x = buscar(e.escritorios, d.at("id"))) x->urgente = d.at("urgent"); return true; }},
+        {"CanvasViewChanged", mirada},
         {"OverviewOpenedOrClosed", [](Estado &e, const json &d) { e.vista = d.at("is_open"); return true; }},
         {"CastsChanged", [](Estado &e, const json &d) { e.capturas.clear(); for (const auto &c : d.at("casts")) mirando(e, c); return true; }},
         {"CastStartedOrChanged", [](Estado &e, const json &d) { return mirando(e, d.at("cast")); }},
@@ -105,8 +118,14 @@ bool Estado::pantallaCompleta() const { const auto *v = ventanaEnfocada(); retur
 bool Estado::tapaDock(const Escritorio &e) const {
     if (vista) return false;
     const double x1 = (anchoPantalla - anchoDock) / 2, x2 = x1 + anchoDock, y1 = altoPantalla - altoDock;
-    for (const auto &[k, v] : ventanas)
-        if (v.escritorio == e.id && (!v.flotante || (v.x < x2 && v.x + v.ancho > x1 && v.y + v.alto > y1))) return true;
+    for (const auto &[k, v] : ventanas) {
+        if (v.escritorio != e.id) continue;
+        if (!v.flotante && !v.lugar) return true;
+        const Camara c = v.lugar ? e.lienzo.value_or(Camara{}) : Camara{};
+        const Punto p = v.lugar.value_or(Punto{v.x, v.y});
+        const double x = (p.x - c.x) * c.zoom, y = (p.y - c.y) * c.zoom;
+        if (x < x2 && x + v.ancho * c.zoom > x1 && y + v.alto * c.zoom > y1) return true;
+    }
     return false;
 }
 
@@ -134,6 +153,12 @@ json enfocar(Id v) { return accion("FocusWindow", {{"id", v}}); }
 json cerrar(Id v) { return accion("CloseWindow", {{"id", v}}); }
 json mover(Id v, Id e, bool s) { return accion("MoveWindowToWorkspace", {{"window_id", v}, {"reference", {{"Id", e}}}, {"focus", s}}); }
 json posicion(Id v, double x, double y) { return accion("MoveFloatingWindow", {{"id", v}, {"x", {{"SetFixed", x}}}, {"y", {{"SetFixed", y}}}}); }
+json lugares(Id e, const std::map<Id, Punto> &vs) {
+    json l = json::array();
+    for (const auto &[v, p] : vs) l.push_back({v, p.x, p.y});
+    return accion("PlaceWindowsOnCanvas", {{"id", e}, {"windows", std::move(l)}});
+}
+json vista(Id e, Camara c, bool s) { return accion("SetCanvasView", {{"id", e}, {"x", c.x}, {"y", c.y}, {"zoom", c.zoom}, {"animate", s}}); }
 json tamano(Id v, double a, double h) { return json::array({accion("SetWindowWidth", {{"id", v}, {"change", {{"SetFixed", int(a)}}}}), accion("SetWindowHeight", {{"id", v}, {"change", {{"SetFixed", int(h)}}}})}); }
 json lanzar(const std::vector<std::string> &c) { return accion("Spawn", {{"command", c}}); }
 }

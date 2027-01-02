@@ -33,6 +33,7 @@ use smithay::wayland::shell::wlr_layer::{KeyboardInteractivity, Layer};
 use crate::backend::IpcOutputMap;
 use crate::handlers::image_copy_capture::{source_mapped_id, source_output};
 use crate::input::pick_window_grab::PickWindowGrab;
+use crate::layout::canvas::View;
 use crate::layout::workspace::WorkspaceId;
 use crate::niri::State;
 use crate::utils::{version, with_toplevel_role};
@@ -517,6 +518,11 @@ async fn handle_event_stream_client(client: EventStreamClient) -> anyhow::Result
     Ok(())
 }
 
+fn make_ipc_canvas_view(view: View) -> niri_ipc::CanvasView {
+    let View { pos, zoom } = view;
+    niri_ipc::CanvasView { x: pos.x, y: pos.y, zoom }
+}
+
 fn make_ipc_window(
     mapped: &Mapped,
     workspace_id: Option<WorkspaceId>,
@@ -624,9 +630,15 @@ impl State {
             if ipc_ws.idx != u8::try_from(ws_idx + 1).unwrap_or(u8::MAX)
                 || ipc_ws.name.as_ref() != ws.name()
                 || ipc_ws.output.as_ref() != output_name
+                || ipc_ws.canvas.is_some() != ws.canvas().is_some()
             {
                 need_workspaces_changed = true;
                 break;
+            }
+
+            let canvas = ws.canvas().map(make_ipc_canvas_view);
+            if let Some(view) = canvas.filter(|_| ipc_ws.canvas != canvas) {
+                events.push(Event::CanvasViewChanged { workspace_id: id, view });
             }
 
             let active_window_id = ws.active_window().map(|win| win.id().get());
@@ -678,6 +690,7 @@ impl State {
                         is_active: mon.is_some_and(|mon| mon.active_workspace_idx() == ws_idx),
                         is_focused: Some(id) == focused_ws_id,
                         active_window_id: ws.active_window().map(|win| win.id().get()),
+                        canvas: ws.canvas().map(make_ipc_canvas_view),
                     }
                 })
                 .collect();

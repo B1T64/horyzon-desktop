@@ -40,6 +40,7 @@ Motor::Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
       cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }),
       cuadros_(estado_, [this](const json &o) { ordenar(o); }), cierre_(estado_, [this](int p, const std::string &t, const std::string &a) { noContesta(p, t, a); }),
       grupos_(estado_, [this](const json &o) { return ordenar(o); }),
+      lienzo_(estado_, [this](const json &o) { return ordenar(o); }, fs::path(entorno("XDG_RUNTIME_DIR")) / ("horyzon-islas-" + entorno("WAYLAND_DISPLAY", "0")), entorno("NIRI_SOCKET")),
       reabrir_(deEstado() / "sesion.json"), copiado_([this] { cambioCopiado_ = true; }),
       complementos_({{deDatos() / "complementos", fs::path(entorno("HORYZON_CARPETA")) / "bin/complementos"}, deEstado() / "complementos"}, [this](const json &j) { decir(j); }) {
     std::error_code e;
@@ -316,6 +317,7 @@ void Motor::evento(const json &e) {
         std::set<Id> antes;
         for (const auto &[k, v] : estado_.ventanas) antes.insert(k);
         if (t == "WindowClosed") anotarCerrada(e.begin().value().at("id"));
+        if (t == "CanvasViewChanged") decir({{"tipo", "camara"}, {"camara", e.begin().value()}});
         if (!estado_.leer(e)) return;
         cambio_ = true;
         pantalla(t == "WorkspacesChanged");
@@ -326,6 +328,7 @@ void Motor::evento(const json &e) {
         cuadros_.revisar();
         cierre_.revisar();
         if (!conocidas_) return;
+        lienzo_.revisar();
         if (ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
         cajon_.ordenar();
     } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: evento que no entiendo: %s\n", x.what()); }
@@ -359,11 +362,13 @@ json Motor::lasVentanas() const { // lo que dibujan la barra, el dock y la vista
         std::set<std::string> ts;
         for (const auto &[k, v] : estado_.ventanas) if (v.escritorio == x["id"].get<Id>() && !pegadas_.tiene(k)) ts.insert(tipo(v));
         x["tipo"] = ts.size() == 1 ? *ts.begin() : "";
+        if (const auto &c = estado_.escritorios.at(x["id"]).lienzo) { x["lienzo"] = lienzo_.resumen(x["id"]); x["lienzo"]["camara"] = {{"x", c->x}, {"y", c->y}, {"zoom", c->zoom}}; }
     }
     const auto *cerrada = cerradas_.empty() ? nullptr : apps_.porId(cerradas_.back());
     e["cerrada"] = cerrada ? cerrada->nombre : "";
     e["cajon"] = cajon_.resumen();
     e["juego"] = juego();
+    e["lienzos"] = estado_.lienzos;
     return e;
 }
 json Motor::loCopiado() const {
@@ -375,6 +380,7 @@ json Motor::loCopiado() const {
     return c;
 }
 void Motor::avisar() {
+    lienzo_.cumplir();
     if (cambio_) {
         // Acá ya llegaron todos los avisos de esta vuelta: recién ahora se sabe en qué columna quedó cada una.
         if (conocidas_ && achicar_) grupos_.revisar();

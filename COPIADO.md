@@ -38,6 +38,7 @@
 | ↑ | Botones de la ventana en la barra | Idea de Unite (GNOME) y Unity | Propio. Sobre la última ventana usada |
 | ↑ | Íconos de cada grupo en la barra | Idea de Space Bar (GNOME) y Caelestia | Propio. Además se arrastran de un grupo a otro |
 | ↑ | Plantillas para acomodar | Idea de Tiling Shell (GNOME), KWin y Windows 11 | Propio, con órdenes de niri: `nucleo/src/ventanas/grupos.cpp` |
+| ↑ | Grupo sin bordes, con islas | Idea de driftwm (GPL-3.0-or-later): la pantalla es una cámara sobre un plano, y las ventanas que van juntas se mueven juntas | Propio: `nucleo/src/ventanas/lienzo.cpp`. Es una forma más de un solo grupo, y la isla lleva nombre. Las órdenes a niri siguen al de ashd (scarecrowgit/niri, GPL-3.0) |
 | ↑ | Ordenar por tipo | Idea de Auto Move Windows (GNOME) | Propio. Usa las categorías de cada programa y se deshace |
 | ↑ | Clic derecho en el fondo y reloj en el fondo | Idea de KDE, Caelestia y end-4 | Propio |
 | ↑ | Globito de avisos, rueda y forzar cierre en el dock | Idea de Dash to Dock (GPL-2.0+) y Force Quit | |

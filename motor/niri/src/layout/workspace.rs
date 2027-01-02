@@ -7,6 +7,7 @@ use niri_config::{
     CenterFocusedColumn, CornerRadius, OutputName, PresetSize, Workspace as WorkspaceConfig,
 };
 use niri_ipc::{ColumnDisplay, PositionChange, SizeChange, WindowLayout};
+use smithay::backend::renderer::element::utils::RescaleRenderElement;
 use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::desktop::{layer_map_for_output, Window};
@@ -42,6 +43,8 @@ use crate::utils::{
     ResizeEdge,
 };
 use crate::window::ResolvedWindowRules;
+
+mod canvas;
 
 #[derive(Debug)]
 pub struct Workspace<W: LayoutElement> {
@@ -147,6 +150,7 @@ niri_render_elements! {
     WorkspaceRenderElement<R> => {
         Scrolling = ScrollingSpaceRenderElement<R>,
         Floating = FloatingSpaceRenderElement<R>,
+        FloatingFromAfar = RescaleRenderElement<FloatingSpaceRenderElement<R>>,
     }
 }
 
@@ -623,8 +627,15 @@ impl<W: LayoutElement> Workspace<W> {
         anim: Option<niri_config::Animation>,
     ) {
         self.enter_output_for_window(tile.window());
+        let is_floating = self.adopt_tile(&mut tile, is_floating);
         tile.restore_to_floating = is_floating;
 
+        let target = match target {
+            WorkspaceAddWindowTarget::NewColumnAt(_) if self.canvas().is_some() => {
+                WorkspaceAddWindowTarget::Auto
+            }
+            target => target,
+        };
         match target {
             WorkspaceAddWindowTarget::Auto => {
                 // Don't steal focus from an active fullscreen window.
@@ -679,6 +690,7 @@ impl<W: LayoutElement> Workspace<W> {
                             + (next_to_tile.visual_size().to_point() - tile_size.to_point())
                                 .downscale(2.);
                         let pos = self.floating.clamp_within_working_area(pos, tile_size);
+                        let pos = self.floating.from_screen(&tile, pos);
                         let pos = self.floating.logical_to_size_frac(pos);
                         tile.floating_pos = Some(pos);
 
@@ -727,6 +739,7 @@ impl<W: LayoutElement> Workspace<W> {
         if activate {
             self.floating_is_active = FloatingActive::No;
         }
+        self.move_tiled_to_canvas();
     }
 
     pub fn add_column(
@@ -744,6 +757,7 @@ impl<W: LayoutElement> Workspace<W> {
         if activate {
             self.floating_is_active = FloatingActive::No;
         }
+        self.move_tiled_to_canvas();
     }
 
     fn update_focus_floating_tiling_after_removing(&mut self, removed_from_floating: bool) {
@@ -761,12 +775,13 @@ impl<W: LayoutElement> Workspace<W> {
 
     pub fn remove_tile(&mut self, id: &W::Id, transaction: Transaction) -> RemovedTile<W> {
         let mut from_floating = false;
-        let removed = if self.floating.has_window(id) {
+        let mut removed = if self.floating.has_window(id) {
             from_floating = true;
             self.floating.remove_tile(id)
         } else {
             self.scrolling.remove_tile(id, transaction)
         };
+        self.give_tile_away(&mut removed.tile);
 
         if let Some(output) = &self.output {
             removed.tile.window().output_leave(output);
@@ -783,7 +798,8 @@ impl<W: LayoutElement> Workspace<W> {
             return None;
         }
 
-        let column = self.scrolling.remove_active_column()?;
+        let mut column = self.scrolling.remove_active_column()?;
+        self.give_column_away(&mut column);
 
         if let Some(output) = &self.output {
             for (tile, _) in column.tiles() {
@@ -862,6 +878,7 @@ impl<W: LayoutElement> Workspace<W> {
         is_floating: bool,
         rules: &ResolvedWindowRules,
     ) {
+        let is_floating = is_floating || self.canvas().is_some();
         window.with_surfaces(|surface, data| {
             send_scale_transform(surface, data, self.scale, self.transform);
         });
@@ -1450,6 +1467,7 @@ impl<W: LayoutElement> Workspace<W> {
                 let pos = render_pos + offset;
                 let size = removed.tile.tile_size();
                 let pos = self.floating.clamp_within_working_area(pos, size);
+                let pos = self.floating.from_screen(&removed.tile, pos);
                 let pos = self.floating.logical_to_size_frac(pos);
                 removed.tile.floating_pos = Some(pos);
             }
@@ -1469,6 +1487,11 @@ impl<W: LayoutElement> Workspace<W> {
     }
 
     pub fn set_window_floating(&mut self, id: Option<&W::Id>, floating: bool) {
+        if self.canvas().is_some() {
+            self.set_window_on_canvas(id, !floating);
+            return;
+        }
+
         if id.map_or(self.floating_is_active.get(), |id| {
             self.floating.has_window(id)
         }) == floating
@@ -1669,7 +1692,7 @@ impl<W: LayoutElement> Workspace<W> {
 
     pub fn render_floating<R: NiriRenderer>(
         &self,
-        ctx: RenderCtx<R>,
+        mut ctx: RenderCtx<R>,
         xray_pos: XrayPos,
         focus_ring: bool,
         layer: RenderLayer,
@@ -1682,12 +1705,38 @@ impl<W: LayoutElement> Workspace<W> {
         let view_rect = Rectangle::from_size(self.view_size);
         let floating_focus_ring = focus_ring && self.floating_is_active();
         self.floating.render(
-            ctx,
+            ctx.r(),
             xray_pos,
             view_rect,
             floating_focus_ring,
             layer,
+            false,
             &mut |elem| push(elem.into()),
+        );
+        if self.canvas().is_none() {
+            return;
+        }
+
+        let zoom = self.floating.canvas_zoom();
+        let canvas_xray_pos = XrayPos {
+            pos_in_backdrop: xray_pos.pos_in_backdrop.downscale(zoom),
+            zoom: xray_pos.zoom * zoom,
+        };
+        let canvas_rect = Rectangle::from_size(self.view_size.downscale(zoom));
+        self.floating.render(
+            ctx,
+            canvas_xray_pos,
+            canvas_rect,
+            floating_focus_ring,
+            layer,
+            true,
+            &mut |elem| {
+                push(if zoom == 1. {
+                    elem.into()
+                } else {
+                    RescaleRenderElement::from_element(elem, Point::from((0, 0)), zoom).into()
+                })
+            },
         );
     }
 
@@ -1789,11 +1838,7 @@ impl<W: LayoutElement> Workspace<W> {
     pub fn window_under(&self, pos: Point<f64, Logical>) -> Option<(&W, HitType)> {
         // This logic is consistent with tiles_with_render_positions().
         if self.is_floating_visible() {
-            if let Some(rv) = self
-                .floating
-                .tiles_with_render_positions()
-                .find_map(|(tile, tile_pos)| HitType::hit_tile(tile, tile_pos, pos))
-            {
+            if let Some(rv) = self.floating.window_under(pos) {
                 return Some(rv);
             }
         }
@@ -1802,6 +1847,10 @@ impl<W: LayoutElement> Workspace<W> {
     }
 
     pub fn resize_edges_under(&self, pos: Point<f64, Logical>) -> Option<ResizeEdge> {
+        if self.floating.canvas_zoom() != 1. {
+            return None;
+        }
+
         self.tiles_with_render_positions()
             .find_map(|(tile, tile_pos, visible)| {
                 // This logic should be consistent with window_under() in when it returns Some vs.
@@ -1844,6 +1893,8 @@ impl<W: LayoutElement> Workspace<W> {
     }
 
     pub fn refresh(&mut self, is_active: bool, is_focused: bool) {
+        // There are many ways to stop filling the screen: resizing, joining another column...
+        self.move_tiled_to_canvas();
         self.scrolling
             .refresh(is_active && !self.floating_is_active.get(), is_focused);
         self.floating
@@ -2069,6 +2120,11 @@ impl<W: LayoutElement> Workspace<W> {
                 self.floating_is_active.get(),
                 "when scrolling is empty but floating isn't, floating should be active"
             );
+        }
+
+        for tile in self.tiles() {
+            assert!(self.canvas().is_some() || !tile.returns_to_tiling && !tile.is_on_canvas);
+            assert!(tile.is_on_canvas || !tile.returns_to_tiling);
         }
 
         for (tile, tile_pos, visible) in self.tiles_with_render_positions() {

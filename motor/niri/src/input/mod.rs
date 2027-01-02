@@ -47,6 +47,7 @@ use smithay::wayland::shell::wlr_layer::{self, Layer};
 use smithay::wayland::virtual_keyboard::VirtualKeyboardDevice;
 use touch_overview_grab::TouchOverviewGrab;
 
+use self::canvas::CanvasGrab;
 use self::move_grab::MoveGrab;
 use self::pick_color_grab::PickColorGrab;
 use self::pick_window_grab::PickWindowGrab;
@@ -57,6 +58,7 @@ use crate::dbus::freedesktop_a11y::KbMonBlock;
 #[cfg(feature = "dbus")]
 use crate::dbus::gnome_shell::GlobalShortcutsPortalBinds;
 use crate::input::click_grab::ClickGrab;
+use crate::layout::canvas::View;
 use crate::layout::scrolling::ScrollDirection;
 use crate::layout::{ActivateWindow, LayoutElement as _};
 use crate::niri::{CastTarget, Niri, PointerVisibility, State};
@@ -68,6 +70,7 @@ use crate::window::mapped::MappedId;
 use crate::window::Mapped;
 
 pub mod backend_ext;
+pub mod canvas;
 pub mod click_grab;
 pub mod move_grab;
 pub mod pick_color_grab;
@@ -2702,6 +2705,17 @@ impl State {
                 // FIXME: granular
                 self.niri.queue_redraw_all();
             }
+            Action::SetWorkspaceCanvas { id, on } => self.set_workspace_canvas(id, on),
+            Action::PlaceWindowsOnCanvas { id, windows } => {
+                self.place_windows_on_canvas(id, &windows)
+            }
+            Action::SetCanvasView {
+                id,
+                x,
+                y,
+                zoom,
+                animate,
+            } => self.set_canvas_view(id, View::new(Point::from((x, y)), zoom), animate),
             Action::MoveFloatingWindowById { id, x, y } => {
                 let window = if let Some(id) = id {
                     let id = MappedId::specific(id);
@@ -3537,6 +3551,17 @@ impl State {
                 return;
             }
 
+            // Horyzon: in a workspace without borders, they move around the plane. From far away, the
+            // mouse alone moves the windows.
+            if button == Some(MouseButton::Left) {
+                let moves_view = modifiers == mod_key.to_modifiers() | Modifiers::CTRL;
+                if (moves_view || modifiers.is_empty() || modifiers == mod_key.to_modifiers())
+                    && self.press_on_canvas(button_code, moves_view, serial)
+                {
+                    return;
+                }
+            }
+
             let mut is_mru_open = false;
             if let Some(mru_output) = self.niri.window_mru_ui.output() {
                 is_mru_open = true;
@@ -3890,15 +3915,21 @@ impl State {
             vertical_amount_v120.unwrap_or(0.0) / 120. * 15.
         });
 
-        // Horyzon: when it is already up close, Ctrl+Mod+wheel gets closer or further.
+        // Horyzon: when it is already up close, Ctrl+Mod+wheel gets closer or further. So it does in a
+        // workspace without borders, up to real size.
         let mods = self.niri.seat.get_keyboard().unwrap().modifier_state();
         if modifiers_from_state(mods) == mod_key.to_modifiers() | Modifiers::CTRL
             && !self.niri.is_locked()
-            && self.niri.desktop_zoom.level() > 1.
         {
             let notches = -vertical_amount / window_zoom::WHEEL_NOTCH;
-            self.zoom_desktop(window_zoom::WHEEL_ZOOM.powf(notches));
-            return;
+            let factor = window_zoom::WHEEL_ZOOM.powf(notches);
+            if self.niri.desktop_zoom.level() > 1. {
+                self.zoom_desktop(factor);
+                return;
+            }
+            if self.zoom_canvas(factor) {
+                return;
+            }
         }
 
         // Check the contents before updating them as pointer binds are supposed to act on the
@@ -6268,7 +6299,7 @@ fn grab_allows_hot_corner(grab: &(dyn PointerGrab<State> + 'static)) -> bool {
     // - DnDGrab allows hot corner to DnD across workspaces.
     // - ClickGrab keeps pointer focus on the window, so the hot corner doesn't trigger.
     // - Touch grabs: touch doesn't trigger the hot corner.
-    if grab.is::<ResizeGrab>() || grab.is::<SpatialMovementGrab>() {
+    if grab.is::<ResizeGrab>() || grab.is::<SpatialMovementGrab>() || grab.is::<CanvasGrab>() {
         return false;
     }
 

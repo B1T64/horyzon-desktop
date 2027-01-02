@@ -2,6 +2,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.componentes
 import qs.servicios
 
 PanelWindow {
@@ -40,4 +41,5 @@ PanelWindow {
         acceptedButtons: Qt.RightButton
         onClicked: e => Escritorio.menu(raiz.screen, e.x, e.y)
     }
+    Loader { anchors.fill: parent; active: Lienzo.hay && !Motor.vista && Lienzo.pantalla === raiz.screen; sourceComponent: Islas {} }
 }

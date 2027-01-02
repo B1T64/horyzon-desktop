@@ -93,6 +93,10 @@ La primera vez que entrás, una tarjeta muestra cuatro cosas que se hacen con el
 | Cuadraditos | Windows | Todas las ventanas. Si escribís ahí, busca |
 | Doble clic de la rueda en una ventana | Windows+Mayús+A | Acercarse a esa ventana hasta que se lea; otra vez, volver. Ya cerca, Windows+flechas va a la de al lado |
 | Ctrl+Windows y clic mantenido | | Ya de cerca, mueve el escritorio. Con la rueda, más o menos cerca. De lejos no hace nada: acercar es solo con el doble clic o el atajo |
+| Clic derecho en el grupo, en la barra → Sin bordes | | Ese grupo pasa a ser un plano más grande que la pantalla; los demás siguen igual. Elegir otra forma lo saca |
+| Sin bordes: arrastrar lo vacío, o Ctrl+Windows y arrastrar | Windows+flechas | Mover la vista. Arrastrar nunca acerca ni aleja |
+| Sin bordes: Ctrl+Windows y la rueda | Windows+Inicio | Alejarse y volver. Inicio, o el doble clic de la rueda en lo vacío, muestra todo; otra vez, vuelve |
+| Sin bordes: clic derecho en lo vacío | | Hacer una isla con lo que se ve: un recuadro con nombre. Arrastrando el nombre se mueve entera; con clic derecho se cambia o se deshace |
 | | Alt+Tab | Cambiar de ventana, solo entre las de este escritorio. Con la A, entre todas |
 | | Alt+la tecla de arriba de Tab | Cambiar entre las ventanas del mismo programa; con Mayús, para el otro lado. Solo con niri |
 | | Windows+Tab | Ir al escritorio anterior y volver |
@@ -243,6 +247,8 @@ bash pruebas/todas.sh
 - Acercarse (`motor/niri/src/desktop_zoom.rs`) agranda la imagen ya armada, como Hyprland y KDE. El mouse sigue en coordenadas del escritorio, así los clics, arrastres y menús no se enteran. Las letras se ven algo borrosas de cerca: el programa dibuja al tamaño chico. Ideas de driftwm (la pantalla es una cámara) y Phantomat.
 - Ese atajo no es una acción de la configuración a propósito: con una acción que no conoce, el niri del sistema rechazaría todo el archivo y arrancaría sin nada de Horyzon.
 - Las ventanas se acomodan en cuadros parejos. La espiral de Hyprland es solo una opción del panel de acomodar: se pidió el acomodado de Hyprland sin ella. Dónde va cada una lo decide `nucleo/src/reparto/` y la pone niri (`motor/niri/src/layout/dwindle/`), no el motor con columnas: Modrinth no acepta menos de 1100 de ancho, y con columnas de 942 empujaba a las demás afuera de la pantalla. Ahora a esa se le da el tamaño que pide y se dibuja achicada en su lugar. Al arrastrar una, cae en el cuadro que va a tener cuando la sueltes: contando solo las que quedaban, con dos ventanas no se podía pasar a la izquierda.
+- Un grupo sin bordes (`motor/niri/src/layout/canvas.rs`) es la capa flotante de niri vista por una cámara. Lo que ya flotaba (el video del navegador, el cajón) se queda en la pantalla. De lejos las ventanas se agarran pero no se usan: el programa no sabe que se lo ve chico.
+- niri contesta una orden por cuadro. Mover una isla de ocho ventanas con ocho órdenes tardaba un cuarto de segundo por paso y la estiraba; ahora es una sola orden, y de varios pasos juntos se hace el último.
 - La espiral (`motor/niri/src/layout/dwindle/`) es una columna de niri con otra forma de repartir el espacio, así sigue andando todo lo demás. Cada ventana nueva se queda con la mitad de la que estabas usando, sin límite. A ninguna se le pide menos de 640×360: más chica se dibuja achicada, y por eso al acercarse aparece entera y se lee. De cerca se le pide que dibuje a más resolución; las de X11 (Brave, por ejemplo) no saben y se achicaban adentro de su lugar, así que a esas se les da de verdad el tamaño con que se las ve.
 - El motor no mueve el foco para armar la espiral: en una PC lenta se lo sacaba a la ventana recién abierta y la siguiente partía otra. Lo encontró la CI; la prueba abre una después de cada orden.
 - Hyprland vuelve a elegir "al lado" o "abajo" cada vez que cambia un tamaño y las ventanas saltan. Acá se elige al abrir o cerrar, y con margen.

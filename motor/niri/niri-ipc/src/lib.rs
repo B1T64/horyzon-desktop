@@ -1134,6 +1134,42 @@ pub enum Action {
         #[cfg_attr(feature = "clap", arg(long))]
         id: Option<u64>,
     },
+    /// Horyzon: turn a workspace into a plane without borders, or back.
+    SetWorkspaceCanvas {
+        /// Id of the workspace.
+        #[cfg_attr(feature = "clap", arg(long))]
+        id: u64,
+        /// Whether it should have no borders.
+        #[cfg_attr(feature = "clap", arg(long, action = clap::ArgAction::Set))]
+        on: bool,
+    },
+    /// Horyzon: place several windows of a workspace without borders, all in the same frame.
+    #[cfg_attr(feature = "clap", command(skip))]
+    PlaceWindowsOnCanvas {
+        /// Id of the workspace.
+        id: u64,
+        /// For each window, its id and where on the plane its top left corner goes.
+        windows: Vec<(u64, f64, f64)>,
+    },
+    /// Horyzon: move the camera over a workspace without borders.
+    SetCanvasView {
+        /// Id of the workspace.
+        #[cfg_attr(feature = "clap", arg(long))]
+        id: u64,
+        /// The place on the plane that goes to the left edge of the screen.
+        #[cfg_attr(feature = "clap", arg(short, long, allow_hyphen_values = true))]
+        x: f64,
+        /// The place on the plane that goes to the top edge of the screen.
+        #[cfg_attr(feature = "clap", arg(short, long, allow_hyphen_values = true))]
+        y: f64,
+        /// How close: 1 is real size, 0.5 is half of it.
+        #[cfg_attr(feature = "clap", arg(short, long, default_value_t = 1.))]
+        zoom: f64,
+        /// Whether to go there smoothly.
+        #[serde(default)]
+        #[cfg_attr(feature = "clap", arg(long))]
+        animate: bool,
+    },
     /// Switches focus to the floating layout.
     FocusFloating {},
     /// Switches focus to the tiling layout.
@@ -1767,6 +1803,11 @@ pub struct WindowLayout {
     ///
     /// This is the same "workspace view" as in gradients' `relative-to` in the niri config.
     pub tile_pos_in_workspace_view: Option<(f64, f64)>,
+    /// Horyzon: tile position on the plane, in a workspace without borders.
+    ///
+    /// It doesn't change when the view moves.
+    #[serde(default)]
+    pub pos_in_canvas: Option<(f64, f64)>,
     /// Location of the window's visual geometry within its tile.
     ///
     /// This includes things like border sizes. For fullscreened fixed-size windows this includes
@@ -1785,8 +1826,22 @@ pub enum OutputConfigChanged {
     OutputWasMissing,
 }
 
+/// Horyzon: what is seen of a workspace without borders.
+///
+/// A place on the plane is on the screen at that place minus `x` and `y`, times `zoom`.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct CanvasView {
+    /// The place on the plane that is at the left edge of the screen.
+    pub x: f64,
+    /// The place on the plane that is at the top edge of the screen.
+    pub y: f64,
+    /// 1 is real size, less is further.
+    pub zoom: f64,
+}
+
 /// A workspace.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct Workspace {
     /// Unique id of this workspace.
@@ -1824,6 +1879,9 @@ pub struct Workspace {
     pub is_focused: bool,
     /// Id of the active window on this workspace, if any.
     pub active_window_id: Option<u64>,
+    /// Horyzon: what is seen of it, if it has no borders.
+    #[serde(default)]
+    pub canvas: Option<CanvasView>,
 }
 
 /// Configured keyboard layouts.
@@ -2004,6 +2062,14 @@ pub enum Event {
         workspace_id: u64,
         /// Id of the new active window, if any.
         active_window_id: Option<u64>,
+    },
+    /// Horyzon: the camera moved over a workspace without borders.
+    CanvasViewChanged {
+        /// Id of the workspace.
+        workspace_id: u64,
+        /// What is seen now.
+        #[serde(flatten)]
+        view: CanvasView,
     },
     /// The window configuration has changed.
     WindowsChanged {

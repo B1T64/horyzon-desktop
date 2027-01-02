@@ -21,6 +21,8 @@ Singleton {
     property var menu: null   // ver Menu.qml
     readonly property bool niri: ajustes.motor === "niri"
     property bool vista: false
+    property bool lienzos: false // el motor de ventanas sabe de grupos sin bordes (Lienzo.qml)
+    property var camara: null // qué parte del plano se ve. Llega aparte: cambia en cada cuadro mientras se mueve
     property bool juego: false
     property bool completa: false
     property var copias: []
@@ -126,8 +128,10 @@ Singleton {
             cerrada = m.cerrada;
             if (foco !== null) actual = foco;
             else if (!ventanas.some(v => v.id === actual && !v.escondida && escritorios.some(e => e.id === v.escritorio && e.activo))) actual = null;
+            lienzos = m.lienzos ?? false; camara = null;
             vista = m.vista; completa = m.completa; juego = m.juego; miran = m.miran;
             break;
+        case "camara": camara = m.camara; break;
         case "resultados": resultados = m.lista; break;
         case "calculo": calculado(m.texto, m.cuenta); break;
         case "fichas": fichas = m.lista.reduce((f, x) => { f[x.id] = x; return f; }, {}); break;

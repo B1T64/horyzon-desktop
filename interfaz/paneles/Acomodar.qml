@@ -111,7 +111,7 @@ Panel {
             Programas { visible: suyos.distintos; rotulo: "Recordar estos programas"; lista: suyos.hay; onTocado: Nombres.recordar(nombre.grupo) }
         }
         Row {
-            enabled: todo.cuantas > 0
+            enabled: todo.cuantas > 0 || Lienzo.hay // elegir una forma también saca de "sin bordes"
             opacity: enabled ? 1 : 0.4
             spacing: 8
             Repeater {
@@ -123,6 +123,14 @@ Panel {
                     { t: "Espiral", d: "espiral", p: [[0, 0, .5, 1], [.5, 0, .5, .5], [.5, .5, .25, .5], [.75, .5, .25, .5]] }]
                 Plano { required property var modelData; width: (todo.util - 4 * parent.spacing) / 5; rotulo: modelData.t; partes: modelData.p; onTocado: todo.hacer("acomodar", { dato: modelData.d }) }
             }
+        }
+        Boton {
+            visible: Motor.lienzos
+            width: todo.util; height: Tema.altoGrande; radius: Tema.radioCuadro
+            relleno: true
+            activo: Lienzo.hay
+            onTocado: todo.hacer("acomodar", { dato: Lienzo.hay ? "grilla" : "sinbordes" })
+            Row { height: 20; spacing: 10; Simbolo { nombre: "view-fullscreen-symbolic" } Letra { text: Lienzo.hay ? "Sin bordes. Tocá para volver a los cuadros" : "Sin bordes: un plano más grande que la pantalla"; anchors.verticalCenter: parent.verticalCenter } }
         }
         Boton {
             width: todo.util; height: Tema.altoGrande; radius: Tema.radioCuadro
