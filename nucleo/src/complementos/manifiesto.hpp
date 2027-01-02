@@ -11,9 +11,11 @@ namespace horyzon {
 using json = nlohmann::json;
 struct Manifiesto {
     static constexpr int api = 1; // cambia cuando una pieza vieja dejaría de andar
+    static constexpr int mediaHora = 30;
+    static constexpr std::size_t letrasNombre = 40;
     std::string id, nombre, icono, programa;
     std::vector<std::string> internet; // direcciones exactas: las baja el motor y le pasa el texto
-    int cadaMinutos = 30;
+    int cadaMinutos = mediaHora;
 };
 bool idBuena(std::string_view t);        // el nombre de la carpeta: minúsculas, números y guiones
 bool nombreDeIcono(std::string_view t);  // "money-symbolic"; nunca una ruta ni una dirección

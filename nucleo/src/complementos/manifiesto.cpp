@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "complementos/manifiesto.hpp"
 #include "base/enchufe.hpp"
+#include "base/texto.hpp"
 #include <algorithm>
 #include <fstream>
 #include <map>
@@ -8,8 +9,10 @@
 namespace horyzon {
 namespace fs = std::filesystem;
 namespace {
-constexpr size_t letrasNombre = 40, letrasDireccion = 500, masDirecciones = 4, masArchivos = 200;
-constexpr std::uintmax_t masManifiesto = 16UL * 1024, masPieza = 20UL * 1024 * 1024;
+constexpr size_t letrasNombre = Manifiesto::letrasNombre, letrasIcono = 80, letrasDireccion = 500, masDirecciones = 4, masArchivos = 200;
+constexpr size_t letrasSitio = 253; // lo más largo que puede ser un nombre de internet
+constexpr std::uintmax_t masManifiesto = 16 * kibi, masPieza = 20 * mebi;
+constexpr size_t bytesDeLetra = 4; // lo más que ocupa una en UTF-8
 constexpr int minutosMenos = 5, minutosMas = 24 * 60;
 
 bool solo(std::string_view t, std::string_view demas, size_t tope, bool mayusculas = false) { // letras comunes, números y lo que se diga
@@ -29,9 +32,10 @@ std::map<fs::path, fs::file_status> adentro(const fs::path &c) {
 }
 // Los de control, y los que esconden o dan vuelta lo que se lee.
 bool invisible(std::string_view letra) {
+    constexpr unsigned deCada = 6, suParte = 0x3F, todo = 0xFF; // en UTF-8, cada byte que sigue trae seis bits del número
     char32_t n = static_cast<unsigned char>(letra[0]);
-    if (letra.size() > 1) n &= 0xFF >> (letra.size() + 1);
-    for (const char c : letra.substr(1)) n = n << 6 | (c & 0x3F);
+    if (letra.size() > 1) n &= todo >> (letra.size() + 1);
+    for (const char c : letra.substr(1)) n = n << deCada | (c & suParte);
     static constexpr std::pair<char32_t, char32_t> tramos[] = {{0, 0x1F}, {0x7F, 0x9F}, {0x200B, 0x200F}, {0x2028, 0x202E}, {0x2060, 0x206F}, {0xFEFF, 0xFEFF}};
     return std::ranges::any_of(tramos, [n](const auto &x) { return n >= x.first && n <= x.second; });
 }
@@ -52,7 +56,7 @@ Manifiesto entender(const json &j, const std::string &id) { // tira el motivo si
 }
 
 bool idBuena(std::string_view t) { return solo(t, "-", letrasNombre); }
-bool nombreDeIcono(std::string_view t) { return solo(t, "-.", 80, true); }
+bool nombreDeIcono(std::string_view t) { return solo(t, "-.", letrasIcono, true); }
 
 bool direccionBuena(std::string_view t) {
     constexpr std::string_view antes = "https://";
@@ -63,19 +67,19 @@ bool direccionBuena(std::string_view t) {
     const auto sitio = t.substr(0, barra), camino = t.substr(barra);
     // Sin usuario ni puerto, porque "@" y ":" no entran. Lo último, letras: así no es un número de máquina.
     const auto punto = sitio.rfind('.');
-    if (!solo(sitio, "-.", 253) || punto == sitio.npos || punto == 0 || sitio.contains("xn--") || sitio.contains("..")) return false;
+    if (!solo(sitio, "-.", letrasSitio) || punto == sitio.npos || punto == 0 || sitio.contains("xn--") || sitio.contains("..")) return false;
     const auto fin = sitio.substr(punto + 1);
     if (fin.size() < 2 || !std::ranges::all_of(fin, [](char c) { return c >= 'a' && c <= 'z'; })) return false;
     static constexpr std::string_view deLaCasa[] = {"local", "localhost", "internal", "lan", "home"};
     if (std::ranges::contains(deLaCasa, fin)) return false;
-    return std::ranges::all_of(camino, [](char c) { return c > ' ' && c < 127 && !std::string_view("\"<>\\^`{|}").contains(c); });
+    return std::ranges::all_of(camino, [](char c) { return c > ' ' && c < suprimir && !std::string_view("\"<>\\^`{|}").contains(c); });
 }
 
 std::string limpio(std::string_view t, size_t letras) {
     std::string r;
     for (size_t i = 0; i < t.size() && letras;) {
-        const unsigned char c = t[i];
-        const size_t largo = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+        size_t largo = 1;
+        while (largo < bytesDeLetra && i + largo < t.size() && sigueLetra(t[i + largo])) ++largo;
         const auto letra = t.substr(i, largo);
         i += largo;
         if (invisible(letra)) continue;

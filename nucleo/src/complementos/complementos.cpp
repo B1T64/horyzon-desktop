@@ -6,7 +6,8 @@
 namespace horyzon {
 namespace fs = std::filesystem;
 namespace {
-constexpr size_t masTexto = 64UL * 1024; // de lo que se baja
+constexpr size_t masTexto = 64 * kibi;  // de lo que se baja
+constexpr size_t deUnaLectura = 16 * kibi;
 constexpr auto sinDatos = "No pude bajar sus datos. Pruebo de nuevo en un minuto";
 constexpr auto reintento = std::chrono::minutes(1);
 constexpr auto pacienciaPrueba = std::chrono::seconds(10);
@@ -59,7 +60,7 @@ json Complementos::lista() const {
             if (!x.is_directory(e) || r.contains(id)) continue;
             const auto f = leerManifiesto(x.path(), id);
             r[id] = f ? json{{"id", id}, {"nombre", f->nombre}, {"icono", f->icono}, {"error", ""}, {"aceptada", aceptada(id).has_value()}}
-                      : json{{"id", id}, {"nombre", limpio(id, 40)}, {"icono", "dialog-warning-symbolic"}, {"error", f.error()}, {"aceptada", false}};
+                      : json{{"id", id}, {"nombre", limpio(id, Manifiesto::letrasNombre)}, {"icono", "dialog-warning-symbolic"}, {"error", f.error()}, {"aceptada", false}};
         }
     }
     json l = json::array();
@@ -112,7 +113,7 @@ void Complementos::sinEncerrar() {
     puestas_.clear();
 }
 void Complementos::leerPrueba() {
-    char b[256];
+    char b[deUnaLectura];
     const ssize_t n = read(prueba_->salida(), b, sizeof b);
     if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
     if (n <= 0) return sinEncerrar();
@@ -152,7 +153,7 @@ void Complementos::bajar(Puesta &p, Hora t) {
 }
 void Complementos::leerBajada(Puesta &p, size_t i, Hora t) {
     auto &b = p.bajadas[i];
-    char x[16384];
+    char x[deUnaLectura];
     const ssize_t n = read(b.curl->salida(), x, sizeof x);
     if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
     if (n > 0) {

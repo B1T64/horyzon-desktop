@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "complementos/proceso.hpp"
+#include "base/unidades.hpp"
 #include <csignal>
 #include <fcntl.h>
 #include <sys/syscall.h>
@@ -7,7 +8,7 @@
 
 namespace horyzon {
 namespace {
-constexpr int cano = 512 * 1024; // que entre entero lo que se baja de internet, con sus barras de escape
+constexpr int cano = 512 * kibi; // que entre entero lo que se baja de internet, con sus barras de escape
 }
 
 Proceso::Proceso(const std::vector<std::string> &orden) {
@@ -27,7 +28,7 @@ Proceso::Proceso(const std::vector<std::string> &orden) {
         std::signal(SIGPIPE, SIG_DFL);
         std::signal(SIGCHLD, SIG_DFL); // el motor los ignora, y eso se hereda
         execvp(a[0], a.data());
-        _exit(127);
+        _exit(1);
     }
     close(va[0]);
     close(viene[1]);
