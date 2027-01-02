@@ -14,4 +14,5 @@ mas() { if [ "${2:-0}" -ge "$3" ]; then echo "bien  $1"; else echo "MAL   $1: $2
 sleep 1.5; foto 1-escritorio; mas "el fondo" "$(miles 1-escritorio 200,30,40)" 1000; mas "la foto del escritorio" "$(miles 1-escritorio 30,180,60)" 30
 avisar Prueba "$T/$RARO/celeste #3.png" "Un aviso" "con ícono propio"; sleep 1; foto 2-aviso; mas "el ícono del aviso" "$(miles 2-aviso 20,160,230)" 1; wtype -k Escape
 horyzon captura; sleep 1; wtype -k Return; sleep 1.2; foto 3-capturada; pulsa 1700 90; sleep 1.2; foto 4-dibujar; mas "la captura, para dibujar encima" "$(miles 4-dibujar 200,30,40)" 400
+rm -f "${T:?}/${RARO:?}"/*.png # GitHub no acepta guardar archivos con esos signos
 echo "fallas: $FALLAS"

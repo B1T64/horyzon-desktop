@@ -19,9 +19,12 @@ vaciar; horyzon mostrar notas; sleep .8; foto 3-vuelve; wtype " y huevos"; sleep
 # El video se corta solo mientras queda lugar para terminarlo bien (acá, con 600 KB; de verdad, con 200 MB).
 pantalla() { python3 -c "
 import re,sys; sys.exit(not re.search(sys.argv[1], ' '.join(a['summary'] for a in __import__('json').load(open('$R/horyzon-avisos-$N')))))" "$1"; }
-horyzon mostrar grabar; sleep 1; wtype -k Return; for i in $(seq 150); do mover $((i*12)) $((200 + RANDOM % 600)); horyzon mostrar control; command sleep .2; pantalla "Corté la grabación" && break; done; horyzon mostrar nada; sleep .5; foto 4-video
-es "la grabación se corta sola y se dice" "$(avisos)" "*Corté la grabación*"
-V=$(ls "$HORYZON_VIDEOS"/*.mp4); es "y el video se puede abrir" "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$V" 2>&1 | head -1)" "[0-9]*.[0-9]*"
-horyzon mostrar grabar; sleep 1; wtype -k Return; sleep 1.5; es "sin lugar, no empieza y se dice" "$(avisos)" "*No hay lugar*"
+horyzon mostrar grabar; sleep 1
+if pantalla "No puedo capturar la pantalla"; then echo "dice  sin placa de video no se puede capturar: lo del video no se probó"; horyzon mostrar nada; else
+  wtype -k Return; for i in $(seq 150); do mover $((i*12)) $((200 + RANDOM % 600)); horyzon mostrar control; command sleep .2; pantalla "Corté la grabación" && break; done; horyzon mostrar nada; sleep .5; foto 4-video
+  es "la grabación se corta sola y se dice" "$(avisos)" "*Corté la grabación*"
+  V=$(ls "$HORYZON_VIDEOS"/*.mp4); es "y el video se puede abrir" "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$V" 2>&1 | head -1)" "[0-9]*.[0-9]*"
+  horyzon mostrar grabar; sleep 1; wtype -k Return; sleep 1.5; es "sin lugar, no empieza y se dice" "$(avisos)" "*No hay lugar*"
+fi
 llenar "$HORYZON_IMAGENES"; horyzon mostrar captura; sleep 1.5; wtype -k Return; sleep 1.5; foto 5-captura; es "sin lugar, la captura no deja un archivo vacío" "$(ls "$HORYZON_IMAGENES" | grep -c Captura)" 0
 echo "fallas: $FALLAS"

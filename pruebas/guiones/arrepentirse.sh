@@ -8,7 +8,7 @@ try: a=json.load(open('$T/config/horyzon/ajustes.json'))
 except OSError: a={}
 print({k:a.get(k) for k in ('barra','sueltas','fijadas','dockIcono')})"; }
 es() { local d; sleep .7; d=$(eval "$2"); if [ "$d" = "$3" ]; then echo "bien  $1"; else echo "MAL   $1: «$d» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
-tiene() { WAYLAND_DISPLAY=$H simulador mouse $(($1-9)) $(($2-9)); WAYLAND_DISPLAY=$H simulador arrastrar "$1" "$2" "$3" "$4" izq "$5" & sleep .9; }
+tiene() { WAYLAND_DISPLAY=$H simulador mouse $(($1-9)) $(($2-9)); WAYLAND_DISPLAY=$H simulador arrastrar "$1" "$2" "$3" "$4" izq "$(($5 * ${HORYZON_LENTO:-1}))" & sleep .9; } # lo que se tiene agarrado se estira igual que las esperas
 ventana a A; sleep .6; ventana b B; sleep .6
 horyzon mostrar editar; sleep 1.2; A=$(guardado)
 tiene 1738 27 500 300 1800; foto 1-en-la-mano; wtype -k Escape; sleep .3; foto 2-escape; wait $!; es "Escape con una pieza en la mano la deja donde estaba" guardado "$A"; es "y no sale de la edición" "capa edicion" 1
