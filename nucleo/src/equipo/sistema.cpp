@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // IDEA de Vitals y Resources. Propio: habla directo con el núcleo y con NVML, sin abrir nvidia-smi.
 #include "equipo/sistema.hpp"
+#include "base/unidades.hpp"
 #include <algorithm>
 #include <csignal>
 #include <dlfcn.h>
@@ -13,6 +14,10 @@
 
 namespace horyzon {
 namespace {
+constexpr double miligrados = 1000;     // así da el núcleo las temperaturas
+constexpr size_t programasALaVista = 6; // los que entran en el panel
+constexpr double pesoDelProcesador = 6000; // en MB por procesador entero: para ordenar, 1 % de procesador molesta como 60 MB
+constexpr double medidaVieja = 10;      // segundos: comparar con algo de hace más no dice qué pasa ahora
 struct Proceso { std::string nombre; unsigned long long cpu = 0; double mb = 0; };
 // "stat" pone el nombre entre paréntesis y puede tener espacios: se corta en el último ")".
 bool leerProceso(int pid, Proceso &p, bool memoria) {
@@ -25,12 +30,13 @@ bool leerProceso(int pid, Proceso &p, bool memoria) {
     if (a == l.npos || b == l.npos || b < a) return false;
     p.nombre = l.substr(a + 1, b - a - 1);
     std::istringstream r(l.substr(b + 2));
+    constexpr int antesDelTiempo = 11; // del estado a las fallas de página; siguen utime y stime (proc_pid_stat(5))
     std::string x;
-    for (int i = 0; i < 11 && r >> x; ++i) {}
+    for (int i = 0; i < antesDelTiempo && r >> x; ++i) {}
     unsigned long long u = 0, s = 0;
     r >> u >> s;
     p.cpu = u + s;
-    if (memoria) { double t, todo = 0, junto = 0; std::ifstream m(c + "/statm"); m >> t >> todo >> junto; p.mb = std::max(0., todo - junto) * double(sysconf(_SC_PAGESIZE)) / 1048576; }
+    if (memoria) { double t, todo = 0, junto = 0; std::ifstream m(c + "/statm"); m >> t >> todo >> junto; p.mb = std::max(0., todo - junto) * double(sysconf(_SC_PAGESIZE)) / mebi; }
     return true;
 }
 bool propio(const std::string &n) { // del escritorio: cerrarlo sería cerrar todo
@@ -41,7 +47,7 @@ double ocupa(int pid) { // MB que se liberan al cerrarlo, también lo que ya fue
     std::ifstream f("/proc/" + std::to_string(pid) + "/status");
     double kb = 0;
     for (std::string l; std::getline(f, l);) if (l.starts_with("RssAnon:") || l.starts_with("VmSwap:")) kb += std::strtod(l.c_str() + l.find(':') + 1, nullptr);
-    return kb / 1024;
+    return kb / kibi;
 }
 }
 Sistema::Sistema() {
@@ -67,16 +73,17 @@ Sistema::~Sistema() {
 
 nlohmann::json Sistema::medir() {
     nlohmann::json r{{"tipo", "sistema"}};
-    std::string p; unsigned long long v[8]{}, t = 0;
+    constexpr int quieto = 3, esperandoDisco = 4, columnas = 8; // de /proc/stat: las dos sin trabajo, y cuántas se suman
+    std::string p; unsigned long long v[columnas]{}, t = 0;
     if (std::ifstream f("/proc/stat"); f >> p) for (auto &x : v) { f >> x; t += x; }
-    const auto l = v[3] + v[4];
+    const auto l = v[quieto] + v[esperandoDisco];
     r["cpu"] = t > total_ ? double((t - total_) - (l - libre_)) / double(t - total_) : 0.;
     total_ = t; libre_ = l;
     double todo = 1, queda = 0; std::ifstream m("/proc/meminfo");
     for (std::string k, u; m >> k;) { double x; m >> x; std::getline(m, u); if (k == "MemTotal:") todo = x; if (k == "MemAvailable:") { queda = x; break; } }
-    r["memoria"] = 1 - queda / todo; r["memoriaGB"] = (todo - queda) / 1048576;
-    double c = 0; if (!sensor_.empty() && std::ifstream(sensor_) >> c) r["temp"] = c / 1000;
-    unsigned g = 0, u[2]{};
+    r["memoria"] = 1 - queda / todo; r["memoriaGB"] = (todo - queda) / mebi;
+    double c = 0; if (!sensor_.empty() && std::ifstream(sensor_) >> c) r["temp"] = c / miligrados;
+    unsigned g = 0, u[2]{}; // u: porcentaje de uso de la placa y de su memoria
     if (placa_ && temperatura_ && !temperatura_(placa_, 0, &g)) r["tempPlaca"] = g;
     if (placa_ && uso_ && !uso_(placa_, u)) r["placa"] = u[0] / 100.;
     return r;
@@ -92,9 +99,10 @@ void Sistema::red(nlohmann::json &r, double seg) {
         std::string placa; n >> placa;
         std::error_code e;
         if (!std::filesystem::exists("/sys/class/net/" + placa + "/device", e)) continue; // solo placas de verdad: ni lo, ni docker, ni vpn
-        unsigned long long x[9]{};
+        constexpr int recibidos = 0, enviados = 8; // las columnas de /proc/net/dev, en bytes
+        unsigned long long x[enviados + 1]{};
         for (auto &y : x) v >> y;
-        baja += x[0]; sube += x[8];
+        baja += x[recibidos]; sube += x[enviados];
     }
     r["baja"] = seg > 0 && baja >= baja_ ? double(baja - baja_) / seg : 0.;
     r["sube"] = seg > 0 && sube >= sube_ ? double(sube - sube_) / seg : 0.;
@@ -120,9 +128,9 @@ void Sistema::programas(nlohmann::json &r, double seg) {
     }
     antes_ = std::move(nuevo);
     std::vector<std::pair<std::string, Grupo>> l(grupos.begin(), grupos.end());
-    // Pesa lo que más molesta: 1 % de procesador vale como 60 MB.
-    std::ranges::partial_sort(l, l.begin() + std::min<size_t>(6, l.size()), [](const auto &a, const auto &b) { return a.second.cpu * 6000 + a.second.mb > b.second.cpu * 6000 + b.second.mb; });
-    l.resize(std::min<size_t>(6, l.size()));
+    const auto molesta = [](const auto &x) { return x.second.cpu * pesoDelProcesador + x.second.mb; };
+    std::ranges::partial_sort(l, l.begin() + std::min(programasALaVista, l.size()), [&](const auto &a, const auto &b) { return molesta(a) > molesta(b); });
+    l.resize(std::min(programasALaVista, l.size()));
     r["programas"] = nlohmann::json::array();
     for (const auto &[n, g] : l) r["programas"].push_back({{"nombre", n}, {"cpu", g.cpu}, {"mb", g.mb}, {"procesos", g.pids}, {"cerrable", !propio(n)}});
 }
@@ -130,7 +138,7 @@ void Sistema::programas(nlohmann::json &r, double seg) {
 nlohmann::json Sistema::detalle() {
     const auto ahora = std::chrono::steady_clock::now();
     double seg = std::chrono::duration<double>(ahora - cuando_).count(); // desde la medida anterior; 0 si no hay con qué comparar
-    if (!cuando_.time_since_epoch().count() || seg >= 10) seg = 0;
+    if (!cuando_.time_since_epoch().count() || seg >= medidaVieja) seg = 0;
     cuando_ = ahora;
     nlohmann::json r;
     red(r, seg);

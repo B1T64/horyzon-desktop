@@ -15,6 +15,9 @@
 #include <wayland-client.h>
 
 namespace horyzon {
+namespace {
+constexpr unsigned esperaAlQuePega = 10; // segundos: si no termina de leer, el hijo que le escribe se va
+}
 bool Historial::agregar(std::string t, std::string tipo) {
     if (t.empty() || t.size() > (tipo.empty() ? largoMaximo : largoImagen) || (tipo.empty() && t.find_first_not_of(" \t\r\n") == std::string::npos)) return false;
     if (!copias_.empty() && copias_.front().texto == t) return false;
@@ -123,7 +126,7 @@ std::vector<int> Copiado::lecturas() const { std::vector<int> r; for (auto &[fd,
 void Copiado::leer(int fd) {
     const auto i = d_->tuberias.find(fd);
     if (i == d_->tuberias.end()) return;
-    char b[16384];
+    char b[16 * kibi];
     for (;;) {
         const ssize_t n = read(fd, b, sizeof b);
         auto &l = i->second;
@@ -144,7 +147,7 @@ void Copiado::poner(const std::string &t, const std::string &tipo) {
             // Un hijo escribe: si el que pega es lento, el escritorio no espera.
             const std::string &s = static_cast<Dentro *>(u)->propio;
             if (fork() == 0) {
-                std::signal(SIGPIPE, SIG_DFL); alarm(10);
+                std::signal(SIGPIPE, SIG_DFL); alarm(esperaAlQuePega);
                 for (size_t k = 0; k < s.size();) { const ssize_t n = write(fd, s.data() + k, s.size() - k); if (n <= 0) break; k += n; }
                 _exit(0);
             }
