@@ -60,6 +60,7 @@ class Pintor {
     std::optional<Pasada> pEscena; // tarda en prepararse: se hace mientras llueve
     GLuint tRuido = 0, tLuna = 0;
     std::vector<float> chica; // la miniatura; en el cuarto valor, cuánto cielo se ve
+    static constexpr std::array<double, 2> Sopla{-.928, -.371}; // hacia dónde va el viento en el mapa, de largo 1: el mismo para las nubes, el pasto y la nieve
     static constexpr std::array<double, 2> PiedrasOrilla{1.2, .2}, PiedrasCampo{.6, .1}; // hasta cuántos km se dibujan las grandes y las chicas: sobre el agua, lisa, se ven de más lejos
     const bool bajo = l.forma == Islas || l.forma == Lago || l.forma == Volcan || l.forma == Fiordo; // donde la orilla queda lejos puede haber escollos cerca
     double ojo = l.f.alto, expone = 0, techo = 3.2, cerca = bajo ? CercaCerro : .4; // en km. techo: más alto que eso no hay cerros; cerca: dónde empieza lo que se ve
@@ -127,14 +128,14 @@ class Pintor {
     Pasada &mundo(Pasada &p) {
         const double corre = std::fmod(h.cuando, SegundosDia) / SegundosHora * 4; const Datos_nubes &nube = cielos[size_t(l.nubes)]; // corre: cuánto llevó el viento a las nubes desde la medianoche, a 4 km/h
         return comun(p).tex("tTierra", tTierra.t).tex("tBosque", tBosque.t).tex("tTecho", tTecho.t).tex("tTecho2", tTecho2.t).tex("tRuido", tRuido, GL_TEXTURE_3D)
-            .entero("lugar", l.forma).entero("moja", l.f.agua).con("lado", Lado).con("sitio", l.x, l.y).con("maxTierra", techo).con("desde", cerca).con("ojo", ojo).con("zoom", Zoom).con("horizonte", horizonte).con("nieve", l.nieve)
+            .entero("lugar", l.forma).entero("moja", l.f.agua).con("lado", Lado).con("sitio", l.x, l.y).con("maxTierra", techo).con("desde", cerca).con("ojo", ojo).con("zoom", Zoom).con("horizonte", horizonte).con("nieve", l.nieve).con("sopla", Sopla[0], Sopla[1])
             .con("cubre", l.cubre * (1 - NubesNoche * h.noche)).con("base", std::max(nube.base, ojo + SobreOjo)).con("alto", nube.alto).con("arriba", nube.abierto, nube.lleno).con("viento", l.x * .3 + corre, l.y * .3 + corre * .4)
             .con("luz", h.mandaSol() ? h.sol : h.luna).con("luzE", h.mandaSol() ? 1 : h.lunaE);
     }
     // Las sombras de los cerros y de las nubes se calculan una vez: el sol no se mueve, y antes se repetían en cada punto de cada vuelta.
     void sombras() {
         if (l.forma == Mar) return;
-        deAPoco(mundo(pSombra), tSombra, descanso); deAPoco(mundo(pNube), tNube, descanso);
+        deAPoco(mundo(pSombra).con("mediodia", h.mediodia), tSombra, descanso); deAPoco(mundo(pNube), tNube, descanso);
     }
     Pasada &escena(const Tela &x, int pasadas) {
         const double k = expone > 0 ? 1 / expone : 0; const Planta &a = lugar::plantas[size_t(l.c.a)], &b = lugar::plantas[size_t(l.c.b)]; // k: cuánto hay que subir lo que no depende del sol
@@ -207,7 +208,7 @@ class Pintor {
         const bool corta = muestras > Primeras && dato("corta", 1) > 0; std::vector<Zona> zonas{{0, 0, W, H}}; Tela mitad{};
         for (int i = 0; i < muestras && !zonas.empty(); ++i) {
             // El pasto de esta vuelta, corrido menos de un punto: al promediar, los bordes quedan suaves.
-            if (hay) { const double x = std::fmod(.5 + i * R2x, 1) - .5, y = std::fmod(.5 + i * R2y, 1) - .5; plantas->crecer(mundo(plantas->pPasto).con("tam", W, H).con("corre", x, y).con("altoPasto", l.c.altoPasto * l.f.pasto).con("flores", l.forma == Banado ? 0 : l.c.flores).con("brisa", .8), empieza); }
+            if (hay) { const double x = std::fmod(.5 + i * R2x, 1) - .5, y = std::fmod(.5 + i * R2y, 1) - .5; plantas->crecer(mundo(plantas->pPasto).tex("tSombra", tSombra.t).con("tam", W, H).con("corre", x, y).con("altoPasto", l.c.altoPasto * l.f.pasto).con("flores", l.forma == Banado ? 0 : l.c.flores).con("brisa", .8), empieza); }
             const bool todo = !corta || i < Primeras; Pasada &p = escena(foto, todo && corta ? Primeras : muestras).con("vuelta", i).con("hayPasto", hay);
             gl.BlendFunc(GL_ONE, GL_ONE); gl.Enable(GL_BLEND); if (todo) deAPoco(p, foto, descanso); else deAPoco(p, foto, descanso, zonas); gl.Disable(GL_BLEND);
             if (corta && i + 1 == Primeras / 2) { mitad = tela(W, H, GL_R16F, GL_NEAREST); pClaridad.usar().tex("tFoto", foto.t).con("expone", expone * 2).en(mitad); } // van la mitad de las vueltas: para compararla, el doble de luz

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // De qué color es y cuánta luz recibe cada cosa que hay en la tierra: suelo, pasto, árboles. Y la niebla que se junta en los valles.
-uniform sampler2D tSombra, tSombraNube; uniform vec3 pasto1, pasto2, roca1, roca2, arena; uniform float seca, estratos, limite, cerca, pastos; // cerca: hasta dónde se ve la tierra entre el pasto
+uniform sampler2D tSombraNube; uniform vec3 pasto1, pasto2, roca1, roca2, arena; uniform float seca, estratos, limite, cerca, pastos; // cerca: hasta dónde se ve la tierra entre el pasto
 const vec3 NIEVE = vec3(.80, .84, .90), PLAYA = vec3(.36, .29, .20);   // qué parte de la luz devuelven
 const vec3 LUZ_HOJA = vec3(1.3, 1.25, .5), LUZ_PASTO = vec3(1.3, 1.2, .5);     // de qué color pasa el sol a través de una hoja
 const float ARRIBA = .002, BORDE_SOMBRA = 22.;                                 // km: se mira la sombra un poco arriba del suelo, para que no se tape solo; y qué tan neto es el borde
@@ -26,14 +26,15 @@ float mojado(float h) { return moja > 0 ? smoothstep(MOJA, MOJA * .2, h) : 0.; }
 
 vec3 deTierra(vec3 p, vec3 d, float t, bool fino, float s) {
     float e = max(lado / MAPA * PASO_MAPA, t * .0009), h = altura(p.xz); vec2 g = cuesta(p.xz, e), q = p.xz + sitio; vec4 hay = enBosque(p.xz);
-    float lisa = 1. / sqrt(1. + dot(g, g)), k = hay.g * 2. - 1., k2 = nube(q * 19., 3), arriba = h + k * .16, bosque = smoothstep(.1, .5, hay.r), lejos = exp(-t * .10), tono = 1.;
+    float lisa = 1. / sqrt(1. + dot(g, g)), lisa0 = lisa, k = hay.g * 2. - 1., k2 = nube(q * 19., 3), arriba = h + k * .16, bosque = smoothstep(.1, .5, hay.r), lejos = exp(-t * .10), tono = 1.;
     if (fino) { // copas, y piedra partida
         vec3 r1 = ruidod(q * 55.), r2 = ruidod(q * 130.), r3 = ruidod(q * 21.);
         g += lejos * (bosque * (r1.yz * .42 + r2.yz * .25) + (1. - bosque) * (1. - desierto) * (r3.yz * .16 + r1.yz * .10) * (1.4 - lisa));
         if (t < 3.) { vec2 m = q * 1000.; float w = exp(-t * 1.6); if (bosque < 1.) { vec3 j = campo(m, t) * (1. - bosque); tono = mix(1., j.x, 1. - bosque); g += (1. - desierto * .8) * j.yz; }
             if (desierto > 0.) { float v = ruido(m * .035) * 3. + ruido(m * .012) * 7., r = m.x * 1.9 + m.y * .9 + v * 2.; g += desierto * vec2(.9, .42) * .20 * cos(r + .5 * sin(r)) * exp(-t * 9.) * smoothstep(.70, .95, lisa); } } // las onditas del viento
     }
-    float blanco = smoothstep(-.10, .16, arriba - nieve + (lisa - .72) * 1.2) * smoothstep(.45, .68, lisa + k2 * .08) * (1. - bosque * .6); if (moja > 0) blanco *= smoothstep(MOJA * 2., MOJA * 5., h + k2 * .002); // el agua no deja que se junte
+    // Cuánta nieve aguanta la ladera: lo de más se viene abajo (SnowSlide, de Bernhardt y Schulz, 2010). Y recién es blanco donde tapa las piedras, que en lo empinado son más grandes.
+    float aguanta = 3178.4 * pow(max(10., degrees(acos(lisa0))), -1.998) * lisa0, bulto = mix(.10, .75, smoothstep(.95, .55, lisa0)) * (1. + .9 * k2 + .5 * ruido(q * 61.)), blanco = smoothstep(.35, 1.3, min(nieveEn(p.xz), aguanta) / max(.03, bulto)) * (1. - bosque * .6); if (moja > 0) blanco *= smoothstep(MOJA * 2., MOJA * 5., h + k2 * .002); // el agua no deja que se junte
     if (fino && blanco > 0. && t < 6.) { vec2 m = q * 1000. * mat2(.9, -.44, .44, .9) * vec2(1, .38); g = mix(g, cuesta(p.xz, e), blanco * .7) + blanco * (ruidod(m * .07).yz * .30 * exp(-t * .5) + ruidod(m * .33 + ruido(m * .1) * 2.).yz * .16 * exp(-t * 6.)); } // la nieve tapa los terrones y el viento la peina
     vec3 n = normalize(vec3(-g.x, 1, -g.y)), roca = mix(roca1, roca2, .5 + k2 * .8);
     if (estratos > 0.) { float y = h * 1000. + k * 14. + k2 * 3.; roca *= mix(1., .62 + .55 * smoothstep(-.5, .5, ruido(vec2(y * .11, 3.)) + .5 * ruido(vec2(y * .43, 9.))), estratos); } // capas de distinta piedra
@@ -51,7 +52,7 @@ vec3 dePiedra(Piedra b, vec3 p, vec3 d, float s) {
     vec2 q = p.xz + sitio; vec3 m = vec3(q.x, p.y, q.y) * 1000., r1 = ruidod(m.xz * 2.3 + m.y * 1.7), r2 = ruidod(m.xy * 9. + m.z * 7.), n = normalize(b.n + exp(-b.t * 5.) * vec3(r1.y * .16 + r2.y * .10, r2.z * .10, r1.z * .16)); // picada, de cerca
     vec3 a = mix(roca1, roca2, .5 + .5 * r1.x) * (.75 + .6 * b.tono) * (1. + .25 * r2.x * exp(-b.t * 9.)); float h = p.y;
     a = mix(a, verde(r1.x), (desierto > 0. ? 0. : .55) * smoothstep(.35, .9, n.y + r1.x * .5) * smoothstep(.1, .7, b.tono) * smoothstep(MOJA, MOJA * 4., h)); // musgo arriba
-    a = mix(a, NIEVE, smoothstep(.45, .75, n.y + r1.x * .15) * smoothstep(-.10, .16, h - nieve) * (moja > 0 ? smoothstep(MOJA, MOJA * 2., h) : 1.)) * mix(1., MOJADO, mojado(h));
+    a = mix(a, NIEVE, smoothstep(.45, .75, n.y + r1.x * .15) * smoothstep(.1, .6, nieveEn(p.xz)) * (moja > 0 ? smoothstep(MOJA, MOJA * 2., h) : 1.)) * mix(1., MOJADO, mojado(h));
     float hueco = mix(.45, 1., smoothstep(0., .5, b.alto)); // abajo, contra el suelo, llega menos cielo
     return empana(a * (directa(h, max(0., dot(n, luz)) * s) + delCielo(n) * hueco), d, b.t);
 }

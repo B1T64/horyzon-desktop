@@ -104,12 +104,12 @@ class Hora {
   public:
     double cuando; Astros a; double altoSol, altoLuna, rumbo;
     Mirada camara;
-    V sol, luna;
+    V sol, luna, mediodia; // mediodia: dónde está el sol a esa hora, en promedio en el año
     double lunaE, noche, lunaTapa; // luz de la luna; cuánto es de noche, 0 a 1; cuánto aclara el cielo la luna
 
     Hora(double t, double lat, double lon, const Lugar &l, const std::vector<Linea> &lineas, const Datos &dato) : cuando(t), a(t, lon),
         altoSol(altura(Mirada(a.sideral, lat, 0)(a.sol))), altoLuna(altura(Mirada(a.sideral, lat, 0)(a.luna))), rumbo(dato("rumbo", elegir(Mirada(a.sideral, lat, 0), l, lineas))), camara(a.sideral, lat, rumbo),
-        sol(camara(a.sol)), luna(camara(a.luna)), lunaE(altoLuna > -1 ? LunaLlena * std::pow(a.llena, LunaCurva) : 0), noche(entre(altoSol, {{-15, 1}, {-5, 0}})), lunaTapa(altoLuna > 0 ? a.llena : 0) {}
+        sol(camara(a.sol)), luna(camara(a.luna)), mediodia(camara(de(a.sideral, 0))), lunaE(altoLuna > -1 ? LunaLlena * std::pow(a.llena, LunaCurva) : 0), noche(entre(altoSol, {{-15, 1}, {-5, 0}})), lunaTapa(altoLuna > 0 ? a.llena : 0) {}
     bool mandaSol() const { return altoSol > SolManda; }
 };
 }
