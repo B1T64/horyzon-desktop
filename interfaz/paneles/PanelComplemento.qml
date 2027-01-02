@@ -52,7 +52,7 @@ Panel {
             anchors { right: parent.right; rightMargin: panel.margen }
             Boton { implicitHeight: Tema.altoFila; onTocado: { Diseno.sacar(Complementos.antes + panel.cual); panel.alCerrar(); } Letra { text: panel.pregunta ? "No, sacarla" : "Sacar de la barra"; color: Tema.tenue } }
             Boton { visible: panel.pregunta; implicitHeight: Tema.altoFila; activo: true; onTocado: Complementos.aceptar(); Letra { text: "Permitir" } }
-            Boton { visible: !panel.pide && !!panel.error; implicitHeight: Tema.altoFila; activo: true; onTocado: { Complementos.hacer(panel.cual, "probar"); panel.alCerrar(); } Letra { text: "Probar de nuevo" } }
+            Boton { visible: !panel.pide && !!panel.error; implicitHeight: Tema.altoFila; activo: true; onTocado: Complementos.probar(); Letra { text: "Probar de nuevo" } }
         }
     }
 }

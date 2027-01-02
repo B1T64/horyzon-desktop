@@ -40,6 +40,7 @@ Singleton {
         else hacer(id, "preparar"); // se abre cuando contesta
     }
     function aceptar(): void { hacer(cual, "aceptar"); mirar(); avisar(); Motor.panel = ""; }
+    function probar(): void { hacer(cual, "probar"); avisar(); Motor.panel = ""; }
     function leer(m: var): void {
         if (m.tipo === "complementos") lista = m.lista;
         else if (m.tipo === "complemento") estados = Object.assign({}, estados, { [m.id]: { muestra: m.muestra, error: m.error } });
@@ -49,7 +50,7 @@ Singleton {
     Component.onCompleted: { mirar(); avisar(); }
     Connections {
         target: Motor
-        function onEmpezo(): void { raiz.avisar(); } // también después de cada cambio en los ajustes
+        function onEmpezo(): void { if (!raiz.lista.length) raiz.mirar(); raiz.avisar(); } // también después de cada cambio en los ajustes
         function onPanelChanged(): void { raiz.preguntar(); }
     }
 }

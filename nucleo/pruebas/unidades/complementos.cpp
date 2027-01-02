@@ -227,6 +227,10 @@ TEST_CASE("el encargado: no corre nada sin aceptar, y si cambia vuelve a pregunt
         m.poner({"uno"});
         REQUIRE(vueltas([&] { return dijo.back().value("error", "").contains("encerrar"); }));
         CHECK(m.avisos().empty());
+        hay = true; // por ejemplo, se instaló lo que faltaba
+        m.hacer("uno", "probar", t0);
+        m.poner({"uno"});
+        CHECK(vueltas(anda));
     }
     for (const auto *n : {"../uno", "..", "", "/etc"}) { m.hacer(n, "preparar", t0); CHECK(dijo.back()["error"] != ""); }
     borrarPieza(c.r / "aceptadas/uno");

@@ -119,6 +119,7 @@ void Complementos::hacer(const std::string &id, const std::string &que, Hora t) 
     static constexpr std::string_view clics[] = {"izquierdo", "derecho", "medio", "arriba", "abajo"};
     if (que == "preparar") return preparar(id);
     if (que == "aceptar") return aceptar(id);
+    if (que == "probar" && encierro_ == Encierro::no) encierro_ = Encierro::sinProbar; // al ponerlas se fija otra vez
     const auto i = puestas_.find(id);
     if (i == puestas_.end()) return;
     if (que == "probar") i->second.pieza.probarDeNuevo();
