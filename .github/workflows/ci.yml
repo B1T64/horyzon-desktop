@@ -112,7 +112,7 @@ jobs:
     env:
       HORYZON_LENTO: "2" # los runners dibujan sin placa de video
       HORYZON_TOPE: "240"
-      HORYZON_PARALELO: "1"
+      HORYZON_PARALELO: "2" # casi todo el tiempo esperan una animación: de a dos tardan la mitad
     # NO corren acá (en una PC con placa de video sí, con pruebas/todas.sh):
     #   hypr, avisabloqueohypr, bloqueotrabado  Hyprland no arranca sin placa. Con sway por software pide linux-dmabuf 4 y hay 3; con la placa de
     #             mentira (vgem) no se puede pedir memoria por el nodo de dibujo (DRM_IOCTL_MODE_CREATE_DUMB).
