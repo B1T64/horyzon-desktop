@@ -9,7 +9,9 @@ Singleton {
     id: raiz
     readonly property var zonas: ["izquierda", "medio", "derecha"]
     readonly property var barra: Object.assign({ borde: "arriba", lejos: pegada, izquierda: [], medio: [], derecha: [] }, (Motor.basico ? { izquierda: ["vista", "grupos", "botones", "titulo"], medio: ["hora"], derecha: ["buscador", "bateria", "sesion"] } : Motor.ajustes.barra) ?? {})
-    readonly property var sueltas: Motor.basico ? [] : Motor.ajustes.sueltas ?? []
+    // Con la posición y el tamaño puestos en su rango: escritos a mano o a medias, la pieza quedaba estirada o fuera de la pantalla.
+    readonly property var sueltas: Motor.basico ? [] : (Motor.ajustes.sueltas ?? []).map(s => Object.assign({}, s, { x: entre(s.x, 0, 0, 1), y: entre(s.y, 0, 0, 1) }, s.escala === undefined ? {} : { escala: entre(s.escala, 1, escalaMinima, escalaMaxima) }))
+    function entre(v: var, si: real, desde: real, hasta: real): real { const n = parseFloat(v); return isNaN(n) ? si : Math.max(desde, Math.min(hasta, n)); }
     readonly property var dock: Motor.ajustes.fijadas ?? []
     readonly property int alto: 38
     readonly property int margen: 12 // entre el borde de la pantalla y lo que se apoya en él
