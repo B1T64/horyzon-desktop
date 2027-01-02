@@ -35,7 +35,8 @@ unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET NIRI_SOCKET HYPRLAND_INSTANCE_SIGNA
 rm -rf "$T/config" "$T/datos/horyzon" "$T/videos" "$T/imagenes" 2>/dev/null; mkdir -p "$T/config/horyzon" "$T/pam" "$T/videos" "$T/imagenes"
 # Contraseña de mentira: "prueba". Nunca se toca la cuenta real.
 printf '#!/bin/sh\nread -r c || [ -n "$c" ]; [ "$c" = prueba ]\n' > "$T/pam/ver.sh"; chmod +x "$T/pam/ver.sh"
-printf 'auth required pam_exec.so quiet expose_authtok %s/ver.sh\n' "$T/pam" > "$T/pam/horyzon"
+# pam_exec dice "error del sistema" cuando no coincide; con pam_deny contesta "contraseña mala", como las reglas de verdad.
+printf 'auth [success=1 default=ignore] pam_exec.so quiet expose_authtok %s/ver.sh\nauth requisite pam_deny.so\nauth required pam_permit.so\n' "$T/pam" > "$T/pam/horyzon"
 SAT=$(sed -n 's/^# satelite: //p' "$1"); export XWLS_MINIMIZE_COMMAND="$PWD/.trabajo/${OBRA:-obra}/horyzon minimizar"
 sed -e '/spawn-at-startup/d' -e "s|~/.local/bin/horyzon-x11|${SAT:-$PWD/parches/satelite}|" -e "s|~/.config/horyzon|$T/config/horyzon|; s|~/.local/bin/horyzon|$PWD/.trabajo/${OBRA:-obra}/horyzon|" "${KDL:-niri/horyzon.kdl}" > "$T/niri.kdl"
 python3 - "$T" <<'P'

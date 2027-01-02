@@ -7,6 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 trap '[ $? = 0 ] && echo LISTO || echo ERROR' EXIT
+command -v apt-get dpkg > /dev/null || { echo "Por ahora niri con los arreglos se compila solo en Ubuntu y Mint. Horyzon anda igual con el del sistema; qué se pierde está al principio de este archivo."; exit 1; }
 r=$PWD/.trabajo/rust; export TMPDIR=$PWD/.trabajo/tmp; mkdir -p "$r/deb" "$r/raiz" "$TMPDIR" bin
 paquetes="cargo rustc libclang-dev libxcb-cursor-dev libudev-dev libgbm-dev libxkbcommon-dev libegl-dev libwayland-dev libinput-dev libdbus-1-dev libsystemd-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev libdisplay-info-dev"
 u=$r/raiz/usr; l=$u/lib/x86_64-linux-gnu

@@ -11,7 +11,7 @@ quedo() { echo "código $(cat "$D/version" 2>/dev/null), programa $(cat "$D/bin/
 printf '#!/bin/sh\ncd "$(dirname "$0")"; [ ! -e roto ] || { echo no compila; echo ERROR; exit 1; }\nmkdir -p bin; cp version bin/horyzon; version > bin/version; echo LISTO\n' > "$O/construir.sh"
 sed -n '/^version()/,/^}/p' construir.sh | sed -i '1r /dev/stdin' "$O/construir.sh"; sed -i '1s/sh$/bash/' "$O/construir.sh" # la de verdad, que arma el número
 numero() { sed 's/ (.*//' "$D/bin/version"; }
-printf '#!/bin/sh\necho LISTO\n' > "$O/instalar.sh"; chmod +x "$O"/*.sh; echo nada > "$O/datos/paquetes.txt"; echo bin > "$O/.gitignore"; echo de fábrica > "$O/retocado"; cp obtener.sh "$O/"
+printf '#!/bin/sh\necho LISTO\n' > "$O/instalar.sh"; chmod +x "$O"/*.sh; echo nada > "$O/datos/paquetes.txt"; printf "# uno\ncosa otra\n" > "$O/datos/paquetes-arch.txt"; echo bin > "$O/.gitignore"; echo de fábrica > "$O/retocado"; cp obtener.sh "$O/"; cp datos/*.sources "$O/datos/"
 g init -q -b main; publicar 1
 
 # El guion llega cortado en cualquier lado: no hace nada.
@@ -46,10 +46,18 @@ publicar 8; printf '#!/bin/sh\ncase "$*" in *ls-remote*) exit 128;; esac\nexec %
 es "si no puede saber cuál es la última, no baja otra cosa" "$(obtener obtener.sh) $(quedo)" "ERROR código 7, programa 7"; rm "$F/bin/git"
 g tag v0.11.0; es "y la siguiente versión sí" "$(obtener obtener.sh) $(quedo) $(numero)" "LISTO código 8, programa 8 0.11.0"
 # En qué sistemas se instala: por la base de Ubuntu, no por el nombre. El guion es el mismo, con otra ficha del sistema.
-en_sistema() { printf "$1" > "$F/sistema"; sed "s|/etc/os-release|$F/sistema|" obtener.sh > "$F/obtener-otro.sh"; obtener "$F/obtener-otro.sh"; }
+en_sistema() { printf "$1" > "$F/sistema"; sed "s|/etc/os-release|$F/sistema|; s/segundosAviso=10/segundosAviso=0/" obtener.sh > "$F/obtener-otro.sh"; obtener "$F/obtener-otro.sh"; }
 es "Mint 27 sí" "$(en_sistema 'ID=linuxmint\nVERSION_ID="27"\nUBUNTU_CODENAME=resolute\n')" LISTO
-es "Mint 22 no" "$(en_sistema 'ID=linuxmint\nVERSION_ID="22.1"\nUBUNTU_CODENAME=noble\n') $(grep -c 'solo en Ubuntu 26.04 y Linux Mint 27' "$F/salida.txt")" "ERROR 1"
-es "Debian tampoco" "$(en_sistema 'ID=debian\nVERSION_ID="13"\n') $(grep -c 'solo en Ubuntu 26.04 y Linux Mint 27' "$F/salida.txt")" "ERROR 1"
+es "Mint 22 no" "$(en_sistema 'ID=linuxmint\nVERSION_ID="22.1"\nUBUNTU_CODENAME=noble\n') $(grep -c 'en Ubuntu 26.04, Linux Mint 27 y Arch Linux' "$F/salida.txt")" "ERROR 1"
+es "Debian tampoco" "$(en_sistema 'ID=debian\nVERSION_ID="13"\n') $(grep -c 'en Ubuntu 26.04, Linux Mint 27 y Arch Linux' "$F/salida.txt")" "ERROR 1"
+# Arch, con un pacman de mentira: lo que no está en "tiene" falta.
+printf '#!/bin/sh\n[ "$1" = -T ] || exit 9; shift; f=0; for p; do grep -qx "$p" "%s/tiene" || { echo "$p"; f=127; }; done; exit $f\n' "$F" > "$F/bin/pacman"; chmod +x "$F/bin/pacman"
+en_arch() { rm -f "$F/sudo.log"; printf '%s\n' $1 > "$F/tiene"; en_sistema 'ID=arch\nNAME="Arch Linux"\n'; }
+es "Arch: agrega lo que falta actualizando todo junto, y lo avisa" "$(en_arch "git ca-certificates cosa") $(cat "$F/sudo.log") $(grep -c 'pacman -Syu' "$F/salida.txt")" "LISTO pacman -Syu --needed --noconfirm otra 1"
+es "Arch: si no falta nada, no toca el sistema" "$(en_arch "git ca-certificates cosa otra") $(cat "$F/sudo.log" 2>/dev/null | wc -l)" "LISTO 0"
+es "uno basado en Arch avisa que no está probado, sin tocar nada" "$(rm -f "$F/sudo.log"; en_sistema 'ID=cachyos\nID_LIKE=arch\nNAME=CachyOS\n') $(grep -c 'CachyOS se basa en Arch' "$F/salida.txt") $(cat "$F/sudo.log" 2>/dev/null | wc -l)" "ERROR 1 0"
+es "y se puede probar igual" "$(HORYZON_FAMILIA=arch en_sistema 'ID=cachyos\nID_LIKE=arch\nNAME=CachyOS\n')" LISTO
+es "SteamOS no, ni lo sugiere" "$(en_sistema 'ID=steamos\nID_LIKE=arch\nNAME=SteamOS\n') $(grep -c 'se basa en Arch' "$F/salida.txt")" "ERROR 0"; rm "$F/bin/pacman"
 # El PPA: con la llave que dice Launchpad, y sin repetirlo si ya está.
 es "la llave guardada es la del PPA" "$(python3 -c "
 import base64,hashlib
@@ -57,7 +65,7 @@ l=[x.strip() for x in open('datos/duxlabs-ubuntu-dux-repo-resolute.sources')]
 b=base64.b64decode(''.join(x for x in l[l.index('.')+1:l.index('-----END PGP PUBLIC KEY BLOCK-----')] if x[:1]!='='))
 n=int.from_bytes(b[1:3],'big'); print(hashlib.sha1(b'\\x99'+b[1:3+n]).hexdigest().upper())")" 6354D7C7146C2DD8F98892895ABFA2A5F21E824E
 con_listas() { rm -f "$F/sudo.log"; sed "s|/etc/apt/sources.list.d|$F/listas|g" obtener.sh > "$F/obtener-otro.sh"; obtener "$F/obtener-otro.sh"; }
-mkdir "$F/listas"; es "sin el PPA, lo agrega" "$(con_listas) $(grep -c "^install -m644 $D/datos/duxlabs-ubuntu-dux-repo-resolute.sources $F/listas/" "$F/sudo.log")" "LISTO 1"
+mkdir "$F/listas"; es "sin el PPA, lo agrega" "$(con_listas) $(grep "^install -m644 $D/datos/duxlabs-ubuntu-dux-repo-resolute.sources $F/listas/" "$F/sudo.log" | sort -u | wc -l)" "LISTO 1"
 echo "deb https://ppa.launchpadcontent.net/duxlabs/dux-repo/ubuntu resolute main" > "$F/listas/otro-nombre.list"; es "si ya estaba, no lo repite" "$(con_listas) $(grep -c '^install' "$F/sudo.log")" "LISTO 0"
 publicar 8b; g tag -f v0.11.0 > /dev/null; es "una versión que cambió después de publicada no la toma" "$(obtener obtener.sh) $(quedo)" "ERROR código 8, programa 8"
 mkdir "$F/ajena"; echo mío > "$F/ajena/version"; es "no pisa una carpeta que ya tenía otra cosa" "$(HORYZON_DESTINO=$F/ajena obtener obtener.sh) $(cat "$F/ajena/version")" "ERROR mío"

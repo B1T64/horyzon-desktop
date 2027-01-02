@@ -28,7 +28,8 @@ Scope {
         onCompleted: r => {
             raiz.clave = "";
             if (r === PamResult.Success) { raiz.mensaje = ""; Motor.bloqueado = false; return; }
-            raiz.mensaje = r === PamResult.MaxTries ? "Demasiados intentos. Esperá un momento." : "No es esa. Probá de nuevo.";
+            // Si el sistema explicó por qué no, vale eso: en Arch, tres errores traban la cuenta diez minutos y la buena tampoco entra.
+            raiz.mensaje = r === PamResult.MaxTries ? "Demasiados intentos. Esperá un momento." : raiz.mensaje || "No es esa. Probá de nuevo.";
             raiz.temblor++;
         }
         onError: e => { raiz.clave = ""; raiz.mensaje = "No se pudo comprobar: " + PamError.toString(e); }

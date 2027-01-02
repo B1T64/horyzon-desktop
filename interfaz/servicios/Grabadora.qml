@@ -17,7 +17,7 @@ Singleton {
     function alternar(): void { if (grabando) proceso.signal(15); else empezar(null); } // la señal cierra bien el archivo
     function empezar(recorte: var): void {
         if (grabando) return;
-        if (!existe) { Avisos.nota("Falta wf-recorder", "sudo apt install wf-recorder", "dialog-warning", false); return; }
+        if (!existe) { Avisos.nota("Falta wf-recorder", "Volvé a correr el comando de instalación", "dialog-warning", false); return; }
         segundos = 0;
         const sonido = Pipewire.defaultAudioSink?.name ?? "";
         const carpeta = Quickshell.env("HORYZON_VIDEOS") ?? "";

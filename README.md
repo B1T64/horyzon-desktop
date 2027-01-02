@@ -12,21 +12,23 @@ Acomoda las ventanas y dibuja todo lo demás: barra, menús, avisos, bloqueo y f
 
 ## Instalar
 
-Para **Ubuntu 26.04** o **Linux Mint 27**, de 64 bits. Abrí una terminal, pegá esto y apretá Enter:
+Para **Ubuntu 26.04**, **Linux Mint 27** o **Arch Linux**, de 64 bits. Abrí una terminal, pegá esto y apretá Enter:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/B1T64/horyzon-desktop/main/obtener.sh | bash
 ```
 
-Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Niri**: en Ubuntu, con la rueda de abajo a la derecha; en Mint, con el ícono a la derecha de tu nombre. Tu escritorio de siempre queda en esa misma lista.
+Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Niri**: en Ubuntu, con la rueda de abajo a la derecha; en Mint, con el ícono a la derecha de tu nombre; en Arch depende de tu pantalla de ingreso, y si no tenés ninguna, escribí `niri-session` en la consola. Tu escritorio de siempre queda en esa misma lista.
 
 - El mismo comando lo actualiza a la última versión publicada; lo nuevo se ve al volver a entrar. `horyzon version` dice cuál tenés, y [CAMBIOS.md](CAMBIOS.md) qué trajo cada una. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
 - Si la versión nueva no compila, queda la que andaba. Para volver a la anterior, sin internet: `~/.local/share/horyzon-desktop/obtener.sh volver`. Vuelve el código de Horyzon y se compila de nuevo; niri, Quickshell y los demás paquetes no cambian de versión.
 - Para probar lo que todavía no se publicó: bajá `obtener.sh` y corrélo con `HORYZON_VERSION=main`. Las `-rc` tampoco le llegan a nadie solas.
-- En Mint se prueba solo la instalación, en la CI: nadie lo usó todavía ahí con una pantalla de verdad. Mint 22 no: su base no tiene Qt ni niri nuevos.
+- **Qué se probó de verdad:** en Ubuntu se usa todos los días. En Mint y en Arch nadie lo usó todavía con una pantalla: cada cambio se prueba solo, en GitHub, en un sistema recién creado. En Arch se instala, se abre el escritorio, se actualiza y se saca; en Mint, lo mismo sin abrirlo. Mint 22 no: su base no tiene Qt ni niri nuevos.
+- **En Arch**, si falta algún programa se actualiza el sistema entero (`pacman -Syu`), porque agregar uno solo con la lista nueva puede romperlo. Lo avisa y espera 10 segundos antes de empezar. Si no falta nada, no lo toca. Todo sale de los repositorios oficiales. Los íconos son los de GNOME, porque Yaru no está. Ahí, tres contraseñas mal puestas traban la cuenta 10 minutos, también en la pantalla bloqueada, que lo dice. No instala nada para la red ni el sonido de los programas: usa lo que ya tengas (NetworkManager y PipeWire).
+- Los que se basan en Arch (CachyOS, EndeavourOS, Manjaro) no están probados: el comando lo dice y no toca nada. SteamOS no se puede: su sistema es de solo lectura.
 - Nadie firma las versiones: se confía en GitHub y en el PPA. Git comprueba que lo bajado esté entero, y si la historia del repo fue reescrita, la actualización no la toma.
-- Qué hace: instala [estos paquetes](datos/paquetes.txt), agrega el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell, y compila Horyzon en tu carpeta. El guion entero está en [obtener.sh](obtener.sh).
-- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero no se puede acercar ni elegir la espiral, una ventana que no acepta ser chica empuja a las otras afuera de la pantalla, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor. Se usa desde la próxima vez que entres, y hay que repetirlo después de actualizar.
+- Qué hace: instala estos paquetes ([Ubuntu y Mint](datos/paquetes.txt), [Arch](datos/paquetes-arch.txt)) y compila Horyzon en tu carpeta. En Ubuntu y Mint agrega además el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell. El guion entero está en [obtener.sh](obtener.sh).
+- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`, por ahora solo en Ubuntu y Mint. Sin eso anda, pero no se puede acercar ni elegir la espiral, una ventana que no acepta ser chica empuja a las otras afuera de la pantalla, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor. Se usa desde la próxima vez que entres, y hay que repetirlo después de actualizar.
 - Es nuevo y lo usa poca gente: lo que falta probar está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
 
 ### Publicar una versión
@@ -109,6 +111,8 @@ La primera vez que entrás, una tarjeta muestra cuatro cosas que se hacen con el
 | Botón de apagado | Windows+Esc | Bloquear, suspender, cerrar sesión, reiniciar o apagar |
 | Íconos de los programas (Steam, Discord…) | | Clic lo abre; clic derecho, su menú |
 | Avisitos en la barra | | Salen solos: grabando, micrófono en uso, alguien mirando la pantalla, batería, cuenta regresiva |
+
+En Arch, Hyprland todavía no: trae la 0.57, y la configuración de Horyzon llega hasta la 0.56.
 
 Con Hyprland no van: la vista de todas las ventanas (se abre el buscador), las vistas previas, capturar una ventana sola, el doble clic de la rueda (en su lugar, tecla Windows y clic de la rueda), Ctrl+Windows, Alt con la tecla de arriba de Tab, ponerle nombre a un grupo, Windows+coma o punto, Windows+R, y Mayús o Alt con ImprPant.
 
