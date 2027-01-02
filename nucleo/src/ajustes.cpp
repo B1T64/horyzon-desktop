@@ -28,7 +28,9 @@ json conForma(const json &fabrica, const json &propio, const std::string &donde 
 }
 }
 
-Ajustes::Ajustes(json fabrica, fs::path propio) : fabrica_(std::move(fabrica)), ruta_(std::move(propio)) {
+Ajustes::Ajustes(json fabrica, fs::path propio) : fabrica_(std::move(fabrica)), ruta_(std::move(propio)) { leerPropios(); juntar(); }
+
+void Ajustes::leerPropios() {
     std::error_code e;
     fs::path anterior = ruta_, roto = ruta_; anterior += ".anterior"; roto += ".roto";
     const auto entender = [&](const std::optional<std::string> &t) { propios_ = t ? json::parse(*t, nullptr, false, true) : json(); return propios_.is_object(); };
@@ -47,7 +49,6 @@ Ajustes::Ajustes(json fabrica, fs::path propio) : fabrica_(std::move(fabrica)), 
         std::fprintf(stderr, "horyzon: ajustes: %s\n", mal_.c_str());
     }
     if (!propios_.is_object()) propios_ = json::object();
-    juntar();
 }
 
 void Ajustes::juntar() {
