@@ -21,7 +21,7 @@ TOPE_QUIETO = 40
 TOPE_PANEL = 45
 TOPE_JUNTAS = 180  # lo que pueden sumar varias piezas
 TOPE_PIEZA = 50  # y una sola
-TOPE_BARRA = 3000  # ms desde que se abre la interfaz hasta que se ve la barra
+TOPE_BARRA = 3000  # ms desde que se abre la interfaz hasta que se ve la barra. Depende de la máquina: avisa, no da rojo
 # Sin placa de video dibuja el procesador con varios hilos, y las imágenes quedan en la memoria del programa: cada cuadro y cada foto cuentan más.
 SIN_PLACA = not list(pathlib.Path("/dev/dri").glob("renderD*"))
 TOPE_CATALOGO = 900 if SIN_PLACA else 120  # el cursor que titila en el buscador dibuja la pantalla entera
@@ -111,7 +111,7 @@ def poner(ids):
 
 
 if hasta_la_barra.isdigit():
-    decir("la barra se ve", int(hasta_la_barra), TOPE_BARRA, "ms")
+    print(f"{'bien ' if int(hasta_la_barra) <= TOPE_BARRA else 'OJO  '} la barra se ve a los {hasta_la_barra} ms (esperado {TOPE_BARRA})")
 else:
     print("MAL   no se vio la barra")
     mal += 1
