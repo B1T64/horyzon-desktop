@@ -8,6 +8,8 @@ La primera con número.
 
 - **Actualizar es más seguro.** Te llega la última versión publicada, no lo que se está probando. Si no se puede instalar, queda la que tenías, y con `obtener.sh volver` volvés a la anterior.
 - **La pantalla bloqueada aguanta más.** La PC no se duerme sin bloquear, y si algo se cae mientras está bloqueada, vuelve para que puedas poner la contraseña.
+- **En la pantalla de ingreso ahora dice «Horyzon».** Si ya lo usabas, sigue abriendo «Niri» hasta que elijas «Horyzon» una vez; es el mismo escritorio.
+- **También en Arch Linux y Linux Mint 27**, con el mismo comando de instalación. Ahí falta que alguien lo use con una pantalla de verdad.
 - **Las ventanas se acomodan en cuadros** parejos, y arrastrás una al lugar donde la soltás.
 - **Grupos con nombre:** clic derecho en un grupo de la barra. También recuerda sus programas y los abre juntos cuando se lo pedís.
 - **Cerrar una ventana con el mouse** desde la barra y desde el buscador, y a la fuerza si no responde.

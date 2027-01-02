@@ -7,6 +7,7 @@
 | ★ | Ventanas en fila, vista general, espacios automáticos, desenfoque | niri (GPL-3.0) | Se usa niri entero como motor, con arreglos propios (`parches/`) |
 | ★ | Cada ventana nueva se queda con la mitad de otra | Idea de Hyprland, `DwindleAlgorithm.cpp` (BSD-3) | Propio, adentro de niri: `src/layout/dwindle.rs` del parche. Ahí las ventanas no bajan de un tamaño legible: se dibujan más chicas |
 | ★ | Resorte de las animaciones | niri, `src/animation/spring.rs` (deriva de libadwaita, LGPL-2.1+, y RBBAnimation, MIT) | Es la solución exacta de la ecuación. Pasado de Rust a C++ en `nucleo/src/base/resorte.hpp`. Agregado: se convierte en curva para que la interfaz se mueva igual que las ventanas |
+| ★ | Catorce íconos de líneas, para donde no está el tema de Ubuntu | Yaru, de Sam Hewitt (CC-BY-SA-4.0) | Van tal cual en `datos/share/icons`, con su licencia en cada archivo. Son los que el tema de GNOME no trae |
 | ★ | No guardar contraseñas en el copiado | Klipper (KDE, GPL-2.0+) y Dux (MIT) | Misma regla: `x-kde-passwordManagerHint` |
 | ↑ | Comparador del buscador | KRunner, `bitap.h` (LGPL-3.0) | 5,6 veces más rápido (3,5 µs contra 19,5 µs por letra, 75 programas). Tabla de 2 KB en vez de 512 KB. Suma: ignora acentos, iniciales, pesa el uso. A simple vista no se nota: los dos son instantáneos |
 | ↑ | Orden por uso | Caelestia, `appdb.cpp` (GPL-3.0); Dux, `Scorer.js` (MIT) | Lo viejo pesa la mitad cada 14 días. Sin base de datos |
