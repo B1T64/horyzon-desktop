@@ -17,6 +17,9 @@ using Alturas = std::vector<float>; // n x n, en km
 
 struct Lluvia { double cava = .08, levanta = .20, talud = 1.6; }; // cuánto cava el agua; cuánto vuelve a subir la montaña en cada paso; lo más empinado que aguanta la piedra
 
+constexpr int Chico = 128, Mediano = 256, Grande = 512;                         // lados del mapa
+constexpr int PasosChico = 60, PasosMediano = 30, PasosGrande = 12, PasosMayor = 4; // los valles salen en el mapa chico, que es barato; en los grandes solo se afinan
+
 inline Alturas achicar(const Alturas &h, int n) { // a la mitad
     const int m = n / 2; Alturas r(size_t(m) * size_t(m));
     for (int y = 0; y < m; ++y) for (int x = 0; x < m; ++x) { const size_t i = size_t(2 * y) * size_t(n) + size_t(2 * x); r[size_t(y) * size_t(m) + size_t(x)] = (h[i] + h[i + 1] + h[i + size_t(n)] + h[i + size_t(n) + 1]) / 4; }
@@ -63,8 +66,9 @@ class Cuenca {
     std::vector<uint8_t> nace_, estado_; std::vector<int> pozo_, orillas_; std::vector<Punto> p_; std::vector<float> mejor_; std::vector<int> cual_; std::vector<uint32_t> uno_, otro_;
     Espera cola_;
 
-    static constexpr uint32_t Uno = 2654435761U, Otro = 2246822519U;
-    static float azar(uint32_t uno, uint32_t otro) { return .7F + .6F * float(int((uno ^ otro) >> 16)) / 65536.F; } // sin un poco de azar, los ríos salen derechos como la cuadrícula
+    static constexpr uint32_t Uno = 2654435761U, Otro = 2246822519U;           // impares grandes: desparraman bien los bits
+    static constexpr float AzarMin = .7F, AzarVaria = .6F, Diagonal = 1.41421356F; // la pendiente se multiplica por algo entre .7 y 1,3
+    static float azar(uint32_t uno, uint32_t otro) { return AzarMin + AzarVaria * float(int((uno ^ otro) >> 16)) / 65536.F; } // sin un poco de azar, los ríos salen derechos como la cuadrícula
     bool adentro(int i, size_t k) const { const int u = i % n_ + dx[k], v = i / n_ + dy[k]; return u >= 0 && v >= 0 && u < n_ && v < n_; } // ¿tiene vecino de ese lado?
     bool tocaTierra(int i) const { for (size_t k = 0; k < 8; ++k) if (adentro(i, k) && !(nace_[size_t(i + lados_[k])] & Fijo)) return true; return false; }
     void baja(size_t i, size_t lado) { estado_[i] = uint8_t((estado_[i] & ~Lado) | lado); }
@@ -107,7 +111,7 @@ class Cuenca {
   public:
     std::vector<int> orden;
     Cuenca(const Alturas &piso, int n, double celda) : n_(n), celda_(float(celda)), nace_(piso.size()), p_(piso.size()), mejor_(size_t(n)), cual_(size_t(n)), uno_(size_t(n)), otro_(size_t(n)), cola_(piso.size()) {
-        for (size_t k = 0; k < 8; ++k) { lados_[k] = dy[k] * n + dx[k]; lejos_[k] = celda_ * (k < 4 ? 1.F : 1.41421356F); }
+        for (size_t k = 0; k < 8; ++k) { lados_[k] = dy[k] * n + dx[k]; lejos_[k] = celda_ * (k < 4 ? 1.F : Diagonal); }
         for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) { const auto i = size_t(y * n + x); const bool borde = !x || !y || x == n - 1 || y == n - 1; nace_[i] = uint8_t((borde ? Borde : 0) | (borde || piso[i] <= 0 ? Fijo | Visto : 0)); }
         for (int i = 0; i < n * n; ++i) if ((nace_[size_t(i)] & Fijo) && tocaTierra(i)) orillas_.push_back(i); // mar adentro no pasa nada: se empieza por los que tocan tierra
         orden.reserve(piso.size());
@@ -135,11 +139,11 @@ inline void llover(Alturas &h, const Alturas &piso, int n, double celda, int pas
 
 // Empieza con el mapa chico, donde se hacen los valles grandes, y afina de a doble. n, potencia de dos.
 inline Alturas gastar(const Alturas &piso, int n, double lado, const Lluvia &l = {}) {
-    if (n <= 128) { Alturas h = piso; llover(h, piso, n, lado / n, 60, l); return h; }
+    if (n <= Chico) { Alturas h = piso; llover(h, piso, n, lado / n, PasosChico, l); return h; }
     const Alturas medio = achicar(piso, n), abajo = agrandar(medio, n / 2);
     Alturas h = agrandar(gastar(medio, n / 2, lado, l), n / 2);
     for (size_t i = 0; i < h.size(); ++i) h[i] = piso[i] > 0 ? h[i] + piso[i] - abajo[i] : piso[i];
-    llover(h, piso, n, lado / n, n <= 256 ? 30 : n <= 512 ? 12 : 4, l);
+    llover(h, piso, n, lado / n, n <= Mediano ? PasosMediano : n <= Grande ? PasosGrande : PasosMayor, l);
     return h;
 }
 }

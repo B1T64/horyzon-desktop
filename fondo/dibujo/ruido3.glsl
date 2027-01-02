@@ -13,9 +13,11 @@ float worley(vec3 p, int n) {
     for (int x = -1; x < 2; ++x) for (int y = -1; y < 2; ++y) for (int z = -1; z < 2; ++z) { vec3 o = vec3(x, y, z), d = o + azar3(ivec3(i + o), n) - f; m = min(m, dot(d, d)); }
     return 1. - sqrt(m);
 }
+// Cuántas celdas de cada uno entran en el cubo: tiene que ser entero, para que al repetirse no se vea la costura.
+const int SUAVE = 4, CAPAS = 4; const ivec3 GORDOS = ivec3(6, 12, 24); const ivec2 CHICOS = ivec2(14, 28);
 void main() {
-    vec3 p = vec3(uv, capa); float a = 0., k = .5; int n = 4;
-    for (int i = 0; i < 4; ++i) { a += k * perlin(p, n); n *= 2; k *= .5; }
-    float suave = clamp(a * .9 + .5, 0., 1.), w = worley(p, 6) * .625 + worley(p, 12) * .25 + worley(p, 24) * .125;
-    sale = vec4(clamp(remapa(suave, 0., 1., w * .85, 1.), 0., 1.), w, worley(p, 14) * .6 + worley(p, 28) * .4, suave);
+    vec3 p = vec3(uv, capa); float a = 0., k = .5; int n = SUAVE;
+    for (int i = 0; i < CAPAS; ++i) { a += k * perlin(p, n); n *= 2; k *= .5; }
+    float suave = clamp(a * .9 + .5, 0., 1.), w = worley(p, GORDOS.x) * .625 + worley(p, GORDOS.y) * .25 + worley(p, GORDOS.z) * .125;
+    sale = vec4(clamp(remapa(suave, 0., 1., w * .85, 1.), 0., 1.), w, worley(p, CHICOS.x) * .6 + worley(p, CHICOS.y) * .4, suave);
 }

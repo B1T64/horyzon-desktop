@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // La tierra como forma: qué alto tiene, dónde le pega un rayo y qué le da sombra. Lo usan la foto y el pasto.
 uniform sampler2D tTierra, tBosque, tTecho, tTecho2; uniform float lado, maxTierra, desde; uniform int lugar, moja; // moja: si hay agua; desde: antes de eso no hay nada
-float altura(vec2 p) { vec2 q = vec2(p.x / lado + .5, p.y / lado); return q.y > .999 || abs(q.x - .5) > .499 ? (moja > 0 ? -.2 : .3) : texture(tTierra, q).r; }
+const float FONDO = -.2, AFUERA = .3; // fuera del mapa: el fondo del mar, o un campo parejo (km)
+float altura(vec2 p) { vec2 q = vec2(p.x / lado + .5, p.y / lado); return q.y > .999 || abs(q.x - .5) > .499 ? (moja > 0 ? FONDO : AFUERA) : texture(tTierra, q).r; }
 float curva(float t) { return t * t / (2. * RT); }
 vec4 enBosque(vec2 p) { return texture(tBosque, vec2(p.x / lado + .5, p.y / lado)); } // cuánto bosque; las manchas grandes; cuánto pasto
 float bosqueEn(vec2 p) { return enBosque(p).r; }

@@ -12,12 +12,15 @@ float cara(vec2 v[4]) { // distancia a una figura de cuatro puntas; adentro, neg
     }
     return s * sqrt(d);
 }
+// El ave, medida en alas. adelante positivo: el pico.
+const float COLA = -.46, PICO = .58, GORDO = .10, FINO = .03, CODO = .45, REDONDEA = .012; // GORDO y FINO: el cuerpo en el medio y en las puntas
+const float OSCURA = .93; // lejos, el aire la aclara un poco
 void main() {
-    float d = min(tramo(en(-.46, 0., 0.), en(0., 0., 0.), .03, .10), tramo(en(0., 0., 0.), en(.58, 0., .03), .10, .03));
+    float d = min(tramo(en(COLA, 0., 0.), en(0., 0., 0.), FINO, GORDO), tramo(en(0., 0., 0.), en(PICO, 0., .03), GORDO, FINO));
     for (float l = -1.; l < 2.; l += 2.) {
-        vec2 a = en(.20, .04 * l, .03), b = en(-.15, .04 * l, .03), c = en(.25, .45 * l, alas.x), e = en(-.07, .45 * l, alas.x);
+        vec2 a = en(.20, .04 * l, .03), b = en(-.15, .04 * l, .03), c = en(.25, CODO * l, alas.x), e = en(-.07, CODO * l, alas.x);
         vec2 f = en(-.02, l, alas.y), g = en(-.10, .98 * l, alas.y);
-        d = min(d, min(min(cara(vec2[4](a, c, e, b)), cara(vec2[4](c, f, g, e))), tramo(c, e, .03, .03)) - .012 * uno); // el codo tapa la unión
+        d = min(d, min(min(cara(vec2[4](a, c, e, b)), cara(vec2[4](c, f, g, e))), tramo(c, e, FINO, FINO)) - REDONDEA * uno); // el codo tapa la unión
     }
-    sale = vec4(color, 1) * smoothstep(.7, -.7, d) * .93;
+    sale = vec4(color, 1) * smoothstep(.7, -.7, d) * OSCURA;
 }
