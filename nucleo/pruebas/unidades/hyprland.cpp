@@ -3,13 +3,16 @@
 #include "comun.hpp"
 #include "ventanas/compositor.hpp"
 #include "ventanas/grupos.hpp"
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
+#include <numeric>
 #include <sstream>
 using namespace horyzon;
 
 namespace {
+constexpr double menor = .05; // Hyprland no le da menos que esto a ninguno de los dos lados de un corte
 struct Caja { double x, y, w, h; };
 struct Nodo { Nodo *padre = nullptr; std::unique_ptr<Nodo> a, b; bool alLado = true; double parte = .5; Id ventana = 0; };
 class Arbol {
@@ -24,7 +27,7 @@ public:
         else if (que == "layoutmsg") lado_ = y;
         else if (que == "setfloating") salir(cual());
         else if (que == "settiled") entrar(cual(), std::exchange(lado_, "r"));
-        else if (que == "splitratio") { auto *n = hoja(raiz_.get(), foco_); REQUIRE(n); REQUIRE(n->padre); n->padre->parte = std::stod(y) / 2; }
+        else if (que == "splitratio") { auto *n = hoja(raiz_.get(), foco_); REQUIRE(n); REQUIRE(n->padre); n->padre->parte = std::clamp(std::stod(y) / 2, menor, 1 - menor); }
         else FAIL("orden que no conozco: " << orden);
     }
     std::map<Id, Caja> cajas() const { std::map<Id, Caja> r; medir(raiz_.get(), {0, 0, 1, 1}, r); return r; }
@@ -68,6 +71,13 @@ private:
 };
 bool igual(double a, double b) { return std::abs(a - b) < .002; } // las órdenes van con cuatro decimales
 
+// Si cada columna se puede cortar de lo que va quedando.
+bool seDeja(const std::vector<double> &partes) {
+    double queda = 1;
+    for (size_t i = 0; i + 1 < partes.size(); queda -= partes[i++]) if (partes[i] < menor * queda) return false;
+    return true;
+}
+
 void probar(const std::vector<Id> &antes, const std::vector<Id> &orden, const std::string &forma, const std::vector<double> &pedidas, Id foco) {
     Arbol a(antes);
     for (const auto &o : hyprland::Reparto{orden, forma, pedidas, foco}.ordenes()) a.hacer(o);
@@ -92,7 +102,7 @@ TEST_CASE("Hyprland: sin elegir nada, cuadros parejos y no la espiral") {
         const int n = *rc::gen::inRange(1, 13);
         std::vector<Id> antes;
         for (int i = 1; i <= n; ++i) antes.push_back(Id(i) * 16);
-        const auto orden = *rc::gen::map(rc::gen::container<std::vector<int>>(size_t(n), rc::gen::inRange(0, 1000)), [&](const std::vector<int> &p) {
+        const auto orden = *rc::gen::map(rc::gen::container<std::vector<int>>(size_t(n), rc::gen::inRange(0, 1000)), [antes](const std::vector<int> &p) { // copiada: si falla, RapidCheck lo vuelve a llamar cuando ya salió de acá
             auto o = antes;
             for (size_t i = 0; i < o.size(); ++i) std::swap(o[i], o[size_t(p[i]) % o.size()]);
             return o;
@@ -105,8 +115,28 @@ TEST_CASE("Hyprland: sin elegir nada, cuadros parejos y no la espiral") {
             for (size_t i = 0; i < columnas; ++i) suma += partes.emplace_back(*rc::gen::inRange(10, 30));
             for (auto &p : partes) p /= suma;
         }
+        RC_PRE(seDeja(partes));
         probar(antes, orden, forma, partes, orden[size_t(*rc::gen::inRange(0, n))]);
     }));
+}
+
+TEST_CASE("Hyprland: una columna más angosta de lo que deja queda en ese mínimo, y las demás casi no cambian") {
+    std::vector<double> partes{19, 10, 17, 24, 27, 26, 20, 22, 19, 26, 27}; // la segunda es el 4,6 % de lo que queda
+    for (auto &p : partes) p /= 237;
+    std::vector<Id> vs(partes.size());
+    std::iota(vs.begin(), vs.end(), Id(1));
+    Arbol a(vs);
+    const std::vector<Id> orden{7, 2, 11, 5, 1, 9, 3, 10, 6, 4, 8};
+    for (const auto &o : hyprland::Reparto{orden, "lado", partes, 2}.ordenes()) a.hacer(o);
+    const auto cajas = a.cajas();
+    REQUIRE(cajas.size() == orden.size());
+    CHECK(igual(cajas.at(2).w, menor * (1 - partes[0])));
+    double x = 0;
+    for (size_t i = 0; i < orden.size(); ++i) {
+        const Caja &q = cajas.at(orden[i]);
+        CHECK((igual(q.x, x) && std::abs(q.w - partes[i]) < .004 && q.h == 1));
+        x += q.w;
+    }
 }
 
 TEST_CASE("Hyprland: lo que no sabe hacer no manda ninguna orden") {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Deja Horyzon listo para tu usuario, sin tocar el sistema. No pisa archivos ajenos. Dice LISTO o ERROR.
-# instalar.sh sacar: quita los enlaces; tus ajustes en ~/.config/horyzon quedan.
+# Deja Horyzon listo para tu usuario, sin tocar el sistema (su entrada en la pantalla de ingreso la pone obtener.sh). No pisa archivos ajenos. Dice LISTO o ERROR.
+# instalar.sh sacar: quita los enlaces y esa entrada, que pide la contraseña; tus ajustes en ~/.config/horyzon quedan.
 aca=$(dirname "$(readlink -f "$0")"); conf=${XDG_CONFIG_HOME:-$HOME/.config}
 enlazar() { # destino nombre
   if [ -e "$2" ] && [ ! -L "$2" ]; then echo "Ya existe $2 y no es de Horyzon"; echo ERROR; exit 1; fi
@@ -11,6 +11,16 @@ if [ "$1" = sacar ]; then
   for f in ~/.local/bin/horyzon ~/.local/bin/horyzon-escritorio ~/.local/bin/horyzon-x11 "$conf/systemd/user/niri.service.d/horyzon.conf" "$conf/niri/config.kdl"; do
     case $(readlink "$f") in "$aca"/*) rm "$f" && echo "Quité $f" ;; esac
   done
+  entrada=/usr/share/wayland-sessions/horyzon.desktop segundosClave=60
+  if grep -qsx X-Horyzon=true "$entrada"; then # solo la nuestra
+    trap : INT # cancelar esto no corta lo demás
+    # El sudo que está esperando la contraseña no se puede cortar desde acá: antes se mira que haya alguien.
+    if sudo -n rm -f "$entrada" 2> /dev/null || {
+      echo "Para sacar «Horyzon» de la pantalla de ingreso hace falta tu contraseña. Apretá Enter para ponerla; en $segundosClave segundos sigo sin eso."
+      { read -rt $segundosClave < /dev/tty; } 2> /dev/null && sudo rm -f "$entrada" < /dev/null
+    }; then echo "Quité $entrada"
+    else echo "Quedó «Horyzon» en la pantalla de ingreso; abre niri solo. Para sacarla: sudo rm $entrada"; fi
+  fi
   echo LISTO; exit 0
 fi
 [ -x "$aca/bin/horyzon" ] || { echo "Primero corré construir.sh"; echo ERROR; exit 1; }

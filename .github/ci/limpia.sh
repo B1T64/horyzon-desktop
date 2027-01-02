@@ -1,21 +1,43 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# En un Ubuntu recién creado: el comando de instalación tal cual, abrir el escritorio, repetir el comando y sacarlo. Como root.
+# En un sistema recién creado: el comando de instalación tal cual, abrir el escritorio (salvo con SOLO_INSTALAR), repetir el comando y sacarlo. Como root.
 set -euo pipefail
 [ -e /.dockerenv ] || { echo "limpia.sh es solo para el contenedor de la CI"; exit 1; }
 repo=$(readlink -f "$(dirname "$0")/../..")
-apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -yq sudo
+case $(. /etc/os-release; echo "$ID") in
+  arch) trabada=locked; programas() { pacman -Syu --needed --noconfirm "$@"; }; prueba="sway foot wtype grim bubblewrap dbus python procps-ng glib2" ;;
+  *) programas() { apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -yq "$@"; }; prueba="sway foot wtype grim bubblewrap dbus-daemon python3 procps libglib2.0-bin" ;;
+esac
+programas sudo
 useradd -m -s /bin/bash persona; echo 'persona ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/persona
-como() { runuser -u persona -- env HOME=/home/persona HORYZON_ORIGEN="$repo" LIBGL_ALWAYS_SOFTWARE=1 HORYZON_LENTO="${HORYZON_LENTO:-2}" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' "$@"; }
+como() { runuser -u persona -- env HOME=/home/persona HORYZON_ORIGEN="$repo" HORYZON_VERSION=HEAD LIBGL_ALWAYS_SOFTWARE=1 HORYZON_LENTO="${HORYZON_LENTO:-2}" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' "$@"; }
+# HORYZON_VERSION=HEAD: se prueba lo que trae este cambio, no la última versión publicada.
 # Por la entrada, igual que con curl: así se nota si algo se come el resto del guion.
 como bash < "$repo/obtener.sh" | tee /dev/stderr | tail -1 | grep -qx LISTO
-# Recién ahora lo que usa la prueba: si a la lista de paquetes le falta algo, tiene que fallar.
-DEBIAN_FRONTEND=noninteractive apt-get install -yq sway foot wtype grim bubblewrap dbus-daemon python3 procps libglib2.0-bin
-install -d -m 1777 /tmp/.X11-unix; install -d -m 700 -o persona -g persona "/run/user/$(id -u persona)"
 d=/home/persona/.local/share/horyzon-desktop
-como bash "$d/pruebas/probar.sh" pruebas/guiones/instalado.sh | tee /tmp/salida.txt
-grep -q 'motor de ventanas si, interfaz si' /tmp/salida.txt
-if grep -E 'is not installed|^MAL' /tmp/salida.txt; then exit 1; fi
+if [ -z "${SOLO_INSTALAR:-}" ]; then
+  # Recién ahora lo que usa la prueba: si a la lista de paquetes le falta algo, tiene que fallar.
+  # shellcheck disable=SC2086 # cada palabra es un paquete
+  programas $prueba
+  install -d -m 1777 /tmp/.X11-unix; install -d -m 700 -o persona -g persona "/run/user/$(id -u persona)"
+  como bash "$d/pruebas/probar.sh" pruebas/guiones/instalado.sh | tee /tmp/salida.txt
+  mkdir -p "$repo/fotos-limpia"; cp "$d"/.trabajo/prueba/instalado/{*.png,interfaz.log} "$repo/fotos-limpia/"
+  grep -q 'motor de ventanas si, interfaz si' /tmp/salida.txt
+  if grep -E 'is not installed|^MAL' /tmp/salida.txt; then exit 1; fi
+fi
+echo "== la entrada en la pantalla de ingreso"; entrada=/usr/share/wayland-sessions/horyzon.desktop
+[ "$(stat -c '%U %a' $entrada)" = "root 644" ]; cmp $entrada "$d/datos/horyzon.desktop"
+# El control no conoce DesktopNames, que es de las pantallas de ingreso: la de niri también la lleva.
+[ -z "$(desktop-file-validate $entrada | grep -v '"DesktopNames"')" ]; command -v "$(sed -n 's/^Exec=//p' $entrada)"
+echo "== la contraseña, con las reglas de este sistema"
+echo persona:prueba | chpasswd; u=$(id -u persona); install -d -m 700 -o persona -g persona "/run/user/$u"
+# Los errores se cuentan acá. Sin systemd no está: se deja como queda después de entrar por primera vez.
+install -d /run/faillock; install -m 600 -o persona /dev/null /run/faillock/persona
+claves() { como env XDG_RUNTIME_DIR="/run/user/$u" QT_QPA_PLATFORM=offscreen HORYZON_CLAVES="$1" timeout 120 quickshell --no-color -p "$d/pruebas/contrasena.qml" 2>&1 | tee /tmp/claves.txt; }
+claves "mala prueba"; grep -q 'mala: no entra' /tmp/claves.txt; grep -q 'prueba: entra' /tmp/claves.txt
+# Donde los errores traban la cuenta, la pantalla bloqueada lo tiene que poder decir.
+[ -z "${trabada:-}" ] || { claves "mala mala mala prueba"; grep -q "prueba: no entra .*$trabada" /tmp/claves.txt; }
 echo "== otra vez, para actualizar"; como bash < "$repo/obtener.sh" | tail -1 | grep -qx LISTO
 echo "== sacar"; como "$d/instalar.sh" sacar; [ ! -e /home/persona/.local/bin/horyzon-escritorio ]
+[ ! -e $entrada ]; [ -e "${entrada%/*}/niri.desktop" ]
 echo LISTO

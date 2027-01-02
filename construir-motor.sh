@@ -7,16 +7,16 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 trap '[ $? = 0 ] && echo LISTO || echo ERROR' EXIT
+command -v apt-get dpkg > /dev/null || { echo "Por ahora niri con los arreglos se compila solo en Ubuntu y Mint. Horyzon anda igual con el del sistema; qué se pierde está al principio de este archivo."; exit 1; }
 r=$PWD/.trabajo/rust; export TMPDIR=$PWD/.trabajo/tmp; mkdir -p "$r/deb" "$r/raiz" "$TMPDIR" bin
 paquetes="cargo rustc libclang-dev libxcb-cursor-dev libudev-dev libgbm-dev libxkbcommon-dev libegl-dev libwayland-dev libinput-dev libdbus-1-dev libsystemd-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev libdisplay-info-dev"
 u=$r/raiz/usr; l=$u/lib/x86_64-linux-gnu
 if [ "$(cat "$r/paquetes" 2>/dev/null)" != "$paquetes" ]; then
   lista=$(apt-get install -s $paquetes | awk '/^Inst/{print $2}')
-  # apt-get deja el archivo a medias con su nombre final: se baja aparte y se mueve entero.
+  # apt-get deja el archivo a medias con su nombre final: se bajan aparte y se mueven enteros. De a uno tardaba seis minutos.
   rm -rf "$r/bajando"; mkdir "$r/bajando"
-  for p in $lista; do
-    ls "$r/deb/${p}_"*.deb >/dev/null 2>&1 || { (cd "$r/bajando" && apt-get download -q "$p") && mv "$r/bajando"/*.deb "$r/deb/"; }
-  done
+  faltan=(); for p in $lista; do compgen -G "$r/deb/${p}_*.deb" >/dev/null || faltan+=("$p"); done
+  if [ ${#faltan[@]} -gt 0 ]; then (cd "$r/bajando"; apt-get download -q "${faltan[@]}"); mv "$r/bajando"/*.deb "$r/deb/"; fi
   for d in "$r"/deb/*.deb; do dpkg -x "$d" "$r/raiz"; done
   # Los .so sueltos de los paquetes -dev apuntan a bibliotecas que ya tiene el sistema.
   find "$l" -maxdepth 1 -xtype l -name '*.so' | while read -r e; do [ -e "/usr/lib/x86_64-linux-gnu/$(readlink "$e")" ] && ln -sfn "/usr/lib/x86_64-linux-gnu/$(readlink "$e")" "$e"; done

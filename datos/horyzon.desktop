@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# La entrada de Horyzon en la pantalla de ingreso. obtener.sh la copia a /usr/share/wayland-sessions.
+# Es la de niri con otro nombre: si Horyzon no está, abre niri solo. DesktopNames no cambia: de ahí sale con qué se comparte la pantalla.
+[Desktop Entry]
+Name=Horyzon
+Comment=Escritorio hecho sobre niri
+Exec=niri-session
+TryExec=niri-session
+Type=Application
+DesktopNames=niri
+X-Horyzon=true

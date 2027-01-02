@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //@ pragma UseQApplication
-//@ pragma IconTheme Yaru-purple-dark
 // Cada parte se carga por separado: si una no abre, falta esa y las demás siguen.
 import QtQuick
 import Quickshell

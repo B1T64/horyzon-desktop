@@ -8,9 +8,9 @@ cd "$(dirname "$(readlink -f "$0")")/../.."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 # Primero, y entero, lo que se usa para compilar y para las pruebas del motor (Mesa dibuja el fondo con el procesador).
-apt-get install -yq software-properties-common ca-certificates build-essential cmake ninja-build git pkg-config \
+apt-get install -yq ca-certificates build-essential cmake ninja-build git pkg-config \
   libwayland-dev libwayland-bin wayland-protocols libegl1 libgles2 libgl1-mesa-dri
-add-apt-repository -y ppa:duxlabs/dux-repo
+install -m644 datos/duxlabs-ubuntu-dux-repo-resolute.sources /etc/apt/sources.list.d/
 apt-get update -q
 paquetes="$(grep -v '^#' datos/paquetes.txt | xargs) sway foot wtype grim xwayland hyprland \
   dbus dbus-daemon bubblewrap pipewire pipewire-pulse wireplumber \
@@ -18,6 +18,8 @@ paquetes="$(grep -v '^#' datos/paquetes.txt | xargs) sway foot wtype grim xwayla
   ffmpeg x11-utils libx11-6 libglib2.0-bin procps psmisc util-linux \
   python3 python3-pil python3-gi python3-dbus gir1.2-glib-2.0 gir1.2-gtk-4.0 \
   yaru-theme-icon adwaita-icon-theme ubuntu-wallpapers-resolute"
+# El - final es "este no": los recomendados arrastran un GNOME entero, con su entrada, sus redes y su ayuda, que acá no se abre. Son 280 paquetes de 1250.
+paquetes+=" gnome-shell- gdm3- ubuntu-session- gnome-control-center- gnome-remote-desktop- evolution-data-server- network-manager- modemmanager- fwupd- ibus- yelp- papers-"
 # Lo que ya está y apt cambiaría por una versión más nueva (libc, por ejemplo) también va antes: mientras se compila, solo se agregan paquetes.
 viejos=$(apt-get install -s $paquetes | awk '$1 == "Inst" && $3 ~ /^\[/ {print $2}')
 [ -z "$viejos" ] || apt-get install -yq $viejos
