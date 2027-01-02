@@ -40,6 +40,7 @@ private:
     void decir(const json &j);
     json ordenar(const json &o);
     void decirAjustes();
+    void decirProblemas(); // lo que no se pudo leer al arrancar
     void aplicarAjustes();
     void pantalla(bool cambiaron); // el tamaño de la que se está usando
     std::string salida_;

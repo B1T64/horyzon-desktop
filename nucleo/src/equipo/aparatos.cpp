@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "equipo/aparatos.hpp"
-#include "ajustes.hpp"
+#include "base/archivos.hpp"
 #include "base/texto.hpp"
 #include <algorithm>
 #include <array>
@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <format>
-#include <fstream>
 #include <limits>
 #include <tuple>
 #include <utility>
@@ -173,9 +172,9 @@ json PruebaPantalla::dejar() {
 
 bool PruebaPantalla::volver() {
     if (!hasta_) { // ¿quedó una a medias de un motor que se cayó?
-        std::ifstream f(nota_);
-        if (!f) return false;
-        antes_ = json::parse(f, nullptr, false);
+        const auto t = leerArchivo(nota_);
+        if (!t) return false;
+        antes_ = json::parse(*t, nullptr, false);
         if (!antes_.is_array()) antes_ = json::array();
     }
     hasta_.reset();

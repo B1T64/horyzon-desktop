@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# niri rechaza toda la configuración por un solo error, y abre con la suya de fábrica, sin Horyzon. pc.kdl lo escribe cada persona: acá se mira antes.
+# configuracion <niri>: si anda, no dice nada. Si no, arma una con el último pc.kdl que anduvo, o sin él, y dice cuál es.
+aca=$(dirname "$(dirname "$(readlink -f "$0")")") niri=$1 pc=$HOME/.config/horyzon/pc.kdl
+bueno=${XDG_STATE_HOME:-$HOME/.local/state}/horyzon/pc.kdl otra=$XDG_RUNTIME_DIR/horyzon-niri.kdl aviso=$XDG_RUNTIME_DIR/horyzon-pc-mal
+segundos=5 # lo que se espera a niri
+suya=${XDG_CONFIG_HOME:-$HOME/.config}/niri/config.kdl
+[ "$(readlink -f "$suya")" = "$aca/niri/horyzon.kdl" ] || exit 0 # usa otra: no es cosa nuestra
+anda() { timeout $segundos "$niri" validate -c "$1" 2>&1; }
+rm -f "$aviso" "$otra"
+if dice=$(anda "$suya"); then
+  [ ! -f "$pc" ] || cmp -s "$pc" "$bueno" || { mkdir -p "${bueno%/*}" && cp "$pc" "$bueno.nuevo" && mv "$bueno.nuevo" "$bueno"; }
+  exit 0
+fi 2> /dev/null
+# niri dibuja unos renglones y abajo del que está mal pone un punto.
+renglon=$(sed 's/\x1b\[[0-9;]*m//g' <<< "$dice" | awk '/pc\.kdl:[0-9]+/{en=1; next} en && $1 ~ /^[0-9]+$/{n=$1} en && $1 == "·"{print n; exit}')
+donde="~/.config/horyzon/pc.kdl${renglon:+, renglón $renglon}"
+probar() { # cómo cambiar la configuración, y qué decir
+  sed -E "$1" "$aca/niri/horyzon.kdl" > "$otra" && anda "$otra" > /dev/null || return 1
+  [ -z "$2" ] || echo "$donde. $2 Arreglalo y volvé a entrar." > "$aviso"
+  echo "$otra"; exit 0
+}
+sinPc='/horyzon\/pc\.kdl"/d' sinNiri='/horyzon\/niri\.kdl"/d' # niri.kdl lo escribe Horyzon: al abrir lo hace de nuevo, y no hay nada que avisar
+[ ! -f "$bueno" ] || probar "s|\"~/.config/horyzon/pc.kdl\"|\"$bueno\"|" "Sigo con el último que anduvo."
+probar "$sinNiri"
+probar "$sinPc" "Sigo sin él: el teclado puede ser otro."
+probar "$sinPc; $sinNiri" "Sigo sin él: el teclado puede ser otro."
+rm -f "$otra"

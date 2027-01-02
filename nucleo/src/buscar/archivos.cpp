@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "buscar/archivos.hpp"
+#include "base/archivos.hpp"
 #include <algorithm>
 #include <array>
 #include <fcntl.h>
-#include <fstream>
 #include <malloc.h>
 #include <nlohmann/json.hpp>
 #include <unistd.h>
@@ -59,8 +59,7 @@ std::vector<Proyecto> proyectosDeCode(const fs::path &donde) {
     std::vector<std::pair<fs::file_time_type, Proyecto>> v;
     std::error_code e;
     for (fs::directory_iterator i(donde, e), fin; !e && i != fin; i.increment(e)) {
-        std::ifstream f(i->path() / "workspace.json");
-        const auto j = nlohmann::json::parse(f, nullptr, false);
+        const auto j = nlohmann::json::parse(leerArchivo(i->path() / "workspace.json").value_or(""), nullptr, false);
         if (!j.is_object() || !j.contains("folder") || !j["folder"].is_string()) continue;
         const std::string u = j["folder"];
         if (!u.starts_with(local)) continue;

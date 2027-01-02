@@ -263,6 +263,8 @@ bash pruebas/todas.sh
 - Lo que viene de afuera (avisos, títulos, nombres de archivos) va como texto común. Qt, si el texto "parece" HTML, baja las imágenes que nombra: avisaría a otro que se leyó.
 - Los avisos sobreviven a una caída de la interfaz: se guardan hasta 50 en `$XDG_RUNTIME_DIR`, que es memoria y no disco, y solo los lee el usuario. Vuelven sin botones, porque el programa ya no los espera; los pasajeros no se guardan, y "Vaciar" los borra también de ahí.
 - `ManagedOOMPreference=avoid` con `systemctl set-property` se anota pero no se aplica hasta que cambia otra propiedad del grupo (systemd 259): se ve con `getfattr`, no con `systemctl show`. Por eso va junto con `MemoryLow=0`.
+- niri rechaza toda la configuración por un solo error, y abre con la suya de fábrica. Como `pc.kdl` lo escribe cada persona, `niri/configuracion` lo mira antes de abrir y, si está mal, sigue con el último que anduvo.
+- Lo guardado que existe y no se puede leer no se pisa. Siempre se lee con `leerArchivo`: los iteradores de C++ tiran una excepción si el disco falla o si es una carpeta. Lo prueba `rotos`.
 - Hacen falta niri 26.12 y Quickshell 0.3.0, o más nuevos. `revisar.sh` lo mira antes de compilar y corta: con un aviso solo, quedaría instalado algo que no anda bien. La versión que ya estaba sigue.
 - En Quickshell 0.3.2, un `IdleMonitor` al que se le cambia el tiempo no avisa nunca más: hay que crear uno nuevo.
 - La interfaz no se recarga sola: los cambios entran cuando `iniciar` la lanza de nuevo. Lo piden `iniciar` y `shell.qml`, y van los dos. Las pruebas del bloqueo miran la pantalla, no solo la marca.
