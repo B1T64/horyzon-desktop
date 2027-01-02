@@ -62,7 +62,7 @@ Panel {
                     border { width: puesto ? 3 : 0; color: Tema.acento }
                     Muestra { anchors { fill: parent; margins: 5 } de: muestra.modelData; onStatusChanged: if (status === Image.Ready && !panel.vistas.includes(de)) panel.vistas = [...panel.vistas, de] }
                     Rectangle { visible: muestra.modelData === "horizonte"; anchors { left: parent.left; bottom: parent.bottom; margins: 10 } width: sigue.width + 16; height: 22; radius: height / 2; color: Tema.vidrio; Letra { id: sigue; anchors.centerIn: parent; text: muestra.puesto ? "Tocá para otro lugar" : "Siempre nuevo"; tamano: Tema.letraChica } }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (muestra.puesto && Fondos.propio) Horizonte.nuevo(); else Motor.ajustar({ fondo: muestra.modelData, fondoUltimo: Date.now() }); } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (muestra.puesto && Fondos.propio) Horizonte.nuevo(); else Motor.ajustar({ fondo: muestra.modelData, fondoUltimo: Date.now() }); } onDoubleClicked: {} /* uno solo, ver Boton: el segundo ya pedía otro lugar */ }
                 }
             }
             Letra { text: "El primero lo dibuja la PC: un lugar que no existe, con el sol, la luna y las estrellas de ese momento. Los tuyos van en Imágenes/Fondos."; width: todo.util; wrapMode: Text.WordWrap; tamano: Tema.letraChica; color: Tema.tenue }

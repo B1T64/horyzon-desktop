@@ -1,6 +1,7 @@
 # encerrado
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: mkdir -p "$T/falsos"; rm -f "$T/orden"; printf '#!/bin/sh\necho "$*" >> "%s/orden"\n' "$T" > "$T/falsos/systemctl"; chmod +x "$T/falsos/systemctl"; export PATH=$T/falsos:$PATH
+# antes: printf '#!/bin/sh\nexec %s "$@"\n' "$HORYZON_MOTOR" > "$T/motor"; printf '#!/bin/sh\necho "$1" >> %s/dibujados; sleep 1; cp %s/fondo/noche.jpg "$1"\n' "$T" "$PWD" > "$T/motor-fondo"; : > "$T/dibujados"; chmod +x "$T"/motor*; export HORYZON_MOTOR=$T/motor
 # Mucha gente hace doble clic en todo. Donde va uno, el segundo no puede apagar la PC, cerrar otra ventana ni cerrar lo que recién se abrió.
 . pruebas/comun.sh
 [ "$(command -v systemctl)" = "$T/falsos/systemctl" ] || { echo "MAL   el systemctl es el de verdad: no sigo"; return; }
@@ -20,6 +21,8 @@ horyzon minimizar; sleep .5; horyzon mostrar nada; sleep .3; D=$(a_la_vista)
 DOCK=1047; mover $DOCK 1078; sleep .9; doble $DOCK 1040; sigue "el dock abre el programa una sola vez" a_la_vista $((D+1)); foto 6-dock
 for c in uno dos tres cuatro; do simulador copiar "copia $c" & sleep .5; done; horyzon mostrar copiado; sleep .8; foto 7-copiado
 doble 1874 121; sleep .9; foto 8-borrada; pulsa 1600 121; sigue "el tacho borra una sola copia" "simulador pegar" "copia tres"
+horyzon mostrar ajustes; sleep 1.5; mover 960 224; for i in 1 2 3 4; do simulador rueda -10; done; sleep .6; doble 700 224; sleep 4; foto 7-fondo
+sigue "elegir el paisaje que dibuja la PC dibuja uno solo" "grep -c horyzon-fondo/ '$T/dibujados'" 1; wtype -k Escape; sleep .6
 # Lo que se aprieta seguido, no: dos clics en la flecha son dos meses.
 mes() { python3 -c "
 import sys; from PIL import Image, ImageChops
