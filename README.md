@@ -265,7 +265,7 @@ bash pruebas/todas.sh
 - `ManagedOOMPreference=avoid` con `systemctl set-property` se anota pero no se aplica hasta que cambia otra propiedad del grupo (systemd 259): se ve con `getfattr`, no con `systemctl show`. Por eso va junto con `MemoryLow=0`.
 - Hacen falta niri 26.12 y Quickshell 0.3.0, o más nuevos. `revisar.sh` lo mira antes de compilar y corta: con un aviso solo, quedaría instalado algo que no anda bien. La versión que ya estaba sigue.
 - En Quickshell 0.3.2, un `IdleMonitor` al que se le cambia el tiempo no avisa nunca más: hay que crear uno nuevo.
-- Quickshell recarga la interfaz sola al cambiar un archivo y eso destruye el bloqueo: va con QS_DISABLE_FILE_WATCHER=1. La marca de bloqueada no alcanza para probarlo, hay que mirar la pantalla.
+- La interfaz no se recarga sola: los cambios entran cuando `iniciar` la lanza de nuevo. Lo piden `iniciar` y `shell.qml`, y van los dos. Las pruebas del bloqueo miran la pantalla, no solo la marca.
 - En niri, arrastrar una ventana de costado por su barra desliza el escritorio entero y esconde las demás. No hay opción para apagarlo: `parches/niri.patch`.
 - Mientras un programa tiene abierto un cuadro de abrir o guardar, no recibe ni un clic. Ese cuadro lo abre Archivos en su nombre y, si el programa es X11, sin decir de quién es: quedaba como una ventana suelta al costado y Brave parecía muerto. niri no escuchaba la señal estándar de "soy un cuadro que bloquea" (`xdg_dialog_v1`): ahora sí (`parches/niri.patch`), y una regla en `niri/horyzon.kdl` cubre los pedidos del navegador con el niri del sistema. Además el cuadro va siempre con quien lo pidió: si lo llevás a otro grupo lo sigue, y tocar el programa te lleva al cuadro (`Cuadros` en `acompanar.cpp`). Lo prueba `dialogo` con el Archivos y el Brave de verdad.
 - Brave va por X11 a propósito: en modo nativo hay un cuelgue de niri conocido con esta placa y driver.
@@ -273,7 +273,7 @@ bash pruebas/todas.sh
 - La pantalla se configura por nombre de monitor y no por conector: al pasar el cable de la GTX a la placa madre se perdieron los 75 Hz sin ningún aviso.
 - Otros programas saben si está bloqueada por `LockedHint` de logind: niri lo avisa solo; en Hyprland, la interfaz. `loginctl lock-session` bloquea; `unlock-session` no abre, porque lo puede pedir cualquier programa.
 - Hyprland rechaza un bloqueo que no pudo dibujar en 5 s y deja un cartel sin dónde poner la contraseña: se insiste hasta que entre.
-- `HORYZON_BLOQUEADO` queda en el entorno de la interfaz que revivió bloqueada: si se recarga sola, vuelve a bloquear en la cara. Pasó dos veces el 1-1-2027; por eso va con `QS_DISABLE_FILE_WATCHER=1`.
+- `HORYZON_BLOQUEADO` lo pone `iniciar` y vale solo para ese arranque.
 - Sin explicar: el 1-1-2027, al cerrar Roblox, Brave quedó vacío unos 30 s (se veía el fondo y una franja negra) y volvió solo. En 20 milésimas dejó de estar escondido y recibió tres tamaños; el último cuadro era el del primero. Con el mismo niri y las mismas ventanas salió bien 20 de 20 veces. La PC tenía 3 GB en el disco por falta de memoria, y eso no se pudo imitar. El niri con los cuadros propios le manda menos tamaños: se ve en 0,23 s, antes 0,62. Si vuelve, mirar `journalctl --user` por `configuring toplevel`. Lo vigila `juegocierra`.
 - La prueba `brave` usa `--disable-gpu`, así que no ve fallas de la placa: para eso está `bravegpu`. F11 mandado con `wtype` no le llega bien a un programa X11; la pantalla completa se prueba con un clic.
 - Cada ícono de la barra abre lo suyo y nunca un panel general (`iconos` lo prueba uno por uno).
