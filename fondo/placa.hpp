@@ -24,8 +24,8 @@ using astros::Mirada, astros::V;
 using Reloj = std::chrono::steady_clock;
 
 // ---- La placa. Se carga al usarla: compilar no pide nada, y si no hay, se avisa y listo.
-#define FUNCIONES(X) X(ActiveTexture) X(AttachShader) X(BindBuffer) X(BindFramebuffer) X(BindTexture) X(BindVertexArray) X(BlendFunc) X(BufferData) X(CheckFramebufferStatus) X(Clear) X(ClearColor) \
-    X(CompileShader) X(CreateProgram) X(CreateShader) X(DeleteFramebuffers) X(DeleteTextures) X(Disable) X(DrawArrays) X(DrawBuffers) X(DrawArraysInstanced) X(Enable) X(EnableVertexAttribArray) X(Finish) X(FramebufferTexture2D) X(FramebufferTextureLayer) \
+#define FUNCIONES(X) X(ActiveTexture) X(AttachShader) X(BindBuffer) X(BindFramebuffer) X(BindTexture) X(BindVertexArray) X(BlendColor) X(BlendFunc) X(BufferData) X(CheckFramebufferStatus) X(Clear) X(ClearColor) \
+    X(CompileShader) X(CreateProgram) X(CreateShader) X(DeleteFramebuffers) X(DeleteProgram) X(DeleteShader) X(DeleteTextures) X(Disable) X(DrawArrays) X(DrawBuffers) X(DrawArraysInstanced) X(Enable) X(EnableVertexAttribArray) X(Finish) X(FramebufferTexture2D) X(FramebufferTextureLayer) \
     X(GenBuffers) X(GenFramebuffers) X(GenTextures) X(GenVertexArrays) X(GetError) X(GetProgramInfoLog) X(GetProgramiv) X(GetShaderInfoLog) X(GetShaderiv) X(GetString) X(GetUniformLocation) X(LinkProgram) X(PixelStorei) X(ReadPixels) \
     X(Scissor) X(ShaderSource) X(GenerateMipmap) X(TexImage2D) X(TexParameteri) X(TexStorage2D) X(TexStorage3D) X(Uniform1f) X(Uniform1i) X(Uniform2f) X(Uniform3f) X(UniformMatrix3fv) X(UseProgram) X(VertexAttribDivisor) X(VertexAttribPointer) X(Viewport)
 #define DECLARAR(n) decltype(&::gl##n) n;
@@ -125,12 +125,14 @@ class Pasada {
   public:
     Pasada(const std::string &dir, const std::string &n, const std::string &vert = "") : p_(gl.CreateProgram()) {
         const std::string v = "#version 300 es\n", c = v + leer(dir + "/comun.glsl");
-        gl.AttachShader(p_, parte(GL_VERTEX_SHADER, vert.empty() ? v + "out vec2 uv; void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(uv * 2. - 1., 0, 1); }" : v + "precision highp float;\n" + armar(dir, vert), n + " (puntas)"));
-        gl.AttachShader(p_, parte(GL_FRAGMENT_SHADER, c + armar(dir, n), n));
+        const std::array<GLuint, 2> partes{parte(GL_VERTEX_SHADER, vert.empty() ? v + "out vec2 uv; void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(uv * 2. - 1., 0, 1); }" : v + "precision highp float;\n" + armar(dir, vert), n + " (puntas)"), parte(GL_FRAGMENT_SHADER, c + armar(dir, n), n)};
+        for (const GLuint x : partes) gl.AttachShader(p_, x);
         gl.LinkProgram(p_); GLint bien = 0; gl.GetProgramiv(p_, GL_LINK_STATUS, &bien);
         if (!bien) queja(gl.GetProgramInfoLog, p_, n);
+        for (const GLuint x : partes) gl.DeleteShader(x);
         gl.UseProgram(p_);
     }
+    void soltar() const { gl.DeleteProgram(p_); }
     Pasada &usar() { gl.UseProgram(p_); unidad_ = 0; return *this; }
     Pasada &con(const char *n, double a) { gl.Uniform1f(donde(n), float(a)); return *this; }
     Pasada &entero(const char *n, int a) { gl.Uniform1i(donde(n), a); return *this; }
@@ -141,9 +143,10 @@ class Pasada {
     void en(const Tela &x) const { gl.BindFramebuffer(GL_FRAMEBUFFER, x.f); gl.Viewport(0, 0, x.w, x.h); gl.DrawArrays(GL_TRIANGLES, 0, 3); }
 };
 
+constexpr double Largo = .006, Corto = .002; // segundos por pedazo: con más de 6 ms, el escritorio pierde un cuadro
 // Dibuja de a franjas que tardan unos milisegundos, y entre una y otra deja pasar al escritorio.
 inline void deAPoco(const Pasada &p, const Tela &x, double descanso) {
-    constexpr double Largo = .006, Corto = .002; constexpr int Empieza = 8, Menos = 2, Mas = 256, AnchoMin = 64; // segundos por pedazo: con más de 6 ms, el escritorio pierde un cuadro; y cuántos renglones
+    constexpr int Empieza = 8, Menos = 2, Mas = 256, AnchoMin = 64; // renglones
     static int alto = Empieza;
     gl.Enable(GL_SCISSOR_TEST);
     const int ancho = std::max(AnchoMin, x.w / 4);
@@ -155,6 +158,21 @@ inline void deAPoco(const Pasada &p, const Tela &x, double descanso) {
             if (descanso > 0) std::this_thread::sleep_for(d * descanso);
         }
         y += h; alto = std::clamp(peor > Largo ? alto / 2 : peor < Corto ? alto * 2 : alto, Menos, Mas);
+    }
+    gl.Disable(GL_SCISSOR_TEST);
+}
+
+// Lo mismo, solo en algunos pedazos de la tela: manda juntos los que entran en unos milisegundos.
+struct Zona { int x, y, w, h; };
+inline void deAPoco(const Pasada &p, const Tela &x, double descanso, const std::vector<Zona> &zonas) {
+    static size_t juntas = 1;
+    gl.Enable(GL_SCISSOR_TEST);
+    for (size_t i = 0; i < zonas.size();) {
+        const auto t = Reloj::now(); const size_t hasta = std::min(zonas.size(), i + juntas);
+        for (; i < hasta; ++i) { const Zona &z = zonas[i]; gl.Scissor(z.x, z.y, z.w, z.h); p.en(x); }
+        gl.Finish(); const std::chrono::duration<double> d = Reloj::now() - t;
+        if (descanso > 0) std::this_thread::sleep_for(d * descanso);
+        juntas = d.count() > Largo ? std::max<size_t>(1, juntas / 2) : d.count() < Corto ? juntas * 2 : juntas;
     }
     gl.Disable(GL_SCISSOR_TEST);
 }
