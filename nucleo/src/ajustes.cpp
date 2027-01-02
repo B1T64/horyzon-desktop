@@ -59,7 +59,12 @@ void Ajustes::juntar() {
 
 bool Ajustes::cambiar(const json &p) {
     if (!p.is_object()) return false;
-    propios_.merge_patch(p);
+    json q = propios_;
+    q.merge_patch(p);
+    return reemplazar(std::move(q));
+}
+bool Ajustes::reemplazar(json p) {
+    propios_ = std::move(p);
     juntar();
     return !intocable_ && guardarArchivo(ruta_, propios_.dump(2) + "\n");
 }

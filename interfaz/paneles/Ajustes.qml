@@ -79,6 +79,7 @@ Panel {
                 detalle: "Mover la barra y los íconos, y agregar relojes, notas, medidores…"
                 Boton { implicitHeight: Tema.altoBoton; activo: true; onTocado: Motor.panel = "editar"; Letra { text: "Editar el escritorio" } }
             }
+            MiEscritorio { width: todo.util; spacing: todo.spacing }
 
             Titulo { text: "COLORES" }
             Renglon {

@@ -264,7 +264,7 @@ const Motor::Pedidos &Motor::pedidos() {
         {"complementosHay", [](M &m, J &) { m.decir({{"tipo", "complementos"}, {"lista", m.complementos_.lista()}}); }},
         {"complemento", [](M &m, J &p) { m.complementos_.hacer(p.at("id"), p.at("que"), Reloj::now()); }},
         // La interfaz
-        {"ajustar", &M::ajustar}, {"captura", &M::captura},
+        {"ajustar", &M::ajustar}, {"mudar", &M::mudar}, {"captura", &M::captura},
         {"vivo", [](M &m, J &) { m.latido_ = Reloj::now(); m.decir({{"tipo", "vivo"}}); utimensat(AT_FDCWD, rutaPropia().c_str(), nullptr, 0); }}, // la puerta tocada: "iniciar" ve que respondemos los dos
         {"dock", [](M &m, J &p) { m.estado_.anchoDock = p.at("ancho"); m.estado_.altoDock = p.at("alto"); m.cambio_ = true; }},
         {"nota", [](M &m, J &p) { m.decir({{"tipo", "nota"}, {"titulo", p.at("titulo")}, {"texto", p.at("texto")}, {"icono", p.at("icono")}}); }},

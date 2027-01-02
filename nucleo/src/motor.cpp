@@ -23,8 +23,6 @@ bool esPropio(int c) {
     socklen_t n = sizeof u;
     return getsockopt(c, SOL_SOCKET, SO_PEERCRED, &u, &n) == 0 && u.uid == getuid();
 }
-fs::path deEstado() { return fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon"; } // lo que se recuerda entre sesiones
-fs::path deDatos() { return fs::path(entorno("XDG_DATA_HOME", entorno("HOME") + "/.local/share")) / "horyzon"; } // lo que instala la persona
 constexpr int decimal = 10; // en qué base se leen los números
 // Cuánto puede estar callada la interfaz antes de darla por congelada. Motor.qml usa el mismo número para vigilar al motor.
 std::chrono::milliseconds paciencia() { return std::chrono::seconds(std::max(1L, std::strtol(entorno("HORYZON_PACIENCIA", "30").c_str(), nullptr, decimal))); }

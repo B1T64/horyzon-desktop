@@ -12,6 +12,7 @@
 #include <fstream>
 #include <iterator>
 #include <random>
+#include <set>
 #include <sys/types.h>
 
 // Acá adentro nadie cierra ni abre programas: un pedido inventado al azar podría nombrar uno de verdad.
@@ -63,12 +64,26 @@ namespace prueba {
 [[maybe_unused]] void archivos(std::string_view t) {
     static const std::map<char, const char *> cual{{'a', "config/horyzon/ajustes.json"}, {'u', "estado/horyzon/uso"}, {'s', "estado/horyzon/sesion.json"}, {'d', "datos/applications/x.desktop"},
         {'g', ".local/share/gnome-shell/application_state"}, {'c', "code/uno/workspace.json"},
-        {'m', "datos/horyzon/complementos/uno/pieza.json"}, {'p', "pantalla"}};
+        {'m', "datos/horyzon/complementos/uno/pieza.json"}, {'p', "pantalla"}, {'e', "llega.horyzon"}};
     const auto i = t.empty() ? cual.end() : cual.find(t[0]);
     if (i == cual.end()) return;
     std::error_code e;
     for (const char *d : {"config", "estado", "datos", ".local", "code", "pantalla"}) fs::remove_all(casa() / d, e);
     guardarArchivo(casa() / i->second, std::string(t.substr(1)));
+    if (i->first == 'e') { // el escritorio de otro: se trae con todo, y no puede haber dejado nada que se ejecute ni aflojado el bloqueo
+        Motor m = nuevo();
+        for (const char *p : {R"({"hace":"mudar","que":"mirar","ruta":"RUTA","opciones":{"agua":["vasos"],"nota":[],"hora":[]}})", R"({"hace":"mudar","que":"traer","tuyo":true,"opciones":{"agua":["vasos"]}})"}) {
+            std::string l = p;
+            if (const auto d = l.find("RUTA"); d != std::string::npos) l.replace(d, std::string_view("RUTA").size(), (casa() / i->second).string());
+            m.pedido(l);
+        }
+        const json a = json::parse(leerArchivo(casa() / "config/horyzon/ajustes.json").value_or("{}"), nullptr, false), fabrica = json::parse(std::ifstream(HORYZON_FABRICA));
+        std::set<json> comandos;
+        for (const auto &g : fabrica["cajon"]) if (g.contains("comando")) comandos.insert(g["comando"]);
+        for (const char *k : {"bloquearMinutos", "buscadorWeb", "pantallas"}) if (a.contains(k)) std::abort();
+        if (a.contains("cajon")) for (const auto &g : a["cajon"]) if (g.contains("comando") && !comandos.contains(g["comando"])) std::abort();
+        return;
+    }
     if (i->first == 'c') { proyectosDeCode(casa() / "code"); return; }
     if (i->first == 'p') { PruebaPantalla(casa() / "pantalla", [](const json &) { return json{{"Ok", "Handled"}}; }).volver(); return; }
     if (i->first == 'm') { // de otra persona: lo que se acepta tiene que poder mostrarse

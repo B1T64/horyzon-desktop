@@ -79,6 +79,9 @@ private:
     void medir(const json &p);
     void luz(const json &p);
     void ajustar(const json &p);
+    void mudar(const json &p); // en mudar.cpp. Cada una devuelve qué salió mal; vacío si anduvo
+    std::string guardarEscritorio(const json &p, json &r), mirarEscritorio(const json &p, json &r), traerEscritorio(const json &p, json &r), volverEscritorio(const json &p, json &r);
+    std::string cambiarEscritorio(json propios, const json &escritas);
     void probarPantalla(const json &p);
     void dejarPantalla(const json &p);
     void decirPantallas();
@@ -118,6 +121,7 @@ private:
     std::optional<Reloj::time_point> latido_; // la última vez que la interfaz dijo que sigue viva
     Reloj::time_point buscado_{};
     Ajustes ajustes_;
+    json paquete_; // el escritorio que se miró y todavía no se trajo
     std::unique_ptr<Compositor> ventanas_;
     json ultimo_;
     json busqueda_; // el último pedido de buscar: se repite cuando llega la lista de archivos

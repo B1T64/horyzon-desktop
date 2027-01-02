@@ -153,6 +153,7 @@ Singleton {
         case "complementos": case "complemento": case "permiso": Complementos.leer(m); break;
         case "pantallas": Pantallas.leer(m); break;
         case "teclados": Entrada.leer(m); break;
+        case "mudanza": Mudanza.leer(m); break;
         case "mostrar": mostrar(String(m.que)); break;
         }
     }
