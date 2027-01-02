@@ -14,23 +14,27 @@ Panel {
         id: todo
         property var grupos: []
         readonly property string busca: Catalogo.llano(campo.texto)
-        readonly property var teclas: ({ Mod: "Windows", Shift: "Mayús", Return: "Enter", Escape: "Esc", Space: "Espacio", Left: "←", Right: "→", Up: "↑", Down: "↓", Comma: ",", Period: ".", Print: "Impr Pant", MouseLeft: "Clic", WheelScrollUp: "Rueda ↑", WheelScrollDown: "Rueda ↓", grave: "|", Delete: "Supr" })
+        // En minúscula: niri y Hyprland no escriben igual las mismas teclas.
+        readonly property var teclas: ({ mod: "Windows", super: "Windows", shift: "Mayús", ctrl: "Ctrl", alt: "Alt", return: "Enter", escape: "Esc", space: "Espacio", left: "←", right: "→", up: "↑", down: "↓", comma: ",", period: ".", print: "Impr Pant", grave: "|", delete: "Supr",
+            mouseleft: "Clic", "mouse:272": "Clic", "mouse:273": "Clic derecho", "mouse:274": "Clic de la rueda", wheelscrollup: "Rueda ↑", wheelscrolldown: "Rueda ↓", mouse_down: "Rueda ↑", mouse_up: "Rueda ↓" })
+        function tecla(x: string): string { return teclas[x.toLowerCase()] ?? x; }
         implicitHeight: 860
-        // "// == Nombre" empieza un grupo; el nombre del atajo es su título, o el comentario del final del renglón.
+        // "// == Nombre" ("# ==" en Hyprland) empieza un grupo. El nombre del atajo es su título o el comentario del final del renglón; en Hyprland, el texto de bindd.
         function leer(t: string): void {
             const r = [];
             for (const l of t.split("\n")) {
-                const suelto = /^\s*\/\/ \+ (.+?): (.+)/.exec(l); // los que no son de la configuración
-                const g = /^\s*\/\/ == (.+)/.exec(l), a = /^\s*([\w+]+)\s.*?(?:hotkey-overlay-title="([^"]+)"|\{.*\}\s*\/\/ (.+)$)/.exec(l);
+                const suelto = /^\s*(?:\/\/|#) \+ (.+?): (.+)/.exec(l); // los que no son de la configuración
+                const g = /^\s*(?:\/\/|#) == (.+)/.exec(l), h = /^bindm?d = ([^,]*), ([^,]+), ([^,]+),/.exec(l), a = /^\s*([\w+]+)\s.*?(?:hotkey-overlay-title="([^"]+)"|\{.*\}\s*\/\/ (.+)$)/.exec(l);
                 if (g) r.push({ n: g[1], l: [] });
                 else if (suelto && r.length) r[r.length - 1].l.push({ k: [suelto[1]], t: suelto[2] });
-                else if (a && r.length) r[r.length - 1].l.push({ k: a[1].split("+").map(x => teclas[x] ?? x), t: a[2] ?? a[3] });
+                else if (h && r.length) r[r.length - 1].l.push({ k: [...h[1].split(" ").filter(x => x), h[2]].map(tecla), t: h[3] });
+                else if (a && r.length) r[r.length - 1].l.push({ k: a[1].split("+").map(tecla), t: a[2] ?? a[3] });
             }
             // Cada grupo va a la columna más corta.
             const altos = [0, 0, 0];
             grupos = r.filter(g => g.l.length).map(g => { const c = altos.indexOf(Math.min(...altos)); altos[c] += g.l.length + 2; return Object.assign({ c }, g); });
         }
-        FileView { path: Quickshell.shellPath("../niri/horyzon.kdl"); onLoaded: todo.leer(text()) }
+        FileView { path: Quickshell.shellPath(Motor.niri ? "../niri/horyzon.kdl" : "../hyprland/horyzon.conf"); onLoaded: todo.leer(text()) }
         Letra { x: 24; y: 24; text: "Atajos"; tamano: 20; fuerte: true }
         Campo { id: campo; anchors { right: parent.right; top: parent.top; margins: 18 } width: 320; vacio: "Buscar un atajo"; Component.onCompleted: entrada.forceActiveFocus() }
         Flickable {
@@ -68,7 +72,7 @@ Panel {
                                             spacing: 4
                                             Repeater {
                                                 model: uno.modelData.k
-                                                Rectangle { required property string modelData; width: Math.max(26, tecla.implicitWidth + 14); height: 24; radius: 6; color: Tema.superficie; border { width: 1; color: Tema.borde } Letra { id: tecla; anchors.centerIn: parent; text: parent.modelData; tamano: 12 } }
+                                                Rectangle { required property string modelData; width: Math.max(26, letra.implicitWidth + 14); height: 24; radius: 6; color: Tema.superficie; border { width: 1; color: Tema.borde } Letra { id: letra; anchors.centerIn: parent; text: parent.modelData; tamano: 12 } }
                                             }
                                         }
                                     }

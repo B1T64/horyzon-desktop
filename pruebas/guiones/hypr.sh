@@ -2,6 +2,8 @@
 # Acomodar en Hyprland: cuadros parejos solos, las cinco formas, anchos, arrastrar, ordenar por tipo, el cajón y una ventana que no acepta ser chica.
 . pruebas/hyprland.sh
 igual "errores de configuración" "$(hyprctl configerrors | tr -d '\n')" ""
+# Los que no llevan nombre: 2, 3 y 4 de cada grupo (los cuenta el 1) y las teclas de sonido.
+igual "los demás atajos tienen nombre para la ayuda" "$(hyprctl binds -j | python3 -c "import json,sys; print(*[b['key'] for b in json.load(sys.stdin) if not b['has_description']])")" "2 3 4 2 3 4 XF86*"
 ventana brave-browser A; quedo "una sola" "A:2/1890x1004@15,61 | A | 2"
 ventana steam B; quedo "dos" "A:2/936x1004@15,61 B:2/936x1004@969,61 | B | 2"
 ventana code C; quedo "tres, sin espiral" "A:2/936x1004@15,61 B:2/936x493@969,61 C:2/936x493@969,572 | C | 2"

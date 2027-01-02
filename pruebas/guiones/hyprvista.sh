@@ -10,11 +10,11 @@ horyzon texto; sleep 1; simulador arrastrar 14 70 500 240; for i in $(seq 25); d
 horyzon color; sleep .8; simulador mouse 960 700 izq; sleep .6; igual "copiar un color" "$(simulador pegar)" "#242424"
 raton 960 1079; sleep .7; raton 698 1035; sleep .9; foto 1-dock; raton 960 500; sleep .4
 pide '{"hace":"vista"}'; sleep .7; foto 2-sin-vista; wtype -k Escape; sleep .3
-for p in acomodar control avisos copiado sistema sesion notas; do horyzon mostrar $p; sleep .7; foto p-$p; horyzon mostrar $p; sleep .2; done
+for p in atajos acomodar control avisos copiado sistema sesion notas; do horyzon mostrar $p; sleep .7; foto p-$p; horyzon mostrar $p; sleep .2; done
 horyzon mostrar editar; sleep .9; foto p-editar; horyzon mostrar editar; sleep .3; horyzon mostrar bloqueo; sleep .9; foto p-bloqueo
 # Hyprland pierde la primera tecla de cada teclado simulado: va una de más antes.
 wtype -k Shift_L -s 150 prueba -s 150 -k Return; sleep 1.5; igual "desbloquear con la contraseña" "$([ -e $R/horyzon-bloqueado-$N ] && echo bloqueado || echo abierto)" abierto
 igual "fotos con algo dibujado" "$(python3 -c "
 import glob; from PIL import Image
-print(sum(len(Image.open(f).convert('RGB').getcolors(99999999))>200 for f in glob.glob('$T/*-*.png')))")" 11
+print(sum(len(Image.open(f).convert('RGB').getcolors(99999999))>200 for f in glob.glob('$T/*-*.png')))")" 12
 echo "fallas: $FALLAS"
