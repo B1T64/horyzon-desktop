@@ -21,7 +21,7 @@ Item {
     ListView {
         id: lista
         anchors { fill: parent; topMargin: raiz.cabecera }
-        model: Avisos.lista
+        model: Avisos.todos
         clip: true
         spacing: Tema.juntas
         delegate: Aviso { required property var modelData; aviso: modelData; width: lista.width; onCerrado: modelData.dismiss() }

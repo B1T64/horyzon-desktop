@@ -17,7 +17,8 @@ struct Falso final : Compositor { // hace de niri: anota las órdenes junto con 
     int fd() const override { return -1; }
     bool atender(const AlLlegar &) override { return true; }
     json ordenar(const json &o) override {
-        if (o == "Outputs") return json::parse(R"({"Ok":{"Outputs":{"X":{"logical":{"width":1920,"height":1080}}}}})");
+        if (o == "Outputs") return json::parse(R"({"Ok":{"Outputs":{"X":{"modes":[{"width":1920,"height":1080,"refresh_rate":60000},{"width":1280,"height":720,"refresh_rate":60000}],"current_mode":0,"logical":{"x":0,"y":0,"width":1920,"height":1080,"scale":1.0}}}}})");
+        if (o.contains("Output")) { escribir(STDOUT_FILENO, o["Output"]["action"].dump() + "\n"); return {{"Ok", {{"OutputConfigChanged", "Applied"}}}}; }
         if (o.contains("Action")) { const auto i = o["Action"].begin(); escribir(STDOUT_FILENO, i.key() + " " + i.value().dump() + "\n"); }
         return {{"Ok", "Handled"}};
     }
@@ -94,6 +95,22 @@ TEST_CASE("pedidos: lo que no se entiende se ignora y no rompe nada") {
     CHECK(e.pedir(R"({"hace":"vista"})").size() == 1);
 }
 
+TEST_CASE("pedidos: la pantalla se prueba, se deja o se vuelve") {
+    Escena e;
+    const std::string chica = R"({"Mode":{"mode":{"Specific":{"height":720,"refresh":60.0,"width":1280}}}})", grande = R"({"Mode":{"mode":{"Specific":{"height":1080,"refresh":60.0,"width":1920}}}})", probar = R"({"hace":"probarPantalla","id":"X","ancho":1280,"alto":720,"mhz":60000,"escala":1})";
+    CHECK(e.dice(R"({"hace":"pantallas"})")["lista"][0]["ancho"] == 1920); CHECK_FALSE(e.dice(R"({"hace":"pantallas"})").contains("quedan"));
+    auto r = e.pedir(probar);
+    REQUIRE(r.size() == 3); CHECK(r[0] == chica); CHECK(json::parse(r[2])["quedan"] > 14);
+    CHECK(e.pedir(R"({"hace":"volverPantalla"})")[0] == grande); CHECK(e.pedir(R"({"hace":"volverPantalla"})").size() == 1);
+    e.pedir(probar);
+    CHECK_FALSE(e.c.leer("config/horyzon/niri.kdl").contains("output")); // probando no se escribe
+    e.pedir(R"({"hace":"dejarPantalla"})");
+    CHECK(e.c.leer("config/horyzon/niri.kdl").contains("output \"X\" { mode \"1280x720@60.000\"; scale 1.0000; }"));
+    e.pedir(R"({"hace":"ajustar","parche":{"pantallas":{"X":null}}})"); CHECK_FALSE(e.c.leer("config/horyzon/niri.kdl").contains("output")); // vuelve a mandar pc.kdl
+    CHECK(json::parse(e.pedir(R"({"hace":"probarPantalla","id":"X","ancho":1,"alto":1,"mhz":1,"escala":1})")[0])["titulo"] == "No pude cambiar la pantalla");
+    CHECK(e.pedir(R"({"hace":"probarPantalla"})").empty());
+}
+
 TEST_CASE("pedidos: buscar, fichas y avisos para la interfaz") {
     Escena e;
     const json uno{{"id", "uno"}, {"nombre", "Uno"}, {"detalle", "El primero"}, {"icono", "i1"}};
@@ -103,6 +120,8 @@ TEST_CASE("pedidos: buscar, fichas y avisos para la interfaz") {
     CHECK(e.dice(R"({"hace":"buscar","texto":"2+2"})")["lista"][0]["cuenta"] == "4");
     CHECK(e.dice(R"({"hace":"buscar","texto":"ñ o"})")["lista"].back()["comando"][1] == "https://duckduckgo.com/?q=%C3%B1%20o");
     CHECK(e.dice(R"({"hace":"buscar","texto":"","maximo":1})")["lista"].size() == 1);
+    CHECK(e.dice(R"({"hace":"buscar","texto":"","maximo":1,"todos":true})")["lista"].size() == 2);
+    CHECK(e.dice(R"({"hace":"buscar","texto":"uno","todos":true})") == e.dice(R"({"hace":"buscar","texto":"uno"})")); // escribiendo, busca como siempre
     CHECK(e.dice(R"({"hace":"fichas","ids":["nada","uno"]})") == json{{"tipo", "fichas"}, {"lista", {uno}}});
     CHECK(e.dice(R"({"hace":"mostrar","dato":"control"})") == json{{"tipo", "mostrar"}, {"que", "control"}});
     CHECK(e.dice(R"({"hace":"captura","dato":"video"})") == json{{"tipo", "mostrar"}, {"que", "captura video"}});

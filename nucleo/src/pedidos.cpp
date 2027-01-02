@@ -60,7 +60,8 @@ void Motor::buscar(const json &p) {
     if (ajustes_.todos().value("buscarArchivos", true)) { archivos_.refrescar(); buscando_ = true; buscado_ = Reloj::now(); }
     json r = json::array();
     if (const auto c = calcular(t)) r.push_back({{"cuenta", c->resultado}, {"nombre", c->resultado}, {"detalle", c->detalle}, {"icono", "accessories-calculator"}});
-    for (const auto *a : apps_.buscar(t, p.value("maximo", programas))) r.push_back(ficha(*a));
+    const bool todos = t.empty() && p.value("todos", false);
+    for (const auto *a : todos ? apps_.porNombre() : apps_.buscar(t, p.value("maximo", programas))) r.push_back(ficha(*a));
     if (normalizar(t).size() >= letrasParaMas) masResultados(t, r);
     decir({{"tipo", "resultados"}, {"texto", t}, {"lista", r}});
 }
@@ -133,6 +134,19 @@ void Motor::ajustar(const json &p) {
     if (!ajustes_.cambiar(p.at("parche"))) decir({{"tipo", "nota"}, {"titulo", "No pude guardar los ajustes"}, {"texto", (config_ / "ajustes.json").string()}, {"icono", "dialog-error"}});
     aplicarAjustes();
     decirAjustes();
+}
+void Motor::decirPantallas() {
+    json r{{"tipo", "pantallas"}, {"lista", pantallas(ordenar("Outputs").value("/Ok/Outputs"_json_pointer, json()))}};
+    if (const auto t = prueba_.pendiente()) r["quedan"] = std::max(0., std::chrono::duration<double>(*t - Reloj::now()).count()); // segundos para decir que se ve bien
+    decir(r);
+}
+void Motor::probarPantalla(const json &p) {
+    if (!prueba_.empezar(p, Reloj::now())) decir({{"tipo", "nota"}, {"titulo", "No pude cambiar la pantalla"}, {"texto", "Quedó como estaba"}, {"icono", "dialog-warning"}});
+    decirPantallas();
+}
+void Motor::dejarPantalla(const json &) {
+    if (const json elegido = prueba_.dejar(); !elegido.is_null()) ajustar({{"parche", elegido}});
+    decirPantallas();
 }
 void Motor::forzar(const json &p) {
     const auto i = estado_.ventanas.find(p.at("id"));
@@ -222,6 +236,8 @@ const Motor::Pedidos &Motor::pedidos() {
         {"vaciar", [](M &m, J &) { m.copiado_.historial.vaciar(); m.cambioCopiado_ = true; }},
         // La PC
         {"medir", &M::medir}, {"luz", &M::luz},
+        {"pantallas", [](M &m, J &) { m.decirPantallas(); }}, {"probarPantalla", &M::probarPantalla}, {"dejarPantalla", &M::dejarPantalla},
+        {"volverPantalla", [](M &m, J &) { m.prueba_.volver(); m.decirPantallas(); }},
         {"terminar", [](M &m, J &p) { m.decir({{"tipo", "terminado"}, {"nombre", p.at("nombre")}, {"cuantos", Sistema::cerrar(p.at("nombre"), p.at("procesos"), p.value("fuerza", false))}}); }},
         {"oir", [](M &m, J &p) { if (p.at("dato") != "si") m.oido_.reset(); else if (!m.oido_) m.oido_ = std::make_unique<Oido>(); }},
         {"apagarPantallas", [](M &m, J &) { m.ordenar(ordenes::accion("PowerOffMonitors")); }},
