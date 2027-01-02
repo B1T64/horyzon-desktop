@@ -28,8 +28,8 @@ Singleton {
     readonly property int esperaMirar: 30000        // ms: cada cuánto se fija si toca cambiar
     readonly property int tope: 180                 // segundos: si dibujar tarda más, se corta y queda el que estaba
     readonly property int puntosMuchos: 3e6         // desde ahí (más que 1440p no; 4K sí) alcanza con menos vueltas: los puntos son más chicos
-    readonly property int vueltas: 24
-    readonly property int vueltasMenos: 16
+    readonly property int vueltas: 20
+    readonly property int vueltasMenos: 14
     readonly property real descanso: 0.3            // cuánto para entre pedazo y pedazo, respecto de lo que tardó: más alto, más lento y menos calor
 
     function nuevo(): void {

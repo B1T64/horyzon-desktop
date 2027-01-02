@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // De luz a pantalla: resplandor, curva de película (Hable), contraste, y un grano mínimo para que el degradé no haga escalones.
 in vec2 uv; out vec4 sale; uniform sampler2D tFoto, tBrillo; uniform float expone, satura; uniform vec3 blanco;
-// La curva de Hable (2010, Uncharted 2), con sus letras: A hombro, B recta, C su ángulo, D pie, E y F cuánto levanta el pie, W qué luz sale blanca.
-const float A = .15, B = .50, C = .10, D = .20, E = .02, F = .30, W = 11.2, DF = .06; // DF es D * F: multiplicado en la placa redondea distinto y cambia algún punto
-float pelicula(float x) { return ((x * (A * x + C * B) + D * E) / (x * (A * x + B) + DF)) - E / F; }
-const float PANTALLA = 2.2, CONTRASTE = .5, REVELA = 2., ESQUINAS = .35; // la curva de la pantalla; cuánto se marca; cuánta luz entra; cuánto se oscurecen las esquinas
+//+ curva
+const float CONTRASTE = .5, ESQUINAS = .35; // cuánto se marca; cuánto se oscurecen las esquinas
 const float GRANO = .0035;                                               // menos de un escalón de los 256: no se ve, pero los borra
 const vec3 ENCANDILA = vec3(1., .94, .84);                               // a qué color tira lo que se pasa de claro
 void main() {
