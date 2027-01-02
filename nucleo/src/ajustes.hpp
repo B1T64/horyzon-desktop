@@ -10,7 +10,7 @@ public:
     Ajustes(nlohmann::json fabrica, std::filesystem::path propio);
     const nlohmann::json &todos() const { return todos_; }
     bool cambiar(const nlohmann::json &parche); // null = volver a lo de fábrica; false si no se pudo guardar
-    // Lo que tiene que saber niri (color del borde, efecto al abrir y cerrar). Solo escribe si cambió.
+    // Lo que tiene que saber niri (color del borde, efecto al abrir y cerrar, pantallas). Solo escribe si cambió.
     bool escribirNiri(const std::filesystem::path &destino, const std::filesystem::path &efectos) const;
 private:
     void juntar();
