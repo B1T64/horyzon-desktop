@@ -3,6 +3,8 @@ import QtQuick
 import QtQml.Models
 import Quickshell
 import qs.componentes
+import qs.componentes as Comp
+import qs.paneles.ajustes
 import qs.servicios
 import qs.servicios.equipo
 
@@ -11,17 +13,20 @@ Panel {
     nombre: "ajustes"
     ancho: 720
     arriba: 70
+    alCerrar: () => { if (Pantallas.quedan) Pantallas.volver(); else Motor.panel = ""; } // con un cambio de pantalla a prueba, Escape lo vuelve atrás
     // Al cerrarse, Qt tira las muestras de los fondos, y achicar fotos 4K es casi todo lo que cuesta abrir esto: las que ya se vieron quedan acá, chiquitas (88 KB cada una).
     readonly property size muestra: Qt.size(200, 112)
     property var vistas: []
     property Instantiator guardadas: Instantiator { model: ScriptModel { values: panel.vistas } delegate: Muestra { required property string modelData; de: modelData } }
     component Muestra: Image { property string de; source: Fondos.imagen(de); asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize: panel.muestra }
     Flickable {
+        id: vista
         implicitHeight: todo.implicitHeight
         contentHeight: todo.implicitHeight
         clip: true
         // Las ciudades aparecen al final: que se vean sin tener que bajar.
         onContentHeightChanged: if (Clima.encontradas.length) contentY = Math.max(0, contentHeight - height)
+        SeVeBien { parent: vista; z: 1; anchors.fill: parent }
         Column {
             id: todo
             readonly property var a: Motor.ajustes
@@ -31,21 +36,7 @@ Panel {
 
             function elegirCiudad(c: var): void { ciudad.texto = ""; Clima.encontradas = []; Motor.ajustar({ clima: { nombre: c.nombre, lat: c.lat, lon: c.lon } }); }
 
-            component Renglon: Item {
-                property string texto
-                property string detalle
-                default property alias contenido: derecha.data
-                width: todo.util
-                height: Math.max(derecha.childrenRect.height, rotulos.height)
-                Column {
-                    id: rotulos
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: todo.util - derecha.width - 16
-                    Letra { text: parent.parent.texto; tamano: Tema.letraMedia }
-                    Letra { visible: text; width: parent.width; text: parent.parent.detalle; tamano: Tema.letraChica; color: Tema.tenue }
-                }
-                Item { id: derecha; anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: childrenRect.width; height: childrenRect.height }
-            }
+            component Renglon: Comp.Renglon { width: todo.util }
             component Titulo: Seccion { topPadding: 4 }
 
             Letra { text: "Ajustes"; tamano: Tema.letraPanel; fuerte: true }
@@ -147,6 +138,7 @@ Panel {
             }
 
             Titulo { text: "PANTALLA" }
+            Pantalla { width: todo.util; spacing: todo.spacing }
             Renglon {
                 texto: "Bloquear si no la usás"
                 detalle: "Mientras jugás no se bloquea"
