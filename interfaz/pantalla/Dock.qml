@@ -50,10 +50,6 @@ PanelWindow {
     mask: Region { item: fondo }
     BackgroundEffect.blurRegion: Region { item: dock.visto ? fondo : null; radius: Diseno.dockRadio }
 
-    function fijar(id: string): void {
-        const f = Motor.ajustes.fijadas ?? [];
-        Motor.ajustar({ fijadas: f.includes(id) ? f.filter(x => x !== id) : [...f, id] });
-    }
     function encajonar(a: var): void {
         const c = Motor.ajustes.cajon ?? [];
         const ya = c.some(g => g.apps.includes(a.id));
@@ -180,7 +176,7 @@ PanelWindow {
                     model: opciones.app ? [
                         ...opciones.app.ventanas.map(v => ({ t: v.titulo, f: () => Motor.pedir("enfocar", { id: v.id }) })),
                         ...(opciones.app.id ? [{ t: "Ventana nueva", f: () => Motor.pedir("abrir", { id: opciones.app.id }) },
-                            { t: (Motor.ajustes.fijadas ?? []).includes(opciones.app.id) ? "Quitar del dock" : "Fijar en el dock", f: () => dock.fijar(opciones.app.id) },
+                            Diseno.opcionFijar(opciones.app.id),
                             { t: (Motor.ajustes.cajon ?? []).some(g => g.apps.includes(opciones.app.id)) ? "Sacar del cajón" : "Poner en el cajón", f: () => dock.encajonar(opciones.app) }] : []),
                         ...(opciones.app.ventanas.length ? [
                             ...Ventanas.opciones(opciones.app.ventanas)] : [])

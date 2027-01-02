@@ -37,6 +37,8 @@ Singleton {
     readonly property bool editando: Motor.panel === "editar"
 
     property var pasado: []
+    function fijar(id: string): void { Motor.ajustar({ fijadas: dock.includes(id) ? dock.filter(x => x !== id) : [...dock, id] }); }
+    function opcionFijar(id: string): var { return { t: dock.includes(id) ? "Quitar del dock" : "Fijar en el dock", i: "view-pin-symbolic", f: () => fijar(id) }; }
     function foto(): var { return { barra, sueltas, fijadas: dock, dockIcono, dockSiempre: Motor.ajustes.dockSiempre ?? false }; }
     function cambiar(parche: var): void { pasado = [...pasado.slice(1 - maximoPasado), foto()]; Motor.ajustar(parche); }
     function deshacer(): void { if (!pasado.length) return; const p = pasado[pasado.length - 1]; pasado = pasado.slice(0, -1); Motor.ajustar(p); }

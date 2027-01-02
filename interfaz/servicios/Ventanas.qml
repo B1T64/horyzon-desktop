@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Cerrar las ventanas de un programa, y a la fuerza si no responde: lo mismo en el dock y en el buscador.
+// Qué se puede hacer con un programa y sus ventanas: lo mismo en el dock y en el buscador.
 // Vive acá y no en el panel: al abrirse el menú el buscador ya se fue, y sus funciones con él.
 pragma Singleton
 import Quickshell
@@ -12,10 +12,14 @@ Singleton {
             { t: ventanas.length > 1 ? "Cerrar todas" : "Cerrar", i: "window-close-symbolic", f: todas("cerrar") },
             { t: "Forzar cierre (si no responde)", i: "process-stop-symbolic", peligro: true, f: todas("forzar") }];
     }
-    // El menú de un programa abierto, donde está el mouse. Falso si no tiene ninguna ventana.
+    // El menú de un programa, abierto o cerrado, donde está el mouse. Falso si no es un programa.
     function menu(programa: string, donde: point, pantalla: var): bool {
-        const suyas = programa ? Motor.ventanas.filter(v => v.aplicacion === programa) : [];
-        if (suyas.length) Motor.menu = { pantalla, x: donde.x, y: donde.y, lista: [{ t: "Ventana nueva", i: "window-new-symbolic", f: () => Motor.pedir("abrir", { id: programa }) }, ...opciones(suyas)] };
-        return suyas.length > 0;
+        if (!programa) return false;
+        const suyas = Motor.ventanas.filter(v => v.aplicacion === programa), abrir = () => Motor.pedir("abrir", { id: programa });
+        Motor.menu = { pantalla, x: donde.x, y: donde.y, lista: [
+            { t: suyas.length ? "Ventana nueva" : "Abrir", i: "window-new-symbolic", f: abrir },
+            Diseno.opcionFijar(programa),
+            ...(suyas.length ? opciones(suyas) : [])] };
+        return true;
     }
 }

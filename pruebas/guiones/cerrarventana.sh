@@ -11,7 +11,7 @@ sleep .4; hasta "y se va solo al cerrarla" "niri msg -j layers | grep -c horyzon
 pulsa $(icono 1 1 2 0) 26 medio; hasta "clic del medio en un ícono" hay "C"
 foot -a pD -T D sleep 90 > /dev/null 2>&1 & D=$!; sleep .9; kill -STOP $D
 pulsa $(icono 1 2 2 0) 26 der; sleep .7; pulsa $CERRAR; sleep 1.5; foto 2-noresponde; hasta "una que no responde sigue" hay "C D"; pulsa $CERRAR; hasta "y se la puede forzar" hay "C"
-ventana quetzal N; sleep .9; horyzon mostrar buscador quetzal; sleep .9; foto 3-buscador; pulsa 800 315 der; sleep .6; foto 3-menu; pulsa 860 $((315+6+34+17)); hasta "desde el buscador" hay "C"
+ventana quetzal N; sleep .9; horyzon mostrar buscador quetzal; sleep .9; foto 3-buscador; pulsa 800 315 der; sleep .6; foto 3-menu; pulsa 860 $((315+6+34*2+17)); hasta "desde el buscador" hay "C"
 foot -F -a org.vinegarhq.Sober -T Sober sleep 90 > /dev/null 2>&1 & sleep 1.2; foto 4-juego; super; sleep .9; foto 5-vista
 pulsa $(icono 1 2 2 0) 26 der; sleep .8; foto 6-juego-panel; pulsa $CERRAR; hasta "un juego a pantalla completa, desde la vista de ventanas" hay "C"
 echo "fallas: $FALLAS"

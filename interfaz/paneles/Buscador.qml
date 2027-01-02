@@ -27,7 +27,7 @@ Panel {
             else Motor.pedir("abrir", { id: r.id });
             Motor.panel = "";
         }
-        // Clic derecho: la carpeta de un archivo, o cerrar un programa que está abierto.
+        // Clic derecho: la carpeta de un archivo, o el menú de un programa: fijarlo en el dock, cerrarlo.
         function masCosas(r: var, donde: point, pantalla: var): bool {
             if (r.archivo) Motor.correr(["xdg-open", r.archivo.replace(/\/[^/]*$/, "")]);
             else if (!Ventanas.menu(r.id ?? "", donde, pantalla)) return false;
