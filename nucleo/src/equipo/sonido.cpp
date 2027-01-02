@@ -13,6 +13,17 @@
 
 namespace horyzon {
 namespace {
+constexpr double grave = 45, agudo = 10000; // Hz: de la primera raya a la última
+constexpr float muyFuerte = 4;      // una muestra va de -1 a 1; un programa puede pasarse, pero un dato roto no tiene que mover el techo
+constexpr float escala = 4;         // un tono de volumen 1 da 1: la mitad está en las frecuencias negativas y la ventana de Hann se queda con otra mitad
+constexpr float masPorRaya = .55f;  // los agudos traen menos energía: cada raya se multiplica por 2 a la esto más que la anterior
+constexpr float techoCae = .995f, techoMinimo = .02f; // por paso. Más bajo el mínimo, y el ruido de fondo llenaría las rayas
+constexpr float silencio = .001f;   // -60 dB
+constexpr float contraste = .7f;    // menos de 1 levanta lo suave
+constexpr float sube = .75f, baja = .09f; // por paso: sube tres cuartos de lo que falta; baja parejo, así cae y no titila
+constexpr float apagada = .01f;
+constexpr int alturas = 24;         // más no se distingue
+constexpr int noEsta = 127;         // lo que devuelve una terminal cuando el programa no existe
 void fourier(std::vector<std::complex<float>> &a) {
     const size_t n = a.size();
     for (size_t i = 1, j = 0; i < n; ++i) { size_t b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) std::swap(a[i], a[j]); }
@@ -28,15 +39,15 @@ void fourier(std::vector<std::complex<float>> &a) {
 
 Rayas::Rayas() : cola_(ventana), forma_(ventana) {
     for (int i = 0; i < ventana; ++i) forma_[i] = .5f - .5f * std::cos(2 * std::numbers::pi_v<float> * i / (ventana - 1));
-    // De 45 Hz a 10 kHz en saltos iguales al oído; cada raya tiene al menos un valor propio.
-    for (int i = 0; i <= cuantas; ++i) cortes_[i] = int(45 * std::pow(10000. / 45, double(i) / cuantas) * ventana / ritmo);
+    // De grave a agudo en saltos iguales al oído; cada raya tiene al menos un valor propio.
+    for (int i = 0; i <= cuantas; ++i) cortes_[i] = int(grave * std::pow(agudo / grave, double(i) / cuantas) * ventana / ritmo);
     for (int i = 1; i <= cuantas; ++i) cortes_[i] = std::max(cortes_[i], cortes_[i - 1] + 1);
 }
 
 const Rayas::Valores &Rayas::sumar(std::span<const float> m) {
     const size_t n = std::min(m.size(), cola_.size());
     std::copy(cola_.begin() + n, cola_.end(), cola_.begin());
-    std::transform(m.end() - n, m.end(), cola_.end() - n, [](float x) { return std::isfinite(x) ? std::clamp(x, -4.f, 4.f) : 0.f; });
+    std::transform(m.end() - n, m.end(), cola_.end() - n, [](float x) { return std::isfinite(x) ? std::clamp(x, -muyFuerte, muyFuerte) : 0.f; });
     std::vector<std::complex<float>> f(ventana);
     for (int i = 0; i < ventana; ++i) f[i] = cola_[i] * forma_[i];
     fourier(f);
@@ -45,15 +56,15 @@ const Rayas::Valores &Rayas::sumar(std::span<const float> m) {
     for (int b = 0; b < cuantas; ++b) {
         float p = 0;
         for (int k = cortes_[b]; k < cortes_[b + 1]; ++k) p = std::max(p, std::abs(f[k]));
-        nuevo[b] = p * 4 / ventana * std::pow(2.f, .55f * b); // los agudos traen menos energía: se compensan
+        nuevo[b] = p * escala / ventana * std::pow(2.f, masPorRaya * b);
         mayor = std::max(mayor, nuevo[b]);
     }
-    // El techo sube enseguida y baja despacio, así se ve bien a cualquier volumen. Por debajo de -60 dB es silencio.
-    techo_ = std::max({mayor, techo_ * .995f, .02f});
+    // El techo sube enseguida y baja despacio, así se ve bien a cualquier volumen.
+    techo_ = std::max({mayor, techo_ * techoCae, techoMinimo});
     for (int b = 0; b < cuantas; ++b) {
-        const float x = nuevo[b] < .001f ? 0 : std::pow(nuevo[b] / techo_, .7f);
-        v_[b] = x >= v_[b] ? v_[b] + (x - v_[b]) * .75f : std::max(x, v_[b] - .09f);
-        if (v_[b] < .01f) v_[b] = 0;
+        const float x = nuevo[b] < silencio ? 0 : std::pow(nuevo[b] / techo_, contraste);
+        v_[b] = x >= v_[b] ? v_[b] + (x - v_[b]) * sube : std::max(x, v_[b] - baja);
+        if (v_[b] < apagada) v_[b] = 0;
     }
     return v_;
 }
@@ -71,7 +82,7 @@ Oido::Oido() {
         const int nada = open("/dev/null", O_RDWR);
         if (nada >= 0) { dup2(nada, STDIN_FILENO); dup2(nada, STDERR_FILENO); }
         execvp(a[0], const_cast<char **>(a));
-        _exit(127);
+        _exit(noEsta);
     }
     close(t[1]);
     fcntl(t[0], F_SETFL, O_NONBLOCK);
@@ -91,7 +102,7 @@ bool Oido::leer(std::array<int, Rayas::cuantas> &r, bool &cambio) {
         if ((hay_ += n) < sizeof bloque_) continue;
         hay_ = 0;
         const auto &v = rayas_.sumar(bloque_);
-        for (int i = 0; i < Rayas::cuantas; ++i) r[i] = int(std::lround(v[i] * 24)); // 24 alturas: más no se distingue
+        for (int i = 0; i < Rayas::cuantas; ++i) r[i] = int(std::lround(v[i] * alturas));
         if (r != ultimo_) { ultimo_ = r; cambio = true; }
     }
     return errno == EAGAIN || errno == EINTR;

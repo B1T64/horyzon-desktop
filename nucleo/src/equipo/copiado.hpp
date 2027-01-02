@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
+#include "base/unidades.hpp"
 #include <deque>
 #include <functional>
 #include <memory>
@@ -12,7 +13,8 @@ struct Copia { unsigned long id; std::string texto; bool fija = false; std::stri
 // La lista sola, sin Wayland, para poder probarla.
 class Historial {
 public:
-    size_t maximo = 60, largoMaximo = 1 << 20, maximoImagenes = 12, largoImagen = 12 << 20;
+    // NOLINTNEXTLINE(readability-magic-numbers): el nombre ya dice qué es cada uno; los largos, en bytes
+    size_t maximo = 60, largoMaximo = mebi, maximoImagenes = 12, largoImagen = 12 * mebi;
     bool agregar(std::string texto, std::string tipo = "");
     bool fijar(unsigned long id);
     bool borrar(unsigned long id);

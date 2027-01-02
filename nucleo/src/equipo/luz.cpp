@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <vector>
@@ -14,7 +15,8 @@
 
 namespace horyzon {
 namespace {
-std::array<double, 3> cuerpoNegro(double k) {
+constexpr int masCalido = 1000; // kelvin: la aproximación vale desde ahí
+Colores cuerpoNegro(double k) { // los números son los de Helland: sus curvas ajustadas a las medidas
     const double t = k / 100;
     const double r = t <= 66 ? 255 : 329.698727446 * std::pow(t - 60, -0.1332047592);
     const double g = t <= 66 ? 99.4708025861 * std::log(t) - 161.1195681661 : 288.1221695283 * std::pow(t - 60, -0.0755148492);
@@ -22,11 +24,11 @@ std::array<double, 3> cuerpoNegro(double k) {
     return {r, g, b};
 }
 }
-std::array<double, 3> blanco(int kelvin) {
-    if (kelvin >= 6500) return {1, 1, 1};
-    const auto c = cuerpoNegro(std::max(kelvin, 1000)), n = cuerpoNegro(6500);
-    std::array<double, 3> r;
-    for (int i = 0; i < 3; ++i) r[i] = std::clamp(c[i] / n[i], 0., 1.);
+Colores blanco(int kelvin) {
+    if (kelvin >= Luz::normal) return {1, 1, 1};
+    const auto c = cuerpoNegro(std::max(kelvin, masCalido)), n = cuerpoNegro(Luz::normal);
+    Colores r;
+    for (size_t i = 0; i < r.size(); ++i) r[i] = std::clamp(c[i] / n[i], 0., 1.);
     return r;
 }
 
@@ -61,7 +63,7 @@ Luz::~Luz() {
 
 bool Luz::poner(int kelvin) {
     if (!d_->gestor) return false;
-    if (kelvin >= 6500) { d_->soltar(); return wl_display_roundtrip(d_->pantalla) >= 0; }
+    if (kelvin >= normal) { d_->soltar(); return wl_display_roundtrip(d_->pantalla) >= 0; }
     static const zwlr_gamma_control_v1_listener l{
         [](void *u, zwlr_gamma_control_v1 *, uint32_t t) { static_cast<Dentro::Pantalla *>(u)->tamano = t; },
         [](void *u, zwlr_gamma_control_v1 *c) { auto &p = *static_cast<Dentro::Pantalla *>(u); zwlr_gamma_control_v1_destroy(c); p.control = nullptr; p.tamano = 0; }};
@@ -72,10 +74,11 @@ bool Luz::poner(int kelvin) {
     bool bien = false;
     for (auto &p : d_->todas) {
         if (!p->control || p->tamano < 2) continue;
-        std::vector<uint16_t> tabla(size_t(p->tamano) * 3);
-        for (int k = 0; k < 3; ++k) for (uint32_t i = 0; i < p->tamano; ++i) tabla[k * p->tamano + i] = std::lround(65535. * i / (p->tamano - 1) * c[k]);
+        constexpr double maximo = std::numeric_limits<uint16_t>::max();
+        std::vector<uint16_t> tabla(size_t(p->tamano) * c.size());
+        for (size_t k = 0; k < c.size(); ++k) for (uint32_t i = 0; i < p->tamano; ++i) tabla[k * p->tamano + i] = std::lround(maximo * i / (p->tamano - 1) * c[k]);
         const int fd = memfd_create("horyzon-luz", MFD_CLOEXEC);
-        const ssize_t largo = tabla.size() * 2;
+        const ssize_t largo = tabla.size() * sizeof tabla[0];
         if (fd >= 0 && write(fd, tabla.data(), largo) == largo) { lseek(fd, 0, SEEK_SET); zwlr_gamma_control_v1_set_gamma(p->control, fd); bien = true; }
         if (fd >= 0) { wl_display_flush(d_->pantalla); close(fd); }
     }
