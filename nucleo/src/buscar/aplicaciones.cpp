@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
+#include <libintl.h>
 #include <sstream>
 #include <unordered_set>
 
@@ -135,7 +136,22 @@ struct Lanzador { // un .desktop: de cada dato repetido vale el último; esconde
         datos[std::move(k)] = std::move(v);
     }
     std::string dato(const std::string &k) const { const auto i = datos.find(k); return i == datos.end() ? "" : i->second; }
-    std::string traducido(const std::string &k) const { const auto v = dato(k + idioma); return v.empty() ? dato(k) : v; }
+    // Vacío si no hay. Los programas de Ubuntu traen el texto solo en inglés y dicen en qué catálogo de gettext está el resto:
+    // IDEA de GLib (gkeyfile.c, LGPL-2.1-or-later), que mira estas mismas tres claves y también prefiere lo que diga el archivo.
+    std::string traduccion(const std::string &k) const {
+        if (auto v = dato(k + idioma); !v.empty()) return v;
+        const std::string original = dato(k);
+        if (original.empty()) return ""; // al texto vacío, gettext contesta con los datos del catálogo
+        for (const char *clave : {"X-GNOME-Gettext-Domain", "X-Ubuntu-Gettext-Domain", "X-Debian-Gettext-Domain"}) {
+            const std::string catalogo = dato(clave);
+            if (catalogo.empty()) continue;
+            bind_textdomain_codeset(catalogo.c_str(), "UTF-8");
+            const char *v = dgettext(catalogo.c_str(), original.c_str());
+            return v == original ? "" : v;
+        }
+        return "";
+    }
+    std::string traducido(const std::string &k) const { const auto v = traduccion(k); return v.empty() ? dato(k) : v; }
 };
 }
 
@@ -143,10 +159,11 @@ void Aplicaciones::leer(const fs::path &archivo, const std::string &id) {
     const Lanzador l(archivo, idioma_);
     Aplicacion a;
     a.id = id;
-    a.nombre = l.traducido("Name");
     a.icono = l.dato("Icon");
     const std::string exec = l.dato("Exec");
-    if (l.dato("Type") != "Application" || l.escondido || a.nombre.empty() || exec.empty()) return;
+    if (l.dato("Type") != "Application" || l.escondido || exec.empty()) return; // antes de traducir: de los escondidos no hace falta abrir el catálogo
+    a.nombre = l.traducido("Name");
+    if (a.nombre.empty()) return;
     a.comando = separarExec(exec, a.nombre, a.icono);
     if (a.comando.empty()) return;
     a.clase = l.dato("StartupWMClass");
@@ -157,7 +174,7 @@ void Aplicaciones::leer(const fs::path &archivo, const std::string &id) {
     a.detalle = !generico.empty() && generico != a.nombre ? generico : l.traducido("Comment");
     a.ficha.nombre = Texto(a.nombre);
     a.ficha.generico = Texto(generico);
-    a.ficha.claves = Texto(l.dato("Keywords" + l.idioma) + ";" + l.dato("Keywords") + (nombre != a.nombre ? ";" + nombre : "")); // también por el nombre en inglés
+    a.ficha.claves = Texto(l.traduccion("Keywords") + ";" + l.dato("Keywords") + (nombre != a.nombre ? ";" + nombre : "")); // también por el nombre en inglés
     a.ficha.id = Texto(id);
     apps_.push_back(std::move(a));
 }
