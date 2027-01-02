@@ -40,7 +40,7 @@ struct Escena { // una casa vacía con dos programas, dos ventanas acomodadas (2
     Entorno casa{"HOME", c.r}, sesion{"XDG_RUNTIME_DIR", c.r}, config{"XDG_CONFIG_HOME", c.r / "config"}, estado{"XDG_STATE_HOME", c.r / "estado"}, datos{"XDG_DATA_HOME", c.r / "datos"}, mas{"XDG_DATA_DIRS", "/nada"}, pantalla{"WAYLAND_DISPLAY", "prueba"}, idioma{"LANG", "es_AR.UTF-8"};
     std::unique_ptr<Motor> m;
     Escena() {
-        c.escribir("datos/applications/uno.desktop", "[Desktop Entry]\nType=Application\nName=Uno\nComment=El primero\nExec=uno %U\nIcon=i1\n");
+        c.escribir("datos/applications/uno.desktop", "[Desktop Entry]\nType=Application\nName=Uno\nComment=El primero\nKeywords=zqxunico;\nExec=uno %U\nIcon=i1\n");
         c.escribir("datos/applications/dos.desktop", "[Desktop Entry]\nType=Application\nName=Dos\nExec=dos\nIcon=i2\nTerminal=true\nCategories=Game;\n");
         en([&] { m = std::make_unique<Motor>(json{{"buscarArchivos", false}, {"achicar", false}}, std::make_unique<Falso>()); });
         cuenta(R"({"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"X","is_active":true,"is_focused":true},{"id":5,"idx":2,"name":null,"output":"X","is_active":false,"is_focused":false}]}})");
@@ -114,15 +114,16 @@ TEST_CASE("pedidos: la pantalla se prueba, se deja o se vuelve") {
 TEST_CASE("pedidos: buscar, fichas y avisos para la interfaz") {
     Escena e;
     const json uno{{"id", "uno"}, {"nombre", "Uno"}, {"detalle", "El primero"}, {"icono", "i1"}};
-    auto r = e.dice(R"({"hace":"buscar","texto":"uno"})");
-    CHECK(r["tipo"] == "resultados"); CHECK(r["texto"] == "uno"); REQUIRE(r["lista"].size() == 2);
-    CHECK(r["lista"][0] == uno); CHECK(r["lista"][1]["comando"] == json{"xdg-open", "https://duckduckgo.com/?q=uno"});
+    // Una palabra que no tenga ningún programa de la PC: los de snap y flatpak se suman siempre.
+    auto r = e.dice(R"({"hace":"buscar","texto":"zqxunico"})");
+    CHECK(r["tipo"] == "resultados"); CHECK(r["texto"] == "zqxunico"); REQUIRE(r["lista"].size() == 2);
+    CHECK(r["lista"][0] == uno); CHECK(r["lista"][1]["comando"] == json{"xdg-open", "https://duckduckgo.com/?q=zqxunico"});
     CHECK(e.dice(R"({"hace":"buscar","texto":"2+2"})")["lista"][0]["cuenta"] == "4");
     CHECK(e.dice(R"({"hace":"buscar","texto":"ñ o"})")["lista"].back()["comando"][1] == "https://duckduckgo.com/?q=%C3%B1%20o");
     CHECK(e.dice(R"({"hace":"buscar","texto":"","maximo":1})")["lista"].size() == 1);
     CHECK(e.dice(R"({"hace":"buscar","texto":"","maximo":1,"todos":true})")["lista"].size() >= 2); // los dos de acá, y los de snap y flatpak que tenga la PC
-    CHECK(e.dice(R"({"hace":"buscar","texto":"uno","todos":true})") == e.dice(R"({"hace":"buscar","texto":"uno"})")); // escribiendo, busca como siempre
-    CHECK(e.dice(R"({"hace":"fichas","ids":["nada","uno"]})") == json{{"tipo", "fichas"}, {"lista", {uno}}});
+    CHECK(e.dice(R"({"hace":"buscar","texto":"zqxunico","todos":true})") == e.dice(R"({"hace":"buscar","texto":"zqxunico"})")); // escribiendo, busca como siempre
+    CHECK(e.dice(R"({"hace":"fichas","ids":["no/está","uno"]})") == json{{"tipo", "fichas"}, {"lista", {uno}}});
     CHECK(e.dice(R"({"hace":"mostrar","dato":"control"})") == json{{"tipo", "mostrar"}, {"que", "control"}});
     CHECK(e.dice(R"({"hace":"captura","dato":"video"})") == json{{"tipo", "mostrar"}, {"que", "captura video"}});
     CHECK(e.dice(R"({"hace":"nota","titulo":"a","texto":"b","icono":"c"})") == json{{"tipo", "nota"}, {"titulo", "a"}, {"texto", "b"}, {"icono", "c"}});

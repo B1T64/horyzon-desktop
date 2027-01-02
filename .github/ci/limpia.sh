@@ -12,8 +12,9 @@ programas sudo
 useradd -m -s /bin/bash persona; echo 'persona ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/persona
 como() { runuser -u persona -- env HOME=/home/persona HORYZON_ORIGEN="$repo" HORYZON_VERSION=HEAD LIBGL_ALWAYS_SOFTWARE=1 HORYZON_LENTO="${HORYZON_LENTO:-2}" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' "$@"; }
 # Como en una PC usada, que ya tiene programas de snap y de flatpak en el menú: una prueba que no los esperaba cortaba la instalación.
+# Se llama igual que uno de los de mentira de las pruebas, para que moleste.
 for d in /var/lib/snapd/desktop/applications /var/lib/flatpak/exports/share/applications; do
-  install -d "$d"; printf '[Desktop Entry]\nType=Application\nName=Ya estaba\nExec=true\n' > "$d/ya-estaba.desktop"
+  install -d "$d"; printf '[Desktop Entry]\nType=Application\nName=Uno\nExec=true\n' > "$d/ya-estaba.desktop"
 done
 # HORYZON_VERSION=HEAD: se prueba lo que trae este cambio, no la última versión publicada.
 # Por la entrada, igual que con curl: así se nota si algo se come el resto del guion.
