@@ -161,6 +161,9 @@ Panel {
                 }
             }
 
+            Titulo { visible: entrada.visible; text: "MOUSE Y TECLADO" }
+            MouseTeclado { id: entrada; width: todo.util; spacing: todo.spacing }
+
             Titulo { text: "CLIMA Y BUSCADOR" }
             Renglon {
                 texto: "Ciudad"

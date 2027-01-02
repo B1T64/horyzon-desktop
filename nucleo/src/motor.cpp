@@ -257,6 +257,7 @@ void Motor::aplicarAjustes() {
     achicar_ = achicar;
     grupos_.verFormas(achicar_);
     ajustes_.escribirNiri(config_ / "niri.kdl", fs::path(entorno("HORYZON_CARPETA")) / "niri/efectos");
+    ajustes_.escribirEntrada(config_ / "entrada.kdl");
     cambio_ = true;
 }
 

@@ -82,6 +82,7 @@ private:
     void probarPantalla(const json &p);
     void dejarPantalla(const json &p);
     void decirPantallas();
+    void decirTeclados(const json &p);
     void forzar(const json &p);
     void noSePuedeForzar();
     void nombrar(const json &p);

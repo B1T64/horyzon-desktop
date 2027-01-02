@@ -83,7 +83,7 @@ La primera vez que entrás, una tarjeta muestra cuatro cosas que se hacen con el
 | Reloj | Windows+N | Avisos, calendario, clima y cuenta regresiva |
 | Parlante | | Sonido: volumen, por dónde sale, cada programa y micrófono. Rueda: volumen. Clic derecho: callar |
 | Engranaje | Windows+A | Panel de control: red, bluetooth, volumen, música, USB, luz nocturna, no molestar, que no se apague la pantalla, energía |
-| Panel → Ajustes | | Fondo y cada cuánto cambia, colores (también sacados del fondo), efectos, dock, rayas, que entren todas las ventanas, reabrir lo que tenías, bloqueo, luz nocturna, ciudad del clima |
+| Panel → Ajustes | | Fondo y cada cuánto cambia, colores (también sacados del fondo), efectos, dock, rayas, que entren todas las ventanas, reabrir lo que tenías, bloqueo, luz nocturna, mouse y teclado, ciudad del clima |
 | Panel → Bloquear | Windows+L | Bloquea; solo, a los 5 minutos (jugando, no) |
 | Panel → Copiar texto / color | Windows+Mayús+T / C | Copia letras de cualquier parte de la pantalla, o un color |
 | Panel → Grabar | Windows+Mayús+R | Graba en Videos la zona o la pantalla que elijas, con el sonido pero sin el micrófono; otra vez, para |
@@ -121,6 +121,8 @@ Con Hyprland no van: la vista de todas las ventanas (se abre el buscador), las v
 Si queda poca memoria, avisa y ofrece cerrar lo que más ocupa.
 
 En Ajustes, Pantalla, se elige el tamaño de las cosas, la resolución y las veces por segundo de cada monitor. El cambio vuelve solo a los 15 segundos si no decís que se ve bien, o antes con Escape. Por ahora, solo con niri.
+
+En Mouse y teclado: velocidad, aceleración, rueda al revés, para zurdos y el idioma del teclado, que se busca por su nombre. Se aplica al momento. Mientras no elijas nada manda tu `pc.kdl`; lo que elijas del mouse reemplaza entera su sección `mouse`, porque niri no las mezcla, y «Olvidar» vuelve a la tuya. También solo con niri.
 
 Si pedís cerrar una ventana y el programa no contesta en 5 segundos, sale un aviso con Forzar y Esperar. No sale si está preguntando si guardar, y nunca se fuerza solo. También anda con programas X11.
 

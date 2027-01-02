@@ -17,6 +17,7 @@ La primera con número.
 - **Cerrar una ventana con el mouse** desde la barra y desde el buscador, y a la fuerza si no responde.
 - **Si un programa no se cierra**, a los 5 segundos sale un aviso con Forzar y Esperar. Nunca se fuerza solo.
 - **Ajustes, Pantalla:** tamaño de las cosas, resolución y veces por segundo. Si no se ve bien, vuelve solo a los 15 segundos.
+- **Ajustes, Mouse y teclado:** velocidad, aceleración, rueda al revés, para zurdos y el idioma del teclado, con un lugar para probarlo.
 - **El botón Todos del buscador** muestra tus programas de la A a la Z, y los de Ubuntu se encuentran por su nombre en español.
 - **Los avisos no se pierden** si se cae la barra.
 - **El fondo propio tiene 12 lugares y 7 climas.** Los árboles tienen ramas y hojas, y el pasto de cerca es pasto. El mismo número da otro lugar que antes; los ya guardados no se tocan y se reemplazan al usarse.

@@ -21,7 +21,7 @@ probar() { # cómo cambiar la configuración, y qué decir
   [ -z "$2" ] || echo "$donde. $2 Arreglalo y volvé a entrar." > "$aviso"
   echo "$otra"; exit 0
 }
-sinPc='/horyzon\/pc\.kdl"/d' sinNiri='/horyzon\/niri\.kdl"/d' # niri.kdl lo escribe Horyzon: al abrir lo hace de nuevo, y no hay nada que avisar
+sinPc='/horyzon\/pc\.kdl"/d' sinNiri='/horyzon\/(niri|entrada)\.kdl"/d' # a estos los escribe Horyzon: al abrir los hace de nuevo, y no hay nada que avisar
 [ ! -f "$bueno" ] || probar "s|\"~/.config/horyzon/pc.kdl\"|\"$bueno\"|" "Sigo con el último que anduvo."
 probar "$sinNiri"
 probar "$sinPc" "Sigo sin él: el teclado puede ser otro."

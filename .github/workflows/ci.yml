@@ -153,7 +153,7 @@ jobs:
           - { grupo: 7, guiones: clima grupos espiral catalogo corte juegox todos }
           - { grupo: 8, guiones: rayas iconos fondo escritorios inactiva sinred caos bloqueomonitores }
           - { grupo: 9, guiones: musica botones acercar editar dormir actualizar avisos noresponde dibujos internet }
-          - { grupo: 10, guiones: guardar aparatos bandeja monitores cerrarventana solo partes pantallaver }
+          - { grupo: 10, guiones: guardar aparatos bandeja monitores cerrarventana solo partes pantallaver entrada }
           - { grupo: instalado, guiones: instalado }
           - { grupo: hyprland, vkms: "1", guiones: hypr hyprvista avisabloqueohypr, permisos: "--device /dev/dri -v /run/udev:/run/udev:ro --cap-add SYS_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined" }
     steps:

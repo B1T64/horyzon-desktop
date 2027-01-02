@@ -3,6 +3,7 @@
 #include "buscar/calculo.hpp"
 #include "motor.hpp"
 #include "base/texto.hpp"
+#include "equipo/entrada.hpp"
 #include <algorithm>
 #include <csignal>
 #include <cstdio>
@@ -139,6 +140,12 @@ void Motor::decirPantallas() {
     if (const auto t = prueba_.pendiente()) r["quedan"] = std::max(0., std::chrono::duration<double>(*t - Reloj::now()).count()); // segundos para decir que se ve bien
     decir(r);
 }
+void Motor::decirTeclados(const json &p) { // el que está puesto lo dice niri, venga de Ajustes o de pc.kdl
+    constexpr const char *hay = "/Ok/KeyboardLayouts/names", *cual = "/Ok/KeyboardLayouts/current_idx";
+    const json r = ordenar("KeyboardLayouts"), nombres = r.contains(json::json_pointer(hay)) ? r[json::json_pointer(hay)] : json::array(); // si niri no contesta, no hay nombre, pero sí lista
+    const size_t i = r.contains(json::json_pointer(cual)) ? r[json::json_pointer(cual)].get<size_t>() : 0;
+    decir({{"tipo", "teclados"}, {"puesto", i < nombres.size() ? nombreTeclado(nombres[i]) : ""}, {"lista", teclados(p.value("dato", ""))}});
+}
 void Motor::probarPantalla(const json &p) {
     if (!prueba_.empezar(p, Reloj::now())) decir({{"tipo", "nota"}, {"titulo", "No pude cambiar la pantalla"}, {"texto", "Quedó como estaba"}, {"icono", "dialog-warning"}});
     decirPantallas();
@@ -239,7 +246,7 @@ const Motor::Pedidos &Motor::pedidos() {
         {"vaciar", [](M &m, J &) { m.copiado_.historial.vaciar(); m.cambioCopiado_ = true; }},
         // La PC
         {"medir", &M::medir}, {"luz", &M::luz},
-        {"pantallas", [](M &m, J &) { m.decirPantallas(); }}, {"probarPantalla", &M::probarPantalla}, {"dejarPantalla", &M::dejarPantalla},
+        {"pantallas", [](M &m, J &) { m.decirPantallas(); }}, {"probarPantalla", &M::probarPantalla}, {"dejarPantalla", &M::dejarPantalla}, {"teclados", &M::decirTeclados},
         {"volverPantalla", [](M &m, J &) { m.prueba_.volver(); m.decirPantallas(); }},
         {"terminar", [](M &m, J &p) { m.decir({{"tipo", "terminado"}, {"nombre", p.at("nombre")}, {"cuantos", Sistema::cerrar(p.at("nombre"), p.at("procesos"), p.value("fuerza", false))}}); }},
         {"oir", [](M &m, J &p) { if (p.at("dato") != "si") m.dejarDeOir(); else if (!m.oido_) m.oido_ = std::make_unique<Oido>(); }},
