@@ -342,11 +342,17 @@ LazyLoader {
                     visible: !cesto.tirar
                     anchors.centerIn: parent
                     spacing: 8
-                    Letra { anchors.verticalCenter: parent.verticalCenter; rightPadding: 8; color: taller.aviso ? Tema.segundo : Tema.texto; text: taller.aviso || "Arrastrá para mover · clic para ver adentro · clic derecho para agregar · rueda para agrandar" }
-                    Boton { implicitHeight: Tema.altoBoton; anchors.verticalCenter: parent.verticalCenter; relleno: true; onTocado: taller.abrirCatalogo(taller.width / 2, taller.height / 2); Row { spacing: Tema.juntas; Simbolo { nombre: "list-add-symbolic"; implicitSize: 14; anchors.verticalCenter: parent.verticalCenter } Letra { text: "Agregar" } } }
-                    Boton { visible: Diseno.pasado.length > 0; implicitHeight: Tema.altoBoton; anchors.verticalCenter: parent.verticalCenter; relleno: true; seguido: true; onTocado: Diseno.deshacer(); Letra { text: "Deshacer" } }
-                    Boton { implicitHeight: Tema.altoBoton; anchors.verticalCenter: parent.verticalCenter; relleno: true; onTocado: { Diseno.restaurar(); taller.decir("Como venía de fábrica. “Deshacer” vuelve a lo tuyo"); } Letra { text: "Como venía" } }
-                    Boton { implicitHeight: Tema.altoBoton; anchors.verticalCenter: parent.verticalCenter; activo: true; onTocado: Motor.panel = ""; Letra { text: "Listo (Esc)" } }
+                    // En una pantalla angosta se acorta el texto, no los botones.
+                    Letra { width: Math.min(implicitWidth, taller.width - botones.width - 60); anchors.verticalCenter: parent.verticalCenter; rightPadding: 8; color: taller.aviso ? Tema.segundo : Tema.texto; text: taller.aviso || "Arrastrá para mover · clic para ver adentro · clic derecho para agregar · rueda para agrandar" }
+                    Row {
+                        id: botones
+                        spacing: parent.spacing
+                        anchors.verticalCenter: parent.verticalCenter
+                        Boton { implicitHeight: Tema.altoBoton; anchors.verticalCenter: parent.verticalCenter; relleno: true; onTocado: taller.abrirCatalogo(taller.width / 2, taller.height / 2); Row { spacing: Tema.juntas; Simbolo { nombre: "list-add-symbolic"; implicitSize: 14; anchors.verticalCenter: parent.verticalCenter } Letra { text: "Agregar" } } }
+                        Boton { visible: Diseno.pasado.length > 0; implicitHeight: Tema.altoBoton; anchors.verticalCenter: parent.verticalCenter; relleno: true; seguido: true; onTocado: Diseno.deshacer(); Letra { text: "Deshacer" } }
+                        Boton { implicitHeight: Tema.altoBoton; anchors.verticalCenter: parent.verticalCenter; relleno: true; onTocado: { Diseno.restaurar(); taller.decir("Como venía de fábrica. “Deshacer” vuelve a lo tuyo"); } Letra { text: "Como venía" } }
+                        Boton { implicitHeight: Tema.altoBoton; anchors.verticalCenter: parent.verticalCenter; activo: true; onTocado: Motor.panel = ""; Letra { text: "Listo (Esc)" } }
+                    }
                 }
             }
         }

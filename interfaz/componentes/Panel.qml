@@ -34,7 +34,7 @@ LazyLoader {
         Foco {}
         Vidrio {
             id: caja
-            width: cargador.ancho
+            width: Math.min(cargador.ancho, ventana.width - 2 * Diseno.margen) // en una pantalla angosta, lo que entre
             // Sigue a la pieza que lo abre: del lado de la barra donde esté, o junto a ella si está suelta.
             readonly property string zona: cargador.arriba >= 0 ? "" : Diseno.lugar(Motor.panel)
             readonly property var pieza: zona === "suelta" ? Diseno.caja(Motor.panel) : null

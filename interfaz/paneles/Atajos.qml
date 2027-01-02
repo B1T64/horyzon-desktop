@@ -12,7 +12,13 @@ Panel {
     arriba: 64
     Item {
         id: todo
-        property var grupos: []
+        property var leidos: []
+        readonly property int renglon: 356
+        readonly property int cuantas: Math.max(1, Math.min(3, Math.floor((width - 48 + filas.spacing) / (renglon + filas.spacing)))) // columnas que entran en esta pantalla
+        readonly property var grupos: { // cada grupo va a la columna más corta
+            const altos = Array(cuantas).fill(0);
+            return leidos.map(g => { const c = altos.indexOf(Math.min(...altos)); altos[c] += g.l.length + 2; return Object.assign({ c }, g); });
+        }
         readonly property string busca: Catalogo.llano(campo.texto)
         // En minúscula: niri y Hyprland no escriben igual las mismas teclas.
         readonly property var teclas: ({ mod: "Windows", super: "Windows", shift: "Mayús", ctrl: "Ctrl", alt: "Alt", return: "Enter", escape: "Esc", space: "Espacio", left: "←", right: "→", up: "↑", down: "↓", comma: ",", period: ".", print: "Impr Pant", grave: "|", delete: "Supr",
@@ -30,22 +36,20 @@ Panel {
                 else if (h && r.length) r[r.length - 1].l.push({ k: [...h[1].split(" ").filter(x => x), h[2]].map(tecla), t: h[3] });
                 else if (a && r.length) r[r.length - 1].l.push({ k: a[1].split("+").map(tecla), t: a[2] ?? a[3] });
             }
-            // Cada grupo va a la columna más corta.
-            const altos = [0, 0, 0];
-            grupos = r.filter(g => g.l.length).map(g => { const c = altos.indexOf(Math.min(...altos)); altos[c] += g.l.length + 2; return Object.assign({ c }, g); });
+            leidos = r.filter(g => g.l.length);
         }
         FileView { path: Quickshell.shellPath(Motor.niri ? "../niri/horyzon.kdl" : "../hyprland/horyzon.conf"); onLoaded: todo.leer(text()) }
         Letra { x: 24; y: 24; text: "Atajos"; tamano: Tema.letraPanel; fuerte: true }
         Campo { id: campo; anchors { right: parent.right; top: parent.top; margins: 18 } width: 320; vacio: "Buscar un atajo"; Component.onCompleted: entrada.forceActiveFocus() }
         Flickable {
             anchors { fill: parent; topMargin: 76; leftMargin: 24; rightMargin: 24; bottomMargin: 16 }
-            contentHeight: Math.max(...[0, 1, 2].map(c => columnas.itemAt(c)?.height ?? 0))
+            contentHeight: filas.height
             clip: true
             Row {
+                id: filas
                 spacing: 32
                 Repeater {
-                    id: columnas
-                    model: 3
+                    model: todo.cuantas
                     Column {
                         id: columna
                         required property int index
@@ -64,7 +68,7 @@ Panel {
                                     Item {
                                         id: uno
                                         required property var modelData
-                                        width: 356; height: 30
+                                        width: todo.renglon; height: 30
                                         Letra { anchors.verticalCenter: parent.verticalCenter; width: parent.width - juntas.width - 10; text: uno.modelData.t }
                                         Row {
                                             id: juntas
