@@ -31,10 +31,13 @@ Motor::Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
     : config_(entorno("XDG_CONFIG_HOME", entorno("HOME") + "/.config") + "/horyzon"), ajustes_(std::move(fabrica), config_ / "ajustes.json"), ventanas_(std::move(ventanas)), archivos_(entorno("HOME")),
       apps_(Aplicaciones::carpetasDelSistema(), fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon/uso", entorno("LANG", "es").substr(0, 2)),
       cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), cuadros_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
+    std::error_code e;
+    // La primera vez: ni ajustes propios ni programas abiertos desde acá. Se mira antes de traer lo de GNOME, que crea ese archivo, y queda anotado hasta que cierre la tarjeta.
+    if (!fs::exists(config_ / "ajustes.json", e) && !fs::exists(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon/uso", e) && ajustes_.todos().value("bienvenida", true))
+        ajustes_.cambiar({{"bienvenida", true}});
     apps_.importarGnome(fs::path(entorno("HOME")) / ".local/share/gnome-shell/application_state");
     aplicarAjustes();
     copias_ = fs::path(entorno("XDG_RUNTIME_DIR")) / ("horyzon-copias-" + entorno("WAYLAND_DISPLAY", "0"));
-    std::error_code e;
     fs::remove_all(copias_, e);
     fs::create_directory(copias_, e);
     fs::permissions(copias_, fs::perms::owner_all, e);

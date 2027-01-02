@@ -176,6 +176,25 @@ TEST_CASE("abrirGrupo: cada uno va a su grupo, y lo que no está instalado se sa
     CHECK(std::ranges::count_if(abre, [](const std::string &l) { return l.starts_with("MoveWindowToWorkspace") && l.find(R"("Id":5)") != std::string::npos; }) == 1);
 }
 
+TEST_CASE("la primera vez: la tarjeta es solo para quien nunca usó Horyzon, y queda pendiente hasta que la cierra") {
+    Escena e;
+    const fs::path ajustes = e.c.r / "config/horyzon/ajustes.json", uso = e.c.r / "estado/horyzon/uso";
+    const auto arranca = [&](const json &fabrica = json::object()) {
+        e.en([&] { e.m.reset(); e.m = std::make_unique<Motor>(fabrica, std::make_unique<Falso>()); });
+        std::ifstream f(ajustes);
+        return f ? json::parse(f) : json();
+    };
+    const auto limpia = [&] { fs::remove(ajustes); fs::remove(uso); };
+    const json pendiente{{"bienvenida", true}}, cerrada{{"bienvenida", false}}, otros{{"rayas", true}};
+    e.c.escribir(".local/share/gnome-shell/application_state", R"(<application-state><context id=""><application id="uno.desktop" score="9" last-seen="1"/></context></application-state>)");
+    limpia(); CHECK(arranca() == pendiente); CHECK(fs::exists(uso)); // lo de GNOME crea ese archivo: se mira antes
+    CHECK(arranca() == pendiente);                                    // se cayó sin que la cierre
+    e.pedir(R"({"hace":"ajustar","parche":{"bienvenida":false}})"); CHECK(arranca() == cerrada);
+    fs::remove(ajustes); CHECK(arranca().is_null()); // ya abrió programas desde acá
+    limpia(); e.c.escribir("config/horyzon/ajustes.json", otros.dump()); CHECK(arranca() == otros); // ya cambió algo
+    limpia(); CHECK(arranca(cerrada).is_null());     // de fábrica no va: las demás pruebas
+}
+
 TEST_CASE("forzar: mata al programa, pero nunca al traductor de X11, que es de todas") {
     Escena e;
     for (const bool x11 : {false, true}) {

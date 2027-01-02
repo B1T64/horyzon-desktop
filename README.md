@@ -43,6 +43,8 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 
 ## Uso
 
+La primera vez que entrás, una tarjeta muestra cuatro cosas que se hacen con el mouse. Se va con un clic y no vuelve.
+
 | Mouse | Teclado | Hace |
 |---|---|---|
 | Lupa | Windows+Espacio | Abrir, calcular, convertir |
