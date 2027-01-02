@@ -91,7 +91,7 @@ TEST_CASE("pedidos: las órdenes que van derecho al motor de ventanas") {
 TEST_CASE("pedidos: lo que no se entiende se ignora y no rompe nada") {
     Escena e;
     for (const char *p : {"", "{", "[]", "7", "null", "{}", R"({"hace":7})", R"({"hace":null})", R"({"hace":""})", R"({"hace":"inventado"})", R"({"hace":"cerrar"})", R"({"hace":"escritorio"})", R"({"hace":"enfocar","id":"a"})", R"({"hace":"ancho","id":2,"dato":"x"})",
-        R"({"hace":"buscar"})", R"({"hace":"fichas","ids":7})", R"({"hace":"captura","id":2})", R"({"hace":"mostrar"})", R"({"hace":"terminar","nombre":"x"})", R"({"hace":"dock","ancho":"x"})", R"({"hace":"fijar","id":99})", R"({"hace":"seguir","id":99})", R"({"hace":"forzar","id":99})", R"({"hace":"copiarImagen","ruta":"/dev/zero"})"}) { CAPTURE(p); CHECK(e.pedir(p).empty()); }
+        R"({"hace":"buscar"})", R"({"hace":"calcular"})", R"({"hace":"calcular","texto":7})", R"({"hace":"fichas","ids":7})", R"({"hace":"captura","id":2})", R"({"hace":"mostrar"})", R"({"hace":"terminar","nombre":"x"})", R"({"hace":"dock","ancho":"x"})", R"({"hace":"fijar","id":99})", R"({"hace":"seguir","id":99})", R"({"hace":"forzar","id":99})", R"({"hace":"copiarImagen","ruta":"/dev/zero"})"}) { CAPTURE(p); CHECK(e.pedir(p).empty()); }
     CHECK(e.pedir(R"({"hace":"vista"})").size() == 1);
 }
 
@@ -119,6 +119,8 @@ TEST_CASE("pedidos: buscar, fichas y avisos para la interfaz") {
     CHECK(r["tipo"] == "resultados"); CHECK(r["texto"] == "zqxunico"); REQUIRE(r["lista"].size() == 2);
     CHECK(r["lista"][0] == uno); CHECK(r["lista"][1]["comando"] == json{"xdg-open", "https://duckduckgo.com/?q=zqxunico"});
     CHECK(e.dice(R"({"hace":"buscar","texto":"2+2"})")["lista"][0]["cuenta"] == "4");
+    CHECK(e.dice(R"({"hace":"calcular","texto":"2+3*4"})") == json{{"tipo", "calculo"}, {"texto", "2+3*4"}, {"cuenta", "14"}});
+    CHECK(e.dice(R"({"hace":"calcular","texto":"1 km a m"})")["cuenta"] == "1000 m"); CHECK(e.dice(R"({"hace":"calcular","texto":"2+"})")["cuenta"] == "");
     CHECK(e.dice(R"({"hace":"buscar","texto":"ñ o"})")["lista"].back()["comando"][1] == "https://duckduckgo.com/?q=%C3%B1%20o");
     CHECK(e.dice(R"({"hace":"buscar","texto":"","maximo":1})")["lista"].size() == 1);
     CHECK(e.dice(R"({"hace":"buscar","texto":"","maximo":1,"todos":true})")["lista"].size() >= 2); // los dos de acá, y los de snap y flatpak que tenga la PC
