@@ -3,7 +3,7 @@
 in vec2 uv; out vec4 sale;
 uniform sampler2D tPasa, tCielo, tEstrellas, tPasto;
 uniform vec2 tam; uniform float zoom, horizonte, ojo, vuelta, pasadas;
-uniform float nieve, cirros, hayPasto; uniform vec2 sitio, halos;
+uniform float nieve, cirros, hayPasto, orilla; uniform vec2 sitio, halos;
 uniform vec3 luz; uniform float luzE;              // la que manda: sol o luna
 uniform vec3 polo, centro; uniform float lactea;   // la Vía Láctea
 uniform float solR, lunaR;
@@ -32,15 +32,19 @@ vec3 empana(vec3 c, vec3 d, float t) { vec3 e = exp(-(RAY + POLVO() * POLVO_TRAG
 
 //+ relieve
 //+ arboles
-// Dónde le pega el rayo al suelo. copas: desde dónde va a la altura de los árboles, para no buscarlos antes.
-float copas;
+//+ piedras
+// Dónde le pega el rayo al suelo. copas y bajas: desde dónde va a la altura de los árboles y de las piedras, para no buscarlos antes.
+float copas, bajas;
+// Con agua alrededor, antes de los cerros solo puede haber un escollo, que es bajito: recién se lo busca cuando el rayo llega a esa altura.
+uniform int bajo; const float ESCOLLO_ALTO = .0045, CERROS = .4; // km: con piedras y todo; y desde dónde hay cerros
+float arranca(vec3 o, vec3 d, bool rapido) { return bajo == 0 ? (rapido ? max(desde, .05) : desde) : rapido ? CERROS : clamp((o.y - ESCOLLO_ALTO) / max(-d.y, 1e-6), desde, CERROS); }
 float tocaTierra(vec3 o, vec3 d, float lejos, int n) {
-    copas = -1.; if (lugar == 0) return -1.; bool rapido = n < PASOS; // el reflejo
-    float t = rapido ? max(desde, .05) : desde, antes = t, f = 1.; bool toco = false; t += azar() * min(.02, t * .3); int i = 0;
+    copas = bajas = -1.; if (lugar == 0) return -1.; bool rapido = n < PASOS; // el reflejo
+    float t = arranca(o, d, rapido), antes = t, f = 1.; bool toco = false; t += azar() * min(.02, t * .3); int i = 0;
     for (; i < n; ++i) {
         vec3 p = o + d * t; p.y += curva(t); if (t > lejos || (p.y > maxTierra + tope && d.y > -.0001)) break;
         float libre = salto(tTecho2, p, d, tope); if (libre <= 0.) libre = salto(tTecho, p, d, tope); if (libre > PASO_MIN * t) { antes = t; t += libre; continue; }
-        f = p.y - altura(p.xz); if (copas < 0. && f < tope) copas = antes; if (f < TOCA * t) { toco = true; break; }
+        f = p.y - altura(p.xz); if (copas < 0. && f < tope) copas = antes; if (bajas < 0. && f < CIMA) bajas = antes; if (f < TOCA * t) { toco = true; break; }
         antes = t; t += max(f * FRENA, PASO_MIN * t + min(.002, t * .05)) * (rapido ? APURA : 1.);
     }
     if (!toco) return i == n && f < .1 ? t : -1.; // sin pasos y pegado al suelo: es suelo; si no, el horizonte se cuela por los cerros en el reflejo
@@ -57,11 +61,15 @@ void main() {
     vec2 p = (gl_FragCoord.xy - .5 + vec2(azar(), azar())) / tam.y, q = vec2(p.x - .5 * tam.x / tam.y, p.y - horizonte) / zoom; float r2 = dot(q, q);
     vec3 d = vec3(4. * q, 4. - r2) / (4. + r2), o = vec3(0, ojo, 0), c; float libre = 0.; // cuánto cielo se ve: dice si una constelación queda tapada
     vec4 g = hayPasto > 0. ? texelFetch(tPasto, ivec2(gl_FragCoord.xy), 0) : vec4(0);
-    float t = tocaTierra(o, d, g.x > 0. ? g.x + .0005 : LEJOS, PASOS), agua = -1.; if (g.x > 0. && (t < 0. || t > g.x * .99 - .0003)) t = g.x; else g.x = 0.; // el pasto tapa lo de atrás, así que de ahí para allá no se busca
-    if (moja > 0 && d.y < 0.) { float x = d.y * d.y - 2. * ojo / RT; agua = x > 0. ? RT * (-d.y - sqrt(x)) : -1.; }
-    fin = mix(.55, 1., azar()) * arboles; Arbol a = tocaArbol(o, d, max(ARBOL_CERCA, copas), copas < 0. ? 0. : min(fin, t > 0. ? t : agua > 0. ? agua : fin), ARBOL_PASOS, true);
-    if (a.t > 0.) { vec3 p = o + d * a.t; p.y += curva(a.t); c = conNiebla(deArbol(a, p, d), o, d, a.t); }
-    else if (t > 0. && (agua < 0. || t < agua)) c = conNiebla(g.x > 0. ? dePasto(g, o + d * t, d) : deTierra(o + d * t, d, t, true), o, d, t);
+    float agua = -1.; if (moja > 0 && d.y < 0.) { float x = d.y * d.y - 2. * ojo / RT; agua = x > 0. ? RT * (-d.y - sqrt(x)) : -1.; }
+    float lejos = agua > 0. ? agua : LEJOS, t = tocaTierra(o, d, g.x > 0. ? min(g.x + .0005, lejos) : lejos, PASOS); if (g.x > 0. && g.x < lejos && (t < 0. || t > g.x * .99 - .0003)) t = g.x; else g.x = 0.; // el pasto y el agua tapan lo de atrás, así que de ahí para allá no se busca
+    lejos = t > 0. ? t : lejos; Piedra b = tocaPiedras(o, d, bajas, lejos, 60, clases); if (b.t > 0.) t = lejos = b.t;
+    fin = mix(.55, 1., azar()) * arboles; Arbol a = tocaArbol(o, d, max(ARBOL_CERCA, copas), copas < 0. ? 0. : min(fin, lejos), ARBOL_PASOS, true); if (a.t > 0.) t = a.t;
+    if (t > 0.) {
+        vec3 p = o + d * t, q = p; if (a.t > 0.) { p.y += curva(t); q = p + luz * .0035 + a.n * .001; }
+        float s = sombraLejos(p); if (s > 0.) s *= mix(sombraArboles(q, t, a.t > 0. ? .8 : enBosque(p.xz).r), 1., a.t > 0. ? .15 : 0.) * sombraPiedra(q, t);
+        c = conNiebla(a.t > 0. ? deArbol(a, p, d, s) : b.t > 0. ? dePiedra(b, p, d, s) : g.x > 0. ? dePasto(g, p, d, s) : deTierra(p, d, t, true, s), o, d, t);
+    }
     else if (agua > 0.) c = conNiebla(deMar(o, d, agua), o, d, agua);
     else { vec3 a = normalize(vec3(d.x, max(d.y, .0005), d.z)); vec4 v = deNubes(o, a, PASOS_NUBE); libre = v.a; c = deArriba(o, a, true, v.a); c = conNiebla(c * v.a + v.rgb, o, a, 60.); }
     sale = vec4(min(c, vec3(LUZ_TOPE)) / pasadas, libre);

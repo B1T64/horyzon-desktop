@@ -19,22 +19,22 @@ inline constexpr std::array<Planta, Especies> plantas{{
 }};
 
 // peso: cuánto sale (suman 1). alto: a cuánto del suelo se mira, en km; menos de cero: desde arriba del cerro más cercano. horizonte: a qué altura de la foto queda.
-// arboleda: cuánto del bosque del clima crece acá; sueltos: lo mismo, con los árboles solos. pasto: cuántas veces más alto (0: no hay). estratos: cuánto se ven las capas de la piedra.
-struct Datos_forma { double peso, alto, horizonte, nieve; bool agua, lluvia; double arboleda, sueltos, pasto, estratos; std::array<double, Climas> climas; }; // climas: cuánto le toca a cada uno
-//                peso  alto  horiz nieve agua  lluvia arbol suel pasto estr   Templ Boreal Otoño Nevado Seco Tropi Árido
+// arboleda: cuánto del bosque del clima crece acá; sueltos: lo mismo, con los árboles solos. pasto: cuántas veces más alto (0: no hay). estratos: cuánto se ven las capas de la piedra. piedras, orilla: qué parte de los lugares donde entra una piedra suelta la tiene, en el campo y al borde del agua.
+struct Datos_forma { double peso, alto, horizonte, nieve; bool agua, lluvia; double arboleda, sueltos, pasto, estratos, piedras, orilla; std::array<double, Climas> climas; }; // climas: cuánto le toca a cada uno
+//                peso  alto  horiz nieve agua  lluvia arbol suel pasto estr pied oril  Templ Boreal Otoño Nevado Seco Tropi Árido
 inline constexpr std::array<Datos_forma, Formas> formas{{
-    /* Mar        */ {.07, .014, .34, 0, true, false, 1, 1, 0, .12, {1, 0, 0, 0, 0, 0, 0}},
-    /* Islas      */ {.09, .014, .34, 0, true, true, 1, 1, 1, .12, {.25, .10, 0, .10, .20, .35, 0}},
-    /* Lago       */ {.13, .030, .34, 0, true, true, 1, 1, 1, .12, {.30, .25, .25, .20, 0, 0, 0}},
-    /* Costa      */ {.09, .075, .34, 0, true, true, 1, 1, 1, .12, {.35, .10, .10, 0, .25, .20, 0}},
-    /* Sierras    */ {.12, -1, .46, .5, false, true, 1, 2, 1, .12, {.30, .25, .20, .15, .10, 0, 0}},
-    /* Pradera    */ {.15, .0022, .36, .2, false, true, .55, 1, 1, .12, {.34, .16, .20, .08, .22, 0, 0}},
-    /* Dunas      */ {.06, .012, .36, 9, false, false, 1, .07, 0, .12, {0, 0, 0, 0, 0, 0, 1}},
-    /* Mesas      */ {.07, .030, .36, 9, false, false, 1, 1, 1, 1, {0, 0, 0, 0, .25, 0, .75}},
-    /* Volcán     */ {.06, .020, .30, .6, true, true, 1, 1, 1, .12, {.25, .20, .10, .15, 0, .30, 0}},
-    /* Bañado     */ {.06, .008, .36, 9, true, false, 0, 1, 2.6, .12, {.40, 0, .25, 0, .15, .20, 0}},
-    /* Fiordo     */ {.06, .025, .32, -.15, true, true, 1, 1, 1, .12, {.25, .40, .15, .20, 0, 0, 0}},
-    /* Acantilado */ {.04, .0030, .38, 0, true, true, .35, 1, 1, .7, {.60, 0, .10, 0, .30, 0, 0}},
+    /* Mar        */ {.07, .014, .34, 0, true, false, 1, 1, 0, .12, 0, 0, {1, 0, 0, 0, 0, 0, 0}},
+    /* Islas      */ {.09, .014, .34, 0, true, true, 1, 1, 1, .12, .02, .5, {.25, .10, 0, .10, .20, .35, 0}},
+    /* Lago       */ {.13, .030, .34, 0, true, true, 1, 1, 1, .12, .05, .9, {.30, .25, .25, .20, 0, 0, 0}},
+    /* Costa      */ {.09, .075, .34, 0, true, true, 1, 1, 1, .12, .01, .35, {.35, .10, .10, 0, .25, .20, 0}},
+    /* Sierras    */ {.12, -1, .46, .5, false, true, 1, 2, 1, .12, .08, 0, {.30, .25, .20, .15, .10, 0, 0}},
+    /* Pradera    */ {.15, .0022, .36, .2, false, true, .55, 1, 1, .12, .035, 0, {.34, .16, .20, .08, .22, 0, 0}},
+    /* Dunas      */ {.06, .012, .36, 9, false, false, 1, .07, 0, .12, 0, 0, {0, 0, 0, 0, 0, 0, 1}},
+    /* Mesas      */ {.07, .030, .36, 9, false, false, 1, 1, 1, 1, .22, 0, {0, 0, 0, 0, .25, 0, .75}},
+    /* Volcán     */ {.06, .020, .30, .6, true, true, 1, 1, 1, .12, .06, .8, {.25, .20, .10, .15, 0, .30, 0}},
+    /* Bañado     */ {.06, .008, .36, 9, true, false, 0, 1, 2.6, .12, 0, 0, {.40, 0, .25, 0, .15, .20, 0}},
+    /* Fiordo     */ {.06, .025, .32, -.15, true, true, 1, 1, 1, .12, .1, 1, {.25, .40, .15, .20, 0, 0, 0}},
+    /* Acantilado */ {.04, .0030, .38, 0, true, true, .35, 1, 1, .7, .05, 0, {.60, 0, .10, 0, .30, 0, 0}},
 }};
 
 // Las nubes: cuánto cubren, de tanto a tanto; a qué altura empiezan y qué tan altas son (km); y entre qué distancias aparecen: más cerca, el cielo de arriba queda abierto.
