@@ -137,6 +137,7 @@ static std::string catalogo(const std::map<std::string, std::string> &textos) {
 }
 
 TEST_CASE("aplicaciones: las de Ubuntu, con la traducción en un catálogo aparte") {
+    setenv("LANGUAGE", "es", 1); // manda sobre el idioma puesto: con el de la PC en otro, no traducía
     const char *puesto = nullptr;
     for (const char *l : {"es_ES.UTF-8", "es_AR.UTF-8", "es_US.UTF-8", "es_MX.UTF-8"}) if (!puesto) puesto = std::setlocale(LC_MESSAGES, l);
     if (!puesto) SKIP("este sistema no tiene el español instalado: gettext no traduce");
