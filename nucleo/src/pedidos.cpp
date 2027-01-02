@@ -7,6 +7,7 @@
 #include <csignal>
 #include <cstdio>
 #include <fcntl.h>
+#include <format>
 #include <fstream>
 #include <set>
 #include <sys/stat.h>
@@ -20,6 +21,12 @@ constexpr size_t letrasParaMas = 3;   // con menos letras, los archivos y la web
 constexpr int todoElAncho = 100;      // por ciento
 constexpr int letrasDeGrupo = 24;     // el nombre tiene que entrar en la barra
 constexpr char suprimir = 0x7F;       // el único carácter de control que no está antes del espacio
+
+std::string paraWeb(std::string_view t) { // lo que no es letra ni número, como %XX
+    std::string r;
+    for (const unsigned char x : t) if (std::isalnum(x)) r += char(x); else r += std::format("%{:02X}", x);
+    return r;
+}
 }
 
 json Motor::ficha(const Aplicacion &a) const { return {{"id", a.id}, {"nombre", a.nombre}, {"detalle", a.detalle}, {"icono", a.icono}}; }
@@ -36,12 +43,13 @@ void Motor::masResultados(const std::string &t, json &r) {
     const auto casa = entorno("HOME");
     const auto corta = [&](const std::string &x) { return x.starts_with(casa) ? "~" + x.substr(casa.size()) : x; };
     std::set<std::string> vistos;
-    for (const auto &x : archivos_.proyectos(c, proyectos)) { vistos.insert(x.ruta); r.push_back({{"nombre", x.nombre}, {"detalle", "Proyecto en VS Code · " + corta(x.ruta)}, {"icono", "vscode"}, {"comando", {"code", x.ruta}}}); }
+    for (const auto &x : archivos_.proyectos(c, proyectos)) {
+        vistos.insert(x.ruta);
+        r.push_back({{"nombre", x.nombre}, {"detalle", "Proyecto en VS Code · " + corta(x.ruta)}, {"icono", "vscode"}, {"comando", {"code", x.ruta}}});
+    }
     for (const auto &x : archivos_.buscar(c, apps > muchosProgramas ? archivosConMuchosProgramas : archivos))
         if (!vistos.contains(x.ruta())) r.push_back({{"nombre", x.nombre}, {"detalle", corta(x.carpeta)}, {"icono", x.esCarpeta ? "folder" : "text-x-generic"}, {"archivo", x.ruta()}, {"comando", {"xdg-open", x.ruta()}}});
-    std::string q;
-    for (const unsigned char x : t) { if (std::isalnum(x)) q += char(x); else { char b[4]; std::snprintf(b, sizeof b, "%%%02X", x); q += b; } }
-    r.push_back({{"nombre", "Buscar “" + t + "” en la web"}, {"detalle", ""}, {"icono", "web-browser"}, {"comando", {"xdg-open", ajustes_.todos().value("buscadorWeb", "https://duckduckgo.com/?q=") + q}}});
+    r.push_back({{"nombre", "Buscar “" + t + "” en la web"}, {"detalle", ""}, {"icono", "web-browser"}, {"comando", {"xdg-open", ajustes_.todos().value("buscadorWeb", "https://duckduckgo.com/?q=") + paraWeb(t)}}});
 }
 
 // Los que llevan más de un paso. Los demás están enteros en la tabla de abajo.
@@ -141,11 +149,12 @@ std::string nombreDeGrupo(std::string_view s) { // una línea, sin espacios de s
     std::string r;
     int letras = 0;
     for (const char c : s) {
-        const auto b = static_cast<unsigned char>(c);
         if (sigueLetra(c)) { r += c; continue; }
-        if (b <= ' ' || c == suprimir) { if (!r.empty() && r.back() != ' ') { if (letras == letrasDeGrupo) break; r += ' '; ++letras; } continue; }
+        const bool hueco = static_cast<unsigned char>(c) <= ' ' || c == suprimir;
+        if (hueco && (r.empty() || r.back() == ' ')) continue;
         if (letras == letrasDeGrupo) break;
-        r += c; ++letras;
+        r += hueco ? ' ' : c;
+        ++letras;
     }
     if (r.ends_with(' ')) r.pop_back();
     return r;

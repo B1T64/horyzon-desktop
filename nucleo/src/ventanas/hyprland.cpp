@@ -14,6 +14,8 @@ constexpr int completa = 2;                      // el bit de "fullscreen" que e
 constexpr size_t porLectura = 8192;              // bytes: una respuesta con varias ventanas entra en una o dos
 constexpr double holgura = .02;                  // de la pantalla: menos que eso es el espacio entre ventanas, no un cambio a mano
 
+Id direccion(const std::string &s) { return std::strtoull(s.c_str(), nullptr, hexadecimal); } // 0 si no se entiende
+
 class Hyprland final : public Compositor {
 public:
     explicit Hyprland(std::string carpeta) : carpeta_(std::move(carpeta)), eventos_(conectar(carpeta_ + "/.socket2.sock")) {}
@@ -29,7 +31,7 @@ public:
         // Se pregunta todo una sola vez por tanda: son pocas ventanas y así no hay estados a medias.
         bool cambio = false;
         const bool sigue = lineas_.leer(eventos_, [&](std::string_view l) {
-            if (l.starts_with(urgente)) urgentes_.insert(std::strtoull(std::string(l.substr(urgente.size())).c_str(), nullptr, hexadecimal));
+            if (l.starts_with(urgente)) urgentes_.insert(direccion(std::string(l.substr(urgente.size()))));
             cambio |= !l.starts_with("activelayout") && !l.starts_with("submap") && !l.starts_with("openlayer"); // al cerrarse un panel se hace lo que esperaba
         });
         if (!cambio) return sigue;
@@ -110,7 +112,7 @@ private:
         agrandadas_.clear(); completas_.clear(); juntas_.clear();
         std::set<Id> estan;
         for (auto &v : vs) {
-            const Id id = std::strtoull(v.at("address").get<std::string>().c_str(), nullptr, hexadecimal);
+            const Id id = direccion(v.at("address"));
             estan.insert(id);
             if (v.at("address") == activa.value("address", "")) urgentes_.erase(id);
             v["urgent"] = urgentes_.contains(id);
@@ -198,7 +200,7 @@ private:
         const auto otra = std::ranges::find_if(vs, [&](auto *w) { return w->id != foco(); });
         if (otra == vs.end()) return true;
         mandar({"dispatch focuswindow " + dir((*otra)->id)});
-        return std::strtoull(pedir("j/activewindow").value("address", "0").c_str(), nullptr, hexadecimal) == (*otra)->id;
+        return direccion(pedir("j/activewindow").value("address", "0")) == (*otra)->id;
     }
     bool armar(Id escritorio) {
         auto &v = vistas_[escritorio];

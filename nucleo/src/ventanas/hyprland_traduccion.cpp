@@ -3,11 +3,11 @@
 #include "ventanas/compositor.hpp"
 #include "ventanas/grupos.hpp"
 #include <algorithm>
-#include <cstdio>
+#include <format>
 #include <unordered_map>
 
 namespace horyzon::hyprland {
-std::string dir(Id v) { char b[32]; std::snprintf(b, sizeof b, "address:0x%llx", static_cast<unsigned long long>(v)); return b; }
+std::string dir(Id v) { return std::format("address:0x{:x}", v); }
 
 namespace {
 std::string comillas(const std::string &s) { std::string r = "'"; for (char c : s) if (c == '\'') r += "'\\''"; else r += c; return r + "'"; }
@@ -137,9 +137,7 @@ void sumar(Ordenes &r, Id antes, Id nueva, const char *lado, double parte) {
     hacer(r, std::string("layoutmsg preselect ") + lado);
     hacer(r, "settiled", nueva);
     hacer(r, "focuswindow", antes);
-    char b[48];
-    std::snprintf(b, sizeof b, "splitratio exact %.4f", std::clamp(2 * parte, minimo, maximo));
-    hacer(r, b);
+    hacer(r, std::format("splitratio exact {:.4f}", std::clamp(2 * parte, minimo, maximo)));
 }
 void enPestanas(Ordenes &r, const std::vector<Id> &vs) {
     hacer(r, "focuswindow", vs[0]);

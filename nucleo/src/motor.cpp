@@ -22,6 +22,7 @@ bool esPropio(int c) {
     socklen_t n = sizeof u;
     return getsockopt(c, SOL_SOCKET, SO_PEERCRED, &u, &n) == 0 && u.uid == getuid();
 }
+fs::path deEstado() { return fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon"; } // lo que se recuerda entre sesiones
 constexpr int decimal = 10; // en qué base se leen los números
 // Cuánto puede estar callada la interfaz antes de darla por congelada. Motor.qml usa el mismo número para vigilar al motor.
 std::chrono::milliseconds paciencia() { return std::chrono::seconds(std::max(1L, std::strtol(entorno("HORYZON_PACIENCIA", "30").c_str(), nullptr, decimal))); }
@@ -29,12 +30,15 @@ int falta(std::chrono::steady_clock::time_point t) { return std::max(0, int(std:
 }
 
 Motor::Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
-    : config_(entorno("XDG_CONFIG_HOME", entorno("HOME") + "/.config") + "/horyzon"), ajustes_(std::move(fabrica), config_ / "ajustes.json"), ventanas_(std::move(ventanas)), archivos_(entorno("HOME")),
-      apps_(Aplicaciones::carpetasDelSistema(), fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon/uso", entorno("LANG", "es").substr(0, 2)),
-      cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), cuadros_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
+    : config_(entorno("XDG_CONFIG_HOME", entorno("HOME") + "/.config") + "/horyzon"), ajustes_(std::move(fabrica), config_ / "ajustes.json"),
+      ventanas_(std::move(ventanas)), archivos_(entorno("HOME")),
+      apps_(Aplicaciones::carpetasDelSistema(), deEstado() / "uso", entorno("LANG", "es").substr(0, 2)),
+      cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }),
+      cuadros_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }),
+      reabrir_(deEstado() / "sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
     std::error_code e;
     // La primera vez: ni ajustes propios ni programas abiertos desde acá. Se mira antes de traer lo de GNOME, que crea ese archivo, y queda anotado hasta que cierre la tarjeta.
-    if (!fs::exists(config_ / "ajustes.json", e) && !fs::exists(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon/uso", e) && ajustes_.todos().value("bienvenida", true))
+    if (!fs::exists(config_ / "ajustes.json", e) && !fs::exists(deEstado() / "uso", e) && ajustes_.todos().value("bienvenida", true))
         ajustes_.cambiar({{"bienvenida", true}});
     apps_.importarGnome(fs::path(entorno("HOME")) / ".local/share/gnome-shell/application_state");
     aplicarAjustes();
@@ -66,6 +70,13 @@ template <class F> void sinCaerse(F &&f) { try { f(); } catch (const std::except
 constexpr auto olvidarArchivos = 5min; // sin buscar: se suelta la lista de archivos
 constexpr size_t cerradasQueRecuerda = 10; // para reabrirlas de a una
 constexpr size_t muestra = 300; // bytes de cada texto copiado que van a la lista; entero se pega igual
+
+// Cuántos bytes mostrar de un texto, sin cortar una letra al medio.
+size_t hastaDonde(const std::string &t) {
+    size_t fin = std::min(t.size(), muestra);
+    while (fin && fin < t.size() && sigueLetra(t[fin])) --fin;
+    return fin;
+}
 }
 
 bool Motor::callada() const { return latido_ && !falta(*latido_ + paciencia()); }
@@ -91,8 +102,7 @@ void Motor::leerCliente(int c) {
     clientes_.erase(c);
 }
 void Motor::llegaronArchivos() { // se repite lo último buscado
-    char b[16];
-    while (read(archivos_.aviso(), b, sizeof b) > 0) {}
+    for (char b; read(archivos_.aviso(), &b, 1) > 0;) {} // un byte por aviso, y casi siempre hay uno solo
     if (const json p = busqueda_; !p.is_null()) hacer(p);
 }
 void Motor::llegaronRayas() {
@@ -131,6 +141,7 @@ std::vector<Motor::Aviso> Motor::avisos(int puerta) {
         {STDIN_FILENO, [this] { if (!interfaz_.leer(STDIN_FILENO, [this](std::string_view l) { pedido(l); })) cerrada_ = true; }},
         {ventanas_->fd(), [this] { if (!ventanas_->atender([this](const json &e) { evento(e); })) cerrada_ = true; }},
         {puerta, [this, puerta] { entrar(puerta); }},
+        // Si se corta, se arma otro en el mismo lugar: no se puede mover, porque lo de adentro apunta a su propio historial.
         {copiado_.activo() ? copiado_.fd() : -1, [this] { if (!copiado_.atender()) copiado_.~Copiado(), new (&copiado_) Copiado([this] { cambioCopiado_ = true; }); }},
         {archivos_.aviso(), [this] { llegaronArchivos(); }},
         {oido_ ? oido_->fd() : -1, [this] { llegaronRayas(); }},
@@ -182,7 +193,11 @@ void Motor::decirAjustes() {
 void Motor::aplicarAjustes() {
     cajon_.gavetas.clear();
     for (const auto &g : ajustes_.todos().value("cajon", json::array())) try {
-        Gaveta n{g.at("nombre"), g.value("titulo", g.at("nombre").get<std::string>()), "", g.at("apps"), {}, g.value("ancho", Gaveta{}.ancho), g.value("alto", Gaveta{}.alto), g.value("propia", false), {}};
+        Gaveta n; // lo que no diga queda como viene de fábrica
+        g.at("nombre").get_to(n.nombre);
+        n.titulo = g.value("titulo", n.nombre);
+        g.at("apps").get_to(n.apps);
+        n.ancho = g.value("ancho", n.ancho); n.alto = g.value("alto", n.alto); n.propia = g.value("propia", n.propia);
         if (g.contains("comando")) n.comando = g["comando"];
         for (const auto &a : n.apps)
             if (const auto *x = apps_.porId(a)) { if (n.icono.empty()) n.icono = x->icono; if (n.comando.empty()) n.comando = x->comando; }
@@ -212,8 +227,11 @@ void Motor::pantalla(bool cambiaron) {
 }
 
 // Los mismos resortes que window-movement y window-open en niri/horyzon.kdl (damping-ratio y stiffness): todo se mueve igual.
-json Motor::curvas() { return {{"mover", {{"curva", Resorte::de(.8, 700).curva()}, {"ms", int(Resorte::de(.8, 700).duracion() * 1000)}}},
-                               {"abrir", {{"curva", Resorte::de(.75, 600).curva()}, {"ms", int(Resorte::de(.75, 600).duracion() * 1000)}}}}; }
+json Motor::curvas() {
+    static const Resorte mover = Resorte::de(.8, 700), abrir = Resorte::de(.75, 600);
+    const auto una = [](const Resorte &r) { return json{{"curva", r.curva()}, {"ms", std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::duration<double>(r.duracion())).count()}}; };
+    return {{"mover", una(mover)}, {"abrir", una(abrir)}};
+}
 
 void Motor::capturada(const json &e) {
     // Las que van a la carpeta de la sesión son de uso propio y no se anuncian.
@@ -304,9 +322,7 @@ json Motor::loCopiado() const {
     json c = json::array();
     for (const auto &x : copiado_.historial.todas()) {
         if (!x.tipo.empty()) { c.push_back({{"id", x.id}, {"texto", ""}, {"fija", x.fija}, {"largo", x.texto.size()}, {"imagen", verImagen(x)}}); continue; }
-        size_t fin = std::min<size_t>(x.texto.size(), muestra);
-        while (fin && fin < x.texto.size() && sigueLetra(x.texto[fin])) --fin; // sin cortar una letra al medio
-        c.push_back({{"id", x.id}, {"texto", x.texto.substr(0, fin)}, {"fija", x.fija}, {"largo", x.texto.size()}});
+        c.push_back({{"id", x.id}, {"texto", x.texto.substr(0, hastaDonde(x.texto))}, {"fija", x.fija}, {"largo", x.texto.size()}});
     }
     return c;
 }
