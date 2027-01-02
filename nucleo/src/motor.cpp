@@ -115,8 +115,8 @@ void Motor::llegaronArchivos() { // se repite lo último buscado
 }
 void Motor::contarSonido(const std::array<int, Rayas::cuantas> &r) {
     decir({{"tipo", "rayas"}, {"v", r}});
-    std::vector<int> cien;
-    for (const int x : r) cien.push_back(x * 100 / Rayas::alturas);
+    std::vector<int> cien(r.begin(), r.end());
+    for (int &x : cien) x = x * 100 / Rayas::alturas;
     complementos_.sonar(cien, Reloj::now());
 }
 void Motor::dejarDeOir() {
