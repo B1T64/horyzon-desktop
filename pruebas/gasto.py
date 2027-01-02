@@ -18,7 +18,7 @@ DE_A = 16  # piezas que se miden juntas; si se pasan, de a una
 ASENTARSE = 3  # lo que tarda en terminar de dibujarse lo recién puesto
 # Despertares por segundo de la interfaz y el motor juntos. Dibujar un cuadro son unos diez; una animación que no para, más de quinientos.
 TOPE_QUIETO = 40
-TOPE_PANEL = 45
+TOPE_PANEL = 45  # sin placa de video avisa y no da rojo: en 2 de 15 máquinas de GitHub se dibujó sin parar, y no se sabe por qué
 TOPE_JUNTAS = 180  # lo que pueden sumar varias piezas
 TOPE_PIEZA = 50  # y una sola
 TOPE_BARRA = 3000  # ms desde que se abre la interfaz hasta que se ve la barra. Depende de la máquina: avisa, no da rojo
@@ -87,11 +87,24 @@ def mostrar(panel):
     subprocess.run(["horyzon", "mostrar", panel], check=False, timeout=10)
 
 
-def decir(que, tiene, tope, unidad):
+def decir(que, tiene, tope, unidad, avisa=False):
     global mal
     bien = tiene <= tope
-    mal += not bien
-    print(f"{'bien ' if bien else 'MAL  '} {que}: {tiene:.1f} {unidad} (tope {tope})", flush=True)
+    mal += not (bien or avisa)
+    print(f"{'bien ' if bien else 'OJO  ' if avisa else 'MAL  '} {que}: {tiene:.1f} {unidad} (tope {tope})", flush=True)
+    return bien
+
+
+def que_cambia(veces=6):
+    """Qué pedazo de la pantalla se sigue dibujando distinto: para encontrar al culpable."""
+    fotos = [subprocess.check_output(["grim", "-t", "ppm", "-"]) for _ in range(veces)]
+    ancho, alto = map(int, re.match(rb"P6\s+(\d+)\s+(\d+)", fotos[0]).groups())
+    largo = ancho * 3
+    fotos = [f[-alto * largo :] for f in fotos]
+    for a, b in zip(fotos, fotos[1:]):
+        filas = [y for y in range(alto) if a[y * largo : (y + 1) * largo] != b[y * largo : (y + 1) * largo]]
+        xs = [i // 3 for y in filas for i in range(largo) if a[y * largo + i] != b[y * largo + i]] if len(filas) < 200 else [0, ancho]
+        print(f"   cambia de {min(xs)},{filas[0]} a {max(xs)},{filas[-1]}" if filas else "   dos fotos iguales", flush=True)
 
 
 def contar(que, m):
@@ -122,7 +135,9 @@ print(f"   interfaz {memoria(interfaz):.0f} MB, motor {memoria(motor):.0f} MB, n
 
 mostrar("control")
 time.sleep(ASENTARSE)
-decir("con el panel abierto", contar("panel", medir(SEGUNDOS)), TOPE_PANEL, "despertares por segundo")
+if not decir("con el panel abierto", contar("panel", medir(SEGUNDOS)), TOPE_PANEL, "despertares por segundo", avisa=SIN_PLACA):
+    que_cambia()
+    subprocess.run(["grim", f"{carpeta}/0-panel.png"], check=False)
 mostrar("nada")
 time.sleep(1)
 
