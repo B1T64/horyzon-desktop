@@ -8,7 +8,9 @@ g() { git -C "$O" -c user.name=prueba -c user.email=prueba@example.invalid "$@";
 publicar() { echo "$1" > "$O/version"; g add -A; g commit -qm "$1"; }
 obtener() { env HOME="$F/casa" PATH="$F/bin:$PATH" HORYZON_ORIGEN="$O" GIT_CONFIG_GLOBAL=/dev/null bash "$@" > "$F/salida.txt" 2>&1; tail -1 "$F/salida.txt"; }
 quedo() { echo "código $(cat "$D/version" 2>/dev/null), programa $(cat "$D/bin/horyzon" 2>/dev/null)"; }
-printf '#!/bin/sh\ncd "$(dirname "$0")"; [ ! -e roto ] || { echo no compila; echo ERROR; exit 1; }\nmkdir -p bin; cp version bin/horyzon; echo LISTO\n' > "$O/construir.sh"
+printf '#!/bin/sh\ncd "$(dirname "$0")"; [ ! -e roto ] || { echo no compila; echo ERROR; exit 1; }\nmkdir -p bin; cp version bin/horyzon; version > bin/version; echo LISTO\n' > "$O/construir.sh"
+sed -n '/^version()/,/^}/p' construir.sh | sed -i '1r /dev/stdin' "$O/construir.sh"; sed -i '1s/sh$/bash/' "$O/construir.sh" # la de verdad, que arma el número
+numero() { sed 's/ (.*//' "$D/bin/version"; }
 printf '#!/bin/sh\necho LISTO\n' > "$O/instalar.sh"; chmod +x "$O"/*.sh; echo nada > "$O/datos/paquetes.txt"; echo bin > "$O/.gitignore"; echo de fábrica > "$O/retocado"; cp obtener.sh "$O/"
 g init -q -b main; publicar 1
 
@@ -30,6 +32,23 @@ es "volver a la anterior, sin conexión" "$(mv "$O" "$O.lejos"; obtener "$D/obte
 es "y otra vez a la nueva" "$(obtener obtener.sh) $(quedo)" "LISTO código 3, programa 3"
 es "no deja marcas" "$(git -C "$D" for-each-ref --format='%(refname)' refs/horyzon)" refs/horyzon/anterior
 es "lo que cambiaste a mano sigue" "$(cat "$D/retocado")" mío
-g checkout -q --orphan otra; publicar 9; g branch -qM otra main; es "si el origen ya no es el mismo, no lo toma" "$(obtener obtener.sh) $(quedo)" "ERROR código 3, programa 3"
+
+# Versiones numeradas: baja la última etiqueta y no lo último de main.
+g tag -a v0.1.0 -m uno; publicar 4; es "lo que todavía no es una versión no llega" "$(obtener obtener.sh) $(quedo) $(numero)" "LISTO código 3, programa 3 0.1.0"
+mv "$D" "$D.antes"; es "ni a quien instala de cero" "$(obtener obtener.sh) $(quedo) $(numero)" "LISTO código 3, programa 3 0.1.0"; rm -rf "$D"; mv "$D.antes" "$D"
+g tag v0.9.0; printf '# Cambios\n\n## 0.10.0\n- Lo nuevo\n\n## 0.9.0\n- Lo viejo\n' > "$O/CAMBIOS.md"; publicar 5; g tag -a v0.10.0 -m diez; publicar 6; g tag v0.11.0-rc1; publicar 7
+es "la 0.10 es más nueva que la 0.9, y una rc no le llega a nadie" "$(obtener obtener.sh) $(quedo) $(numero)" "LISTO código 5, programa 5 0.10.0"
+es "cuenta qué cambió, solo lo último" "$(grep -c 'Lo nuevo' "$F/salida.txt") $(grep -c 'Lo viejo' "$F/salida.txt")" "1 0"
+es "volver a la versión anterior" "$(obtener "$D/obtener.sh" volver) $(quedo) $(numero)" "LISTO código 3, programa 3 0.1.0"
+es "lo último de main, pidiéndolo" "$(HORYZON_VERSION=main obtener obtener.sh) $(quedo) $(numero)" "LISTO código 7, programa 7 0.10.0 y 2 cambios más"
+es "quien está más adelante que la última versión no vuelve atrás" "$(obtener obtener.sh) $(quedo)" "LISTO código 7, programa 7"
+publicar 8; printf '#!/bin/sh\ncase "$*" in *ls-remote*) exit 128;; esac\nexec %s "$@"\n' "$(command -v git)" > "$F/bin/git"; chmod +x "$F/bin/git"
+es "si no puede saber cuál es la última, no baja otra cosa" "$(obtener obtener.sh) $(quedo)" "ERROR código 7, programa 7"; rm "$F/bin/git"
+g tag v0.11.0; es "y la siguiente versión sí" "$(obtener obtener.sh) $(quedo) $(numero)" "LISTO código 8, programa 8 0.11.0"
+publicar 8b; g tag -f v0.11.0 > /dev/null; es "una versión que cambió después de publicada no la toma" "$(obtener obtener.sh) $(quedo)" "ERROR código 8, programa 8"
+mkdir "$F/ajena"; echo mío > "$F/ajena/version"; es "no pisa una carpeta que ya tenía otra cosa" "$(HORYZON_DESTINO=$F/ajena obtener obtener.sh) $(cat "$F/ajena/version")" "ERROR mío"
+es "lo que cambiaste a mano sigue después de todo eso" "$(cat "$D/retocado")" mío
+g tag -d $(g tag) > /dev/null
+g checkout -q --orphan otra; publicar 9; g branch -qM otra main; es "si el origen ya no es el mismo, no lo toma" "$(obtener obtener.sh) $(quedo)" "ERROR código 8, programa 8"
 git clone -q --depth 1 "file://$O" "$F/corto"; rm -rf "$D"; O=$F/corto; es "desde una copia recortada, como en la CI" "$(obtener obtener.sh) $(quedo)" "LISTO código 9, programa 9"
 echo "fallas: $FALLAS"

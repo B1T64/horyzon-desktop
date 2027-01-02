@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Horyzon: motor de datos del escritorio. Duerme en poll() hasta que pasa algo; no tiene relojes propios.
 // Entrada y salida: una línea JSON por mensaje. "horyzon <orden> [dato]" le habla al que ya está corriendo.
+#include "base/version.hpp"
 #include "equipo/herramientas.hpp"
 #include "motor.hpp"
 #include <csignal>
@@ -42,10 +43,11 @@ int pedir(const std::string &que, const std::vector<std::string> &datos) { // al
 }
 
 int main(int n, char **v) {
+    if (n == 2 && std::string(v[1]) == "version") return version(); // anda también fuera de una sesión
     std::signal(SIGPIPE, SIG_IGN);
     std::signal(SIGCHLD, SIG_IGN);
     if (entorno("XDG_RUNTIME_DIR").empty()) return falla("falta XDG_RUNTIME_DIR, la carpeta privada de la sesión");
-    if (n < 2) { std::puts("horyzon motor <ajustes.json> | leer <imagen>\nhoryzon texto | color\nhoryzon cajon <nombre> | guardar | minimizar | seguir | captura | acercar | acomodar <espiral|lado|grilla|principal|pestanas> | ordenar | deshacer | reabrir | mostrar <editar|buscador|copiado|avisos|control|sonido|tiempo|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
+    if (n < 2) { std::puts("horyzon motor <ajustes.json> | leer <imagen> | version\nhoryzon texto | color\nhoryzon cajon <nombre> | guardar | minimizar | seguir | captura | acercar | acomodar <espiral|lado|grilla|principal|pestanas> | ordenar | deshacer | reabrir | mostrar <editar|buscador|copiado|avisos|control|sonido|tiempo|musica|sistema|notas|ajustes|sesion|bloqueo|grabar> [texto]"); return 2; }
     const std::string que = v[1];
     if (que == "motor") return motor(n >= 3 ? v[2] : nullptr);
     if (que == "hay" && n == 2) return !Compositor::elegir(); // ¿sigue vivo el motor de ventanas? Lo pregunta "iniciar"
