@@ -10,6 +10,7 @@ namespace horyzon {
 namespace {
 constexpr double borde = 24, renglon = 36; // alrededor de las ventanas de una isla, y arriba para su nombre
 constexpr double aire = 80;                // alrededor de lo que se quiere ver entero: ahí están la barra y el dock
+constexpr double bordePlano = 1e6;         // el tope de niri (within_reach, en layout/canvas.rs)
 constexpr double casi = 1;                 // niri redondea los lugares a puntos de la pantalla
 constexpr double mismoZoom = .001;
 bool mismo(Punto a, Punto b) { return std::abs(a.x - b.x) <= casi && std::abs(a.y - b.y) <= casi; }
@@ -147,11 +148,18 @@ void Lienzo::llevar(Id isla, Punto a) {
     const auto r = i ? recuadro(*i) : std::nullopt;
     if (!r) return;
     std::map<Id, Punto> van;
+    Punto menor{bordePlano, bordePlano}, mayor{-bordePlano, -bordePlano};
     for (const Id v : i->ventanas) {
         const auto l = lugares_.find(v);
         if (l == lugares_.end() || !estado_.ventanas.at(v).lugar) continue; // en pantalla completa no está en el plano
-        van[v] = {l->second.p.x + a.x - r->x, l->second.p.y + a.y - r->y};
+        const Punto p = van[v] = l->second.p;
+        menor = {std::min(menor.x, p.x), std::min(menor.y, p.y)};
+        mayor = {std::max(mayor.x, p.x), std::max(mayor.y, p.y)};
     }
+    // En el borde se frena la isla entera: si no, niri frena a cada ventana por su lado y quedan encimadas.
+    const auto corre = [](double d, double desde, double hasta) { return std::max(-bordePlano - desde, std::min(bordePlano - hasta, d)); };
+    const Punto d{corre(a.x - r->x, menor.x, mayor.x), corre(a.y - r->y, menor.y, mayor.y)};
+    for (auto &[v, p] : van) p = {p.x + d.x, p.y + d.y};
     if (const json x = pedir_(ordenes::lugares(i->escritorio, van)); !x.is_object() || !x.contains("Ok")) return;
     for (const auto &[v, p] : van) {
         auto &l = lugares_.at(v);

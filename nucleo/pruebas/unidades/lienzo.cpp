@@ -26,7 +26,8 @@ struct Niri {
         if (a.key() != "PlaceWindowsOnCanvas") return {{"Ok", "Handled"}};
         for (const auto &w : a.value()["windows"]) {
             const auto &v = e.ventanas.at(w[0]);
-            avisos.push_back({{"WindowLayoutsChanged", {{"changes", {{v.id, layout(w[1], w[2], v.ancho, v.alto)}}}}}});
+            const auto tope = [](double x) { return std::clamp(x, -1e6, 1e6); }; // como el de niri: más lejos no deja
+            avisos.push_back({{"WindowLayoutsChanged", {{"changes", {{v.id, layout(tope(w[1]), tope(w[2]), v.ancho, v.alto)}}}}}});
         }
         return {{"Ok", "Handled"}};
     }
@@ -143,4 +144,19 @@ TEST_CASE("lienzo: las islas aguantan que se reinicie el motor, pero no pasan a 
     CHECK(otro.resumen(1)["islas"].at(0)["nombre"] == "Estudio"); CHECK(otro.resumen(1)["islas"].at(0)["cuantas"] == 2);
     auto ajeno = n.nuevo("niri.2"); ajeno.revisar(); CHECK(ajeno.resumen(1)["islas"].empty());
     for (const char *roto : {"", "{", "[]", R"({"sesion":7})", R"({"sesion":"niri.1"})", R"({"sesion":"niri.1","islas":[{"nombre":7}]})"}) { CAPTURE(roto); n.c.escribir("islas", roto); auto l = n.nuevo("niri.1"); CHECK(l.resumen(1)["islas"].empty()); }
+}
+
+TEST_CASE("lienzo: una isla mandada más allá del borde del plano queda apoyada ahí, entera") {
+    for (const auto &[x, y] : {std::pair{2e6, 0.}, {-2e6, 5e9}, {0., -1e18}}) {
+        CAPTURE(x); CAPTURE(y);
+        Niri n;
+        n.abrir(1, 100, 100); n.abrir(2, 900, 400); n.abrir(3, 1700, 100);
+        REQUIRE(n.l.juntar(1, {1, 2, 3}));
+        for (int i = 0; i < 2; ++i) { n.l.mover(1, {x, y}); n.l.cumplir(); n.llegar(); } // la segunda vez ya está en el borde
+        REQUIRE(n.islas() == 1); CHECK(n.isla()["cuantas"] == 3);
+        const auto p = [&](Id v) { return n.e.ventanas.at(v).lugar.value_or(Punto{}); };
+        CHECK(p(2).x - p(1).x == 800); CHECK(p(2).y - p(1).y == 300); CHECK(p(3).x - p(1).x == 1600);
+        n.l.mover(1, {0, 0}); n.l.cumplir(); n.llegar(); // y se puede traer de vuelta
+        CHECK(n.isla()["cuantas"] == 3); CHECK(std::abs(n.isla()["x"].get<double>()) <= 1);
+    }
 }
