@@ -9,7 +9,8 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 # Primero, y entero, lo que se usa para compilar y para las pruebas del motor (Mesa dibuja el fondo con el procesador).
 apt-get install -yq ca-certificates build-essential cmake ninja-build git pkg-config \
-  libwayland-dev libwayland-bin wayland-protocols libegl1 libgles2 libgl1-mesa-dri
+  libwayland-dev libwayland-bin wayland-protocols libegl1 libgles2 libgl1-mesa-dri locales
+locale-gen es_ES.UTF-8 # la prueba del buscador mira los nombres en español
 install -m644 datos/duxlabs-ubuntu-dux-repo-resolute.sources /etc/apt/sources.list.d/
 apt-get update -q
 paquetes="$(grep -v '^#' datos/paquetes.txt | xargs) sway foot wtype grim xwayland hyprland \
