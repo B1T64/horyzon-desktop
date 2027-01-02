@@ -30,6 +30,7 @@ jobs:
           - { control: memcheck, extra: valgrind libc6-dbg }
           - { control: tidy, extra: clang-tidy }
           - { control: cppcheck, extra: cppcheck }
+          - { control: complejidad, extra: pipx } # ninguna función de más de 15 caminos
           - { control: difuso, extra: clang libclang-rt-dev } # un minuto de datos rotos al azar por programa
     steps:
       - name: Instalar dependencias

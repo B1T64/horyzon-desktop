@@ -10,6 +10,7 @@
 #include "equipo/copiado.hpp"
 #include "ventanas/grupos.hpp"
 #include "equipo/luz.hpp"
+#include "equipo/memoria.hpp"
 #include "ventanas/miniaturas.hpp"
 #include "equipo/sistema.hpp"
 #include "equipo/sonido.hpp"
@@ -83,7 +84,7 @@ private:
     void conocerlas();
 
     // Las vueltas de correr()
-    struct Aviso { int fd; std::function<void()> atender; };
+    struct Aviso { int fd; std::function<void()> atender; short que = POLLIN; };
     std::vector<Aviso> avisos(int puerta);
     int espera() const;
     bool callada() const; // la interfaz dejó de dar señales
@@ -92,6 +93,7 @@ private:
     void llegaronArchivos();
     void llegaronRayas();
     void llegaronMiniaturas();
+    void faltaMemoria();
 
     fs::path config_, copias_;
     Lineas interfaz_;
@@ -118,6 +120,7 @@ private:
     Reabrir reabrir_;
     std::unique_ptr<Oido> oido_;
     std::unique_ptr<Retratista> retratista_;
+    std::unique_ptr<Apuro> apuro_; // solo mientras corre correr()
     bool cambio_ = false, cambioCopiado_ = false;
     Copiado copiado_;
     std::unique_ptr<Sistema> sistema_;

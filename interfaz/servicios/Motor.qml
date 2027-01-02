@@ -128,9 +128,15 @@ Singleton {
             if (m.movidas) Avisos.nota("Todo en su grupo", m.movidas === 1 ? "Moví una ventana" : "Moví " + m.movidas + " ventanas", "view-grid-symbolic", true, null, [{ identifier: "deshacer", text: "Dejar como estaba", invoke: () => pedir("deshacer") }]);
             else Avisos.nota("Ya estaba ordenado", "", "view-grid-symbolic", false);
             break;
+        case "memoria": faltaMemoria(m.quedan, m.programa); break;
         case "sinLuz": Noche.sirve = false; break;
         case "mostrar": mostrar(String(m.que)); break;
         }
+    }
+    function faltaMemoria(quedan: real, programa: var): void {
+        const gb = n => n.toFixed(1).replace(".", ",") + " GB";
+        const cerrar = programa ? [{ identifier: "cerrar", text: "Cerrar " + programa.titulo, invoke: () => pedir("terminar", { nombre: programa.nombre, procesos: programa.procesos }) }] : [];
+        Avisos.nota("Queda poca memoria: " + gb(quedan), programa ? "Lo que más ocupa es " + programa.titulo + ", con " + gb(programa.mb / 1024) + ". Guardá lo que tengas abierto ahí antes de cerrarlo." : "Cerrá algo que no uses.", programa?.icono || "dialog-warning-symbolic", true, null, cerrar);
     }
     function musica(que: string): void {
         const m = Sonido.musica;
