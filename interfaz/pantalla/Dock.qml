@@ -159,7 +159,9 @@ PanelWindow {
         property var app: null
         property real centro: 0
         function abrir(e: var, x: real): void { visible = false; centro = x; app = e; visible = true; }
-        anchor { window: dock; rect.x: Math.max(0, Math.min(dock.width - opciones.width, opciones.centro - opciones.width / 2)); rect.y: dock.height - Diseno.dockIcono - dock.sobreElDock - height }
+        // Apoyado por abajo y al medio: al abrirse todavía no sabe su tamaño. Con cuentas de alto y ancho aparecía encima del ícono y después subía,
+        // y Hyprland seguía creyendo que el mouse estaba sobre "Cerrar".
+        anchor { window: dock; gravity: Edges.Top; rect.x: opciones.centro; rect.y: dock.height - Diseno.dockIcono - dock.sobreElDock }
         implicitWidth: 260
         implicitHeight: columna.height + 2 * columna.anchors.margins
         color: "transparent"
@@ -218,7 +220,7 @@ PanelWindow {
         onVentanasChanged: if (!ventanas.length) visible = false
         // Al cerrarse se borran: son fotos de tus ventanas.
         onVisibleChanged: if (!visible) Motor.pedir("miniaturas", { ids: [] })
-        anchor { window: dock; rect.x: Math.max(dock.borde, Math.min(dock.width - dock.borde - vistas.width, vistas.centro - vistas.width / 2)); rect.y: dock.height - Diseno.dockIcono - dock.sobreElDock - height }
+        anchor { window: dock; gravity: Edges.Top; rect.x: vistas.centro; rect.y: dock.height - Diseno.dockIcono - dock.sobreElDock }
         readonly property int margen: 10
         implicitWidth: tiras.width + 2 * margen
         implicitHeight: tiras.height + 2 * margen
