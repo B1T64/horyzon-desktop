@@ -1,8 +1,8 @@
-# Horyzon
+# Horyzon: Window Manager y escritorio para Linux
 
 [![CI](https://github.com/B1T64/horyzon-desktop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/B1T64/horyzon-desktop/actions/workflows/ci.yml)
 
-Escritorio para Linux: cómodo con mouse, ordenado y que no molesta mientras jugás. Usa [niri](https://github.com/YaLTeR/niri) para las ventanas y [Quickshell](https://quickshell.org) para dibujar.
+Acomoda las ventanas y dibuja todo lo demás: barra, menús, avisos, bloqueo y fondos. Cómodo con mouse, ordenado y que no molesta mientras jugás. Usa [niri](https://github.com/YaLTeR/niri) para las ventanas y [Quickshell](https://quickshell.org) para dibujar.
 
 ![Horyzon](vista%20previa.png)
 
@@ -20,9 +20,9 @@ curl -fsSL https://raw.githubusercontent.com/B1T64/horyzon-desktop/main/obtener.
 
 Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Niri** con la rueda de abajo a la derecha. Tu escritorio de siempre queda en esa misma lista.
 
-- El mismo comando lo actualiza. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
+- El mismo comando lo actualiza; lo nuevo se ve al volver a entrar. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
 - Qué hace: instala [estos paquetes](datos/paquetes.txt), agrega el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell, y compila Horyzon en tu carpeta. El guion entero está en [obtener.sh](obtener.sh).
-- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero no se puede acercar ni elegir la espiral, una ventana que no acepta ser chica empuja a las otras afuera de la pantalla, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor.
+- Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero no se puede acercar ni elegir la espiral, una ventana que no acepta ser chica empuja a las otras afuera de la pantalla, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor. Se usa desde la próxima vez que entres, y hay que repetirlo después de actualizar.
 - Es nuevo y lo usa poca gente: lo que falta probar está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
 
 ## Partes
@@ -30,13 +30,13 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **N
 - `nucleo/`: motor en **C++23**. Escucha a niri o Hyprland, busca, calcula, guarda lo copiado y maneja el cajón. Duerme hasta que pasa algo. En `src/`, el motor y los ajustes, y adentro:
   - `ventanas/`: qué hay abierto y dónde, las órdenes a niri o Hyprland, acomodar, el cajón y las miniaturas.
   - `buscar/`: programas, archivos y cuentas. `equipo/`: sonido, luz nocturna, copiado y lo que gasta la PC. `base/`: lo que usan todos.
-  - `pruebas/unidades/` tiene una prueba por cada una de esas carpetas.
+  - `pruebas/unidades/` tiene las pruebas, un archivo por tema.
 - `interfaz/`: barra, dock, buscador, avisos y copiado en **QML**. Solo dibuja; se eligió porque lo dibuja la placa de video y porque es lo que usan Dux y Caelestia. Adentro:
   - `pantalla/`: lo que está siempre (barra, dock, fondo) y la edición. `paneles/`: lo que se abre y se cierra. `captura/`. `seguridad/`: bloqueo, permisos y salir.
   - `piezas/barra/` y `piezas/tarjetas/`: lo que se agrega a la barra y al escritorio. `componentes/`: botones, letras y demás para armar lo anterior.
   - `servicios/`: los datos de los que tira todo (el motor, los colores, el catálogo de piezas); en `servicios/equipo/`, batería, red, sonido, clima.
-- Ningún archivo pasa de 500 líneas. Uno nuevo va en la carpeta de su tema; si no hay, se crea una.
-- `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) y `pc.kdl` (pantalla, teclado, cursor).
+- Ningún archivo propio pasa de 500 líneas. Uno nuevo va en la carpeta de su tema; si no hay, se crea una.
+- `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) `pc.kdl` (pantalla, teclado, cursor), `hyprland-pc.conf` (lo mismo, para Hyprland) y `niri.kdl` (lo escribe el motor con lo que elegís). Para usar Hyprland hay que instalarlo aparte y sumar `hyprland/horyzon.conf` a su configuración con `source`: `instalar.sh` no lo hace.
 - `parches/`: arreglos a niri y al traductor de programas X11 (lo nuevo entero en `parches/niri/`, lo que se toca de ellos en los `.patch`; `parches/guardar` trae lo editado en `.trabajo/fuentes`), que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
 - `fondo/`: el fondo de pantalla propio. `lugar.hpp` decide qué lugar, qué clima y hacia dónde se mira (con los astros de `astros.hpp`), `erosion.hpp` gasta las montañas con lluvia, `placa.hpp` maneja la placa, `horizonte.cpp` saca la foto e `imagen.hpp` la guarda; `dibujo/` son los sombreadores (`escena.glsl` suma a los otros con `//+ nombre`); `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
 - `COPIADO.md`: qué salió de dónde. `referencias/`: código que no se pudo juntar.
@@ -50,25 +50,26 @@ La primera vez que entrás, una tarjeta muestra cuatro cosas que se hacen con el
 | Lupa | Windows+Espacio | Abrir, calcular, convertir |
 | Íconos de Discord, Spotify y Terminal | Windows+D, M, T | Bajan y se esconden |
 | Botones al lado de los grupos | | Minimizar, agrandar y cerrar la ventana actual |
-| Título de la ventana | Windows+O (cuadros) | Acomodar: ancho, plantillas para todas, que flote, llevarla a otro grupo. La rueda pasa de ventana; clic del medio la cierra |
+| Título de la ventana | Windows+O (cuadros) | Acomodar: ancho, plantillas para todas, que flote, que te siga, pantalla completa, cerrarla, llevarla a otro grupo. La rueda pasa de ventana; clic del medio la cierra |
 | Íconos de cada grupo | Windows+1 a 4 | Clic va a la ventana; arrastrar el ícono la lleva a otro grupo; la rueda cambia de grupo; clic derecho la acomoda o la cierra, y clic del medio la cierra |
 | Clic derecho en un programa abierto del buscador | | Cerrarlo, o a la fuerza si no responde. Con un juego a pantalla completa: tecla Windows y clic derecho en su ícono, arriba |
+| Clic derecho en un archivo del buscador | | Abre la carpeta donde está |
 | Clic derecho en un grupo de la barra | | Ponerle nombre, recordar qué programas tiene y después abrir de una los que falten. Nunca los abre solo |
-| Acomodar → Ordenar todo | Windows+Shift+O | Un grupo por tipo: programar, internet, multimedia, juegos. Se puede deshacer |
-| Clic derecho en el fondo | | Editar el escritorio, volver a abrir lo cerrado, acomodar, otro fondo, terminal, archivos, captura, ajustes |
-| Clic derecho → Editar el escritorio | Windows+Shift+E | Se van las ventanas y se mueve todo con el mouse: la barra (arriba, abajo o donde sea), cada ícono, y las partes de cada menú, que se abren con un clic. Clic derecho en un lugar vacío agrega cosas, por categoría. La rueda agranda, el tacho saca, Ctrl+Z deshace y Esc sale |
+| Acomodar → Ordenar todo | Windows+Mayús+O | Un grupo por tipo: programar, internet, multimedia, juegos. Se puede deshacer |
+| Clic derecho en el fondo | | Editar el escritorio, volver a abrir lo cerrado, acomodar, ordenar todo, otro fondo, terminal, archivos, captura, ajustes |
+| Clic derecho → Editar el escritorio | Windows+Mayús+E | Se van las ventanas y se mueve todo con el mouse: la barra (arriba, abajo o donde sea), cada ícono, y las partes de cada menú, que se abren con un clic. Clic derecho en un lugar vacío agrega cosas, por categoría. La rueda agranda, el tacho saca, Ctrl+Z deshace y Esc sale |
 | Volver a abrir | Windows+Z | El último programa que cerraste |
 | Botón minimizar | Windows+G | Guarda la ventana; vuelve desde el dock |
 | Portapapeles | Windows+C | Lo último copiado |
-| Reloj | Windows+N | Avisos, calendario y clima |
+| Reloj | Windows+N | Avisos, calendario, clima y cuenta regresiva |
 | Parlante | | Sonido: volumen, por dónde sale, cada programa y micrófono. Rueda: volumen. Clic derecho: callar |
-| Engranaje | Windows+A | Panel de control: red, bluetooth, volumen, música, USB, luz nocturna, no molestar, energía |
-| Panel → Ajustes | | Fondo, colores (también sacados del fondo), efectos, dock, bloqueo, clima |
+| Engranaje | Windows+A | Panel de control: red, bluetooth, volumen, música, USB, luz nocturna, no molestar, que no se apague la pantalla, energía |
+| Panel → Ajustes | | Fondo y cada cuánto cambia, colores (también sacados del fondo), efectos, dock, rayas, que entren todas las ventanas, reabrir lo que tenías, bloqueo, luz nocturna, ciudad del clima |
 | Panel → Bloquear | Windows+L | Bloquea; solo, a los 5 minutos (jugando, no) |
-| Panel → Copiar texto / color | Windows+Shift+T / C | Copia letras de cualquier parte de la pantalla, o un color |
-| Panel → Grabar | Windows+Shift+R | Graba en Videos la zona, ventana o pantalla que elijas |
+| Panel → Copiar texto / color | Windows+Mayús+T / C | Copia letras de cualquier parte de la pantalla, o un color |
+| Panel → Grabar | Windows+Mayús+R | Graba en Videos la zona o la pantalla que elijas, con el sonido pero sin el micrófono; otra vez, para |
 | Panel → Notas | Windows+W | Bloc de notas que se guarda solo |
-| Clic derecho en el dock | | Fijar, quitar, poner en el cajón, ventana nueva |
+| Clic derecho en el dock | | Ventana nueva (también con clic del medio), fijar, quitar, poner en el cajón, cerrar, y forzar si no responde |
 | Panel → Atajos | Windows+F1 | Lista de atajos |
 | Cuadraditos | Windows | Todas las ventanas. Si escribís ahí, busca |
 | Doble clic de la rueda en una ventana | Windows+Mayús+A | Acercarse a esa ventana hasta que se lea; otra vez, volver. Ya cerca, Windows+flechas va a la de al lado |
@@ -76,23 +77,35 @@ La primera vez que entrás, una tarjeta muestra cuatro cosas que se hacen con el
 | | Alt+Tab | Cambiar de ventana, solo entre las de este escritorio. Con la A, entre todas |
 | | Alt+la tecla de arriba de Tab | Cambiar entre las ventanas del mismo programa; con Mayús, para el otro lado. Solo con niri |
 | | Windows+Tab | Ir al escritorio anterior y volver |
-| | Ctrl+Alt+flechas | Escritorio de al lado |
+| Windows y la rueda | Ctrl+Alt+izquierda o derecha | Escritorio de al lado |
 | Nombre de la canción | Windows+P | Lo que suena: tapa, avanzar, letra. Clic del medio pausa, derecho pasa a la siguiente |
 | Rayas al lado del volumen | | Dibujan lo que suena; aparecen y se van solas |
 | Procesador, memoria y grados | Windows+X | Qué gasta la PC, y cerrar lo que sobra |
-| Quedarse sobre un ícono del dock | | Vista previa de sus ventanas; la rueda pasa de una a otra |
+| Quedarse sobre un ícono del dock | | Vista previa de sus ventanas; la rueda pasa de una a otra, y la cruz o el clic del medio la cierra |
 | | Windows+S | La ventana te sigue a todos los espacios. El video flotante del navegador lo hace solo |
-| | ImprPant | Captura: el recuadro se mueve y se cambia de tamaño desde las puntas y los lados. Zona, ventana o pantalla; foto, video, texto o color. Enter saca, Ctrl+C solo copia. Con Shift, toda la pantalla; con Alt, la ventana |
+| | ImprPant | Captura: el recuadro se mueve y se cambia de tamaño desde las puntas y los lados. Foto (zona, ventana o pantalla), video (zona o pantalla), texto o color. Enter saca, Ctrl+C solo copia. Con Mayús, toda la pantalla; con Alt, la ventana |
 | Aviso de una captura | | Dibujar (flecha, lápiz, números, texto, tapar…), Fijar en pantalla o verla en la carpeta |
-| | Windows+coma, Windows+J | Juntar ventanas y verlas como pestañas |
+| | Windows+coma o punto, Windows+J | Juntar con la de la izquierda o la de la derecha (o separarlas), y verlas como pestañas |
+| | Windows+flechas | Ir a la ventana de al lado; con Mayús, moverla |
+| | Windows+F, V, R | Agrandar la ventana, soltarla para que flote, cambiarle el ancho. Con Mayús+F, pantalla completa |
+| | Windows+Q o Alt+F4 | Cerrar la ventana |
+| | Windows+Mayús+1 a 4 | Llevar la ventana a ese escritorio |
+| | Windows+Enter, E, B | Terminal, archivos, navegador |
+| Botón de apagado | Windows+Esc | Bloquear, suspender, cerrar sesión, reiniciar o apagar |
+| Íconos de los programas (Steam, Discord…) | | Clic lo abre; clic derecho, su menú |
+| Avisitos en la barra | | Salen solos: grabando, micrófono en uso, alguien mirando la pantalla, batería, cuenta regresiva |
+
+Con Hyprland no van: la vista de todas las ventanas (se abre el buscador), las vistas previas, capturar una ventana sola, el doble clic de la rueda (en su lugar, tecla Windows y clic de la rueda), Ctrl+Windows, Alt con la tecla de arriba de Tab, ponerle nombre a un grupo, Windows+coma o punto, Windows+R, y Mayús o Alt con ImprPant.
+
+Si queda poca memoria, avisa y ofrece cerrar lo que más ocupa.
 
 El buscador también encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
 
-Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas si escribís una (nunca el monto) o si agregás la pieza Dólar, y la letra de una canción si la pedís (manda título y artista). Está todo en `interfaz/servicios/equipo/Red.qml`.
+Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas si escribís una (nunca el monto) o si agregás la pieza Dólar, la letra de una canción si la pedís (manda título y artista), y la tapa de lo que suena, si el reproductor da una dirección de internet. Menos la tapa, está todo en `interfaz/servicios/equipo/Red.qml`.
 
-`./construir.sh` compila y prueba; `./instalar.sh` lo deja listo para tu usuario y `./instalar.sh sacar` lo quita. `bash pruebas/todas.sh` corre todo en una pantalla invisible con programas falsos.
+`./construir.sh` compila y prueba; `./instalar.sh` lo deja listo para tu usuario y `./instalar.sh sacar` lo quita. `bash pruebas/todas.sh` corre todo en una pantalla invisible con programas falsos; necesita los programas que instala `.github/ci/preparar.sh` (sway, foot, wtype, grim, bubblewrap…).
 
-Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --target calidad` corre los cinco; todos fallan si encuentran algo):
+Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --target calidad` corre todos menos `difuso`; todos fallan si encuentran algo):
 
 | Target | Qué busca |
 |---|---|
@@ -101,6 +114,7 @@ Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --targ
 | `memcheck` | memoria sin inicializar, que ASan no ve, y fugas (valgrind). Helgrind no: hace lo mismo que `tsan`, más lento |
 | `tidy` | clang-tidy, con lo apagado explicado en `nucleo/.clang-tidy` |
 | `cppcheck` | cppcheck |
+| `complejidad` | funciones con más de 15 caminos, salvo las de `nucleo/cmake/complejas.txt`. Necesita uv o pipx |
 | `difuso` | fuzzing con libFuzzer: datos rotos al azar al motor, un minuto por programa (`-DHORYZON_DIFUSO_SEGUNDOS=`). Necesita clang y `libclang-rt-dev`, y no va en `calidad` |
 
 `OBRA=obra/asan bash pruebas/todas.sh` (u `obra/tsan`) usa esos motores en el escritorio de prueba. Con ASan los escenarios también buscan fugas. Se compila con GCC 15, CMake 3.29 o más y Ninja; clang solo hace falta para `tidy` y `difuso`.
@@ -141,7 +155,7 @@ Son cuatro programas separados: el motor de ventanas (niri), el motor de Horyzon
 
 ## CI
 
-En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los seis controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. `hypr`, `brave`, `bravegpu`, `juegocierra`, `dialogo`, `congelar*` y `recorte` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
+En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. Los de Hyprland (`hypr`, `hyprvista`, `avisabloqueohypr`, `bloqueotrabado`), los de Brave (`brave`, `braveespiral`, `bravegpu`, `juegocierra`, `dialogo`, `congelar*`) y `recorte` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
 
 ```sh
 ./construir.sh && ./construir-motor.sh
