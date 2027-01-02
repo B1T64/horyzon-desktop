@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Compila el motor y corre los guiones que le pasen. Con el usuario común del contenedor, después de preparar.sh.
+# Corre los guiones que le pasen. Con el usuario común del contenedor, después de preparar.sh, que ya compiló.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/../.."
-./construir.sh
 chmod +x bin/*
 # herramientas.sh busca el español de Tesseract en la copia local: acá es el del sistema.
 mkdir -p .trabajo/extra/usr/share/tesseract-ocr/5
