@@ -319,6 +319,8 @@ bash pruebas/todas.sh
 | Juego en pantalla completa | 0 ms | 0 ms | 10 ms |
 | Memoria | 18 MB | 162 MB | 129 MB |
 
+`gasto` mide esto en cada cambio y da rojo si algo se pasa: cuántas veces por segundo despiertan al procesador la interfaz y el motor (quietos, unas 15; con el catálogo abierto, 60), la memoria, el tiempo hasta ver la barra y cada pieza del catálogo. Una sola animación que no para pasa de 1000. Los topes están en `pruebas/gasto.py`; si algo los pasa a propósito, se suben ahí y se dice por qué.
+
 Al entrar, el fondo ya hecho se ve medio segundo después de arrancar la interfaz; con dos núcleos al 55 %, como una notebook de 2016, un segundo. Dibujar el de repuesto, sin descansos y a 1080p, tarda de 1,1 a 1,6 segundos en una GTX 1070 (antes, de 2,7 a 3) y de 1,3 a 2,7 en la placa integrada de una Ryzen 5700G (antes, de 4,4 a 7,6), con otro trabajo usando 5 núcleos; con los descansos de siempre, de 2,4 a 4,2. Gasta alrededor de 1 segundo de un núcleo (antes 2,5), una vez cada 3 horas. Imitando una PC de 2016 tardaba de 20 a 45 segundos; no se volvió a medir.
 
 Las rayas gastan 0,4 % del procesador entero, solo mientras suena algo; jugando o con la pantalla bloqueada se apagan. Se pueden sacar en Ajustes.
