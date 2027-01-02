@@ -143,7 +143,7 @@ Controles de calidad, como targets de CMake (`cmake --build .trabajo/obra --targ
 | `memcheck` | memoria sin inicializar, que ASan no ve, y fugas (valgrind). Helgrind no: hace lo mismo que `tsan`, más lento |
 | `tidy` | clang-tidy, con lo apagado explicado en `nucleo/.clang-tidy` |
 | `cppcheck` | cppcheck |
-| `complejidad` | funciones con más de 15 caminos, salvo las de `nucleo/cmake/complejas.txt`. Necesita uv o pipx |
+| `complejidad` | funciones con más de 15 caminos, también en la interfaz, salvo las de `nucleo/cmake/complejas.txt`. Necesita uv o pipx |
 | `difuso` | fuzzing con libFuzzer: datos rotos al azar al motor, un minuto por programa (`-DHORYZON_DIFUSO_SEGUNDOS=`). Necesita clang y `libclang-rt-dev`, y no va en `calidad` |
 
 `OBRA=obra/asan bash pruebas/todas.sh` (u `obra/tsan`) usa esos motores en el escritorio de prueba. Con ASan los escenarios también buscan fugas. Se compila con GCC 15, CMake 3.29 o más y Ninja; clang solo hace falta para `tidy` y `difuso`.
