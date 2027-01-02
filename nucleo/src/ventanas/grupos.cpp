@@ -19,6 +19,11 @@ std::vector<int> Grupos::columnas(const std::string &forma, int n) {
 }
 
 namespace {
+// En porcentaje de la pantalla.
+constexpr double todo = 100, laPrincipal = todo * Grupos::grande, lasDemas = todo - laPrincipal;
+constexpr double angosta = 20; // con seis "al lado" o más, siguen de largo: más finas no se pueden usar
+constexpr double primerLugar = 100; // puntos desde la izquierda: la primera columna siempre empieza antes
+
 // La del escritorio, no la que tiene el teclado: con un panel abierto no lo tiene ninguna.
 Id activa(const Estado &e) { const auto *f = e.enfocado(); return f ? f->ventana.value_or(0) : 0; }
 
@@ -29,8 +34,8 @@ const char *enNiri(const std::string &forma) {
 bool enUna(const std::vector<const Ventana *> &vs) { return std::ranges::all_of(vs, [&](auto *v) { return v->columna == vs[0]->columna; }); } // todas en la misma columna
 // Qué parte de la pantalla le toca a la columna c, en porcentaje. De a muchas "al lado", siguen de largo.
 double ancho(const std::string &forma, size_t c, size_t cuantas) {
-    if (forma == "principal" && cuantas > 1) return c ? 40 : 60;
-    return std::max(forma == "lado" ? 20. : 0., 100. / double(cuantas));
+    if (forma == "principal" && cuantas > 1) return c ? lasDemas : laPrincipal;
+    return std::max(forma == "lado" ? angosta : 0., todo / double(cuantas));
 }
 }
 
@@ -176,7 +181,7 @@ bool Grupos::hayQueVolver(Id primera, Id principal) const {
     // Mientras se acomodaba pudo abrirse otra, o elegiste otra: esa se queda con el foco.
     if (activa(e) != principal) return false;
     const auto i = e.ventanas.find(primera);
-    return i != e.ventanas.end() && (i->second.x <= 0 || i->second.x >= 100); // si no, ya está en el borde; afuera de la vista, x es 0
+    return i != e.ventanas.end() && (i->second.x <= 0 || i->second.x >= primerLugar); // si no, ya está en el borde; afuera de la vista, x es 0
 }
 
 // Si mientras tanto se abrió otra, quedó al lado de la que tenía el foco en ese instante: va después de la que estabas usando, y el foco es suyo.

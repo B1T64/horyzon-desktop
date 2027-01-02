@@ -38,8 +38,10 @@ public:
     bool cubre(const Ventana &v) const; // ocupa toda la pantalla, sin barra ni márgenes
     bool pantallaCompleta() const; // la ventana enfocada ocupa toda la pantalla
     bool tapaDock(const Escritorio &e) const; // alguna ventana de ese espacio pisa el lugar del dock
+    // NOLINTBEGIN(readability-magic-numbers): valen hasta que la interfaz y el motor de ventanas dicen los de verdad
     double altoDock = 76, anchoDock = 700;
     double anchoPantalla = 1920, altoPantalla = 1080; // la del foco
+    // NOLINTEND(readability-magic-numbers)
     bool vista = false;
     std::map<Id, bool> capturas; // programas que están viendo la pantalla ahora
     std::map<Id, Ventana> ventanas;
