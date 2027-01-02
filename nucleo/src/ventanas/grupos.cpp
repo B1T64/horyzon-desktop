@@ -62,7 +62,7 @@ void Grupos::verFormas(bool solas) {
         return r.is_object() && r.contains("Ok");
     };
     espiral_ = sabe("Normal"); // el niri del sistema no conoce ni la orden
-    cuadros_ = espiral_ && sabe("Grid"); // y uno de parches/ de antes, los cuadros no
+    cuadros_ = espiral_ && sabe("Grid"); // y uno de Horyzon de antes, los cuadros no
     abre_ = cuadros_ && (solas || !sabe("Normal")) ? "Grid" : "Normal";
 }
 

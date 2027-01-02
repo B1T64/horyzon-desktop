@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "motor.hpp"
 #include "base/resorte.hpp"
+#include "base/archivos.hpp"
 #include "base/texto.hpp"
 #include <csignal>
 #include <cstdio>
@@ -191,6 +192,7 @@ int Motor::correr() {
     salidaSinTrabar();
     apuro_ = std::make_unique<Apuro>(entorno("HORYZON_PRESION", "/proc/pressure/memory"), entorno("HORYZON_MEMINFO", "/proc/meminfo")); // las pruebas ponen los suyos
     decirAjustes();
+    decirProblemas();
     sinCaerse([&] { ventanas_->empezar([this](const json &e) { evento(e); }); avisar(); });
     sinCaerse([&] { prueba_.volver(); }); // la que quedó a medias si el motor anterior se cayó
     while (!cerrada_) {
@@ -217,6 +219,16 @@ int Motor::correr() {
 
 void Motor::decir(const json &j) { if (!escribir(STDOUT_FILENO, j.dump(-1, ' ', false, json::error_handler_t::replace) + "\n")) cerrada_ = true; } // se fue la interfaz: correr() termina ordenado
 json Motor::ordenar(const json &o) { return ventanas_->ordenar(o); }
+void Motor::decirProblemas() {
+    const auto mal = [this](const char *titulo, const std::string &texto) { decir({{"tipo", "nota"}, {"titulo", titulo}, {"texto", texto}, {"icono", "dialog-warning"}}); };
+    if (!ajustes_.mal().empty()) mal("Hay un problema con tus ajustes", ajustes_.mal());
+    const fs::path pc = fs::path(entorno("XDG_RUNTIME_DIR")) / "horyzon-pc-mal"; // lo deja niri/configuracion
+    if (const auto t = leerArchivo(pc)) {
+        mal("Hay un error en pc.kdl", *t);
+        std::error_code e;
+        fs::remove(pc, e);
+    }
+}
 void Motor::decirAjustes() {
     json a = ajustes_.todos();
     a["motor"] = ventanas_->nombre();

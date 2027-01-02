@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "base/archivos.hpp"
 #include "comun.hpp"
 #include "ajustes.hpp"
 #include "base/enchufe.hpp"
@@ -50,6 +51,39 @@ TEST_CASE("ajustes: los de fábrica no se tocan y uno roto no se pierde") {
     CHECK(c.leer("niri.kdl").find("spawn") == std::string::npos); CHECK(c.leer("niri.kdl").find("brasas.kdl") != std::string::npos);
     d.cambiar({{"efecto", "../otro"}}); d.escribirNiri(c.r / "niri.kdl", c.r / "efectos");
     CHECK(c.leer("niri.kdl").find("include") == std::string::npos);
+}
+
+TEST_CASE("ajustes: lo que no se puede leer no se pierde, y se avisa") {
+    namespace fs = std::filesystem;
+    Carpeta c;
+    const json fabrica{{"letra", "Una"}};
+    const auto r = c.r / "ajustes.json";
+    const auto abrir = [&] { return Ajustes(fabrica, r); };
+    CHECK(abrir().mal().empty());
+    c.escribir("ajustes.json", R"({"letra":"Mía"})");
+    CHECK(abrir().mal().empty());
+    SECTION("una coma de más: sigue con los últimos que anduvieron") {
+        c.escribir("ajustes.json", R"({"letra":"Otra",})");
+        auto a = abrir();
+        CHECK(a.todos()["letra"] == "Mía"); CHECK(a.mal().contains("ajustes.json.roto")); CHECK(c.leer("ajustes.json.roto").contains("Otra"));
+    }
+    SECTION("sin permiso para leerlo: no se pisa") {
+        if (geteuid() == 0) SKIP("root lee todo");
+        fs::permissions(r, fs::perms::none);
+        auto a = abrir();
+        CHECK(a.todos()["letra"] == "Mía"); CHECK_FALSE(a.mal().empty()); CHECK_FALSE(a.cambiar({{"letra", "Otra"}}));
+        fs::permissions(r, fs::perms::owner_all);
+        CHECK(c.leer("ajustes.json") == R"({"letra":"Mía"})");
+    }
+    SECTION("una carpeta en su lugar no tira el motor") {
+        fs::remove(r); fs::create_directory(r);
+        CHECK_FALSE(abrir().mal().empty()); CHECK_FALSE(leerArchivo(r)); CHECK(fs::is_directory(r));
+    }
+    SECTION("un enlace sigue siendo un enlace") {
+        fs::create_directory(c.r / "otra"); fs::rename(r, c.r / "otra/mios.json"); fs::create_symlink("otra/mios.json", r);
+        CHECK(abrir().cambiar({{"letra", "Otra"}}));
+        CHECK(fs::is_symlink(r)); CHECK(c.leer("otra/mios.json").contains("Otra"));
+    }
 }
 
 TEST_CASE("ajustes: un valor mal escrito se saltea y el resto vale") {

@@ -259,6 +259,13 @@ TEST_CASE("eventos: al pasar a otro monitor se pregunta el tamaño otra vez, y s
 
 TEST_CASE("correr: atiende a la interfaz y a los de afuera, y se va cuando la interfaz se cierra") {
     Escena e;
+    const struct Adentro { // la puerta no puede pasar las 107 letras: dicha desde su carpeta entra siempre, esté donde esté
+        fs::path antes = fs::current_path();
+        explicit Adentro(const fs::path &r) { fs::current_path(r); }
+        Adentro(const Adentro &) = delete;
+        ~Adentro() { fs::current_path(antes); }
+    } adentroDe{e.c.r};
+    const Entorno corta{"XDG_RUNTIME_DIR", "."};
     int entra[2], sale[2];
     REQUIRE(pipe2(entra, O_CLOEXEC) == 0); REQUIRE(pipe2(sale, O_CLOEXEC) == 0);
     const int antes0 = dup(STDIN_FILENO), antes1 = dup(STDOUT_FILENO);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "complementos/manifiesto.hpp"
+#include "base/archivos.hpp"
 #include "base/enchufe.hpp"
 #include "base/texto.hpp"
 #include <algorithm>
@@ -20,7 +21,6 @@ constexpr int minutosMenos = 5, minutosMas = 24 * 60, segundosMas = 60 * 60;
 bool solo(std::string_view t, std::string_view demas, size_t tope, bool mayusculas = false) { // letras comunes, números y lo que se diga
     return !t.empty() && t.size() <= tope && std::ranges::all_of(t, [&](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (mayusculas && c >= 'A' && c <= 'Z') || demas.contains(c); });
 }
-std::string leerEntero(const fs::path &r) { std::ifstream f(r, std::ios::binary); return {std::istreambuf_iterator<char>(f), {}}; }
 bool seEjecuta(const fs::path &r) { return (fs::status(r).permissions() & fs::perms::owner_exec) != fs::perms::none; }
 
 // "#!/usr/bin/env lua" -> "lua", si no está instalado. Adentro del encierro solo hay lo de /usr.
@@ -111,7 +111,7 @@ std::expected<Manifiesto, std::string> leerManifiesto(const fs::path &carpeta, c
     if (!idBuena(id)) return std::unexpected("El nombre de la carpeta va en minúsculas, sin espacios");
     const auto r = carpeta / "pieza.json";
     if (!fs::is_regular_file(fs::symlink_status(r)) || fs::file_size(r) > masManifiesto) return std::unexpected("No tiene pieza.json");
-    const std::string t = leerEntero(r);
+    const std::string t = leerArchivo(r).value_or("");
     if (muyHondo(t)) return std::unexpected("pieza.json no se entiende");
     Manifiesto f = entender(json::parse(t), id);
     if (!fs::is_regular_file(fs::symlink_status(carpeta / f.programa)) || !seEjecuta(carpeta / f.programa)) return std::unexpected("Falta su programa: " + f.programa);
@@ -144,7 +144,7 @@ bool mismaPieza(const fs::path &a, const fs::path &b) try {
     return std::ranges::equal(x, y, [&](const auto &p, const auto &q) {
         if (p.first != q.first || p.second.type() != q.second.type()) return false;
         if (fs::is_directory(p.second)) return true;
-        return fs::is_regular_file(p.second) && seEjecuta(a / p.first) == seEjecuta(b / q.first) && fs::file_size(a / p.first) == fs::file_size(b / q.first) && leerEntero(a / p.first) == leerEntero(b / q.first);
+        return fs::is_regular_file(p.second) && seEjecuta(a / p.first) == seEjecuta(b / q.first) && fs::file_size(a / p.first) == fs::file_size(b / q.first) && leerArchivo(a / p.first) == leerArchivo(b / q.first);
     });
 } catch (const fs::filesystem_error &) { return false; }
 

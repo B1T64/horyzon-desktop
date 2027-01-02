@@ -20,7 +20,7 @@ public:
     // última forma elegida ahí. Moverlas o cambiarles el ancho a mano no lo dispara.
     void revisar();
     void olvidar() { vistas_.clear(); }
-    // Los cuadros y la espiral los hace niri mismo si es el de parches/: entran todas siempre, también la que no acepta ser
+    // Los cuadros y la espiral los hace niri mismo si es el de motor/: entran todas siempre, también la que no acepta ser
     // tan chica, que se dibuja achicada. Esto averigua qué sabe hacer; si no, los cuadros se arman acá con columnas.
     void verFormas(bool solas = true); // solas: lo que se abre entra a los cuadros sin pedirlo
     void yaEstaban(); // lo que hay ahora queda como está

@@ -9,6 +9,7 @@ class Ajustes {
 public:
     Ajustes(nlohmann::json fabrica, std::filesystem::path propio);
     const nlohmann::json &todos() const { return todos_; }
+    const std::string &mal() const { return mal_; } // qué pasó con los propios al abrirlos; vacío si anduvieron
     bool cambiar(const nlohmann::json &parche); // null = volver a lo de fábrica; false si no se pudo guardar
     // Lo que tiene que saber niri (color del borde, efecto al abrir y cerrar, pantallas). Solo escribe si cambió.
     bool escribirNiri(const std::filesystem::path &destino, const std::filesystem::path &efectos) const;
@@ -16,6 +17,7 @@ private:
     void juntar();
     nlohmann::json fabrica_, propios_ = nlohmann::json::object(), todos_;
     std::filesystem::path ruta_;
+    std::string mal_;
+    bool intocable_ = false;
 };
-bool guardarArchivo(const std::filesystem::path &ruta, const std::string &texto); // entero o nada
 }
