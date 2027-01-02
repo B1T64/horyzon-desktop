@@ -23,5 +23,8 @@ inline std::string normalizar(std::string_view s) {
 }
 
 // En UTF-8 una letra puede llevar varios bytes: todos menos el primero empiezan con los bits 10.
-constexpr bool sigueLetra(char c) { return (static_cast<unsigned char>(c) & 0xC0) == 0x80; }
+constexpr bool sigueLetra(char c) {
+    constexpr unsigned char dosDeArriba = 0xC0, sonUnoCero = 0x80;
+    return (static_cast<unsigned char>(c) & dosDeArriba) == sonUnoCero;
+}
 }
