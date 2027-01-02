@@ -94,6 +94,7 @@ private:
     struct Aviso { int fd; std::function<void()> atender; short que = POLLIN; };
     std::vector<Aviso> avisos(int puerta);
     int espera() const;
+    void atenderVencidos(); // lo que espera() estaba esperando
     bool callada() const; // la interfaz dejó de dar señales
     void entrar(int puerta);
     void leerCliente(int c);

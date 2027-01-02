@@ -48,7 +48,7 @@ TEST_CASE("cierre: avisa una vez de la que no contesta, y nada se fuerza solo") 
     m.contesta(1, false); m.c.revisar();
     REQUIRE(m.avisos.size() == 1); CHECK(m.avisos[0].proceso == p.p); CHECK(m.avisos[0].titulo == "Informe"); CHECK(m.avisos[0].app == "app");
     CHECK_FALSE(p.termino());
-    SECTION("si se elige, se fuerza") { CHECK(m.c.forzar(p.p)); CHECK(p.termino()); CHECK_FALSE(m.c.forzar(p.p)); }
+    SECTION("si se elige, se fuerza") { hacenFaltaFichas(); CHECK(m.c.forzar(p.p)); CHECK(p.termino()); CHECK_FALSE(m.c.forzar(p.p)); }
     SECTION("si volvió a contestar, ya no") { m.contesta(1, true); CHECK_FALSE(m.c.forzar(p.p)); CHECK_FALSE(p.termino()); }
     SECTION("si pide cerrarla otra vez, avisa otra vez") { m.contesta(1, true); m.contesta(1, false); CHECK(m.avisos.size() == 2); }
 }
@@ -90,6 +90,7 @@ TEST_CASE("cierre: en X11 se fuerza solo el programa de esa ventana") {
     CHECK(esTraductor(traductor.p)); CHECK_FALSE(esTraductor(a.p));
     SECTION("sin pedirlo, que se cierre una no fuerza nada") { m.x11("closing", a.p, "Uno"); CHECK_FALSE(a.termino()); }
     SECTION("la pedida, y una sola vez") {
+        hacenFaltaFichas();
         m.c.esperarX11(m.e.ventanas.at(2), m.ahora);
         m.x11("closing", a.p, "Uno"); CHECK_FALSE(a.termino());
         m.x11("closing", b.p, "Dos con espacios"); CHECK(b.termino());
@@ -108,7 +109,7 @@ TEST_CASE("cierre: en X11 se fuerza solo el programa de esa ventana") {
     SECTION("la que no contesta") {
         m.x11("closing", a.p, "Uno"); m.x11("unresponsive", a.p, "Uno");
         REQUIRE(m.avisos.size() == 1); CHECK(m.avisos[0].proceso == a.p); CHECK(m.avisos[0].app == "app");
-        SECTION("se fuerza") { CHECK(m.c.forzar(a.p)); CHECK(a.termino()); CHECK_FALSE(b.termino()); CHECK_FALSE(traductor.termino()); }
+        SECTION("se fuerza") { hacenFaltaFichas(); CHECK(m.c.forzar(a.p)); CHECK(a.termino()); CHECK_FALSE(b.termino()); CHECK_FALSE(traductor.termino()); }
         SECTION("volvió") { m.x11("answered", a.p, "Uno"); CHECK_FALSE(m.c.forzar(a.p)); CHECK_FALSE(a.termino()); }
     }
     SECTION("lo que no se entiende no hace nada") { for (const char *t : {"", "closing", "closing x y", "otra 5 Uno", "closing 99999999999999999999 Uno"}) m.c.deX11(t, m.ahora); CHECK(m.avisos.empty()); }

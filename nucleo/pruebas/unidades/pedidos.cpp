@@ -221,6 +221,7 @@ TEST_CASE("forzar: si no se sabe de qué programa es la ventana, lo dice y no le
 }
 
 TEST_CASE("forzar: mata al programa, pero nunca al traductor de X11, que es de todas las ventanas X11") {
+    hacenFaltaFichas();
     Escena e;
     for (const bool x11 : {false, true}) {
         const pid_t h = fork();

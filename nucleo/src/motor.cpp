@@ -162,6 +162,13 @@ std::vector<Motor::Aviso> Motor::avisos(int puerta) {
     return r;
 }
 
+void Motor::atenderVencidos() {
+    cajon_.tic(Cajon::Reloj::now());
+    reabrir_.tic(Cajon::Reloj::now());
+    if (cierre_.seVencio(Reloj::now())) noSePuedeForzar();
+    if (prueba_.tic(Reloj::now())) decirPantallas();
+}
+
 int Motor::correr() {
     const std::string ruta = rutaPropia();
     const int puerta = abrirPuerta(ruta);
@@ -181,10 +188,7 @@ int Motor::correr() {
         if (buscando_ && Reloj::now() >= buscado_ + olvidarArchivos) { archivos_.soltar(); buscando_ = false; }
         if (callada() && !p[0].revents) break;
         sinCaerse([&] {
-            cajon_.tic(Cajon::Reloj::now());
-            reabrir_.tic(Cajon::Reloj::now());
-            if (cierre_.seVencio(Reloj::now())) noSePuedeForzar();
-            if (prueba_.tic(Reloj::now())) decirPantallas();
+            atenderVencidos();
             for (size_t i = 0; i < p.size(); ++i) if (p[i].revents) quienes[i].atender();
             avisar();
         });
