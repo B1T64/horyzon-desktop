@@ -98,7 +98,7 @@ private:
         std::string r = hablar(junto);
         for (size_t i; (i = r.find("ok")) != std::string::npos;) r.erase(i, 2);
         std::erase_if(r, [](unsigned char c) { return std::isspace(c); });
-        if (!r.empty() && !r.contains("didn'tchange")) std::fprintf(stderr, "horyzon: Hyprland rechazó algo de %s: %s\n", junto.c_str(), r.c_str());
+        if (!r.empty() && !r.contains("didn'tchange") && !r.contains("Previousworkspacedoesn'texist")) std::fprintf(stderr, "horyzon: Hyprland rechazó algo de %s: %s\n", junto.c_str(), r.c_str());
     }
 
     std::vector<json> leer() {

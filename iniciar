@@ -50,6 +50,9 @@ vigilar() {
 for u in niri.service "$(sed -n 's|^0::.*/||p' /proc/self/cgroup)"; do
   case $u in niri.service | niri-spawn*-$$.scope) timeout 5 systemctl --user set-property --runtime "$u" ManagedOOMPreference=avoid MemoryLow=0 2>/dev/null & ;; esac
 done
+# El motor se va solo cuando muere su interfaz. Si estaba trabado no se entera, y quedaría al lado del nuevo para siempre.
+sueltos() { for q in $(pgrep -f '^[^ ]*horyzon motor '); do grep -qzxF "HORYZON_ANOTADO=$HORYZON_ANOTADO" "/proc/$q/environ" 2>/dev/null && echo "$q"; done; }
+despejar() { local i; for i in {1..10}; do [ -z "$(sueltos)" ] && return; sleep .1; done; echo "horyzon: el motor anterior estaba trabado; lo cierro" >&2; kill -9 $(sueltos) 2>/dev/null; }
 caidas=0 basico=5 sin=; declare -A culpas
 while :; do
   empezo=$SECONDS; rm -f "$HORYZON_ANOTADO"
@@ -60,6 +63,7 @@ while :; do
   g=$XDG_RUNTIME_DIR/horyzon-grabando-$WAYLAND_DISPLAY; [ -e "$g" ] && kill "$(cat "$g")" 2>/dev/null
   [ $c = 0 ] && exit 0
   timeout 5 "${HORYZON_MOTOR:-horyzon}" hay || exit 0 # se fue el motor de ventanas: terminó la sesión
+  despejar
   # Estaba en lo básico y prueba todo de nuevo. Si se cae otra vez vuelve enseguida a lo básico, por más tiempo.
   [ $c = 3 ] && { caidas=2; basico=$((basico < 40 ? basico * 2 : 60)); continue; }
   panel=$(cat "$HORYZON_ANOTADO" 2>/dev/null)

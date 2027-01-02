@@ -14,7 +14,7 @@ horyzon acomodar pestanas; quedo "pestañas" "A:2t/1890x97?@15,8? B:2t/1890x97?@
 horyzon acomodar espiral; quedo "espiral, solo si se elige" "A:2/936x493@969,61 B:2/936x1004@15,61 C:2/456x493@969,572 D:2/462x493@1443,572 | B | 2"
 super -k o; quedo "Windows+O: cuadros" "A:2/936x493@15,572 B:2/936x493@15,61 C:2/936x493@969,61 D:2/936x493@969,572 | B | 2"
 pide "{\"hace\":\"ancho\",\"id\":$(cual B),\"dato\":33.3333}"; quedo "un tercio" "A:2/620x493@15,572 B:2/620x493@15,61 C:2/1252x493@653,61 D:2/1252x493@653,572 | B | 2"
-foco D; hyprctl -q dispatch killactive; quedo "al cerrar otra se mantiene el ancho" "A:2/1252x493@653,61 B:2/620x1004@15,61 C:2/1252x493@653,572 | ? | 2"
+raton 147 26 der; sleep .8; foto 3-cerrar; raton 363 214 izq; quedo "al cerrar otra (clic derecho en su ícono) se mantiene el ancho" "A:2/1252x493@653,61 B:2/620x1004@15,61 C:2/1252x493@653,572 | ? | 2"
 ventana org.gnome.Ptyxis D; quedo "y al abrir también" "A:2/620x493@15,572 B:2/620x493@15,61 C:2/1252x493@653,61 D:2/1252x493@653,572 | D | 2"
 super -M shift -k a -m shift; quedo "acercarse" "* D:2/1890x1004@15,61 | D | 2"; super -M shift -k a -m shift; quedo "y volver" "* D:2/1252x493@653,572 | D | 2"
 horyzon acomodar grilla; sleep .3; lleva 200 200 1500 950; quedo "arrastrarla la deja donde la soltaste" "A:2/936x493@15,61 B:2/936x493@969,572 C:2/936x493@15,572 D:2/936x493@969,61 | B | 2"

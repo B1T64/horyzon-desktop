@@ -52,8 +52,9 @@ titulos() { foot -a raro -T "$(head -c 3000 /dev/urandom | tr -dc '[:print:]')" 
 juntas() { for k in 1 2 3; do ${FALLA[RANDOM % (${#FALLA[@]} - 1)]}; done; }
 
 # ---- Antes: que esté sano, y cuánto gasta
-for i in 1 2 3; do foot -a "testigo$i" -T "Testigo $i" sleep 600 > /dev/null 2>&1 & done; sleep 1.5
-testigos() { niri msg -j windows | grep -o '"app_id":"testigo' | wc -l; }
+# Un clic al azar puede caer en la X de la barra: esa ventana no se perdió, y queda anotado que se le pidió cerrarse.
+for i in 1 2 3; do WAYLAND_DEBUG=client foot -a "testigo$i" -T "Testigo $i" sleep 600 2>&1 > /dev/null | grep --line-buffered 'xdg_toplevel.*\.close()' > "$T/testigo$i.cerrar" & done; sleep 1.5
+testigos() { echo $(($(niri msg -j windows | grep -o '"app_id":"testigo' | wc -l) + $(find "$T" -name 'testigo*.cerrar' -size +0 | wc -l))); }
 gasto() { local p; for p in $(interfaz) $(mot); do echo "$(ls /proc/$p/fd | wc -l) $(awk '/VmRSS/{print int($2/1024)}' /proc/$p/status)"; done | paste -sd' '; }
 PANELES=("${PANELES[@]/sesion/control}"); PANELES=("${PANELES[@]/bloqueo/control}") # cerrar la sesión es otra prueba; bloquear va al final
 antes=$(gasto); [ "$(testigos)" = 3 ] && bien "sano para empezar" || mal "no arrancó sano"
@@ -81,7 +82,7 @@ hasta "barra, dock y fondo de vuelta" 45 completo
 hasta "los paneles abren" 15 atiende; horyzon mostrar nada 2>/dev/null
 hasta "los ajustes se guardan" 10 guarda
 hasta "los avisos llegan" 10 avisa
-t=$(testigos); [ "$t" = 3 ] && bien "las ventanas siguen" || mal "quedaron $t ventanas de 3"
+t=$(testigos); [ "$t" = 3 ] && bien "las ventanas siguen, menos las que se cerraron con un clic: $(find "$T" -name 'testigo*.cerrar' -size +0 | wc -l)" || mal "quedaron $t ventanas de 3"
 sleep 1; foto despues; ahora=$(gasto)
 python3 - $antes $ahora <<'P' || mal "gasta mucho más que antes"
 import sys; v=list(map(int,sys.argv[1:])); print('archivos abiertos y MB, interfaz y motor:',v[:4],'->',v[4:]); sys.exit(len(v)!=8 or any(b>a*2+40 for a,b in zip(v[:4],v[4:])))
