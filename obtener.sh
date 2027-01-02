@@ -64,8 +64,7 @@ bajar() {
   echo "1/4  Programas que hacen falta (puede pedirte la contraseña)"
   apt() { sudo env DEBIAN_FRONTEND=noninteractive apt-get -yq -o DPkg::Lock::Timeout=300 "$@" < /dev/null; }
   apt update
-  apt install git ca-certificates software-properties-common
-  grep -rqs duxlabs/dux-repo /etc/apt/sources.list.d || sudo add-apt-repository -y ppa:duxlabs/dux-repo < /dev/null
+  apt install git ca-certificates
 
   echo "2/4  Horyzon, en $destino"
   if [ ! -d "$destino/.git" ] || ! en remote get-url origin > /dev/null 2>&1; then
@@ -78,6 +77,7 @@ bajar() {
   antes=$tenia
   # Solo para adelante: quien ya tiene algo más nuevo que la última publicada se queda con eso.
   if [ -n "$tenia" ]; then en merge -q --ff-only 'FETCH_HEAD^{commit}'; else en reset -q --hard 'FETCH_HEAD^{commit}'; fi
+  grep -rqs duxlabs/dux-repo /etc/apt/sources.list.d || sudo install -m644 "$destino/datos/duxlabs-ubuntu-dux-repo-resolute.sources" /etc/apt/sources.list.d/ < /dev/null
   # shellcheck disable=SC2046
   apt update && apt install $(grep -v '^#' "$destino/datos/paquetes.txt")
 }

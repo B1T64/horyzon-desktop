@@ -50,6 +50,15 @@ en_sistema() { printf "$1" > "$F/sistema"; sed "s|/etc/os-release|$F/sistema|" o
 es "Mint 27 sí" "$(en_sistema 'ID=linuxmint\nVERSION_ID="27"\nUBUNTU_CODENAME=resolute\n')" LISTO
 es "Mint 22 no" "$(en_sistema 'ID=linuxmint\nVERSION_ID="22.1"\nUBUNTU_CODENAME=noble\n') $(grep -c 'solo en Ubuntu 26.04 y Linux Mint 27' "$F/salida.txt")" "ERROR 1"
 es "Debian tampoco" "$(en_sistema 'ID=debian\nVERSION_ID="13"\n') $(grep -c 'solo en Ubuntu 26.04 y Linux Mint 27' "$F/salida.txt")" "ERROR 1"
+# El PPA: con la llave que dice Launchpad, y sin repetirlo si ya está.
+es "la llave guardada es la del PPA" "$(python3 -c "
+import base64,hashlib
+l=[x.strip() for x in open('datos/duxlabs-ubuntu-dux-repo-resolute.sources')]
+b=base64.b64decode(''.join(x for x in l[l.index('.')+1:l.index('-----END PGP PUBLIC KEY BLOCK-----')] if x[:1]!='='))
+n=int.from_bytes(b[1:3],'big'); print(hashlib.sha1(b'\\x99'+b[1:3+n]).hexdigest().upper())")" 6354D7C7146C2DD8F98892895ABFA2A5F21E824E
+con_listas() { rm -f "$F/sudo.log"; sed "s|/etc/apt/sources.list.d|$F/listas|g" obtener.sh > "$F/obtener-otro.sh"; obtener "$F/obtener-otro.sh"; }
+mkdir "$F/listas"; es "sin el PPA, lo agrega" "$(con_listas) $(grep -c "^install -m644 $D/datos/duxlabs-ubuntu-dux-repo-resolute.sources $F/listas/" "$F/sudo.log")" "LISTO 1"
+echo "deb https://ppa.launchpadcontent.net/duxlabs/dux-repo/ubuntu resolute main" > "$F/listas/otro-nombre.list"; es "si ya estaba, no lo repite" "$(con_listas) $(grep -c '^install' "$F/sudo.log")" "LISTO 0"
 publicar 8b; g tag -f v0.11.0 > /dev/null; es "una versión que cambió después de publicada no la toma" "$(obtener obtener.sh) $(quedo)" "ERROR código 8, programa 8"
 mkdir "$F/ajena"; echo mío > "$F/ajena/version"; es "no pisa una carpeta que ya tenía otra cosa" "$(HORYZON_DESTINO=$F/ajena obtener obtener.sh) $(cat "$F/ajena/version")" "ERROR mío"
 es "lo que cambiaste a mano sigue después de todo eso" "$(cat "$D/retocado")" mío
