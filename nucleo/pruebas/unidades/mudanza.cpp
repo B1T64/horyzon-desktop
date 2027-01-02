@@ -70,6 +70,18 @@ TEST_CASE("mudanza: de otro no entran comandos, carpetas ni permisos") {
     for (const char *k : {"bloquearMinutos", "buscadorWeb", "pantallas", "fondo", "efecto", "aceptadas"}) { INFO(k); CHECK_FALSE(v.contains(k)); }
 }
 
+TEST_CASE("mudanza: de las páginas guardadas solo entran las de internet") {
+    json lista = json::array();
+    for (const char *u : {"https://a.org/x", "http://b.org", "file:///etc/passwd", "HTTPS://c.org", "javascript:1", "ssh://d", "https:e", ""}) lista.push_back({{"n", u}, {"u", u}});
+    lista.push_back({{"n", "lista"}, {"u", json::array({"file:///"})}});
+    const auto p = mudanza::entender(json{{"horyzon", "escritorio"}, {"formato", 1}, {"diseno", json::object()}, {"tuyo", {{"piezas", {{"enlaces", {{"lista", lista}}}}}}}}.dump(), {{"enlaces", json::array()}});
+    REQUIRE(p);
+    const json v = mudanza::poner(json::object(), fabrica(), *p, {{"enlaces", json::array()}}, true);
+    std::vector<std::string> quedan;
+    for (const auto &x : v["piezas"]["enlaces"]["lista"]) if (x.contains("u")) quedan.push_back(x["u"]);
+    CHECK(quedan == std::vector<std::string>{"https://a.org/x", "http://b.org"});
+}
+
 TEST_CASE("mudanza: cortado, enorme, de otra cosa o de una versión más nueva") {
     const std::string t = mudanza::armar(efectivos(propios()), opciones, "", true).dump(2);
     for (size_t n = 0; n < t.size(); ++n) CHECK_FALSE(mudanza::entender(t.substr(0, n), opciones));

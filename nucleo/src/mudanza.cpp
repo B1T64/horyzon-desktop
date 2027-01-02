@@ -63,11 +63,13 @@ json fondo(const json &x) { // el que se dibuja solo, o uno que viene con el sis
 }
 json efecto(const json &x) { return x.is_string() && std::ranges::all_of(x.get_ref<const std::string &>(), [](unsigned char c) { return std::isalpha(c); }) ? texto(letrasId)(x) : json(); }
 // Lo que escribió la persona tiene la forma que le dio cada pieza, y el largo ya lo limita el archivo: se mira qué tan hondo.
+// "u" es una dirección que se abre con un clic (la pieza Páginas): solo de internet.
+bool seAbre(const std::string &k, const json &v) { return k != "u" || (v.is_string() && (v.get_ref<const std::string &>().starts_with("https://") || v.get_ref<const std::string &>().starts_with("http://"))); }
 json escrito(const json &x, int hondo = hondoEscrito) {
     if (!x.is_structured()) return x;
     if (!hondo || x.size() > masLista) return nullptr;
     json r = x.is_array() ? json::array() : json::object();
-    for (const auto &[k, v] : x.items()) if (json s = escrito(v, hondo - 1); !s.is_null()) { if (x.is_array()) r.push_back(std::move(s)); else r[k] = std::move(s); }
+    for (const auto &[k, v] : x.items()) if (json s = seAbre(k, v) ? escrito(v, hondo - 1) : json(); !s.is_null()) { if (x.is_array()) r.push_back(std::move(s)); else r[k] = std::move(s); }
     return r;
 }
 
