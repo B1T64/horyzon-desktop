@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Qué se va a dibujar, sin tocar la placa: el lugar y el clima salen de la semilla; la luz y hacia dónde se mira, de la hora.
 #pragma once
+#include "caida.hpp"
 #include "climas.hpp"
 #include <algorithm>
 #include <cmath>
@@ -46,6 +47,10 @@ class Lugar {
     double clima_ = al_(0, 1); // los sorteos nuevos, siempre al final
   public:
     double verde = al_(-.2, .2); // un año llueve más que otro
+  private:
+    double cae_ = al_(0, 1), fuerza_ = al_(0, 1);
+  public:
+    caida::Caida cae; // la lluvia o la nieve que está cayendo
     int forma, nubes, clima;
     double cubre;
     const Datos_forma &f; const Datos_clima &c;
@@ -59,7 +64,16 @@ class Lugar {
         bruma = dato("bruma", bruma);
         nieve = dato("nieve", nieve + f.nieve + c.nieve);
         niebla = dato("niebla", forma == Sierras ? .04 + .12 * niebla : forma == Banado ? .10 + .5 * niebla * niebla : (forma == Lago || forma == Fiordo || forma == Pradera) && niebla > .5 ? .06 * niebla : 0);
+        nublado(dato);
         cirros = dato("cirros", nubes == Manto ? 0 : nubes == Despejado ? .5 + .5 * cirros : cirros > .4 ? cirros * .8 : 0);
+    }
+
+  private:
+    static constexpr double Seguido = .5; // en cuántos de los días cubiertos llueve o nieva
+    static constexpr std::array<double, 2> Llueve{1, 7}, Nieva{.04, .2}; // entre cuánto y cuánto, en milímetros de agua por hora: con más, no se ve nada
+    void nublado(const Datos &dato) {
+        const bool puede = nubes == Manto && forma != Dunas && clima != Arido; if (dato("cae", puede && cae_ < Seguido) <= 0) return;
+        cae.nieve = clima == Nevado; const auto &[poca, mucha] = cae.nieve ? Nieva : Llueve; cae.fuerza = dato("fuerza", std::lerp(poca, mucha, fuerza_)); cubre = dato("cubre", .8);
     }
 };
 
@@ -104,12 +118,12 @@ class Hora {
   public:
     double cuando; Astros a; double altoSol, altoLuna, rumbo;
     Mirada camara;
-    V sol, luna;
+    V sol, luna, mediodia; // mediodia: dónde está el sol a esa hora, en promedio en el año
     double lunaE, noche, lunaTapa; // luz de la luna; cuánto es de noche, 0 a 1; cuánto aclara el cielo la luna
 
     Hora(double t, double lat, double lon, const Lugar &l, const std::vector<Linea> &lineas, const Datos &dato) : cuando(t), a(t, lon),
         altoSol(altura(Mirada(a.sideral, lat, 0)(a.sol))), altoLuna(altura(Mirada(a.sideral, lat, 0)(a.luna))), rumbo(dato("rumbo", elegir(Mirada(a.sideral, lat, 0), l, lineas))), camara(a.sideral, lat, rumbo),
-        sol(camara(a.sol)), luna(camara(a.luna)), lunaE(altoLuna > -1 ? LunaLlena * std::pow(a.llena, LunaCurva) : 0), noche(entre(altoSol, {{-15, 1}, {-5, 0}})), lunaTapa(altoLuna > 0 ? a.llena : 0) {}
+        sol(camara(a.sol)), luna(camara(a.luna)), mediodia(camara(de(a.sideral, 0))), lunaE(altoLuna > -1 ? LunaLlena * std::pow(a.llena, LunaCurva) : 0), noche(entre(altoSol, {{-15, 1}, {-5, 0}})), lunaTapa(altoLuna > 0 ? a.llena : 0) {}
     bool mandaSol() const { return altoSol > SolManda; }
 };
 }

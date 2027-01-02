@@ -16,6 +16,7 @@ const float OZONO_MEDIO = 25., OZONO_ANCHO = 15.;                // la capa de o
 const float POLVO_ADELANTE = .78;                                // cuánto manda el polvo la luz para adelante: más alto, halo más chico alrededor del sol
 const float BORDE_SOL = .0045;                                   // medio sol, en radianes: lo que tarda en taparlo el horizonte
 const vec3 GRIS = vec3(.2126, .7152, .0722);                     // cuánto pesa cada color en lo que se ve claro (Rec. 709)
+const float ESCALONES = 8.; // cuán acostada está una hoja de pasto viaja en las vueltas enteras de su ángulo: así no hace falta otra tela
 uniform float SOLE; // la luz del sol; de noche se sube todo junto, que si no los números quedan demasiado chicos
 
 // Un número al azar parejo, siempre el mismo para la misma cuenta. Las constantes no significan nada: son impares grandes, que desparraman bien los bits.

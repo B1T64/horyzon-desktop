@@ -24,7 +24,7 @@ using astros::Mirada, astros::V;
 using Reloj = std::chrono::steady_clock;
 
 // ---- La placa. Se carga al usarla: compilar no pide nada, y si no hay, se avisa y listo.
-#define FUNCIONES(X) X(ActiveTexture) X(AttachShader) X(BindBuffer) X(BindFramebuffer) X(BindTexture) X(BindVertexArray) X(BlendColor) X(BlendFunc) X(BufferData) X(CheckFramebufferStatus) X(Clear) X(ClearColor) \
+#define FUNCIONES(X) X(ActiveTexture) X(AttachShader) X(BindBuffer) X(BindFramebuffer) X(BindTexture) X(BindVertexArray) X(BlendColor) X(BlendFunc) X(BlendFuncSeparate) X(BufferData) X(CheckFramebufferStatus) X(Clear) X(ClearColor) \
     X(CompileShader) X(CreateProgram) X(CreateShader) X(DeleteFramebuffers) X(DeleteProgram) X(DeleteShader) X(DeleteTextures) X(Disable) X(DrawArrays) X(DrawBuffers) X(DrawArraysInstanced) X(Enable) X(EnableVertexAttribArray) X(Finish) X(FramebufferTexture2D) X(FramebufferTextureLayer) \
     X(GenBuffers) X(GenFramebuffers) X(GenTextures) X(GenVertexArrays) X(GetError) X(GetProgramInfoLog) X(GetProgramiv) X(GetShaderInfoLog) X(GetShaderiv) X(GetString) X(GetUniformLocation) X(LinkProgram) X(PixelStorei) X(ReadPixels) \
     X(Scissor) X(ShaderSource) X(GenerateMipmap) X(TexImage2D) X(TexParameteri) X(TexStorage2D) X(TexStorage3D) X(Uniform1f) X(Uniform1i) X(Uniform2f) X(Uniform3f) X(UniformMatrix3fv) X(UseProgram) X(VertexAttribDivisor) X(VertexAttribPointer) X(Viewport)
@@ -123,8 +123,8 @@ class Pasada {
     }
     GLint donde(const char *n) const { return gl.GetUniformLocation(p_, n); }
   public:
-    Pasada(const std::string &dir, const std::string &n, const std::string &vert = "") : p_(gl.CreateProgram()) {
-        const std::string v = "#version 300 es\n", c = v + leer(dir + "/comun.glsl");
+    Pasada(const std::string &dir, const std::string &n, const std::string &vert = "", const std::string &con = "") : p_(gl.CreateProgram()) {
+        const std::string v = "#version 300 es\n", c = v + con + leer(dir + "/comun.glsl"); // con: lo que solo lleva a veces
         const std::array<GLuint, 2> partes{parte(GL_VERTEX_SHADER, vert.empty() ? v + "out vec2 uv; void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(uv * 2. - 1., 0, 1); }" : v + "precision highp float;\n" + armar(dir, vert), n + " (puntas)"), parte(GL_FRAGMENT_SHADER, c + armar(dir, n), n)};
         for (const GLuint x : partes) gl.AttachShader(p_, x);
         gl.LinkProgram(p_); GLint bien = 0; gl.GetProgramiv(p_, GL_LINK_STATUS, &bien);

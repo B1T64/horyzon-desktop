@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Los árboles de cerca, uno por uno: una grilla con a lo sumo uno por casillero. Cada uno es un cartel que mira al rayo, con la silueta, la forma y la sombra de un árbol armado hoja por hoja (planta.vert.glsl).
 uniform int casillas; // cuántas se miran por vez, 2: va de afuera para que la placa no copie el código dos veces
-uniform sampler2D tCopa, tHoja; uniform float arboles, mezcla, tope, pixel, nevado; // hasta qué distancia hay, en km (0 = ninguno); cuánto de la segunda especie; el más alto; un punto de la foto, en radianes
+uniform sampler2D tCopa, tHoja, tSombra; uniform vec2 sopla; uniform float arboles, mezcla, tope, pixel, nevado; // hasta qué distancia hay, en km (0 = ninguno); cuánto de la segunda especie; el más alto; un punto de la foto, en radianes
 uniform vec3 tallaA, tallaB, hojaA1, hojaA2, hojaB1, hojaB2, troncoA, troncoB; // talla: medio ancho, y de qué alto a qué alto
 float fin; // y hasta dónde en esta pasada: cambia en cada una, para que no se note el corte
 const float CASILLA = .0092;                                           // km por lado: un árbol cada 9 metros, como mucho
@@ -16,6 +16,7 @@ const float FILAS[4] = float[4](0., .38, .87, 1.5); // desde qué altura está m
 struct Arbol { float t, alto, hueco, madera; vec3 n, color; }; // alto: a qué parte del árbol le pegó, de 0 a 1; hueco: cuánto cielo ve esa hoja
 
 // El árbol del casillero c contra el rayo. mira: hacia dónde mira el que lo ve (la sombra lo ve desde el sol).
+const float CARGADO = .65; float nieveEn(vec2 p) { return texture(tSombra, vec2(p.x / lado + .5, p.y / lado)).b; } // cuánto tapa de una copa; y los metros de nieve que hay (sombra.glsl)
 bool pega(vec2 c, vec3 o, vec3 d, vec3 mira, bool fino, inout Arbol a) {
     uvec3 s = uvec3(ivec3(ivec2(c), 29)); float r3 = dado(s + 2u); if (r3 > .99) return false;
     float r1 = dado(s), r2 = dado(s + 1u), r4 = dado(s + 3u); vec2 x = (c + .5 + (vec2(r1, r2) - .5) * CORRIDO) * CASILLA * GIRA; if (dot(x, x) < NADIE) return false; // ninguno encima del que mira
@@ -35,7 +36,7 @@ bool pega(vec2 c, vec3 o, vec3 d, vec3 mira, bool fino, inout Arbol a) {
     vec3 n = k.xyz / k.a * 2. - 1.; if (r4 >= .5) n.x = -n.x; vec4 g = textureLod(tHoja, m, nivel); g /= max(.01, g.a);
     a.alto = clamp(p.y / H, 0., 1.); a.n = normalize(R * n.x + U * n.y - D * n.z + 1e-5); a.hueco = g.g; a.madera = g.b;
     vec3 hoja = (dos ? mix(hojaB1, hojaB2, fract(r1 * 9.7)) : mix(hojaA1, hojaA2, fract(r1 * 9.7))) * (.70 + .5 * r4) * (.55 + .9 * g.r);
-    a.color = mix(hoja, (dos ? troncoB : troncoA) * (.6 + .8 * g.r), a.madera); a.color = mix(a.color, ESCARCHA, nevado * smoothstep(.15, .7, a.n.y + (g.r - .5) * .5)); return true;
+    a.color = mix(hoja, (dos ? troncoB : troncoA) * (.6 + .8 * g.r), a.madera); a.color = mix(a.color, ESCARCHA, CARGADO * smoothstep(.1, .7, nieveEn(x)) * smoothstep(.15, .7, a.n.y + (g.r - .5) * .5 + .25 * dot(a.n.xz, sopla))); return true; // del lado del viento queda menos
 }
 // Recorre los casilleros por donde pasa el rayo, solo mientras va a la altura de las copas. Mira también el vecino de al lado: una copa puede salirse del suyo.
 Arbol tocaArbol(vec3 o, vec3 d, float desde, float hasta, int n, bool fino) {
