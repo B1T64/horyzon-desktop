@@ -127,10 +127,11 @@ jobs:
     env:
       HORYZON_LENTO: "2" # los runners dibujan sin placa de video
       HORYZON_TOPE: "240"
-      HORYZON_PARALELO: "2" # casi todo el tiempo esperan una animación: de a dos tardan la mitad
+      HORYZON_VKMS: ${{ matrix.vkms }}
+      HORYZON_PARALELO: ${{ matrix.vkms && '1' || '2' }} # pantalla virtual hay una sola; en los demás, casi todo el tiempo esperan una animación: de a dos tardan la mitad
     # NO corren acá (en una PC con placa de video sí, con pruebas/todas.sh):
-    #   hypr, avisabloqueohypr, bloqueotrabado  Hyprland no arranca sin placa. Con sway por software pide linux-dmabuf 4 y hay 3; con la placa de
-    #             mentira (vgem) no se puede pedir memoria por el nodo de dibujo (DRM_IOCTL_MODE_CREATE_DUMB).
+    #   bloqueotrabado  Congela el sway de afuera para trabar el bloqueo, y Hyprland sin placa no entra en sway: pide linux-dmabuf 4 y hay 3.
+    #             Los demás de Hyprland sí corren: maneja él mismo una pantalla virtual (grupo hyprland).
     #   brave     Brave abre y dibuja, pero sin placa aparecen además ventanas sin app_id y los guiones fallan.
     #   dialogo   Usa el mismo Brave y falla: la ventana no responde como la prueba espera.
     #   congelarx, congelarw  Miden cuánto dibuja Brave escondido: usan el mismo Brave.
@@ -154,6 +155,7 @@ jobs:
           - { grupo: 9, guiones: musica botones acercar editar dormir actualizar avisos noresponde }
           - { grupo: 10, guiones: guardar aparatos bandeja monitores cerrarventana solo partes pantallaver }
           - { grupo: instalado, guiones: instalado }
+          - { grupo: hyprland, vkms: "1", guiones: hypr hyprvista avisabloqueohypr, permisos: "--device /dev/dri -v /run/udev:/run/udev:ro --cap-add SYS_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
@@ -161,10 +163,14 @@ jobs:
         with:
           name: motor
           path: bin
-      # El contenedor es el mismo sistema donde se desarrolla. Privilegiado: bwrap arma sus propios espacios de nombres.
+      # vkms es una pantalla que no existe; vgem, una placa que solo presta memoria: con ella andan también las capturas.
+      - name: Pantalla virtual
+        if: matrix.vkms
+        run: sudo modprobe -a vkms vgem && sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # El contenedor es el mismo sistema donde se desarrolla. Privilegiado: bwrap arma sus propios espacios de nombres. El de Hyprland, con lo justo.
       - name: Escenarios
         run: |
-          docker run --rm --privileged -v "$PWD:/repo" -e HORYZON_LENTO -e HORYZON_TOPE -e HORYZON_PARALELO \
+          docker run --rm ${{ matrix.permisos || '--privileged' }} -v "$PWD:/repo" -e HORYZON_LENTO -e HORYZON_TOPE -e HORYZON_PARALELO -e HORYZON_VKMS \
             ubuntu:26.04 /repo/.github/ci/contenedor.sh ${{ matrix.guiones }}
       - name: Mostrar lo que falló
         if: failure()

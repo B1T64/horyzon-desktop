@@ -179,7 +179,7 @@ Son cuatro programas separados: el motor de ventanas (niri), el motor de Horyzon
 
 ## CI
 
-En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. Los de Hyprland (`hypr`, `hyprvista`, `avisabloqueohypr`, `bloqueotrabado`), los de Brave (`brave`, `braveespiral`, `bravegpu`, `juegocierra`, `dialogo`, `congelar*`) y `recorte` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
+En cada cambio, GitHub Actions corre en un contenedor `ubuntu:26.04` las pruebas del motor, los controles de arriba y los escenarios en un sway invisible, con el niri de `parches/`. Los de Hyprland (`hypr`, `hyprvista`, `avisabloqueohypr`) corren con Hyprland manejando una pantalla virtual (vkms). Los de Brave (`brave`, `braveespiral`, `bravegpu`, `juegocierra`, `dialogo`, `congelar*`), `recorte` y `bloqueotrabado` no corren ahí porque los runners no tienen placa de video (el detalle está en `.github/workflows/ci.yml`). Lo mismo en tu PC:
 
 ```sh
 ./construir.sh && ./construir-motor.sh
