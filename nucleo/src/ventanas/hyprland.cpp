@@ -9,6 +9,13 @@
 
 namespace horyzon::hyprland {
 namespace {
+constexpr std::string_view urgente = "urgent>>"; // así empieza el aviso; sigue la dirección de la ventana
+constexpr int completa = 2;                      // el bit de "fullscreen" que es pantalla completa; el otro es agrandada
+constexpr size_t porLectura = 8192;              // bytes: una respuesta con varias ventanas entra en una o dos
+constexpr double holgura = .02;                  // de la pantalla: menos que eso es el espacio entre ventanas, no un cambio a mano
+
+Id direccion(const std::string &s) { return std::strtoull(s.c_str(), nullptr, hexadecimal); } // 0 si no se entiende
+
 class Hyprland final : public Compositor {
 public:
     explicit Hyprland(std::string carpeta) : carpeta_(std::move(carpeta)), eventos_(conectar(carpeta_ + "/.socket2.sock")) {}
@@ -24,7 +31,7 @@ public:
         // Se pregunta todo una sola vez por tanda: son pocas ventanas y así no hay estados a medias.
         bool cambio = false;
         const bool sigue = lineas_.leer(eventos_, [&](std::string_view l) {
-            if (l.starts_with("urgent>>")) urgentes_.insert(std::strtoull(std::string(l.substr(8)).c_str(), nullptr, 16));
+            if (l.starts_with(urgente)) urgentes_.insert(direccion(std::string(l.substr(urgente.size()))));
             cambio |= !l.starts_with("activelayout") && !l.starts_with("submap") && !l.starts_with("openlayer"); // al cerrarse un panel se hace lo que esperaba
         });
         if (!cambio) return sigue;
@@ -40,16 +47,9 @@ public:
         const json &d = o["Action"].begin().value();
         if (a == "SetWindowWidth" && d.at("change").contains("SetProportion")) ancho(d.at("id"), d["change"]["SetProportion"].get<double>() / 100);
         else if (a == "UnsetWindowMaximizedToEdges") { if (agrandadas_.contains(d.at("id"))) mandar(achicar(d.at("id"))); }
-        else if (a == "ToggleOverview") {
-            // Hyprland no trae vista general. Si está el complemento hyprexpo se usa; si no, el buscador de Horyzon.
-            if (hablar("dispatch hyprexpo:expo toggle") != "ok") { std::error_code e; mandar(traductor_.ordenes(ordenes::lanzar({std::filesystem::read_symlink("/proc/self/exe", e).string(), "mostrar", "buscador"}))); }
-        }
+        else if (a == "ToggleOverview") vistaGeneral();
         else if (a == "FocusWorkspaceUp" || a == "FocusWorkspaceDown") irAlLado(a.ends_with("Down"));
-        else if (a == "FocusWindowOrWorkspaceUp" || a == "FocusWindowOrWorkspaceDown") {
-            const json antes = pedir("j/activewindow");
-            mandar({a.ends_with("Down") ? "dispatch movefocus d" : "dispatch movefocus u"});
-            if (pedir("j/activewindow").value("address", "") == antes.value("address", "")) irAlLado(a.ends_with("Down"));
-        }
+        else if (a == "FocusWindowOrWorkspaceUp" || a == "FocusWindowOrWorkspaceDown") enfocarOIrAlLado(a.ends_with("Down"));
         else {
             const auto cs = traductor_.ordenes(o);
             if (cs.empty() && a != "SetWindowWidth") return {{"Err", "Hyprland no sabe hacer " + a}};
@@ -85,7 +85,7 @@ private:
         const int s = conectar(carpeta_ + "/.socket.sock");
         std::string r;
         if (s < 0) return r;
-        if (escribir(s, que)) { char b[8192]; for (ssize_t n; (n = read(s, b, sizeof b)) > 0;) r.append(b, n); }
+        if (escribir(s, que)) { char b[porLectura]; for (ssize_t n; (n = read(s, b, sizeof b)) > 0;) r.append(b, n); }
         close(s);
         return r;
     }
@@ -112,11 +112,11 @@ private:
         agrandadas_.clear(); completas_.clear(); juntas_.clear();
         std::set<Id> estan;
         for (auto &v : vs) {
-            const Id id = std::strtoull(v.at("address").get<std::string>().c_str(), nullptr, 16);
+            const Id id = direccion(v.at("address"));
             estan.insert(id);
             if (v.at("address") == activa.value("address", "")) urgentes_.erase(id);
             v["urgent"] = urgentes_.contains(id);
-            if (const int f = v.value("fullscreen", 0); f & 2) completas_.insert(id); else if (f) agrandadas_.insert(id);
+            if (const int f = v.value("fullscreen", 0); f & completa) completas_.insert(id); else if (f) agrandadas_.insert(id);
             if (v.contains("grouped") && !v["grouped"].empty()) juntas_.insert(id);
         }
         std::erase_if(urgentes_, [&](Id i) { return !estan.contains(i); });
@@ -161,6 +161,17 @@ private:
             if (e.salida == f->salida && e.indice > 0 && (abajo ? e.indice > f->indice && (!a || e.indice < a->indice) : e.indice < f->indice && (!a || e.indice > a->indice))) a = &e;
         if (const Id n = a ? a->id : abajo ? nuevo(f->salida) : 0) mandar({"dispatch workspace " + std::to_string(static_cast<std::int64_t>(n))});
     }
+    void enfocarOIrAlLado(bool abajo) { // si no hay otra ventana para ese lado, el foco queda donde estaba
+        const json antes = pedir("j/activewindow");
+        mandar({abajo ? "dispatch movefocus d" : "dispatch movefocus u"});
+        if (pedir("j/activewindow").value("address", "") == antes.value("address", "")) irAlLado(abajo);
+    }
+    // Hyprland no trae vista general. Si está el complemento hyprexpo se usa; si no, el buscador de Horyzon.
+    void vistaGeneral() {
+        if (hablar("dispatch hyprexpo:expo toggle") == "ok") return;
+        std::error_code e;
+        mandar(traductor_.ordenes(ordenes::lanzar({std::filesystem::read_symlink("/proc/self/exe", e).string(), "mostrar", "buscador"})));
+    }
     static std::vector<std::string> achicar(Id v) { return {"dispatch focuswindow " + dir(v), "dispatch fullscreenstate 0 0 set"}; }
 
     // Entró o salió una ventana del escritorio de adelante: se reparte de nuevo. Moverlas o cambiarles el ancho a mano no lo dispara.
@@ -189,7 +200,7 @@ private:
         const auto otra = std::ranges::find_if(vs, [&](auto *w) { return w->id != foco(); });
         if (otra == vs.end()) return true;
         mandar({"dispatch focuswindow " + dir((*otra)->id)});
-        return std::strtoull(pedir("j/activewindow").value("address", "0").c_str(), nullptr, 16) == (*otra)->id;
+        return direccion(pedir("j/activewindow").value("address", "0")) == (*otra)->id;
     }
     bool armar(Id escritorio) {
         auto &v = vistas_[escritorio];
@@ -228,7 +239,7 @@ private:
         bordes.push_back(fin);
         std::vector<double> vistas;
         for (size_t i = 0; i + 1 < bordes.size(); ++i) vistas.push_back((bordes[i + 1] - bordes[i]) / (fin - bordes[0]));
-        for (size_t i = 0; i < vistas.size(); ++i) if (std::abs(vistas[i] - v.partes[i]) > .02) { v.partes = vistas; return; } // menos que eso es el espacio entre ventanas
+        for (size_t i = 0; i < vistas.size(); ++i) if (std::abs(vistas[i] - v.partes[i]) > holgura) { v.partes = vistas; return; }
     }
     void ancho(Id id, double parte) {
         leer();
