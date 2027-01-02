@@ -23,7 +23,7 @@ Scope {
         id: pam
         config: raiz.pamPropio ? "horyzon" : "login"
         configDirectory: raiz.pamPropio || "/etc/pam.d"
-        onPamMessage: if (!responseRequired && message) raiz.mensaje = message
+        onPamMessage: if (!responseRequired && message) raiz.mensaje = (raiz.mensaje + " " + message).trim() // puede llegar en varios renglones
         onResponseRequiredChanged: if (responseRequired) { respond(raiz.clave); raiz.clave = ""; }
         onCompleted: r => {
             raiz.clave = "";
@@ -87,6 +87,7 @@ Scope {
                 Letra { anchors.horizontalCenter: parent.horizontalCenter; text: Quickshell.env("USER") ?? ""; tamano: 17; fuerte: true }
                 Campo {
                     id: campo
+                    anchors.horizontalCenter: parent.horizontalCenter // un aviso largo ensancha la columna
                     width: 320
                     implicitHeight: 46
                     modo: TextInput.Password
