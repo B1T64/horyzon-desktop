@@ -1,4 +1,5 @@
-//! Tells the desktop about windows that were asked to close.
+// SPDX-License-Identifier: MPL-2.0
+//! Horyzon: tells the desktop about windows that were asked to close.
 //!
 //! The compositor only sees this process, so it can't tell which program a window belongs to, nor
 //! whether that program hangs: pings of the Wayland side are answered here. The program in

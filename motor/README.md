@@ -9,7 +9,7 @@ Acá vive el código de otros dos programas que Horyzon usa y modifica. No los e
 
 El commit entero está en `origen.txt`. Se dejó afuera lo que no entra en el programa: los manuales, los resultados guardados de sus pruebas y lo que usan solo su GitHub, Nix y Fedora.
 
-- **Qué es nuestro:** `motor/traer niri` muestra, renglón por renglón, lo que cambiamos contra el original. Los archivos que son enteros de Horyzon lo dicen en su primer renglón.
+- **Qué es nuestro:** `motor/traer niri` muestra, renglón por renglón, lo que cambiamos contra el original. Los archivos que son enteros de Horyzon empiezan con su encabezado `SPDX`; los de ellos no lo llevan. El reparto de la pantalla entre las ventanas está afuera, en C++: `nucleo/src/reparto/`, que se compila junto con niri.
 - **Traer una versión nueva:** `motor/traer niri v27.05` cambia la de ellos y le vuelve a poner lo nuestro. Si algo choca, dice en qué archivo. Después, `construir-motor.sh` y `pruebas/todas.sh`.
 - **Compilar:** `construir-motor.sh`, desde la carpeta de Horyzon.
 

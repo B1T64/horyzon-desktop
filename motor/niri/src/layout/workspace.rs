@@ -639,15 +639,8 @@ impl<W: LayoutElement> Workspace<W> {
                         self.floating_is_active = FloatingActive::Yes;
                     }
                 } else {
-                    self.scrolling.add_tile_dwindling(
-                        None,
-                        None,
-                        tile,
-                        activate,
-                        width,
-                        is_full_width,
-                        anim,
-                    );
+                    self.scrolling
+                        .share_tile(None, tile, activate, width, is_full_width, anim);
 
                     if activate {
                         self.floating_is_active = FloatingActive::No;
@@ -656,15 +649,8 @@ impl<W: LayoutElement> Workspace<W> {
             }
             WorkspaceAddWindowTarget::NewColumnAt(col_idx) => {
                 let activate = activate.map_smart(|| false);
-                self.scrolling.add_tile_dwindling(
-                    Some(col_idx),
-                    None,
-                    tile,
-                    activate,
-                    width,
-                    is_full_width,
-                    anim,
-                );
+                self.scrolling
+                    .share_tile(Some(col_idx), tile, activate, width, is_full_width, anim);
 
                 if activate {
                     self.floating_is_active = FloatingActive::No;
@@ -703,15 +689,8 @@ impl<W: LayoutElement> Workspace<W> {
                         self.floating_is_active = FloatingActive::Yes;
                     }
                 } else if floating_has_window {
-                    self.scrolling.add_tile_dwindling(
-                        None,
-                        None,
-                        tile,
-                        activate,
-                        width,
-                        is_full_width,
-                        anim,
-                    );
+                    self.scrolling
+                        .share_tile(None, tile, activate, width, is_full_width, anim);
 
                     if activate {
                         self.floating_is_active = FloatingActive::No;
@@ -1444,8 +1423,7 @@ impl<W: LayoutElement> Workspace<W> {
         if self.floating.has_window(&id) {
             let removed = self.floating.remove_tile(&id);
             // FIXME: compute closest pos?
-            self.scrolling.add_tile_dwindling(
-                None,
+            self.scrolling.share_tile(
                 None,
                 removed.tile,
                 target_is_active,

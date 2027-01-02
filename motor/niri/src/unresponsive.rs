@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 //! Horyzon: windows that were asked to close and whose program doesn't answer.
 //!
 //! Every close request goes with a ping. A program that asks whether to save still answers it, so

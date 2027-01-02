@@ -5048,38 +5048,6 @@ impl State {
             .map(|pos| self.zoomed_location(pos))
     }
 
-    /// Horyzon: what is seen at a place on the screen when the desktop is zoomed in.
-    fn zoomed_location(&self, pos: Point<f64, Logical>) -> Point<f64, Logical> {
-        let Some((output, pos_within_output)) = self.niri.output_under(pos) else {
-            return pos;
-        };
-        let output_loc = pos - pos_within_output;
-        output_loc + self.niri.desktop_zoom.from_screen(output, pos_within_output)
-    }
-
-    /// Horyzon: zooms towards the pointer.
-    fn zoom_desktop(&mut self, factor: f64) {
-        let pointer = self.niri.seat.get_pointer().unwrap().current_location();
-        let Some((output, pos)) = self.niri.output_under(pointer) else {
-            return;
-        };
-        let output = output.clone();
-        let Some(monitor) = self.niri.layout.monitor_for_output(&output) else {
-            return;
-        };
-        let size = self.niri.global_space.output_geometry(&output).unwrap().size;
-        self.niri.desktop_zoom.zoom_by(
-            &self.niri.clock,
-            &output,
-            size.to_f64(),
-            monitor.active_workspace_ref().id(),
-            self.niri.layout.focus().map(|mapped| mapped.id()),
-            pos,
-            factor,
-        );
-        self.niri.queue_redraw_all();
-    }
-
     fn on_touch_down<I: InputBackend>(&mut self, evt: I::TouchDownEvent) {
         let Some(handle) = self.niri.seat.get_touch() else {
             return;

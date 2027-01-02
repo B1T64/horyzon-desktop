@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 //! Horyzon: windows that share the space, like in Hyprland or in a grid.
 
 use super::*;
