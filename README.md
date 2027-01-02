@@ -121,6 +121,8 @@ Si queda poca memoria, avisa y ofrece cerrar lo que más ocupa.
 
 En Ajustes, Pantalla, se elige el tamaño de las cosas, la resolución y las veces por segundo de cada monitor. El cambio vuelve solo a los 15 segundos si no decís que se ve bien, o antes con Escape. Por ahora, solo con niri.
 
+Si pedís cerrar una ventana y el programa no contesta en 5 segundos, sale un aviso con Forzar y Esperar. No sale si está preguntando si guardar, y nunca se fuerza solo. También anda con programas X11.
+
 El botón Todos del buscador, o Tab, muestra todos los programas de la A a la Z. También encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
 
 Se conecta a internet solo para: el clima si elegís ciudad, la tabla de monedas si escribís una (nunca el monto) o si agregás la pieza Dólar, la letra de una canción si la pedís (manda título y artista), y la tapa de lo que suena, si el reproductor da una dirección de internet. Menos la tapa, está todo en `interfaz/servicios/equipo/Red.qml`.

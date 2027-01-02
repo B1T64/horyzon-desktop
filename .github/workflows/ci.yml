@@ -105,6 +105,7 @@ jobs:
             .trabajo/rust
             .trabajo/fuentes/*/target
           key: bibliotecas-ubuntu2604-${{ hashFiles('construir-motor.sh') }}
+          restore-keys: bibliotecas-ubuntu2604- # si cambió construir-motor.sh, las últimas: cargo mira cuáles sirven y rehace las demás
       - name: Compilar
         if: steps.cache.outputs.cache-hit != 'true'
         run: HORYZON_PRUEBAS=1 ./construir-motor.sh
