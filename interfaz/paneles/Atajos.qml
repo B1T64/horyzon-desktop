@@ -66,15 +66,7 @@ Panel {
                                         required property var modelData
                                         width: 356; height: 30
                                         Letra { anchors.verticalCenter: parent.verticalCenter; width: parent.width - juntas.width - 10; text: uno.modelData.t }
-                                        Row {
-                                            id: juntas
-                                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                            spacing: 4
-                                            Repeater {
-                                                model: uno.modelData.k
-                                                Rectangle { required property string modelData; width: Math.max(26, letra.implicitWidth + 14); height: 24; radius: 6; color: Tema.superficie; border { width: 1; color: Tema.borde } Letra { id: letra; anchors.centerIn: parent; text: parent.modelData; tamano: Tema.letraChica } }
-                                            }
-                                        }
+                                        Teclas { id: juntas; anchors { right: parent.right; verticalCenter: parent.verticalCenter } teclas: uno.modelData.k }
                                     }
                                 }
                             }
