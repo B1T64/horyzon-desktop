@@ -142,6 +142,7 @@ Singleton {
         reabrir: { c: "ventanas", n: "Volver a abrir", i: "edit-undo-symbolic", f: () => Motor.pedir("reabrir") },
 
         // Carpetas
+        escritorio: { c: "carpetas", n: "Escritorio", i: "user-desktop-symbolic", carpeta: "DESKTOP" },
         descargas: { c: "carpetas", n: "Descargas", i: "folder-download-symbolic", carpeta: "DOWNLOAD" },
         documentos: { c: "carpetas", n: "Documentos", i: "folder-documents-symbolic", carpeta: "DOCUMENTS" },
         imagenes: { c: "carpetas", n: "Imágenes", i: "folder-pictures-symbolic", carpeta: "PICTURES" },
