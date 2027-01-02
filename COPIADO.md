@@ -5,7 +5,7 @@
 | | Parte | De dónde | Qué se hizo |
 |---|---|---|---|
 | ★ | Ventanas en fila, vista general, espacios automáticos, desenfoque | niri (GPL-3.0) | Se usa niri entero como motor, con arreglos propios. Su código está en `motor/niri/` |
-| ★ | Cada ventana nueva se queda con la mitad de otra | Idea de Hyprland, `DwindleAlgorithm.cpp` (BSD-3) | Propio, adentro de niri: `motor/niri/src/layout/dwindle/`. Ahí las ventanas no bajan de un tamaño legible: se dibujan más chicas |
+| ★ | Cada ventana nueva se queda con la mitad de otra | Idea de Hyprland, `DwindleAlgorithm.cpp` (BSD-3) | Propio: dónde va cada una lo decide `nucleo/src/reparto/` (C++), y niri la pone y la dibuja (`motor/niri/src/layout/dwindle/`). Ahí las ventanas no bajan de un tamaño legible: se dibujan más chicas |
 | ★ | Resorte de las animaciones | niri, `src/animation/spring.rs` (deriva de libadwaita, LGPL-2.1+, y RBBAnimation, MIT) | Es la solución exacta de la ecuación. Pasado de Rust a C++ en `nucleo/src/base/resorte.hpp`. Agregado: se convierte en curva para que la interfaz se mueva igual que las ventanas |
 | ★ | Catorce íconos de líneas, para donde no está el tema de Ubuntu | Yaru, de Sam Hewitt (CC-BY-SA-4.0) | Van tal cual en `datos/share/icons`, con su licencia en cada archivo. Son los que el tema de GNOME no trae |
 | ★ | No guardar contraseñas en el copiado | Klipper (KDE, GPL-2.0+) y Dux (MIT) | Misma regla: `x-kde-passwordManagerHint` |
