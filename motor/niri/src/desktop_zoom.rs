@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 //! Horyzon: getting closer to a part of the desktop, and moving around it.
 //!
 //! The finished picture is scaled as a whole, like the zoom in Hyprland and KWin. Everything else,

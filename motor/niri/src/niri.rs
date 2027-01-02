@@ -945,47 +945,6 @@ impl State {
         self.niri.refresh_a11y();
     }
 
-    /// Horyzon: the zoom is for moving around one workspace, anything else needs the whole screen.
-    fn refresh_desktop_zoom(&mut self) {
-        let Some(output) = self.niri.desktop_zoom.output().cloned() else {
-            return;
-        };
-
-        let niri = &mut self.niri;
-        let Some(monitor) = niri.layout.monitor_for_output(&output) else {
-            niri.desktop_zoom.clear();
-            return;
-        };
-        if niri.is_locked() || niri.screenshot_ui.is_open() {
-            niri.desktop_zoom.clear();
-            niri.queue_redraw_all();
-            return;
-        }
-
-        if !niri.desktop_zoom.is_on(monitor.active_workspace_ref().id())
-            || !niri.keyboard_focus.is_layout()
-            || niri.layout.is_overview_open()
-            || niri.window_mru_ui.is_open()
-            || niri.exit_confirm_dialog.is_open()
-        {
-            niri.desktop_zoom.leave(&niri.clock);
-            niri.queue_redraw(&output);
-            return;
-        }
-
-        let pointer = niri.seat.get_pointer().unwrap().current_location();
-        let output_loc = niri.global_space.output_geometry(&output).unwrap().loc;
-        let pos = pointer - output_loc.to_f64();
-        let window = niri.layout.focus().map(|mapped| mapped.id());
-        let rect = monitor.active_window_visual_rectangle();
-        if let Some(by) = niri.desktop_zoom.go_to(&niri.clock, window, rect, pos) {
-            self.move_cursor(pointer + by);
-            self.niri.queue_redraw(&output);
-        } else if niri.output_under_cursor().as_ref() == Some(&output) {
-            niri.desktop_zoom.follow(pos);
-        }
-    }
-
     /// Stop sessions whose source is gone and sync buffer constraints. Runs as
     /// part of every refresh so constraints are correct before redrawing and so
     /// missing sources aren't missed.

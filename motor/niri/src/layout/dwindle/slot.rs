@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 //! Horyzon: where a window that shares the screen is drawn, and how small.
 
 use smithay::utils::{Logical, Point, Rectangle, Scale, Size};

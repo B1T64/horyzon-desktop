@@ -3,6 +3,7 @@
 # Compila niri (GPL-3.0) y xwayland-satellite (MPL-2.0) con los arreglos de Horyzon: su código está en motor/. Dice LISTO o ERROR.
 # No instala nada en el sistema: baja el compilador y las bibliotecas de Ubuntu a .trabajo/rust y deja los programas en bin/.
 # Con HORYZON_PRUEBAS=1 arma también bin/monitores, el niri con pantallas de mentira que usan las pruebas de dos monitores.
+# Con "pruebas" no compila los programas: corre las pruebas de los dos.
 # Sin esto Horyzon anda igual con los del sistema, pero las ventanas X11 no se arrastran, arrastrar de costado desliza el escritorio y algunos cuadros de guardar no flotan.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
@@ -34,13 +35,24 @@ memoria=3500M # compilar niri no puede colgar una PC de 8 GB: si se pasa, falla 
 prioridad=15  # de 0 a 19: casi lo último en usar el procesador
 tope=(); systemd-run --user --scope -q true 2>/dev/null && tope=(systemd-run --user --scope -q -p MemoryMax=$memoria -p MemorySwapMax=0)
 export GIT_CEILING_DIRECTORIES=$PWD/motor # que no se crean parte de Horyzon: dirían su versión, y cada commit los recompilaría
-compilar() { # nombre [otro programa del mismo código]
-  local commit p
-  commit=$(awk -v p="$1" '$1 == p {print substr($3, 1, 7)}' motor/origen.txt)
+con_cargo() { # nombre, qué hacer, y lo que le sigue
+  local commit; commit=$(awk -v p="$1" '$1 == p {print substr($3, 1, 7)}' motor/origen.txt)
   # NIRI_BUILD_COMMIT: lo que contesta "niri --version", de qué commit de ellos sale y que está modificado.
   NIRI_BUILD_COMMIT=$commit-modified CARGO_TARGET_DIR=$PWD/.trabajo/fuentes/$1/target \
-    "${tope[@]}" nice -n $prioridad cargo build --release --locked -j"${TAREAS:-4}" --manifest-path "motor/$1/Cargo.toml" --bin "$1" ${2:+--bin "$2"}
+    "${tope[@]}" nice -n $prioridad cargo "$2" --release --locked -j"${TAREAS:-4}" --manifest-path "motor/$1/Cargo.toml" "${@:3}"
+}
+compilar() { # nombre [otro programa del mismo código]
+  local p
+  con_cargo "$1" build --bin "$1" ${2:+--bin "$2"}
   for p in "$1" ${2:-}; do install -m755 ".trabajo/fuentes/$1/target/release/$p" "bin/$p.nuevo" && mv "bin/$p.nuevo" "bin/$p"; done
 }
+if [ "${1:-}" = pruebas ]; then
+  # Las de ellos y las nuestras. Quedan afuera las de window_opening, que comparan con 5.280 resultados guardados que no se copiaron.
+  # Necesitan Mesa y Xwayland.
+  tope+=(timeout 30m) # una prueba que se cuelga no puede dejar la terminal esperando
+  con_cargo niri test --lib -- --skip tests::window_opening::
+  con_cargo xwayland-satellite test
+  exit
+fi
 [ "${1:-}" = niri ] || compilar xwayland-satellite
 [ "${1:-}" = x11 ] || compilar niri ${HORYZON_PRUEBAS:+monitores}
