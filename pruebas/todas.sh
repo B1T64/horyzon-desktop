@@ -6,6 +6,7 @@ mkdir -p .trabajo/prueba
 # Sin decir cuáles, van todos los de la carpeta menos los que dicen "# a mano" arriba. Con --lista los nombra y no corre nada.
 enteros() { grep -L '^# a mano' pruebas/guiones/*.sh | xargs -n1 basename -s .sh; }
 [ "${1:-}" = --lista ] && { enteros; exit; }
+bash pruebas/traba.sh || exit 1 # ninguno puede tocar la sesión de verdad si lo corren suelto
 guiones=$(echo "${@:-$(enteros)}")
 # Con systemd de usuario cada guion va con tope de memoria; sin él (un contenedor), directo.
 systemd-run --user --scope -q true 2>/dev/null && export TOPE="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0"

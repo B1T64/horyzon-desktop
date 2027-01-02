@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Para los guiones de Hyprland: lo mismo que comun.sh, preguntándole a hyprctl.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 # Cada ventana con su espacio, tamaño y lugar: "A:2/936x493@15,61" (f flota, t en pestañas). Al final, el foco y el espacio donde estás.
 donde() { python3 -c "

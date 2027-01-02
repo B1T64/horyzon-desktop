@@ -1,5 +1,6 @@
 # Para los guiones que tocan ventanas y espacios. Mouse y teclado entran por afuera de niri, como los de verdad.
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 abierta() { niri msg -j overview-state | grep -oE 'true|false'; }
 # Cada ventana con su espacio: "A:1* B:2f" (* con el foco, f flotando, g guardada). Al final, el espacio donde estás.
