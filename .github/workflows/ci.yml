@@ -83,7 +83,7 @@ jobs:
       - name: Instalar dependencias
         run: |
           apt-get update -q
-          DEBIAN_FRONTEND=noninteractive apt-get install -yq build-essential git ca-certificates pkg-config
+          DEBIAN_FRONTEND=noninteractive apt-get install -yq build-essential git ca-certificates pkg-config zstd # sin zstd, guardar las bibliotecas tarda dos minutos
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
