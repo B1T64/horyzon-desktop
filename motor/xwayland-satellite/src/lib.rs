@@ -244,6 +244,9 @@ pub fn main(mut data: impl RunData) -> Option<()> {
             xstate.update_global_scale(scale);
         }
 
+        if xstate.has_queued_event() {
+            continue;
+        }
         match poll(&mut fds, None) {
             Ok(_) => {
                 if !fds[3].revents().is_empty() {
