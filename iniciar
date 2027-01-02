@@ -43,7 +43,7 @@ rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/horyzon/niri-arrancando" # niri arr
 ls /dev/dri/renderD* > /dev/null 2>&1 || export HORYZON_SINPLACA=1
 # Con un error de memoria Quickshell se reiniciaba solo, con un cartel en inglés, y acá no se contaba la caída.
 export QS_DISABLE_CRASH_HANDLER=1
-# Al cambiar un archivo de la interfaz (una actualización), Quickshell la cargaba de nuevo en el momento, y con la pantalla bloqueada la abría sin contraseña.
+# Los cambios en la interfaz entran cuando se la lanza de nuevo, no en el momento. Va junto con shell.qml.
 export QS_DISABLE_FILE_WATCHER=1
 export HORYZON_ANOTADO=$XDG_RUNTIME_DIR/horyzon-panel-$WAYLAND_DISPLAY # qué panel está abierto: lo escribe Motor.qml
 # La interfaz y el motor se vigilan entre ellos. Si se congelan los dos, nadie lo nota: el motor toca su puerta mientras ambos responden y acá se mira.
@@ -79,7 +79,7 @@ while :; do
   vigilar $p & v=$!
   wait $p; c=$?; callar
   g=$XDG_RUNTIME_DIR/horyzon-grabando-$WAYLAND_DISPLAY; [ -e "$g" ] && kill "$(cat "$g")" 2>/dev/null
-  [ $c = 0 ] && exit 0
+  [ $c = 0 ] && [ ! -e "$marca" ] && exit 0 # con la pantalla bloqueada vuelve siempre: es donde se pone la contraseña
   # ¿Terminó la sesión? Solo si contesta que no hay motor de ventanas (1). Si tarda o no puede contestar, se mira su puerta: irse con la pantalla bloqueada la deja sin dónde poner la contraseña.
   timeout $segundosOrden "${HORYZON_MOTOR:-horyzon}" hay; hay=$?
   [ $hay = 0 ] || { [ $hay != 1 ] && [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; } || exit 0

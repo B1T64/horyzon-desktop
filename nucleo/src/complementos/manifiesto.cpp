@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "complementos/manifiesto.hpp"
+#include "base/archivos.hpp"
 #include "base/enchufe.hpp"
 #include "base/texto.hpp"
 #include <algorithm>
 #include <fstream>
 #include <map>
+#include <sstream>
 
 namespace horyzon {
 namespace fs = std::filesystem;
@@ -13,18 +15,31 @@ constexpr size_t letrasNombre = Manifiesto::letrasNombre, letrasIcono = 80, letr
 constexpr size_t letrasSitio = 253; // lo más largo que puede ser un nombre de internet
 constexpr std::uintmax_t masManifiesto = 16 * kibi, masPieza = 20 * mebi;
 constexpr size_t bytesDeLetra = 4; // lo más que ocupa una en UTF-8
+constexpr size_t primerRenglon = 256; // Linux tampoco lee más que eso para saber con qué se abre
 constexpr int minutosMenos = 5, minutosMas = 24 * 60;
 
 bool solo(std::string_view t, std::string_view demas, size_t tope, bool mayusculas = false) { // letras comunes, números y lo que se diga
     return !t.empty() && t.size() <= tope && std::ranges::all_of(t, [&](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (mayusculas && c >= 'A' && c <= 'Z') || demas.contains(c); });
 }
-std::string leerEntero(const fs::path &r) { std::ifstream f(r, std::ios::binary); return {std::istreambuf_iterator<char>(f), {}}; }
 bool seEjecuta(const fs::path &r) { return (fs::status(r).permissions() & fs::perms::owner_exec) != fs::perms::none; }
+
+// "#!/usr/bin/env lua" -> "lua", si no está instalado. Adentro del encierro solo hay lo de /usr.
+std::string leFalta(const fs::path &programa) {
+    std::string renglon(primerRenglon, 0), quien, otro;
+    std::ifstream f(programa, std::ios::binary);
+    f.read(renglon.data(), primerRenglon);
+    renglon.resize(f.gcount());
+    if (!renglon.starts_with("#!")) return "";
+    std::istringstream(renglon.substr(2, renglon.find('\n') - 2)) >> quien >> otro;
+    const auto nombre = fs::path(quien.ends_with("/env") ? otro : quien).filename();
+    return fs::exists("/usr/bin" / nombre) ? "" : limpio(nombre.string(), letrasNombre);
+}
 
 // Lo que hay adentro, por su nombre desde la carpeta. Sin seguir enlaces: aparecen como lo que son.
 std::map<fs::path, fs::file_status> adentro(const fs::path &c) {
     std::map<fs::path, fs::file_status> r;
-    for (const auto &x : fs::recursive_directory_iterator(c)) {
+    for (auto i = fs::recursive_directory_iterator(c); const auto &x : i) {
+        if (x.path().filename() == "__pycache__") { i.disable_recursion_pending(); continue; } // lo deja Python al probarla a mano: ni se copia ni es un cambio
         r[x.path().lexically_relative(c)] = x.symlink_status();
         if (r.size() > masArchivos) break; // ya no va a pasar
     }
@@ -48,7 +63,7 @@ Manifiesto entender(const json &j, const std::string &id) { // tira el motivo si
     Manifiesto f{id, limpio(j.at("nombre").get<std::string>(), letrasNombre), j.at("icono"), j.at("programa"), j.value("internet", std::vector<std::string>{}), j.value("cadaMinutos", Manifiesto{}.cadaMinutos)};
     if (f.nombre.empty()) no("No tiene nombre");
     if (!nombreDeIcono(f.icono)) no("El ícono va por su nombre");
-    if (!solo(f.programa, "-_", letrasNombre, true)) no("El programa tiene que estar en su carpeta");
+    if (!solo(f.programa, "-_.", letrasNombre, true) || f.programa.starts_with('.')) no("El programa tiene que estar en su carpeta");
     if (f.internet.size() > masDirecciones || !std::ranges::all_of(f.internet, direccionBuena)) no("Pide una dirección de internet que no se acepta");
     f.cadaMinutos = std::clamp(f.cadaMinutos, minutosMenos, minutosMas);
     return f;
@@ -93,10 +108,11 @@ std::expected<Manifiesto, std::string> leerManifiesto(const fs::path &carpeta, c
     if (!idBuena(id)) return std::unexpected("El nombre de la carpeta va en minúsculas, sin espacios");
     const auto r = carpeta / "pieza.json";
     if (!fs::is_regular_file(fs::symlink_status(r)) || fs::file_size(r) > masManifiesto) return std::unexpected("No tiene pieza.json");
-    const std::string t = leerEntero(r);
+    const std::string t = leerArchivo(r).value_or("");
     if (muyHondo(t)) return std::unexpected("pieza.json no se entiende");
     Manifiesto f = entender(json::parse(t), id);
     if (!fs::is_regular_file(fs::symlink_status(carpeta / f.programa)) || !seEjecuta(carpeta / f.programa)) return std::unexpected("Falta su programa: " + f.programa);
+    if (const auto que = leFalta(carpeta / f.programa); !que.empty()) return std::unexpected("Para usarla hay que instalar " + que);
     return f;
 } catch (const json::exception &) { return std::unexpected("pieza.json no se entiende"); } catch (const std::exception &e) { return std::unexpected(e.what()); }
 
@@ -125,7 +141,7 @@ bool mismaPieza(const fs::path &a, const fs::path &b) try {
     return std::ranges::equal(x, y, [&](const auto &p, const auto &q) {
         if (p.first != q.first || p.second.type() != q.second.type()) return false;
         if (fs::is_directory(p.second)) return true;
-        return fs::is_regular_file(p.second) && seEjecuta(a / p.first) == seEjecuta(b / q.first) && fs::file_size(a / p.first) == fs::file_size(b / q.first) && leerEntero(a / p.first) == leerEntero(b / q.first);
+        return fs::is_regular_file(p.second) && seEjecuta(a / p.first) == seEjecuta(b / q.first) && fs::file_size(a / p.first) == fs::file_size(b / q.first) && leerArchivo(a / p.first) == leerArchivo(b / q.first);
     });
 } catch (const fs::filesystem_error &) { return false; }
 

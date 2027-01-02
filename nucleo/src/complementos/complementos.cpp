@@ -28,7 +28,9 @@ std::vector<std::string> curl(std::string url) {
 std::vector<std::string> Complementos::encerrada(const fs::path &carpeta, const std::string &programa) {
     std::vector<std::string> r{"systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "CPUQuota=5%", "-p", "MemoryMax=64M", "-p", "MemorySwapMax=0", "-p", "TasksMax=16",
                                "bwrap", "--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session", "--clearenv", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
-                               "--symlink", "usr/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev"};
+                               "--symlink", "usr/lib64", "/lib64",
+                               "--ro-bind-try", "/etc/alternatives", "/etc/alternatives", // en Debian y Ubuntu, /usr/bin/lua es un enlace que pasa por ahí
+                               "--proc", "/proc", "--dev", "/dev"};
     if (!carpeta.empty()) r.insert(r.end(), {"--ro-bind", carpeta.string(), "/pieza", "--chdir", "/pieza"});
     r.push_back(carpeta.empty() ? programa : "/pieza/" + programa);
     return r;

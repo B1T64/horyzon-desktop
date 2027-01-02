@@ -42,13 +42,15 @@ int main() {
     carpeta = fs::current_path() / ("encierro-" + std::to_string(getpid()));
     fs::create_directory(carpeta);
     ver("corre", dice("echo hola"), "hola");
-    ver("no ve carpetas personales", dice("ls -d /home /root /run /etc /var /tmp 2>/dev/null; echo fin"), "fin");
+    ver("no ve carpetas personales", dice("ls -d /home /root /run /var /tmp 2>/dev/null; ls /etc 2>/dev/null | grep -v '^alternatives$'; echo fin"), "fin");
     ver("no le llega nada del entorno", dice("env | grep -v '^PWD=\\|^_=\\|^SHLVL=\\|^OLDPWD='; echo fin"), "fin");
     ver("no ve a los demás programas", dice("for p in /proc/[0-9]*; do read n < $p/comm; echo $n; done"), "bwrap\npieza"); // ella y quien la encierra
     ver("no tiene red", dice("tail -n +3 /proc/net/dev | grep -v lo: ; cat /proc/net/route | tail -n +2; echo fin"), "fin");
     ver("no puede escribir en su carpeta", dice("(echo x > /pieza/x) 2>/dev/null && echo pudo || echo no"), "no");
     ver("no puede armar otro encierro", dice("unshare -Ur true 2>/dev/null && echo pudo || echo no"), "no");
     ver("no hereda archivos abiertos", dice("ls /proc/self/fd | wc -l"), "4"); // entrada, salida, errores y el de ls
+    for (const std::string l : {"python3 -c", "lua -e"}) // los topes alcanzan para abrirlos; el que no está instalado se saltea
+        if (fs::exists("/usr/bin/" + l.substr(0, l.find(' ')))) ver(("anda " + l).c_str(), dice(l + " 'print(\"hola\")'"), "hola");
     ver("20 MB sí", dice("x=$(head -c 20000000 /dev/zero | tr '\\0' a); echo ${#x}"), "20000000");
     ver("200 MB no", dice("x=$(head -c 200000000 /dev/zero | tr '\\0' a); echo ${#x}"), "");
     ver("5 procesos sí", dice("for i in $(seq 5); do sleep 1 & done 2>/dev/null; echo vivo"), "vivo");

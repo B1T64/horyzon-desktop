@@ -8,6 +8,7 @@ La primera con número.
 
 - **Actualizar es más seguro.** Te llega la última versión publicada, no lo que se está probando. Si no se puede instalar, queda la que tenías, y con `obtener.sh volver` volvés a la anterior.
 - **Si tu niri o tu Quickshell son muy viejos, el instalador te lo dice** y no cambia nada de Horyzon. Hacen falta niri 26.12 y Quickshell 0.3.0, o más nuevos.
+- **Un error en tus ajustes ya no te deja sin escritorio.** Sigue con los últimos que anduvieron y te dice qué archivo y qué renglón arreglar. Tampoco pisa lo que no pudo leer.
 - **La pantalla bloqueada aguanta más.** La PC no se duerme sin bloquear, y si algo se cae mientras está bloqueada, vuelve para que puedas poner la contraseña.
 - **En la pantalla de ingreso ahora dice «Horyzon».** Si ya lo usabas, sigue abriendo «Niri» hasta que elijas «Horyzon» una vez; es el mismo escritorio.
 - **También en Arch Linux y Linux Mint 27**, con el mismo comando de instalación. Ahí falta que alguien lo use con una pantalla de verdad.
@@ -19,6 +20,6 @@ La primera con número.
 - **El botón Todos del buscador** muestra tus programas de la A a la Z, y los de Ubuntu se encuentran por su nombre en español.
 - **Los avisos no se pierden** si se cae la barra.
 - **El fondo propio tiene 12 lugares y 7 climas.** Los árboles tienen ramas y hojas, y el pasto de cerca es pasto. El mismo número da otro lugar que antes; los ya guardados no se tocan y se reemplazan al usarse.
-- **Piezas de la barra hechas por otros,** encerradas: no ven tus archivos, tus ventanas ni internet, y preguntan antes de correr. Viene una de ejemplo, el dólar. En Ubuntu 24.04 tal como viene no corren, y te avisa.
+- **Piezas de la barra hechas por otros,** encerradas: no ven tus archivos, tus ventanas ni internet, y preguntan antes de correr. Se escriben en cualquier lenguaje; vienen de ejemplo el dólar (C++), la brecha con el oficial (Python) y el euro (Lua). En Ubuntu 24.04 tal como viene no corren, y te avisa.
 - **Una tarjeta la primera vez** muestra cuatro cosas que se hacen con el mouse.
 - Falta probar en más PC: lo pendiente está en https://github.com/B1T64/horyzon-desktop/issues

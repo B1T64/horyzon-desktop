@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "nombre": "Brecha del dólar",
+  "icono": "view-sort-descending-symbolic",
+  "programa": "brecha.py",
+  "internet": ["https://dolarapi.com/v1/dolares/blue", "https://dolarapi.com/v1/dolares/oficial"],
+  "cadaMinutos": 30
+}

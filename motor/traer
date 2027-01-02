@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Lo de otros que vive acá (niri y xwayland-satellite) contra su original. Dice LISTO o ERROR.
+#   motor/traer niri          muestra lo que Horyzon cambió: el original de origen.txt contra motor/niri
+#   motor/traer niri v27.05   trae esa versión (o un commit) y le vuelve a poner lo nuestro. Lo que choca queda marcado en el archivo.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+trap 's=$?; [ $s = 0 ] && echo LISTO >&2 || { echo ERROR >&2; exit $s; }' EXIT
+# No entra en el programa: el manual, los resultados guardados de sus pruebas, y lo que usan solo su GitHub, Nix y Fedora.
+sobra=(.github docs src/tests/snapshots flake.nix flake.lock niri.spec.rpkg CONTRIBUTING.md typos.toml)
+p=${1:-}; pide=${2:-}
+read -r _ version commit direccion < <(grep "^$p " origen.txt) || { echo "Programas: $(cut -d' ' -f1 origen.txt | xargs)"; exit 1; }
+[ -z "$pide" ] || [ -z "$(git status --porcelain -- "$p" origen.txt)" ] || { echo "Hay cambios sin guardar en motor/$p: guardalos antes, para poder volver atrás."; exit 1; }
+nuevo=; [ -d "$p" ] || { nuevo=1; mkdir "$p"; }
+
+r=$PWD/../.trabajo/traer/$p; mkdir -p "$r"; git init -q --bare "$r" # un depósito aparte: el de Horyzon no se toca
+r=$(readlink -f "$r"); export GIT_DIR=$r GIT_WORK_TREE=$PWD/$p GIT_INDEX_FILE=$r/lista
+export GIT_AUTHOR_NAME=traer GIT_AUTHOR_EMAIL=traer@localhost GIT_COMMITTER_NAME=traer GIT_COMMITTER_EMAIL=traer@localhost
+bajar() { git cat-file -e "$1^{commit}" 2> /dev/null && git rev-parse "$1^{commit}" || { git fetch -q --depth 1 "$direccion" "$1" && git rev-parse 'FETCH_HEAD^{commit}'; }; }
+original() { git read-tree "$1"; git -C "$GIT_WORK_TREE" rm -rqf --cached --ignore-unmatch "${sobra[@]}"; git write-tree; }
+
+base=$(original "$(bajar "$commit")")
+if [ "$nuevo" ]; then aca=$base; else rm -f "$GIT_INDEX_FILE"; git -C "$GIT_WORK_TREE" add -A .; aca=$(git write-tree); fi
+if [ -z "$pide" ]; then
+  if [ "$nuevo" ]; then git checkout-index -af; echo "Copiado $p $version tal cual" >&2; else git --no-pager diff "$base" "$aca"; fi
+  exit 0
+fi
+
+trae=$(bajar "$pide"); [[ $pide == v* ]] || pide=${trae:0:7} # "main" mañana es otro: se anota el commit
+va=$(original "$trae")
+raiz=$(git commit-tree "$base" -m original)
+salida=$(git -c merge.conflictStyle=zdiff3 merge-tree --write-tree --name-only \
+  "$(git commit-tree "$aca" -p "$raiz" -m Horyzon)" "$(git commit-tree "$va" -p "$raiz" -m "$pide")") && choca= || choca=1
+rm -f "$GIT_INDEX_FILE"; git -C "$GIT_WORK_TREE" add -A .; git read-tree -m -u "$aca" "$(head -1 <<< "$salida")"
+sed -i "s|^$p .*|$p $pide $trae $direccion|" origen.txt
+cambio=$(git diff --shortstat "$base" "$va"); echo "$p: de $version a $pide (${trae:0:7}). De lo que entra al programa cambió:${cambio:- nada}"
+if [ "$choca" ]; then echo "Hay que resolver a mano, buscando <<<<<<< en motor/$p:"; sed '1d; /^$/,$d' <<< "$salida"; exit 1; fi
+echo "Lo nuestro entró sin choques. Falta compilarlo (construir-motor.sh) y correr pruebas/todas.sh."

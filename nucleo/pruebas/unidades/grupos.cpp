@@ -191,7 +191,7 @@ TEST_CASE("grupos: lo que no hay que acomodar solo") {
 
 TEST_CASE("grupos: niri acomoda solo y acá se suma lo que quedó afuera") {
     const std::string forma = GENERATE("espiral", "", "grilla"); // sin elegir nada, en cuadros
-    const int niri = GENERATE(0, 1, 2); // el del sistema, el de parches/ de antes, que sabe solo la espiral, y el de ahora
+    const int niri = GENERATE(0, 1, 2); // el del sistema, el de Horyzon de antes, que sabe solo la espiral, y el de ahora
     const bool sabe = niri == 2 || (niri == 1 && forma == "espiral");
     Estado e;
     e.escritorios[1] = {1, 1, "", "A", true, true};

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Compila niri (GPL-3.0) y xwayland-satellite (MPL-2.0) con los arreglos de parches/. Dice LISTO o ERROR.
+# Compila niri (GPL-3.0) y xwayland-satellite (MPL-2.0) con los arreglos de Horyzon: su código está en motor/. Dice LISTO o ERROR.
 # No instala nada en el sistema: baja el compilador y las bibliotecas de Ubuntu a .trabajo/rust y deja los programas en bin/.
 # Con HORYZON_PRUEBAS=1 arma también bin/monitores, el niri con pantallas de mentira que usan las pruebas de dos monitores.
 # Sin esto Horyzon anda igual con los del sistema, pero las ventanas X11 no se arrastran, arrastrar de costado desliza el escritorio y algunos cuadros de guardar no flotan.
@@ -33,18 +33,14 @@ export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_DEBUG=false
 memoria=3500M # compilar niri no puede colgar una PC de 8 GB: si se pasa, falla la compilación y no el resto
 prioridad=15  # de 0 a 19: casi lo último en usar el procesador
 tope=(); systemd-run --user --scope -q true 2>/dev/null && tope=(systemd-run --user --scope -q -p MemoryMax=$memoria -p MemorySwapMax=0)
-niri=916ab0abcf2f5cb1021fd9c8e10689c01908aa54     # v26.12
-satelite=b83eab900644e4c7c77982ce3d44cb490f0c5e1d # v0.8.3
-compilar() { # nombre commit dirección [otro programa del mismo código]
-  local f=$PWD/.trabajo/fuentes/$1 p
-  [ -d "$f/.git" ] || git init -q "$f"
-  git -C "$f" cat-file -e "$2^{commit}" 2>/dev/null || git -C "$f" fetch -q --depth 1 "$3" "$2"
-  # Los archivos que agregó el parche anterior también se van: si no, el nuevo no entra.
-  git -C "$f" checkout -q -f "$2"; git -C "$f" clean -qfd
-  git -C "$f" apply "$PWD/parches/$1.patch"
-  [ ! -d "parches/$1" ] || cp -r "parches/$1/." "$f/" # los archivos nuevos, enteros: los trae parches/guardar
-  "${tope[@]}" nice -n $prioridad cargo build --release --locked -j"${TAREAS:-4}" --manifest-path "$f/Cargo.toml" --bin "$1" ${4:+--bin "$4"}
-  for p in "$1" ${4:-}; do install -m755 "$f/target/release/$p" "bin/$p.nuevo" && mv "bin/$p.nuevo" "bin/$p"; done
+export GIT_CEILING_DIRECTORIES=$PWD/motor # que no se crean parte de Horyzon: dirían su versión, y cada commit los recompilaría
+compilar() { # nombre [otro programa del mismo código]
+  local commit p
+  commit=$(awk -v p="$1" '$1 == p {print substr($3, 1, 7)}' motor/origen.txt)
+  # NIRI_BUILD_COMMIT: lo que contesta "niri --version", de qué commit de ellos sale y que está modificado.
+  NIRI_BUILD_COMMIT=$commit-modified CARGO_TARGET_DIR=$PWD/.trabajo/fuentes/$1/target \
+    "${tope[@]}" nice -n $prioridad cargo build --release --locked -j"${TAREAS:-4}" --manifest-path "motor/$1/Cargo.toml" --bin "$1" ${2:+--bin "$2"}
+  for p in "$1" ${2:-}; do install -m755 ".trabajo/fuentes/$1/target/release/$p" "bin/$p.nuevo" && mv "bin/$p.nuevo" "bin/$p"; done
 }
-[ "${1:-}" = niri ] || compilar xwayland-satellite $satelite https://github.com/Supreeeme/xwayland-satellite.git
-[ "${1:-}" = x11 ] || compilar niri $niri https://github.com/YaLTeR/niri.git ${HORYZON_PRUEBAS:+monitores}
+[ "${1:-}" = niri ] || compilar xwayland-satellite
+[ "${1:-}" = x11 ] || compilar niri ${HORYZON_PRUEBAS:+monitores}

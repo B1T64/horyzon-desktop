@@ -17,7 +17,7 @@ paquetes="$(grep -v '^#' datos/paquetes.txt | xargs) sway foot wtype grim xwayla
   dbus dbus-daemon bubblewrap pipewire pipewire-pulse wireplumber \
   libegl-mesa0 libgbm1 mesa-vulkan-drivers \
   ffmpeg x11-utils libx11-6 libglib2.0-bin procps psmisc util-linux \
-  python3 python3-pil python3-gi python3-dbus gir1.2-glib-2.0 gir1.2-gtk-4.0 \
+  lua5.4 python3 python3-pil python3-gi python3-dbus gir1.2-glib-2.0 gir1.2-gtk-4.0 \
   yaru-theme-icon adwaita-icon-theme ubuntu-wallpapers-resolute"
 # El - final es "este no": los recomendados arrastran un GNOME entero, con su entrada, sus redes y su ayuda, que acá no se abre. Son 280 paquetes de 1250.
 paquetes+=" gnome-shell- gdm3- ubuntu-session- gnome-control-center- gnome-remote-desktop- evolution-data-server- network-manager- modemmanager- fwupd- ibus- yelp- papers-"

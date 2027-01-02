@@ -4,8 +4,10 @@
 poner() { python3 - "$T/config/horyzon/ajustes.json" "$1" "$2" <<'P'
 import json,os,re,sys
 f,donde,parte=sys.argv[1],sys.argv[2],int(sys.argv[3])
-s=open('interfaz/servicios/Catalogo.qml').read()
-ids=re.findall(r'^        ([a-z]+): \{ c: "',s,re.M)
+de='interfaz/servicios/'
+s=''.join(open(de+'catalogo/'+c+'.qml').read() for c in re.findall(r'(Cosas\w+) \{\}',open(de+'Catalogo.qml').read()))
+ids=re.findall(r'^        ([a-zA-Z]+): \{ c: "',s,re.M)
+if dos:=sorted({i for i in ids if ids.count(i)>1}): print('MAL   nombres repetidos en el catálogo:',dos)
 solo=lambda k: {i for i in ids if re.search(r'^        %s: .*\b%s: true'%(i,k),s,re.M)}
 # "dolar" sale a internet; las pruebas no.
 va=[i for i in ids if i not in solo('soloBarra' if donde=='sueltas' else 'soloSuelta')|{'dolar'}]
