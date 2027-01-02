@@ -79,7 +79,7 @@ jobs:
         with: { name: "fotos-limpia-${{ matrix.donde }}", path: fotos-limpia, if-no-files-found: ignore }
 
   motor:
-    name: niri y xwayland-satellite con parches
+    name: niri y xwayland-satellite
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
@@ -95,16 +95,16 @@ jobs:
         id: cache
         with:
           path: bin
-          key: motor-ubuntu2604-${{ hashFiles('parches/**', 'construir-motor.sh') }}
-      # Cambió un parche: lo demás (el compilador y unas 400 bibliotecas) no cambia mientras sea la misma versión de niri,
-      # y es casi todo el tiempo. Se guarda aparte y cargo recompila solo niri. Lo que se usa sigue saliendo de los parches de ahora.
+          key: motor-ubuntu2604-${{ hashFiles('motor/**', 'construir-motor.sh') }}
+      # Cambió algo nuestro: lo demás (el compilador y unas 400 bibliotecas) no cambia mientras sea la misma versión de niri,
+      # y es casi todo el tiempo. Se guarda aparte y cargo recompila solo niri. Lo que se usa sigue saliendo del código de ahora.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           path: |
             .trabajo/rust
             .trabajo/fuentes/*/target
-          key: bibliotecas-ubuntu2604-${{ hashFiles('construir-motor.sh') }}
+          key: bibliotecas-ubuntu2604-${{ hashFiles('construir-motor.sh', 'motor/*/Cargo.lock') }}
           restore-keys: bibliotecas-ubuntu2604- # si cambió construir-motor.sh, las últimas: cargo mira cuáles sirven y rehace las demás
       - name: Compilar
         if: steps.cache.outputs.cache-hit != 'true'
