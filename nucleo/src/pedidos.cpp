@@ -23,9 +23,9 @@ constexpr int todoElAncho = 100;      // por ciento
 constexpr int letrasDeGrupo = 24;     // el nombre tiene que entrar en la barra
 
 // Un pedazo de lo que contestó niri. Si no contestó no hay nada, y ahí json::value() cortaría el pedido entero.
-json parte(const json &r, const char *donde, json siNo) {
+json parte(const json &r, const char *donde, const json &siNo) {
     const json::json_pointer p(donde);
-    return r.contains(p) ? r[p] : std::move(siNo);
+    return r.contains(p) ? r[p] : siNo;
 }
 
 std::string paraWeb(std::string_view t) { // lo que no es letra ni número, como %XX
