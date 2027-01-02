@@ -10,7 +10,7 @@ Va en `~/.local/share/horyzon/complementos/<nombre>/`, en minúsculas y sin espa
 | `api` | `1` |
 | `nombre` | hasta 40 letras |
 | `icono` | el nombre de un ícono del sistema, nunca un archivo |
-| `programa` | el archivo que se abre, adentro de la misma carpeta |
+| `programa` | el archivo que se abre, adentro de la misma carpeta y con permiso de ejecución |
 | `internet` | hasta cuatro direcciones `https://`, exactas. Las baja Horyzon y le pasa el texto, hasta 64 KB |
 | `cadaMinutos` | cada cuánto se bajan: 30 si no se dice, 5 como poco |
 
@@ -30,4 +30,13 @@ Un JSON por renglón, de hasta 4 KB. La pieza contesta cada uno en menos de dos 
 ## Lo que no puede
 Corre encerrada: no ve archivos, ventanas, internet ni otros programas. Tiene 64 MB de memoria y un 5% de un núcleo. Si falla tres veces en cinco minutos queda apagada hasta que toques "Probar de nuevo". Con un juego o la pantalla bloqueada se cierra, y después vuelve.
 
-`dolar/` es un ejemplo entero en C++, con `complemento.hpp`.
+## Ejemplos
+Cada uno usa una ayuda que se encarga de los renglones. Va copiada al lado del programa, porque la pieza solo ve su carpeta.
+
+| | Ayuda | Primer renglón | Abre en | Memoria |
+|---|---|---|---|---|
+| `dolar/`, C++ | `complemento.hpp` | | 0,1 s | 3 MB |
+| `euro/`, Lua | `complemento.lua` | `#!/usr/bin/env lua` | 0,2 s | 4 MB |
+| `brecha/`, Python | `complemento.py` | `#!/usr/bin/env python3` | 0,6 s | 8 MB |
+
+Medido en un Ryzen 7 5700G con esos topes. En Python lo que más tarda son los `import`: una docena de los pesados llega a 2 segundos y 22 MB, y el máximo para abrir es 10 segundos. Solo están las bibliotecas instaladas en el sistema, no las de tu carpeta personal. Lua hay que instalarlo aparte; si falta, la tarjeta lo dice.
