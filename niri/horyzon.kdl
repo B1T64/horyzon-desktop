@@ -127,6 +127,7 @@ binds {
     Mod+Ctrl+MouseLeft hotkey-overlay-title="Ya de cerca: mantenido, moverse" { spawn "true"; }
     // + Doble clic de la rueda: Acercarse a una ventana, o volver
     Mod+Shift+A hotkey-overlay-title="Acercarse a la ventana en uso" { spawn "~/.local/bin/horyzon" "acercar"; }
+    Mod+Home hotkey-overlay-title="Sin bordes: ver todo, o volver" { spawn "~/.local/bin/horyzon" "isla" "todo"; }
     Mod+Ctrl+WheelScrollUp hotkey-overlay-title="Más cerca o más lejos" { spawn "true"; }
     Mod+WheelScrollDown cooldown-ms=150 hotkey-overlay-title="Escritorio siguiente" { focus-workspace-down; }
     Mod+WheelScrollUp   cooldown-ms=150 hotkey-overlay-title="Escritorio anterior" { focus-workspace-up; }

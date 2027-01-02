@@ -9,6 +9,7 @@ Singleton {
         Motor.panel = "";
         Motor.menu = { pantalla, x, y, lista: [
             ...(Motor.cerrada ? [{ t: "Volver a abrir " + Motor.cerrada, i: "edit-undo-symbolic", f: () => Motor.pedir("reabrir") }] : []),
+            ...Lienzo.opciones(),
             { t: "Acomodar ventanas", i: "view-dual-symbolic", f: () => { Motor.panel = "acomodar"; } },
             { t: "Ordenar todo por tipo", i: "view-grid-symbolic", f: () => Motor.pedir("ordenar") },
             { t: "Editar el escritorio", i: "document-edit-symbolic", f: () => { Motor.panel = "editar"; } },
