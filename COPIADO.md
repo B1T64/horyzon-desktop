@@ -30,6 +30,7 @@
 | ↑ | Clima y calendario | Idea de OpenWeather (GNOME) | Datos de Open-Meteo, sin cuenta. No se conecta hasta elegir ciudad |
 | ↑ | Grabar, notas, cuenta regresiva, indicador de micrófono y pantalla compartida | Idea de los complementos de Noctalia y Dux | wf-recorder (MIT) graba |
 | ↑ | Proyectos de VS Code y archivos en el buscador | Idea de los complementos de Noctalia y de KRunner | Se recorre la carpeta al buscar y se olvida a los 5 minutos; no hay un indexador corriendo |
+| ↑ | Nombres traducidos de los programas de Ubuntu | Idea de GLib, `gkeyfile.c` (LGPL-2.1-or-later): las claves `X-…-Gettext-Domain` | Traduce gettext, que ya viene con el sistema. También se encuentran por el nombre en inglés |
 | ↑ | Fijar y ordenar el dock, tamaño, siempre visible | Idea de Dash to Dock (GPL-2.0+) | |
 | ↑ | Rayas del sonido | Idea de cava (MIT), y de las barras de Tide Island, Dux y Caelestia | Análisis propio en C++. Solo escucha si suena algo, y no redibuja si no cambia |
 | ↑ | Panel de música | Idea de Media Controls (GNOME), Dux y Caelestia; letras de lrclib.net | La letra no se busca hasta que la pedís |
