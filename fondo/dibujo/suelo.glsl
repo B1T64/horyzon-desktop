@@ -63,10 +63,11 @@ vec3 deArbol(Arbol a, vec3 p, vec3 d, float s) {
 }
 // El pasto. g: distancia; a qué parte de la hoja le pegó; para dónde mira; y el tono, o de qué color es la flor si pasa de 1.
 uniform vec3 flor1, flor2; const float FLOR = .92; // desde acá arriba es flor; en pasto.vert.glsl, un pelo más, para que no quede un borde verde
+const float PARADA = .80, ACOSTADA = 1.34; // cuánta luz devuelve la hoja derecha, y la que el viento acuesta, que muestra la cara
 vec3 dePasto(vec4 g, vec3 p, vec3 d, float luzS) {
     float t = g.x, s = g.y, k = enBosque(p.xz).g * 2. - 1.; bool flor = g.w >= 1.; float tono = fract(g.w); vec3 j = campo((p.xz + sitio) * 1000., t); vec2 b = -cuesta(p.xz, lado / MAPA * PASO_MAPA) - j.yz; vec3 N = normalize(vec3(b.x, 1, b.y)), H = vec3(sin(g.z), .35, cos(g.z)); if (dot(H, d) > 0.) H.xz = -H.xz;
     vec3 n = normalize(mix(N, H, .45 + .15 * smoothstep(.03, .3, t))), a = verde(k + (tono - .5) * .9) * (.65 + .75 * tono) * mix(vec3(1), vec3(1.25, 1.15, .85), s * s); if (flor && s > FLOR) { a = g.w < 2. ? flor1 : flor2; n = N; }
-    a *= j.x;
+    a *= j.x * mix(PARADA, ACOSTADA, floor(g.z / (2. * PI) + .5) / ESCALONES);
     float hueco = mix(mix(.22, .80, smoothstep(.01, .20, t)), 1., s), sola = luzS * mix(smoothstep(0., .9, s + luz.y * .8), 1., .25);
     return empana(a * (directa(p.y, max(0., dot(n, luz) * (1. - ENVUELVE) + ENVUELVE) * sola * hueco) + delCielo(n) * hueco) + a * LUZ_PASTO * directa(p.y, .55 * pow(max(0., dot(d, luz)), 4.) * sola * s), d, t);
 }
