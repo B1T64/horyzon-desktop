@@ -149,7 +149,7 @@ void Motor::decirPantallas() {
 void Motor::decirTeclados(const json &p) { // el que está puesto lo dice niri, venga de Ajustes o de pc.kdl
     const json r = ordenar("KeyboardLayouts"), nombres = parte(r, "/Ok/KeyboardLayouts/names", json::array());
     const size_t i = parte(r, "/Ok/KeyboardLayouts/current_idx", 0);
-    decir({{"tipo", "teclados"}, {"puesto", i < nombres.size() ? nombreTeclado(nombres[i]) : ""}, {"lista", teclados(p.value("dato", ""))}});
+    decir({{"tipo", "teclados"}, {"puesto", i < nombres.size() ? nombreTeclado(nombres[i]) : ""}, {"lista", teclados(p.value("dato", ""))}, {"tactil", hayTactil(entorno("HORYZON_APARATOS", "/run/udev/data"))}});
 }
 void Motor::probarPantalla(const json &p) {
     if (!prueba_.empezar(p, Reloj::now())) decir({{"tipo", "nota"}, {"titulo", "No pude cambiar la pantalla"}, {"texto", "Quedó como estaba"}, {"icono", "dialog-warning"}});

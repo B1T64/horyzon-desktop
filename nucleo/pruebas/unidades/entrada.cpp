@@ -18,6 +18,20 @@ TEST_CASE("entrada: lo elegido queda escrito para niri") {
     CHECK(entradaNiri(nullptr, {{"idioma", "es"}, {"variante", "dvorak"}}) == "input { keyboard { xkb { layout \"es\"; variant \"dvorak\"; }; }; }\n");
 }
 
+TEST_CASE("entrada: del panel táctil, lo que no se eligió queda como viene de fábrica") {
+    CHECK(entradaNiri(nullptr, nullptr, json::object()).empty());
+    CHECK(entradaNiri(nullptr, nullptr, {{"velocidad", -.5}}) == "input { touchpad { accel-speed -0.50; tap; natural-scroll; dwt; }; }\n");
+    CHECK(entradaNiri(nullptr, nullptr, {{"tocar", false}, {"ruedaAlReves", false}, {"quietoAlEscribir", false}}) == "input { touchpad { }; }\n");
+    CHECK(entradaNiri(nullptr, nullptr, {{"tocar", "tap; }"}}) == "input { touchpad { tap; natural-scroll; dwt; }; }\n");
+}
+
+TEST_CASE("entrada: se sabe si la PC tiene panel táctil") {
+    const Carpeta c;
+    c.escribir("c13:32", "E:ID_INPUT=1\nE:ID_INPUT_MOUSE=1\n"); c.escribir("b8:0", "E:ID_INPUT_TOUCHPAD=1\n");
+    CHECK_FALSE(hayTactil(c.r)); CHECK_FALSE(hayTactil(c.r / "no está"));
+    c.escribir("c13:70", "E:ID_INPUT=1\nE:ID_INPUT_TOUCHPAD=1\n"); CHECK(hayTactil(c.r));
+}
+
 TEST_CASE("entrada: lo que no corresponde no llega a la configuración de niri") {
     for (const auto &v : {json(1.5), json(-7), json("0\" }"), json(nullptr)}) CHECK(entradaNiri({{"velocidad", v}}, nullptr) == "input { mouse { }; }\n");
     for (const auto *t : {"", "us\"; } spawn \"x", "a b", "una-clave-larguisima-que-no-es-de-nadie"}) { CAPTURE(t); CHECK(entradaNiri(nullptr, {{"idioma", t}}).empty()); }

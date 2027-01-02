@@ -4,6 +4,7 @@ input {
     keyboard {
         numlock
     }
+    touchpad { tap; natural-scroll; dwt; } // como viene Ubuntu. Sin esto, en una notebook tocar no es clic
 }
 prefer-no-csd
 screenshot-path "~/Imágenes/Captura %Y-%m-%d %H-%M-%S.png"

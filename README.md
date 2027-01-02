@@ -122,7 +122,7 @@ Si queda poca memoria, avisa y ofrece cerrar lo que más ocupa.
 
 En Ajustes, Pantalla, se elige el tamaño de las cosas, la resolución y las veces por segundo de cada monitor. El cambio vuelve solo a los 15 segundos si no decís que se ve bien, o antes con Escape. Por ahora, solo con niri.
 
-En Mouse y teclado: velocidad, aceleración, rueda al revés, para zurdos y el idioma del teclado, que se busca por su nombre. Se aplica al momento. Mientras no elijas nada manda tu `pc.kdl`; lo que elijas del mouse reemplaza entera su sección `mouse`, porque niri no las mezcla, y «Olvidar» vuelve a la tuya. También solo con niri.
+En Mouse y teclado: velocidad, aceleración, rueda al revés, para zurdos y el idioma del teclado, que se busca por su nombre. En una notebook también el panel táctil: velocidad, tocar para hacer clic, hacia dónde va la página y que quede quieto mientras escribís; de fábrica, como en Ubuntu. Se aplica al momento. Mientras no elijas nada manda tu `pc.kdl`; lo que elijas del mouse reemplaza entera su sección `mouse`, porque niri no las mezcla, y «Olvidar» vuelve a la tuya. También solo con niri.
 
 Si pedís cerrar una ventana y el programa no contesta en 5 segundos, sale un aviso con Forzar y Esperar. No sale si está preguntando si guardar, y nunca se fuerza solo. También anda con programas X11.
 
