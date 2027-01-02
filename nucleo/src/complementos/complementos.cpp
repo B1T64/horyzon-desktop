@@ -7,6 +7,8 @@ namespace horyzon {
 namespace fs = std::filesystem;
 namespace {
 constexpr size_t masTexto = 64UL * 1024; // de lo que se baja
+constexpr auto sinDatos = "No pude bajar sus datos. Pruebo de nuevo en un minuto";
+constexpr auto reintento = std::chrono::minutes(1);
 constexpr auto sinEncierro = "En esta PC no se pueden encerrar, así que no corren";
 
 std::vector<std::string> curl(std::string url) {
@@ -94,6 +96,7 @@ void Complementos::poner(const std::vector<std::string> &ids) {
         if (!f) { contar(id, nullptr, f.error()); continue; }
         if (encierro_ == Encierro::no) { contar(id, nullptr, sinEncierro); continue; }
         puestas_.emplace(id, Puesta{*f, Pieza(f->nombre, encerrar_(lugares_.aceptadas / id, f->programa)), std::vector<Bajada>(f->internet.size())});
+        contar(id, nullptr, ""); // ya puede: se va lo que decía antes
     }
     if (puestas_.empty() || encierro_ != Encierro::sinProbar) return;
     prueba_ = std::make_unique<Proceso>(encerrar_({}, "/usr/bin/pwd")); // encerrada contesta "/"
@@ -122,8 +125,10 @@ void Complementos::hacer(const std::string &id, const std::string &que, Hora t) 
     if (que == "probar" && encierro_ == Encierro::no) encierro_ = Encierro::sinProbar; // al ponerlas se fija otra vez
     const auto i = puestas_.find(id);
     if (i == puestas_.end()) return;
-    if (que == "probar") i->second.pieza.probarDeNuevo();
-    else if (std::ranges::contains(clics, que)) i->second.pieza.clic(que, t);
+    if (que == "probar") {
+        i->second.pieza.probarDeNuevo();
+        for (auto &b : i->second.bajadas) b.cuando = {};
+    } else if (std::ranges::contains(clics, que)) i->second.pieza.clic(que, t);
 }
 void Complementos::pausar(bool si) {
     if (std::exchange(pausa_, si) == si || !si) return;
@@ -136,11 +141,11 @@ void Complementos::pausar(bool si) {
 void Complementos::bajar(Puesta &p, Hora t) {
     for (size_t i = 0; i < p.bajadas.size(); ++i) {
         auto &b = p.bajadas[i];
-        if (b.curl || (b.cuando != Hora{} && t < b.cuando + std::chrono::minutes(p.manifiesto.cadaMinutos))) continue;
-        b.cuando = t;
+        if (b.curl || t < b.cuando) continue;
+        b.cuando = t + std::chrono::minutes(p.manifiesto.cadaMinutos);
         b.viene.clear();
         b.curl = std::make_unique<Proceso>(curl(p.manifiesto.internet[i]));
-        if (b.curl->salida() < 0) b.curl.reset();
+        if (b.curl->salida() < 0) { b.curl.reset(); b.cuando = t + reintento; }
     }
 }
 void Complementos::leerBajada(Puesta &p, size_t i, Hora t) {
@@ -155,7 +160,11 @@ void Complementos::leerBajada(Puesta &p, size_t i, Hora t) {
     }
     b.curl.reset();
     constexpr std::string_view bien = "\n200 0";
-    if (!b.viene.ends_with(bien)) return; // lo de antes sigue sirviendo; se vuelve a pedir a su hora
+    if (!b.viene.ends_with(bien)) { // lo de antes sigue sirviendo
+        b.cuando = t + reintento;
+        if (!b.tiene) contar(p.manifiesto.id, p.pieza.muestra(), sinDatos);
+        return;
+    }
     b.viene.resize(b.viene.size() - bien.size());
     b.texto = json(std::exchange(b.viene, {})).dump(-1, ' ', false, json::error_handler_t::replace);
     b.texto = json::parse(b.texto).get<std::string>(); // lo que no era texto, cambiado por un signo: así no falla al mandarlo
@@ -182,7 +191,7 @@ std::optional<Complementos::Hora> Complementos::pendiente() const {
     const auto antes = [&](std::optional<Hora> t) { if (t && (!r || *t < *r)) r = t; };
     for (const auto &[id, p] : puestas_) {
         antes(p.pieza.pendiente());
-        if (!p.pieza.apagada()) for (const auto &b : p.bajadas) if (!b.curl) antes(b.cuando + std::chrono::minutes(p.manifiesto.cadaMinutos));
+        if (!p.pieza.apagada()) for (const auto &b : p.bajadas) if (!b.curl) antes(b.cuando);
     }
     return r;
 }

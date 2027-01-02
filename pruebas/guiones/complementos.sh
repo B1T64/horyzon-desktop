@@ -43,7 +43,7 @@ P
 for p in cuelga cae inunda html; do acepta $p; done
 M=$(motor); I=$(interfaz); barra '"otro:cuelga","otro:cae","otro:inunda","otro:html"'
 hasta "corre la que se cuelga" "corre cuelga" 1; hasta "la que manda HTML" "corre html" 1; sleep 1; foto 5-cuatro
-A=$(quien cuelga); pulsa 40 27; sleep 1; [ "$(quien cuelga)" = "$A" ]; hasta "a la colgada se le da tiempo" "echo $?" 0
+A=$(quien cuelga); pulsa 40 27; command sleep .7; [ "$(quien cuelga)" = "$A" ]; hasta "a la colgada se le da tiempo" "echo $?" 0
 hasta "y a los dos segundos se cambia por otra" "sleep .5; [ -n \"\$(quien cuelga)\" ] && [ \"\$(quien cuelga)\" != \"$A\" ] && echo si" si
 mover 960 700; sleep 8; hasta "la que se cae queda apagada a la tercera" "corre cae" 0; foto 6-apagada
 hasta "la que inunda sigue, frenada" "corre inunda" 1
@@ -58,4 +58,7 @@ horyzon mostrar bloqueo; hasta "con la pantalla bloqueada no corre ninguna" "pgr
 
 echo '# otra versión' >> "$T/datos/horyzon/complementos/html/html"; kill $(interfaz); sleep 3.5
 hasta "la que cambió no corre sin preguntar" "corre html" 0; hasta "las demás sí" "corre dolar" 1; foto 8-cambio
+
+# Sin el servidor no hay datos: lo dice y no se cae.
+kill "$(pgrep -f 'http.server 18765' | head -1)"; kill $(interfaz); sleep 4; pulsa 1886 27 der; hasta "sin internet sigue, y lo cuenta" "corre dolar" 1; sleep .5; foto 9-sininternet
 echo "fallas: $FALLAS"

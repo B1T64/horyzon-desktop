@@ -30,7 +30,7 @@ public:
     std::vector<std::pair<int, std::function<void()>>> avisos();
 
 private:
-    struct Bajada { std::unique_ptr<Proceso> curl; std::string viene, texto; Hora cuando{}; bool tiene = false; };
+    struct Bajada { std::unique_ptr<Proceso> curl; std::string viene, texto; Hora cuando{}; /* la próxima */ bool tiene = false; };
     struct Puesta { Manifiesto manifiesto; Pieza pieza; std::vector<Bajada> bajadas; bool saludada = false; };
     enum class Encierro : std::uint8_t { sinProbar, probando, anda, no };
     void preparar(const std::string &id);
