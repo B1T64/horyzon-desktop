@@ -3,6 +3,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import qs.componentes
 import qs.servicios
 
 Singleton {
@@ -28,6 +29,6 @@ Singleton {
     function mandar(): void { if (paso < deDia || _mandado) { Motor.pedir("luz", { kelvin: paso }); _mandado = paso < deDia; } }
     onPasoChanged: mandar()
     Connections { target: Motor; function onEmpezo(): void { raiz.mandar(); } }
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     function alternar(): void { Motor.ajustar({ noche: { modo: activa ? "no" : "si" } }); }
 }

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "comun.hpp"
 #include "equipo/copiado.hpp"
+#include "equipo/hora.hpp"
 #include "equipo/luz.hpp"
 #include "equipo/memoria.hpp"
 #include "equipo/sistema.hpp"
 #include "equipo/sonido.hpp"
 #include <csignal>
+#include <ctime>
+#include <poll.h>
 #include <sys/wait.h>
 using namespace horyzon;
 
@@ -90,6 +93,16 @@ TEST_CASE("memoria: avisa si queda menos de la décima parte, y no insiste") {
     CHECK_FALSE(Apuro("/no/esta", "/tampoco").poca(t));
     Apuro basura("/dev/null", c.r / "m"); // se abre y se escribe, pero no avisa nada
     CHECK(Apuro("/proc/self/stat").fd() == -1);
+}
+TEST_CASE("hora: avisa solo cuando salta") {
+    SaltoDeHora s;
+    REQUIRE(s.fd() >= 0);
+    const auto espera = [&] { pollfd p{s.fd(), POLLIN, 0}; return poll(&p, 1, 50); };
+    CHECK(espera() == 0); CHECK_FALSE(s.atender()); CHECK(espera() == 0);
+    timespec ya{};
+    clock_gettime(CLOCK_REALTIME, &ya);
+    if (clock_settime(CLOCK_REALTIME, &ya) != 0) return; // poner la hora, aunque sea la misma, es de administrador
+    for (int vez = 0; vez < 2; ++vez) { CHECK(espera() == 1); CHECK(s.atender()); CHECK(espera() == 0); clock_gettime(CLOCK_REALTIME, &ya); clock_settime(CLOCK_REALTIME, &ya); }
 }
 TEST_CASE("memoria: el que más ocupa no es nunca del escritorio") {
     std::vector<char> mucho(40 << 20, 1);

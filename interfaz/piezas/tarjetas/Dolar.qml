@@ -7,7 +7,7 @@ import qs.servicios.equipo
 Row {
     spacing: 22
     Component.onCompleted: Moneda.pedir()
-    Timer { interval: Red.msRenovar; repeat: true; running: !Motor.juego; onTriggered: Moneda.pedir() }
+    Renovar { falta: !Moneda.blue || !Moneda.tasas; running: !Motor.juego; onTriggered: Moneda.pedir() }
     Repeater {
         model: [["Blue, compra", Moneda.blue?.compra ?? 0], ["Blue, venta", Moneda.blue?.venta ?? 0], ["Oficial", Moneda.tasas?.ARS ?? 0]]
         Column {

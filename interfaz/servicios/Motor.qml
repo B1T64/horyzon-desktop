@@ -75,6 +75,7 @@ Singleton {
         if (bloqueado && sinBloqueo) { bloqueado = false; Avisos.nota("No pude bloquear la pantalla", "La pantalla de bloqueo no abrió. Cerrá la sesión si te vas.", "dialog-error-symbolic", true); return; }
         panel = ""; menu = null; Quickshell.execDetached(bloqueado ? ["touch", marca] : ["rm", "-f", marca]); }
     signal empezo
+    signal saltoHora // la PC se despertó, o se corrigió el reloj
     readonly property int empezarDeNuevo: 3 // con este código "iniciar" levanta la interfaz entera, y no lo cuenta como caída
 
     property string alCapturar: "" // qué hacer con la captura que está por llegar: guardar o marcar
@@ -143,6 +144,7 @@ Singleton {
             break;
         case "memoria": faltaMemoria(m.quedan, m.programa); break;
         case "noContesta": noContesta(m.proceso, m.titulo, m.icono); break;
+        case "saltoHora": saltoHora(); break;
         case "sinLuz": Noche.sirve = false; break;
         case "complementos": case "complemento": case "permiso": Complementos.leer(m); break;
         case "pantallas": Pantallas.leer(m); break;

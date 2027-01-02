@@ -12,6 +12,8 @@ if [ -z "$HORYZON_BUS" ]; then
   C=$(readlink -f .trabajo/prueba)
   grep -q '^# encerrado' "$1" && J=(bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --dev-bind-try /sys/kernel/security /sys/kernel/security --tmpfs "/run/user/$(id -u)" --bind "$R" "$R" --tmpfs /tmp
     $(for d in /run/dbus /run/systemd "$HOME/.cache"; do [ -d "$d" ] && echo --tmpfs "$d"; done) --bind "$C" "$C" $(for d in $(sed -n "s/^# disco chico: //p" "$1"); do echo --size 2000000 --tmpfs "$C/$(basename "$1" .sh)/$d"; done) --unshare-pid --unshare-net --unshare-ipc --die-with-parent --new-session --)
+  # "# zona propia": $T/zona tapa la hora local del sistema, solo para la prueba. Cambiarla a mitad es como adelantar el reloj.
+  Z=$(readlink -f /etc/localtime); grep -q '^# zona propia' "$1" && [ -f "$Z" ] && { z="$C/$(basename "$1" .sh).zona"; cp "$Z" "$z"; J=("${J[@]:0:${#J[@]}-1}" --bind "$z" "$Z" --); }
   # Encerrada, la carpeta de la sesión es un montaje y no se puede borrar desde adentro.
   grep -q '^# encerrado' "$1" && { XDG_RUNTIME_DIR=$R "${J[@]}" dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"; c=$?; rm -rf "$R"; exit $c; }
   XDG_RUNTIME_DIR=$R exec "${J[@]}" dbus-run-session --config-file="$T/bus.conf" bash "$0" "$@"

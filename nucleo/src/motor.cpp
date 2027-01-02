@@ -157,6 +157,7 @@ std::vector<Motor::Aviso> Motor::avisos(int puerta) {
         // Si se corta, se arma otro en el mismo lugar: no se puede mover, porque lo de adentro apunta a su propio historial.
         {copiado_.activo() ? copiado_.fd() : -1, [this] { if (!copiado_.atender()) copiado_.~Copiado(), new (&copiado_) Copiado([this] { cambioCopiado_ = true; }); }},
         {archivos_.aviso(), [this] { llegaronArchivos(); }},
+        {salto_.fd(), [this] { if (salto_.atender()) decir({{"tipo", "saltoHora"}}); }},
         {oido_ ? oido_->fd() : -1, [this] { llegaronRayas(); }},
         {retratista_ ? retratista_->fd() : -1, [this] { llegaronMiniaturas(); }},
         {apuro_ ? apuro_->fd() : -1, [this] { faltaMemoria(); }, POLLPRI}};

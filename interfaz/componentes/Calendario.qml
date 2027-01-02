@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
-import Quickshell
 import qs.servicios
 
 Column {
@@ -13,7 +12,7 @@ Column {
     readonly property int dias: new Date(primero.getFullYear(), primero.getMonth() + 1, 0).getDate()
     readonly property real celda: width / semana
     spacing: Tema.juntas
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     Item {
         width: parent.width; height: 30
         Boton { seguido: true; onTocado: raiz.corrido--; Simbolo { nombre: "go-previous-symbolic"; implicitSize: 14 } }

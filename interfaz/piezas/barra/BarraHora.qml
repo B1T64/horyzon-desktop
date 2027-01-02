@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
-import Quickshell
 import qs.componentes
 import qs.servicios
 import qs.servicios.equipo
 
 Boton {
     component Dato: Letra { anchors.verticalCenter: parent?.verticalCenter }
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     activo: Motor.panel === "avisos"
     onTocado: Motor.alternarPanel("avisos")
     Row {
