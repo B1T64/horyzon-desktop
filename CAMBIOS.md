@@ -13,5 +13,10 @@ La primera con número.
 - **Las ventanas se acomodan en cuadros** parejos, y arrastrás una al lugar donde la soltás.
 - **Grupos con nombre:** clic derecho en un grupo de la barra. También recuerda sus programas y los abre juntos cuando se lo pedís.
 - **Cerrar una ventana con el mouse** desde la barra y desde el buscador, y a la fuerza si no responde.
+- **Si un programa no se cierra**, a los 5 segundos sale un aviso con Forzar y Esperar. Nunca se fuerza solo.
+- **Ajustes, Pantalla:** tamaño de las cosas, resolución y veces por segundo. Si no se ve bien, vuelve solo a los 15 segundos.
+- **El botón Todos del buscador** muestra tus programas de la A a la Z, y los de Ubuntu se encuentran por su nombre en español.
+- **Los avisos no se pierden** si se cae la barra.
+- **El fondo propio tiene 12 lugares y 7 climas.** Los árboles tienen ramas y hojas, y el pasto de cerca es pasto. El mismo número da otro lugar que antes; los ya guardados no se tocan y se reemplazan al usarse.
 - **Una tarjeta la primera vez** muestra cuatro cosas que se hacen con el mouse.
 - Falta probar en más PC: lo pendiente está en https://github.com/B1T64/horyzon-desktop/issues
