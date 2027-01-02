@@ -150,3 +150,4 @@ binds {
 // Lo que se elige en Ajustes, y lo de cada PC (pantalla, teclado, cursor). Van al final para que ganen.
 include optional=true "~/.config/horyzon/niri.kdl"
 include optional=true "~/.config/horyzon/pc.kdl"
+include optional=true "~/.config/horyzon/entrada.kdl"

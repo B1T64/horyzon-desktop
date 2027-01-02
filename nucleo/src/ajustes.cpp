@@ -2,6 +2,7 @@
 #include "ajustes.hpp"
 #include "base/archivos.hpp"
 #include "equipo/aparatos.hpp"
+#include "equipo/entrada.hpp"
 #include <algorithm>
 #include <cstdio>
 
@@ -74,6 +75,10 @@ bool Ajustes::escribirNiri(const fs::path &destino, const fs::path &efectos) con
     const std::string e = todos_.value("efecto", "");
     if (!e.empty() && std::ranges::all_of(e, [](unsigned char c) { return std::isalpha(c); }) && fs::exists(efectos / (e + ".kdl"))) s += "include \"" + (efectos / (e + ".kdl")).string() + "\"\n";
     s += pantallasNiri(todos_.value("pantallas", json::object())); // va antes que pc.kdl: de un mismo monitor, niri usa lo primero que lee
+    return leerArchivo(destino) == s || guardarArchivo(destino, s);
+}
+bool Ajustes::escribirEntrada(const fs::path &destino) const {
+    const std::string s = "// Lo escribe Horyzon desde Ajustes: mouse y teclado. Lo que cambies acá se pierde.\n" + entradaNiri(todos_.value("mouse", json()), todos_.value("teclado", json()));
     return leerArchivo(destino) == s || guardarArchivo(destino, s);
 }
 }

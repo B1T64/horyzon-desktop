@@ -3,6 +3,7 @@
 #include "buscar/calculo.hpp"
 #include "motor.hpp"
 #include "base/texto.hpp"
+#include "equipo/entrada.hpp"
 #include <algorithm>
 #include <csignal>
 #include <cstdio>
@@ -139,6 +140,11 @@ void Motor::decirPantallas() {
     if (const auto t = prueba_.pendiente()) r["quedan"] = std::max(0., std::chrono::duration<double>(*t - Reloj::now()).count()); // segundos para decir que se ve bien
     decir(r);
 }
+void Motor::decirTeclados(const json &p) { // el que está puesto lo dice niri, venga de Ajustes o de pc.kdl
+    const json k = ordenar("KeyboardLayouts").value("/Ok/KeyboardLayouts"_json_pointer, json::object()), nombres = k.value("names", json::array());
+    const size_t i = k.value("current_idx", 0);
+    decir({{"tipo", "teclados"}, {"puesto", i < nombres.size() ? nombreTeclado(nombres[i]) : ""}, {"lista", teclados(p.value("dato", ""))}});
+}
 void Motor::probarPantalla(const json &p) {
     if (!prueba_.empezar(p, Reloj::now())) decir({{"tipo", "nota"}, {"titulo", "No pude cambiar la pantalla"}, {"texto", "Quedó como estaba"}, {"icono", "dialog-warning"}});
     decirPantallas();
@@ -239,7 +245,7 @@ const Motor::Pedidos &Motor::pedidos() {
         {"vaciar", [](M &m, J &) { m.copiado_.historial.vaciar(); m.cambioCopiado_ = true; }},
         // La PC
         {"medir", &M::medir}, {"luz", &M::luz},
-        {"pantallas", [](M &m, J &) { m.decirPantallas(); }}, {"probarPantalla", &M::probarPantalla}, {"dejarPantalla", &M::dejarPantalla},
+        {"pantallas", [](M &m, J &) { m.decirPantallas(); }}, {"probarPantalla", &M::probarPantalla}, {"dejarPantalla", &M::dejarPantalla}, {"teclados", &M::decirTeclados},
         {"volverPantalla", [](M &m, J &) { m.prueba_.volver(); m.decirPantallas(); }},
         {"terminar", [](M &m, J &p) { m.decir({{"tipo", "terminado"}, {"nombre", p.at("nombre")}, {"cuantos", Sistema::cerrar(p.at("nombre"), p.at("procesos"), p.value("fuerza", false))}}); }},
         {"oir", [](M &m, J &p) { if (p.at("dato") != "si") m.oido_.reset(); else if (!m.oido_) m.oido_ = std::make_unique<Oido>(); }},

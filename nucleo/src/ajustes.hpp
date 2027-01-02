@@ -13,6 +13,7 @@ public:
     bool cambiar(const nlohmann::json &parche); // null = volver a lo de fábrica; false si no se pudo guardar
     // Lo que tiene que saber niri (color del borde, efecto al abrir y cerrar, pantallas). Solo escribe si cambió.
     bool escribirNiri(const std::filesystem::path &destino, const std::filesystem::path &efectos) const;
+    bool escribirEntrada(const std::filesystem::path &destino) const; // mouse y teclado: va después de pc.kdl, porque de eso niri usa lo último que lee
 private:
     void leerPropios();
     void juntar();
