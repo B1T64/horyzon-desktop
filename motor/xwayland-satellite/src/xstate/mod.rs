@@ -114,6 +114,7 @@ pub struct XState {
     root: x::Window,
     wm_window: x::Window,
     selection_state: SelectionState,
+    queued: Option<xcb::Event>,
     settings: Settings,
     max_req_bytes: usize,
 }
@@ -234,6 +235,7 @@ impl XState {
             atoms,
             window_atoms,
             selection_state,
+            queued: None,
             settings,
             max_req_bytes,
         };
@@ -343,6 +345,13 @@ impl XState {
             .unwrap();
     }
 
+    /// Waiting for a reply reads the events that come before it too, and keeps them in memory. The
+    /// socket looks empty then: sleeping on it would leave them there until something else happens.
+    pub fn has_queued_event(&mut self) -> bool {
+        self.queued = self.connection.poll_for_queued_event().unwrap();
+        self.queued.is_some()
+    }
+
     pub fn handle_events(&mut self, server_state: &mut super::RealServerState) {
         macro_rules! unwrap_or_skip_bad_window_cont {
             ($err:expr) => {
@@ -351,7 +360,11 @@ impl XState {
         }
 
         let mut ignored_windows = Vec::new();
-        while let Some(event) = self.connection.poll_for_event().unwrap() {
+        while let Some(event) = self
+            .queued
+            .take()
+            .or_else(|| self.connection.poll_for_event().unwrap())
+        {
             trace!("x11 event: {event:?}");
 
             if self.handle_selection_event(&event, server_state) {
