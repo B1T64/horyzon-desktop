@@ -92,9 +92,9 @@ Panel {
             spacing: Tema.juntas
             component Tecla: Boton { property string icono; property bool grande; implicitHeight: Tema.altoGrande; implicitWidth: grande ? 56 : 40; anchors.verticalCenter: parent?.verticalCenter; Simbolo { nombre: parent.parent.icono; implicitSize: parent.parent.grande ? 22 : 17; tinta: parent.parent.enabled ? Tema.texto : Tema.tenue } }
             Tecla { visible: todo.m?.shuffleSupported ?? false; activo: todo.m?.shuffle ?? false; icono: "media-playlist-shuffle-symbolic"; onTocado: todo.m.shuffle = !todo.m.shuffle }
-            Tecla { enabled: todo.m?.canGoPrevious ?? false; icono: "media-skip-backward-symbolic"; onTocado: todo.m.previous() }
+            Tecla { enabled: todo.m?.canGoPrevious ?? false; icono: "media-skip-backward-symbolic"; seguido: true; onTocado: todo.m.previous() }
             Tecla { grande: true; activo: true; icono: todo.m?.isPlaying ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"; onTocado: todo.m.togglePlaying() }
-            Tecla { enabled: todo.m?.canGoNext ?? false; icono: "media-skip-forward-symbolic"; onTocado: todo.m.next() }
+            Tecla { enabled: todo.m?.canGoNext ?? false; icono: "media-skip-forward-symbolic"; seguido: true; onTocado: todo.m.next() }
             Tecla { // no repite, toda la lista, esta canción
                 readonly property var vuelta: [MprisLoopState.None, MprisLoopState.Playlist, MprisLoopState.Track]
                 visible: todo.m?.loopSupported ?? false

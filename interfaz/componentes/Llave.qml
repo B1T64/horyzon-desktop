@@ -23,5 +23,5 @@ Rectangle {
         Letra { width: parent.width; text: raiz.titulo; fuerte: true }
         Letra { width: parent.width; visible: text; text: raiz.detalle; tamano: Tema.letraMini; color: Tema.tenue }
     }
-    MouseArea { id: zona; anchors.fill: parent; enabled: raiz.puede; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.tocado() }
+    MouseArea { id: zona; anchors.fill: parent; enabled: raiz.puede; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.tocado(); onDoubleClicked: {} /* uno solo, ver Boton */ }
 }

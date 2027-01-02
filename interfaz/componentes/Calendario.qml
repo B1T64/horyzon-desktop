@@ -16,10 +16,10 @@ Column {
     SystemClock { id: reloj; precision: SystemClock.Minutes }
     Item {
         width: parent.width; height: 30
-        Boton { onTocado: raiz.corrido--; Simbolo { nombre: "go-previous-symbolic"; implicitSize: 14 } }
+        Boton { seguido: true; onTocado: raiz.corrido--; Simbolo { nombre: "go-previous-symbolic"; implicitSize: 14 } }
         Letra { anchors.centerIn: parent; tamano: Tema.letraMedia; fuerte: true; text: raiz.primero.toLocaleString(Qt.locale("es_AR"), "MMMM yyyy") }
         MouseArea { anchors { fill: parent; leftMargin: 40; rightMargin: 40 /* las flechas */ } cursorShape: Qt.PointingHandCursor; onClicked: raiz.corrido = 0; onWheel: e => raiz.corrido += e.angleDelta.y > 0 ? -1 : 1 }
-        Boton { anchors.right: parent.right; onTocado: raiz.corrido++; Simbolo { nombre: "go-next-symbolic"; implicitSize: 14 } }
+        Boton { anchors.right: parent.right; seguido: true; onTocado: raiz.corrido++; Simbolo { nombre: "go-next-symbolic"; implicitSize: 14 } }
     }
     Grid {
         columns: raiz.semana

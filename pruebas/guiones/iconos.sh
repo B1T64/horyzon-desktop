@@ -12,7 +12,7 @@ juego() { wpctl status | awk '/Un juego/{sub(/\./,"",$1); print $1; exit}'; }
 sleep 1.5
 for x in 1888:sesion 1857:control 1826:buscador 1790:copiado 1738:sonido 1640:sistema; do pulsa ${x%:*} 27; abre "ícono de ${x#*:}" ${x#*:}; cerrar; done
 # Con un panel abierto, un solo clic en otro ícono pasa a ese; en el mismo, lo cierra; y en la barra vacía o afuera, también.
-pulsa 1857 27; abre "control" control; pulsa 1790 27; abre "de control a lo copiado, un clic" copiado; pulsa 1738 27; abre "de lo copiado al sonido, un clic" sonido; pulsa 1738 27; abre "el mismo ícono lo cierra" ""
+pulsa 1857 27; abre "control" control; pulsa 1790 27; abre "de control a lo copiado, un clic" copiado; pulsa 1738 27; abre "de lo copiado al sonido, un clic" sonido; sleep .5; pulsa 1738 27; abre "el mismo ícono lo cierra" ""
 pulsa 1857 27; abre "control otra vez" control; pulsa 1300 27; abre "la barra vacía lo cierra" ""; pulsa 1857 27; abre "y otra" control; pulsa 500 600; abre "afuera lo cierra" ""
 horyzon mostrar buscador; abre "buscador" buscador; pulsa 1888 27; abre "del buscador a apagar, un clic" sesion; cerrar
 pulsa 1738 27; sleep .5; foto 1-sonido

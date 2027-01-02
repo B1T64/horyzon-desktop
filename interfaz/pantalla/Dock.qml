@@ -140,6 +140,7 @@ PanelWindow {
                         onContainsMouseChanged: if (containsMouse && item.modelData.ventanas.length) vistas.pedir(item.modelData, item.mapToItem(null, item.width / 2, 0).x); else vistas.espera.stop()
                         onWheel: e => { const n = Muesca.sumar(e.angleDelta.y); if (n) dock.rodar(item.modelData, n > 0 ? -1 : 1); }
                         onClicked: e => dock.tocar(item.modelData, e.button, item.mapToItem(null, item.width / 2, 0).x)
+                        onDoubleClicked: {} // uno solo, ver Boton: si no, abría el programa dos veces
                     }
                     Vidrio {
                         visible: raton.containsMouse && !opciones.visible && !vistas.visible
