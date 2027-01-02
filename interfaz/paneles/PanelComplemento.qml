@@ -42,7 +42,7 @@ Panel {
                 model: panel.pide?.internet ?? []
                 Column {
                     required property string modelData
-                    Letra { width: todo.util; text: panel.sitio(modelData); tamano: Tema.letraGrande; fuerte: true }
+                    Letra { width: todo.util; text: panel.sitio(modelData); tamano: Tema.letraGrande; fuerte: true; wrapMode: Text.WrapAnywhere } // entero: el dueño del sitio es lo último
                     Letra { width: todo.util; text: modelData; tamano: Tema.letraMini; color: Tema.tenue; wrapMode: Text.WrapAnywhere }
                 }
             }

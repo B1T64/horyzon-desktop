@@ -59,6 +59,11 @@ horyzon mostrar bloqueo; hasta "con la pantalla bloqueada no corre ninguna" "pgr
 echo '# otra versión' >> "$T/datos/horyzon/complementos/html/html"; kill $(interfaz); sleep 3.5
 hasta "la que cambió no corre sin preguntar" "corre html" 0; hasta "las demás sí" "corre dolar" 1; foto 8-cambio
 
+# Un sitio de nombre larguísimo se tiene que ver entero: el dueño de verdad es lo último.
+pieza larga Larga list-add-symbolic <<< 'read x'
+python3 -c "import json,sys; f=sys.argv[1]; j=json.load(open(f)); j['internet']=['https://dolarapi.com.'+'a'*60+'.'+'b'*40+'.otro.com/v1']; json.dump(j,open(f,'w'))" "$T/datos/horyzon/complementos/larga/pieza.json"
+barra '"otro:larga"'; hasta "pregunta por la del sitio largo" "capa complemento" 1; sleep .5; foto 10-largo; wtype -k Escape; sleep .5
+
 # Sin el servidor no hay datos: lo dice y no se cae.
 kill "$(pgrep -f 'http.server 18765' | head -1)"; kill $(interfaz); sleep 4; pulsa 1886 27 der; hasta "sin internet sigue, y lo cuenta" "corre dolar" 1; sleep .5; foto 9-sininternet
 echo "fallas: $FALLAS"

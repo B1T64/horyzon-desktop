@@ -15,6 +15,7 @@ struct Manifiesto {
     std::vector<std::string> internet; // direcciones exactas: las baja el motor y le pasa el texto
     int cadaMinutos = 30;
 };
+bool idBuena(std::string_view t);        // el nombre de la carpeta: minúsculas, números y guiones
 bool nombreDeIcono(std::string_view t);  // "money-symbolic"; nunca una ruta ni una dirección
 bool direccionBuena(std::string_view t); // https, un sitio con nombre de letras comunes, y nada más
 std::string limpio(std::string_view t, size_t letras); // sin saltos ni caracteres que dan vuelta el texto, y con tope

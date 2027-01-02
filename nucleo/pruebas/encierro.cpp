@@ -47,6 +47,7 @@ int main() {
     ver("no ve a los demás programas", dice("for p in /proc/[0-9]*; do read n < $p/comm; echo $n; done"), "bwrap\npieza"); // ella y quien la encierra
     ver("no tiene red", dice("tail -n +3 /proc/net/dev | grep -v lo: ; cat /proc/net/route | tail -n +2; echo fin"), "fin");
     ver("no puede escribir en su carpeta", dice("(echo x > /pieza/x) 2>/dev/null && echo pudo || echo no"), "no");
+    ver("no puede armar otro encierro", dice("unshare -Ur true 2>/dev/null && echo pudo || echo no"), "no");
     ver("no hereda archivos abiertos", dice("ls /proc/self/fd | wc -l"), "4"); // entrada, salida, errores y el de ls
     ver("20 MB sí", dice("x=$(head -c 20000000 /dev/zero | tr '\\0' a); echo ${#x}"), "20000000");
     ver("200 MB no", dice("x=$(head -c 200000000 /dev/zero | tr '\\0' a); echo ${#x}"), "");

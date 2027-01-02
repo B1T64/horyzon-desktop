@@ -177,9 +177,9 @@ TEST_CASE("el encargado: no corre nada sin aceptar, y si cambia vuelve a pregunt
     c.escribir("piezas/uno/pieza.json", R"({"api":1,"nombre":"Uno","icono":"x","programa":"uno"})");
     c.escribir("piezas/uno/uno", prog);
     std::filesystem::permissions(c.r / "piezas/uno/uno", std::filesystem::perms::owner_all);
-    bool hay = true;
+    bool hay = true, cuelga = false;
     Complementos m({{c.r / "piezas", c.r / "no-existe"}, c.r / "aceptadas"}, [&](const json &j) { dijo.push_back(j); },
-                   [&](const std::filesystem::path &d, const std::string &p) { return std::vector<std::string>{!hay ? "/no/existe" : d.empty() ? p : (d / p).string()}; });
+                   [&](const std::filesystem::path &d, const std::string &p) { if (cuelga) return std::vector<std::string>{"sleep", "60"}; return std::vector<std::string>{!hay ? "/no/existe" : d.empty() ? p : (d / p).string()}; });
     const auto vueltas = [&](auto listo) {
         for (int i = 0; i < 500 && !listo(); ++i) {
             m.tic(Pieza::Reloj::now());
@@ -222,6 +222,16 @@ TEST_CASE("el encargado: no corre nada sin aceptar, y si cambia vuelve a pregunt
         CHECK(dijo.back()["error"].get<std::string>().contains("Cambió"));
         CHECK(m.avisos().empty());
     }
+    SECTION("si probar el encierro se cuelga, no se queda esperando") {
+        cuelga = true;
+        m.poner({"uno"});
+        REQUIRE(m.pendiente());
+        m.tic(*m.pendiente() - 1ms);
+        CHECK_FALSE(m.avisos().empty());
+        m.tic(*m.pendiente());
+        CHECK(dijo.back()["error"].get<std::string>().contains("encerrar"));
+        CHECK(m.avisos().empty());
+    }
     SECTION("sin encierro no corre ninguna") {
         hay = false;
         m.poner({"uno"});
@@ -232,6 +242,6 @@ TEST_CASE("el encargado: no corre nada sin aceptar, y si cambia vuelve a pregunt
         m.poner({"uno"});
         CHECK(vueltas(anda));
     }
-    for (const auto *n : {"../uno", "..", "", "/etc"}) { m.hacer(n, "preparar", t0); CHECK(dijo.back()["error"] != ""); }
+    for (const auto *n : {"../uno", "..", "", "/etc", "uno.nueva"}) { m.hacer(n, "preparar", t0); CHECK(dijo.back()["error"] != ""); }
     borrarPieza(c.r / "aceptadas/uno");
 }

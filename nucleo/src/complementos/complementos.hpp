@@ -50,5 +50,6 @@ private:
     bool pausa_ = false;
     Encierro encierro_ = Encierro::sinProbar;
     std::unique_ptr<Proceso> prueba_;
+    Hora pruebaHasta_{}; // si para entonces no contestó, no se puede
 };
 }

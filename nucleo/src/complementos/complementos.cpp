@@ -9,6 +9,7 @@ namespace {
 constexpr size_t masTexto = 64UL * 1024; // de lo que se baja
 constexpr auto sinDatos = "No pude bajar sus datos. Pruebo de nuevo en un minuto";
 constexpr auto reintento = std::chrono::minutes(1);
+constexpr auto pacienciaPrueba = std::chrono::seconds(10);
 constexpr auto sinEncierro = "En esta PC no se pueden encerrar, así que no corren";
 
 std::vector<std::string> curl(std::string url) {
@@ -25,7 +26,7 @@ std::vector<std::string> curl(std::string url) {
 // systemd-run por fuera pone los topes; bwrap por dentro saca la pantalla, los archivos, internet y los demás programas.
 std::vector<std::string> Complementos::encerrada(const fs::path &carpeta, const std::string &programa) {
     std::vector<std::string> r{"systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "CPUQuota=5%", "-p", "MemoryMax=64M", "-p", "MemorySwapMax=0", "-p", "TasksMax=16",
-                               "bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
+                               "bwrap", "--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session", "--clearenv", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
                                "--symlink", "usr/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev"};
     if (!carpeta.empty()) r.insert(r.end(), {"--ro-bind", carpeta.string(), "/pieza", "--chdir", "/pieza"});
     r.push_back(carpeta.empty() ? programa : "/pieza/" + programa);
@@ -36,7 +37,7 @@ Complementos::Complementos(Lugares l, std::function<void(const json &)> decir, E
 
 fs::path Complementos::original(const std::string &id) const {
     std::error_code e;
-    if (id.empty() || id.contains('/') || id.starts_with('.')) return {};
+    if (!idBuena(id)) return {};
     for (const auto &c : lugares_.carpetas) if (fs::is_directory(c / id, e)) return c / id;
     return {};
 }
@@ -101,6 +102,7 @@ void Complementos::poner(const std::vector<std::string> &ids) {
     if (puestas_.empty() || encierro_ != Encierro::sinProbar) return;
     prueba_ = std::make_unique<Proceso>(encerrar_({}, "/usr/bin/pwd")); // encerrada contesta "/"
     encierro_ = Encierro::probando;
+    pruebaHasta_ = Pieza::Reloj::now() + pacienciaPrueba;
     if (prueba_->salida() < 0) sinEncerrar();
 }
 void Complementos::sinEncerrar() {
@@ -173,6 +175,7 @@ void Complementos::leerBajada(Puesta &p, size_t i, Hora t) {
 }
 
 void Complementos::tic(Hora t) {
+    if (encierro_ == Encierro::probando && t >= pruebaHasta_) sinEncerrar();
     if (encierro_ != Encierro::anda) return;
     for (auto &[id, p] : puestas_) {
         if (!pausa_) {
@@ -186,6 +189,7 @@ void Complementos::tic(Hora t) {
     }
 }
 std::optional<Complementos::Hora> Complementos::pendiente() const {
+    if (encierro_ == Encierro::probando) return pruebaHasta_;
     if (encierro_ != Encierro::anda || pausa_) return {};
     std::optional<Hora> r;
     const auto antes = [&](std::optional<Hora> t) { if (t && (!r || *t < *r)) r = t; };

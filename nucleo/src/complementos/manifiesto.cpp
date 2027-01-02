@@ -51,6 +51,7 @@ Manifiesto entender(const json &j, const std::string &id) { // tira el motivo si
 }
 }
 
+bool idBuena(std::string_view t) { return solo(t, "-", letrasNombre); }
 bool nombreDeIcono(std::string_view t) { return solo(t, "-.", 80, true); }
 
 bool direccionBuena(std::string_view t) {
@@ -85,7 +86,7 @@ std::string limpio(std::string_view t, size_t letras) {
 }
 
 std::expected<Manifiesto, std::string> leerManifiesto(const fs::path &carpeta, const std::string &id) try {
-    if (!solo(id, "-", letrasNombre)) return std::unexpected("El nombre de la carpeta va en minúsculas, sin espacios");
+    if (!idBuena(id)) return std::unexpected("El nombre de la carpeta va en minúsculas, sin espacios");
     const auto r = carpeta / "pieza.json";
     if (!fs::is_regular_file(fs::symlink_status(r)) || fs::file_size(r) > masManifiesto) return std::unexpected("No tiene pieza.json");
     const std::string t = leerEntero(r);
