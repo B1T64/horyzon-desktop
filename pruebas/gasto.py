@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Cuánto gasta el escritorio: cuántas veces por segundo despierta al procesador, milisegundos de procesador y memoria propia.
+Uso: gasto.py <carpeta> <socket del motor> <interfaz> <motor> <niri> <abrir el catálogo> <ms hasta la barra>. Dice "bien" o "MAL" por cada tope.
+Los despertares no dependen de lo rápida que sea la PC: por eso son el tope principal. Cada tope es lo medido más un margen; si algo lo pasa
+a propósito, se sube acá y se dice por qué en el commit."""
+import json
+import pathlib
+import re
+import socket
+import subprocess
+import sys
+import time
+
+SEGUNDOS = 9  # lo que dura cada medición larga
+SEGUNDOS_PIEZA = 6
+VENTANA = 3  # la barra mide la PC cada tres
+DE_A = 16  # piezas que se miden juntas; si se pasan, de a una
+ASENTARSE = 3  # lo que tarda en terminar de dibujarse lo recién puesto
+# Despertares por segundo de la interfaz y el motor juntos. Dibujar un cuadro son unos diez; una animación que no para, más de quinientos.
+TOPE_QUIETO = 40
+TOPE_PANEL = 45
+TOPE_JUNTAS = 180  # lo que pueden sumar varias piezas
+TOPE_PIEZA = 50  # y una sola
+TOPE_BARRA = 3000  # ms desde que se abre la interfaz hasta que se ve la barra
+# Sin placa de video dibuja el procesador con varios hilos, y las imágenes quedan en la memoria del programa: cada cuadro y cada foto cuentan más.
+SIN_PLACA = not list(pathlib.Path("/dev/dri").glob("renderD*"))
+TOPE_CATALOGO = 900 if SIN_PLACA else 120  # el cursor que titila en el buscador dibuja la pantalla entera
+TOPE_MEMORIA = 340 if SIN_PLACA else 260  # MB, interfaz y motor
+TOPE_DESPUES = 640 if SIN_PLACA else 300  # MB, después de haber puesto y sacado todas las piezas
+TOPE_QUEDA = 40  # MB que puede dejar tomados abrir y cerrar el catálogo
+SIN_RED = {"dolar"}  # salen a internet, y las pruebas no
+
+carpeta, enchufe = sys.argv[1:3]
+interfaz, motor, niri = map(int, sys.argv[3:6])
+abrir_catalogo, hasta_la_barra = sys.argv[6:8]
+mal = 0
+
+
+def despertares(pid):
+    total = 0
+    for hilo in pathlib.Path(f"/proc/{pid}/task").iterdir():
+        try:
+            total += int(re.search(r"^voluntary_ctxt_switches:\s+(\d+)", (hilo / "status").read_text(), re.M)[1])
+        except FileNotFoundError:
+            pass  # el hilo terminó
+    return total
+
+
+def procesador(pid):  # en milisegundos
+    total = 0
+    for hilo in pathlib.Path(f"/proc/{pid}/task").iterdir():
+        try:
+            total += int((hilo / "schedstat").read_text().split()[0])
+        except FileNotFoundError:
+            pass
+    return total / 1e6
+
+
+def memoria(pid):  # en MB, lo propio más su parte de lo compartido
+    return int(re.search(r"^Pss:\s+(\d+)", pathlib.Path(f"/proc/{pid}/smaps_rollup").read_text(), re.M)[1]) / 1024
+
+
+def medir(segundos):
+    """Por segundo: despertares y milisegundos de la interfaz, del motor y de niri. Es la ventana más tranquila: lo que gasta de verdad está en todas,
+    y si justo aparece un archivo en una carpeta de las de arriba, Quickshell relee todos los programas y eso no es lo que se mide."""
+    todos = (interfaz, motor, niri)
+    ventanas = []
+    antes = [(despertares(p), procesador(p)) for p in todos]
+    for _ in range(segundos // VENTANA):
+        desde = time.monotonic()
+        time.sleep(VENTANA)
+        va = time.monotonic() - desde
+        ahora = [(despertares(p), procesador(p)) for p in todos]
+        ventanas.append([((d - x) / va, (m - y) / va) for (d, m), (x, y) in zip(ahora, antes)])
+        antes = ahora
+    return [tuple(min(v[i][j] for v in ventanas) for j in range(2)) for i in range(len(todos))]
+
+
+def pedir(**pedido):
+    with socket.socket(socket.AF_UNIX) as s:
+        s.connect(enchufe)
+        s.sendall((json.dumps(pedido) + "\n").encode())
+        time.sleep(0.1)
+
+
+def mostrar(panel):
+    subprocess.run(["horyzon", "mostrar", panel], check=False, timeout=10)
+
+
+def decir(que, tiene, tope, unidad):
+    global mal
+    bien = tiene <= tope
+    mal += not bien
+    print(f"{'bien ' if bien else 'MAL  '} {que}: {tiene:.1f} {unidad} (tope {tope})", flush=True)
+
+
+def contar(que, m):
+    print(f"   {que}: " + ", ".join(f"{n} {d:.1f} despertares y {ms:.2f} ms por segundo" for n, (d, ms) in zip(("interfaz", "motor", "niri"), m)), flush=True)
+    return m[0][0] + m[1][0]
+
+
+def piezas():
+    texto = "\n".join(f.read_text() for f in sorted(pathlib.Path("interfaz/servicios").rglob("*.qml")))
+    renglones = re.findall(r'^ +([a-z][A-Za-z]*): (\{ c: ".*)', texto, re.M)
+    return [n for n, r in renglones if "soloBarra: true" not in r and n not in SIN_RED]
+
+
+def poner(ids):
+    pedir(hace="ajustar", parche={"sueltas": [{"id": n, "x": round(i % 4 / 4, 2), "y": round(0.06 + i // 4 * 0.23, 2)} for i, n in enumerate(ids)]})
+    time.sleep(ASENTARSE)
+
+
+if hasta_la_barra.isdigit():
+    decir("la barra se ve", int(hasta_la_barra), TOPE_BARRA, "ms")
+else:
+    print("MAL   no se vio la barra")
+    mal += 1
+base = contar("quieto", medir(SEGUNDOS))
+decir("quieto", base, TOPE_QUIETO, "despertares por segundo")
+decir("memoria", memoria(interfaz) + memoria(motor), TOPE_MEMORIA, "MB")
+print(f"   interfaz {memoria(interfaz):.0f} MB, motor {memoria(motor):.0f} MB, niri {memoria(niri):.0f} MB")
+
+mostrar("control")
+time.sleep(ASENTARSE)
+decir("con el panel abierto", contar("panel", medir(SEGUNDOS)), TOPE_PANEL, "despertares por segundo")
+mostrar("nada")
+time.sleep(1)
+
+antes = memoria(interfaz)
+gasto = procesador(interfaz)
+mostrar("editar")
+time.sleep(1)
+subprocess.run(["bash", "-c", abrir_catalogo], check=False)  # clic derecho en lo vacío: el catálogo
+time.sleep(ASENTARSE)
+print(f"   catálogo abierto: {procesador(interfaz) - gasto:.0f} ms de procesador, {memoria(interfaz) - antes:+.0f} MB")
+decir("con el catálogo abierto", contar("catálogo", medir(SEGUNDOS)), TOPE_CATALOGO, "despertares por segundo")
+subprocess.run(["grim", f"{carpeta}/1-catalogo.png"], check=False)
+mostrar("nada")
+time.sleep(ASENTARSE)
+decir("lo que deja el catálogo al cerrarse", memoria(interfaz) - antes, TOPE_QUEDA, "MB")
+
+todas = piezas()
+print(f"   {len(todas)} piezas")
+pasadas = []
+for i in range(0, len(todas), DE_A):
+    junta = todas[i : i + DE_A]
+    poner(junta)
+    m = medir(SEGUNDOS_PIEZA)
+    suma = m[0][0] + m[1][0] - base
+    print(f"   {' '.join(junta)}: {suma:+.1f} despertares, {m[0][1] + m[1][1]:.2f} ms por segundo, niri {m[2][0]:.1f}", flush=True)
+    if suma > TOPE_JUNTAS:
+        pasadas += junta
+subprocess.run(["grim", f"{carpeta}/2-piezas.png"], check=False)
+for n in pasadas:
+    poner([n])
+    m = medir(SEGUNDOS_PIEZA)
+    suma = m[0][0] + m[1][0] - base
+    print(f"   {n}: {suma:+.1f} despertares, {m[0][1] + m[1][1]:.2f} ms por segundo")
+    if suma > TOPE_PIEZA:
+        decir(f"la pieza {n}", suma, TOPE_PIEZA, "despertares por segundo")
+poner([])
+time.sleep(ASENTARSE)
+decir("quieto otra vez, después de todas", contar("al final", medir(SEGUNDOS)), TOPE_QUIETO, "despertares por segundo")
+decir("memoria después de todas", memoria(interfaz) + memoria(motor), TOPE_DESPUES, "MB")
+print(f"fallas: {mal}")
+sys.exit(mal > 0)
