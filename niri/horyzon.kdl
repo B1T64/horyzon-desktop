@@ -48,7 +48,7 @@ window-rule {
     default-window-height { fixed 680; }
 }
 spawn-at-startup "~/.local/bin/horyzon-escritorio"
-// El traductor de programas X11 (Brave, Steam), con el arrastre y los botones de la ventana arreglados: parches/.
+// El traductor de programas X11 (Brave, Steam), con el arrastre y los botones de la ventana arreglados: motor/.
 xwayland-satellite { path "~/.local/bin/horyzon-x11"; }
 // == Cambiar de ventana
 // Con vista previa (Alt+Tab): solo las de este escritorio. Con el cambiador abierto, la A muestra todas.
@@ -123,7 +123,7 @@ binds {
     Mod+Tab repeat=false hotkey-overlay-title="Ir y volver al último escritorio" { focus-workspace-previous; }
     Ctrl+Alt+Right hotkey-overlay-title="Escritorio siguiente" { focus-workspace-down; }
     Ctrl+Alt+Left  hotkey-overlay-title="Escritorio anterior" { focus-workspace-up; }
-    // Esto lo hace el niri de parches/ antes de mirar los atajos. Acá está solo para que salga en la lista: con el niri del sistema no hace nada.
+    // Esto lo hace el niri de motor/ antes de mirar los atajos. Acá está solo para que salga en la lista: con el niri del sistema no hace nada.
     Mod+Ctrl+MouseLeft hotkey-overlay-title="Ya de cerca: mantenido, moverse" { spawn "true"; }
     // + Doble clic de la rueda: Acercarse a una ventana, o volver
     Mod+Shift+A hotkey-overlay-title="Acercarse a la ventana en uso" { spawn "~/.local/bin/horyzon" "acercar"; }
