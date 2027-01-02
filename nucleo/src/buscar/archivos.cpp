@@ -11,6 +11,14 @@
 namespace horyzon {
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
+namespace {
+constexpr size_t archivosMaximos = 60'000; // se recorre por niveles: al llegar al tope quedan los más cercanos
+constexpr int carpetasAdentro = 7;
+constexpr auto vigencia = 2min;            // abrirlo de nuevo antes no vuelve a recorrer
+constexpr std::string_view local = "file://";
+// Entre dos que coinciden igual: primero la carpeta, y después lo que está más cerca. Son menos que cualquier diferencia de puntaje que importe.
+constexpr double porCarpeta = .02, porLetraDeRuta = 1e-4;
+}
 
 std::vector<Archivo> recorrer(const fs::path &raiz, size_t tope, int hondo, const std::stop_token &parar) {
     // Carpetas que solo tienen cosas generadas: nadie las busca y son miles de archivos.
@@ -39,9 +47,10 @@ std::vector<Archivo> recorrer(const fs::path &raiz, size_t tope, int hondo, cons
 }
 
 static std::string sinPorcentajes(std::string_view s) {
+    constexpr int hexadecimal = 16;
     std::string r;
     for (size_t i = 0; i < s.size(); ++i)
-        if (s[i] == '%' && i + 2 < s.size() && std::isxdigit((unsigned char)s[i + 1]) && std::isxdigit((unsigned char)s[i + 2])) { r += char(std::stoi(std::string(s.substr(i + 1, 2)), nullptr, 16)); i += 2; }
+        if (s[i] == '%' && i + 2 < s.size() && std::isxdigit((unsigned char)s[i + 1]) && std::isxdigit((unsigned char)s[i + 2])) { r += char(std::stoi(std::string(s.substr(i + 1, 2)), nullptr, hexadecimal)); i += 2; }
         else r += s[i];
     return r;
 }
@@ -54,8 +63,8 @@ std::vector<Proyecto> proyectosDeCode(const fs::path &donde) {
         const auto j = nlohmann::json::parse(f, nullptr, false);
         if (!j.is_object() || !j.contains("folder") || !j["folder"].is_string()) continue;
         const std::string u = j["folder"];
-        if (!u.starts_with("file://")) continue;
-        const std::string ruta = sinPorcentajes(std::string_view(u).substr(7));
+        if (!u.starts_with(local)) continue;
+        const std::string ruta = sinPorcentajes(std::string_view(u).substr(local.size()));
         std::error_code e2;
         if (!fs::is_directory(ruta, e2)) continue;
         const std::string n = fs::path(ruta).filename();
@@ -71,10 +80,10 @@ Archivos::Archivos(fs::path casa) : casa_(std::move(casa)) { if (pipe2(tubo_, O_
 Archivos::~Archivos() { hilo_ = {}; for (int f : tubo_) if (f >= 0) close(f); }
 
 void Archivos::refrescar() {
-    if (cuando_ != std::chrono::steady_clock::time_point{} && std::chrono::steady_clock::now() - cuando_ < 2min) return;
+    if (cuando_ != std::chrono::steady_clock::time_point{} && std::chrono::steady_clock::now() - cuando_ < vigencia) return;
     cuando_ = std::chrono::steady_clock::now();
     proyectos_ = proyectosDeCode(casa_ / ".config/Code/User/workspaceStorage");
-    hilo_ = std::jthread([this](const std::stop_token &p) { auto l = recorrer(casa_, 60'000, 7, p); { std::scoped_lock k(llave_); if (p.stop_requested()) return; lista_ = std::move(l); } if (write(tubo_[1], "x", 1) < 0) {} });
+    hilo_ = std::jthread([this](const std::stop_token &p) { auto l = recorrer(casa_, archivosMaximos, carpetasAdentro, p); { std::scoped_lock k(llave_); if (p.stop_requested()) return; lista_ = std::move(l); } if (write(tubo_[1], "x", 1) < 0) {} });
 }
 void Archivos::soltar() {
     if (cuando_ == std::chrono::steady_clock::time_point{}) return;
@@ -91,7 +100,7 @@ std::vector<Archivo> Archivos::buscar(const Consulta &c, size_t maximo) {
     Ficha f;
     for (const auto &a : lista_) {
         f.nombre = Texto(a.nombre); // sin tolerar errores: entre miles de nombres, todo se parece
-        if (const double p = c.puntaje(f); p >= 400) v.push_back({p + (a.esCarpeta ? .02 : 0) - a.carpeta.size() * 1e-4, &a});
+        if (const double p = c.puntaje(f); p >= sinErrores) v.push_back({p + (a.esCarpeta ? porCarpeta : 0) - a.carpeta.size() * porLetraDeRuta, &a});
     }
     const size_t n = std::min(maximo, v.size());
     std::partial_sort(v.begin(), v.begin() + n, v.end(), [](auto &a, auto &b) { return a.first > b.first; });
