@@ -4,6 +4,7 @@
 #include "base/unidades.hpp"
 #include <cerrno>
 #include <cstdlib>
+#include <filesystem>
 #include <cstring>
 #include <poll.h>
 #include <string>
@@ -18,6 +19,8 @@ constexpr size_t deUnaVez = 64 * kibi;        // lo que entra en una tubería de
 constexpr int nivelesMaximos = 64;            // de un JSON; los de verdad no pasan de diez
 constexpr size_t lineaMaxima = 16 * mebi;     // bytes sin un fin de línea: eso ya no es un mensaje
 inline std::string entorno(const char *n, std::string si = "") { const char *v = std::getenv(n); return v && *v ? v : std::move(si); }
+inline std::filesystem::path deEstado() { return std::filesystem::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon"; } // lo que se recuerda entre sesiones
+inline std::filesystem::path deDatos() { return std::filesystem::path(entorno("XDG_DATA_HOME", entorno("HOME") + "/.local/share")) / "horyzon"; } // lo que instala la persona
 inline int conectar(const std::string &ruta) {
     sockaddr_un d{};
     d.sun_family = AF_UNIX;

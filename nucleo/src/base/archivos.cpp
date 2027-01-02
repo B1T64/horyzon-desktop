@@ -18,6 +18,11 @@ std::optional<std::string> leerArchivo(const fs::path &ruta) {
     return f.bad() ? std::nullopt : std::optional(std::move(t));
 }
 
+std::optional<std::string> leerAjeno(const fs::path &ruta, std::size_t tope) {
+    std::error_code e; // un caño dejaría al motor esperando, y /dev/zero no termina nunca
+    return fs::is_regular_file(ruta, e) && fs::file_size(ruta, e) <= tope && !e ? leerArchivo(ruta) : std::nullopt;
+}
+
 bool guardarArchivo(const fs::path &ruta, const std::string &t) {
     std::error_code e;
     // Hay quien guarda sus ajustes en otra carpeta y acá deja un enlace: se escribe donde apunta.

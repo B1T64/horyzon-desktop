@@ -155,6 +155,7 @@ Singleton {
         complementos: m => Complementos.leer(m), complemento: m => Complementos.leer(m), permiso: m => Complementos.leer(m),
         pantallas: m => Pantallas.leer(m),
         teclados: m => Entrada.leer(m),
+        mudanza: m => Mudanza.leer(m),
         mostrar: m => mostrar(String(m.que))
     })
     function leer(m: var): void { const hacer = alLlegar[m.tipo]; if (hacer) hacer(m); } // alLlegar[m.tipo]?.(m) no llama a nada en QML, y no avisa
