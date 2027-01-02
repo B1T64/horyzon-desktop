@@ -7,7 +7,7 @@ escala() { niri msg -j outputs | python3 -c 'import json,sys; print(next(iter(js
 abierto() { niri msg -j layers | grep -c '"horyzon-ajustes"'; }
 guardado() { grep -c '^output' "$T/config/horyzon/niri.kdl"; }
 abajo() { mover 960 700; simulador rueda 200; sleep .8; }
-CIENTOVEINTICINCO="1084 745" OLVIDAR="1339 661"
+CIENTOVEINTICINCO="1084 403" OLVIDAR="1339 233"
 horyzon mostrar ajustes; sleep 1.2; abajo; foto 1-seccion
 clic $CIENTOVEINTICINCO; es "tocar 125% lo prueba" escala 1.25; sleep 2.5; foto 2-preguntando
 wtype -k Escape; es "Escape lo vuelve atrás" escala 1.0; es "y no cierra los ajustes" abierto 1; es "ni guarda nada" guardado 0
