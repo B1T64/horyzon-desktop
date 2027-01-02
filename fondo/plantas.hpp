@@ -25,7 +25,7 @@ class Plantas {
         Pasada p(dir, "planta", "planta.vert"); gl.Enable(GL_DEPTH_TEST); gl.Enable(GL_SCISSOR_TEST); constexpr int maderas = 10 + 3 * 24;
         for (int c = 0; c < 2 * Variantes; ++c) for (int i = 0; i < Filas; ++i) {
             const lugar::Especie e = c < Variantes ? a : b; gl.Viewport(c * ancho, i * alto, ancho, alto); gl.Scissor(c * ancho, i * alto, ancho, alto);
-            p.entero("especie", e).entero("variante", c).entero("maderas", maderas).con("fino", std::sqrt(24000. / hojas)).con("eleva", eleva[size_t(i)]).con("ancho", lugar::plantas[size_t(e)].ancho); gl.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, maderas + hojas);
+            p.entero("especie", e).entero("variante", c).entero("maderas", maderas).con("fino", std::sqrt(24000. / hojas)).con("eleva", eleva[size_t(i)]).con("ancho", lugar::plantas[size_t(e)].ancho); gl.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, maderas + hojas); gl.Finish(); // de a uno: juntos, sin placa, piden 60 MB más
         }
         gl.Disable(GL_SCISSOR_TEST); gl.Disable(GL_DEPTH_TEST);
         for (const GLuint t : {copa.t, hoja}) { gl.BindTexture(GL_TEXTURE_2D, t); gl.GenerateMipmap(GL_TEXTURE_2D); gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); }

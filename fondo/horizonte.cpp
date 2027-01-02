@@ -32,7 +32,7 @@ class Pintor {
     Tela tBosque = tela(l.forma ? mapa / 2 : 4, l.forma ? mapa / 2 : 4, GL_RGBA8), tSombra = tela(l.forma ? mapa / 4 : 4, l.forma ? mapa / 4 : 4, GL_RGBA16F), tNube = tela(l.forma ? 512 : 4, l.forma ? 512 : 4, GL_R8);
     Tela tTecho = tela(l.forma ? std::min(512, mapa) : 4, l.forma ? std::min(512, mapa) : 4, GL_R32F, GL_NEAREST), tTecho2 = tela(l.forma ? 64 : 4, l.forma ? 64 : 4, GL_R32F, GL_NEAREST);
     std::optional<Plantas> plantas;
-    Tela mini = tela(192, 108, GL_RGBA16F), tEstrellas = tela(W, H, GL_RGBA16F, GL_NEAREST), foto = tela(W, H, GL_RGBA16F);
+    Tela mini = tela(192, 108, GL_RGBA16F), tEstrellas = tela(h.noche > 0 ? W : 4, h.noche > 0 ? H : 4, GL_RGBA16F, GL_NEAREST), foto = tela(W, H, GL_RGBA16F);
     std::optional<Pasada> pEscena; // tarda en prepararse: se hace mientras llueve
     GLuint tRuido = 0, tLuna = 0;
     std::vector<float> chica; // la miniatura; en el cuarto valor, cuánto cielo se ve
