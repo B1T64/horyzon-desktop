@@ -5,6 +5,14 @@
 # - Si se cae dos veces con el mismo panel abierto, ese panel queda cerrado por esta sesión y lo demás sigue entero.
 # - Si se cae tres veces seguidas sin un culpable claro, deja lo básico un rato (5 minutos, después 10, 20…) y prueba todo de nuevo.
 aca=$(dirname "$(readlink -f "$0")")
+caidasPanel=2 caidasBasico=3                  # con cuántas se cierra un panel, y con cuántas seguidas se pasa a lo básico
+minutosBasico=5 minutosBasicoMax=60           # lo básico dura esto la primera vez, y el doble cada vez que se repite, hasta el máximo
+segundosEstable=60                            # si aguantó más que esto, las caídas de antes no cuentan
+esperaCorta=.5 caidasCortas=4 esperaLarga=30  # segundos antes de levantarla: poco las primeras veces; después 1, 2, 4, 8, 16 y el máximo
+segundosVivo=30 faltasVivo=2                  # cada cuánto se mira si responden, y cuántas veces seguidas pueden faltar
+segundosOrden=5                               # lo que se espera a otro programa
+intentosMotor=10 esperaMotor=.1               # lo que se le da al motor anterior para irse solo, en segundos
+pideTodo=3                                    # código con el que la interfaz pide salir de lo básico (servicios/Motor.qml)
 # niri manda a la nada lo que dicen los programas que abre: los errores se guardan en el registro del sistema (journalctl -t horyzon) o, sin systemd, en un archivo.
 if [ "$(readlink /proc/$$/fd/2)" = /dev/null ]; then
   [ -S /run/systemd/journal/stdout ] && command -v systemd-cat > /dev/null && exec systemd-cat -t horyzon "$0"
@@ -37,44 +45,50 @@ export HORYZON_ANOTADO=$XDG_RUNTIME_DIR/horyzon-panel-$WAYLAND_DISPLAY # qué pa
 # La interfaz y el motor se vigilan entre ellos. Si se congelan los dos, nadie lo nota: el motor toca su puerta mientras ambos responden y acá se mira.
 vigilar() {
   local antes='' ahora quieta=0
-  while sleep "${HORYZON_PACIENCIA:-30}"; do
+  while sleep "${HORYZON_PACIENCIA:-$segundosVivo}"; do
     ahora=$(stat -c %y "$XDG_RUNTIME_DIR/horyzon-$WAYLAND_DISPLAY.sock" 2>/dev/null)
     [ "$ahora" = "$antes" ] && quieta=$((quieta + 1)) || quieta=0
     antes=$ahora
-    [ $quieta -ge 2 ] && { echo "horyzon: la interfaz y el motor no responden; los cierro" >&2; pkill -9 -x horyzon -P "$1"; kill -9 "$1"; return; }
+    [ $quieta -ge $faltasVivo ] && { echo "horyzon: la interfaz y el motor no responden; los cierro" >&2; pkill -9 -x horyzon -P "$1"; kill -9 "$1"; return; }
   done
 }
 # Si se llena la memoria, Ubuntu cierra un grupo entero de programas, y con el de niri se irían todas las ventanas: estos dos, al final de la lista.
 # El segundo lleva el número de este proceso: si "iniciar" se abrió desde otro programa, el grupo es de ese programa y no se toca.
 # MemoryLow=0 es lo de fábrica; va porque systemd anota la preferencia pero no la aplica hasta que cambia otra cosa del grupo.
 for u in niri.service "$(sed -n 's|^0::.*/||p' /proc/self/cgroup)"; do
-  case $u in niri.service | niri-spawn*-$$.scope) timeout 5 systemctl --user set-property --runtime "$u" ManagedOOMPreference=avoid MemoryLow=0 2>/dev/null & ;; esac
+  case $u in niri.service | niri-spawn*-$$.scope) timeout $segundosOrden systemctl --user set-property --runtime "$u" ManagedOOMPreference=avoid MemoryLow=0 2>/dev/null & ;; esac
 done
 # El motor se va solo cuando muere su interfaz. Si estaba trabado no se entera, y quedaría al lado del nuevo para siempre.
 sueltos() { for q in $(pgrep -f '^[^ ]*horyzon motor '); do grep -qzxF "HORYZON_ANOTADO=$HORYZON_ANOTADO" "/proc/$q/environ" 2>/dev/null && echo "$q"; done; }
-despejar() { local i; for i in {1..10}; do [ -z "$(sueltos)" ] && return; sleep .1; done; echo "horyzon: el motor anterior estaba trabado; lo cierro" >&2; kill -9 $(sueltos) 2>/dev/null; }
-caidas=0 basico=5 sin=; declare -A culpas
+despejar() { local i; for ((i = 0; i < intentosMotor; i++)); do [ -z "$(sueltos)" ] && return; sleep $esperaMotor; done; echo "horyzon: el motor anterior estaba trabado; lo cierro" >&2; kill -9 $(sueltos) 2>/dev/null; }
+espera() { # antes de la caída número $1
+  local vez=$(($1 - caidasCortas))
+  if [ $vez -le 0 ]; then echo $esperaCorta
+  elif [ $vez -gt 5 ]; then echo $esperaLarga # 2^5 ya pasa el máximo
+  else echo $((1 << (vez - 1))); fi
+}
+caidas=0 basico=$minutosBasico sin=; declare -A culpas
 while :; do
   empezo=$SECONDS; rm -f "$HORYZON_ANOTADO"
   # Con "&", bash hace que se ignore Ctrl+C, y lo heredarían los programas que abre la barra. Se devuelve a lo normal.
-  HORYZON_SIN=$sin HORYZON_BASICO=$([ $caidas -ge 3 ] && echo $basico) HORYZON_BLOQUEADO=$([ -e "$marca" ] && echo 1) env --default-signal=INT,QUIT quickshell $sincolor -p "${HORYZON_INTERFAZ:-$aca/interfaz}" & p=$!
+  HORYZON_SIN=$sin HORYZON_BASICO=$([ $caidas -ge $caidasBasico ] && echo $basico) HORYZON_BLOQUEADO=$([ -e "$marca" ] && echo 1) env --default-signal=INT,QUIT quickshell $sincolor -p "${HORYZON_INTERFAZ:-$aca/interfaz}" & p=$!
   vigilar $p & v=$!
   wait $p; c=$?; callar
   g=$XDG_RUNTIME_DIR/horyzon-grabando-$WAYLAND_DISPLAY; [ -e "$g" ] && kill "$(cat "$g")" 2>/dev/null
   [ $c = 0 ] && exit 0
   # ¿Terminó la sesión? Solo si contesta que no hay motor de ventanas (1). Si tarda o no puede contestar, se mira su puerta: irse con la pantalla bloqueada la deja sin dónde poner la contraseña.
-  timeout 5 "${HORYZON_MOTOR:-horyzon}" hay; hay=$?
+  timeout $segundosOrden "${HORYZON_MOTOR:-horyzon}" hay; hay=$?
   [ $hay = 0 ] || { [ $hay != 1 ] && [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; } || exit 0
   despejar
   # Estaba en lo básico y prueba todo de nuevo. Si se cae otra vez vuelve enseguida a lo básico, por más tiempo.
-  [ $c = 3 ] && { caidas=2; basico=$((basico < 40 ? basico * 2 : 60)); continue; }
+  [ $c = $pideTodo ] && { caidas=$((caidasBasico - 1)); basico=$((basico * 2 < minutosBasicoMax ? basico * 2 : minutosBasicoMax)); continue; }
   panel=$(cat "$HORYZON_ANOTADO" 2>/dev/null)
   [ "$panel" = nada ] && panel= # "mostrar nada" cierra lo que haya
   echo "horyzon: la interfaz se cerró con código $c${panel:+, con el panel $panel abierto}; la levanto de nuevo" >&2
   if [ -n "$panel" ]; then
     culpas[$panel]=$((${culpas[$panel]:-0} + 1))
-    [ ${culpas[$panel]} -ge 2 ] && { [[ " $sin " == *" $panel "* ]] || sin="$sin $panel"; caidas=0; continue; }
+    [ ${culpas[$panel]} -ge $caidasPanel ] && { [[ " $sin " == *" $panel "* ]] || sin="$sin $panel"; caidas=0; continue; }
   fi
-  [ $((SECONDS - empezo)) -gt 60 ] && [ $caidas -lt 3 ] && caidas=0 basico=5
-  caidas=$((caidas + 1)); sleep "$([ $caidas -le 4 ] && echo .5 || echo $((caidas < 10 ? 1 << (caidas - 5) : 30)))"
+  [ $((SECONDS - empezo)) -gt $segundosEstable ] && [ $caidas -lt $caidasBasico ] && caidas=0 basico=$minutosBasico
+  caidas=$((caidas + 1)); sleep "$(espera $caidas)"
 done
