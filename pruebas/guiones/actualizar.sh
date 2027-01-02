@@ -45,6 +45,11 @@ es "quien está más adelante que la última versión no vuelve atrás" "$(obten
 publicar 8; printf '#!/bin/sh\ncase "$*" in *ls-remote*) exit 128;; esac\nexec %s "$@"\n' "$(command -v git)" > "$F/bin/git"; chmod +x "$F/bin/git"
 es "si no puede saber cuál es la última, no baja otra cosa" "$(obtener obtener.sh) $(quedo)" "ERROR código 7, programa 7"; rm "$F/bin/git"
 g tag v0.11.0; es "y la siguiente versión sí" "$(obtener obtener.sh) $(quedo) $(numero)" "LISTO código 8, programa 8 0.11.0"
+# En qué sistemas se instala: por la base de Ubuntu, no por el nombre. El guion es el mismo, con otra ficha del sistema.
+en_sistema() { printf "$1" > "$F/sistema"; sed "s|/etc/os-release|$F/sistema|" obtener.sh > "$F/obtener-otro.sh"; obtener "$F/obtener-otro.sh"; }
+es "Mint 27 sí" "$(en_sistema 'ID=linuxmint\nVERSION_ID="27"\nUBUNTU_CODENAME=resolute\n')" LISTO
+es "Mint 22 no" "$(en_sistema 'ID=linuxmint\nVERSION_ID="22.1"\nUBUNTU_CODENAME=noble\n') $(grep -c 'solo en Ubuntu 26.04 y Linux Mint 27' "$F/salida.txt")" "ERROR 1"
+es "Debian tampoco" "$(en_sistema 'ID=debian\nVERSION_ID="13"\n') $(grep -c 'solo en Ubuntu 26.04 y Linux Mint 27' "$F/salida.txt")" "ERROR 1"
 publicar 8b; g tag -f v0.11.0 > /dev/null; es "una versión que cambió después de publicada no la toma" "$(obtener obtener.sh) $(quedo)" "ERROR código 8, programa 8"
 mkdir "$F/ajena"; echo mío > "$F/ajena/version"; es "no pisa una carpeta que ya tenía otra cosa" "$(HORYZON_DESTINO=$F/ajena obtener obtener.sh) $(cat "$F/ajena/version")" "ERROR mío"
 es "lo que cambiaste a mano sigue después de todo eso" "$(cat "$D/retocado")" mío

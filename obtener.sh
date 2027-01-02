@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Instala o actualiza Horyzon en Ubuntu 26.04:
+# Instala o actualiza Horyzon en Ubuntu 26.04 o Linux Mint 27:
 #   curl -fsSL https://raw.githubusercontent.com/B1T64/horyzon-desktop/main/obtener.sh | bash
 # Baja la última versión publicada (la etiqueta vN.N más alta); si no hay ninguna, lo último de main. Otra, para probar: HORYZON_VERSION=main
 # Agrega el PPA de niri y Quickshell, instala datos/paquetes.txt, baja el código a ~/.local/share/horyzon-desktop y lo compila.
@@ -28,7 +28,8 @@ instalar() {
   local origen=${HORYZON_ORIGEN:-https://github.com/B1T64/horyzon-desktop.git} anterior=refs/horyzon/anterior tenia= otro
   [ "$(id -u)" != 0 ] || terminar "Corrélo con tu usuario, sin sudo: la contraseña la pide cuando hace falta."
   # shellcheck disable=SC1091
-  [ "$(. /etc/os-release && echo "$ID $VERSION_ID $(uname -m)")" = "ubuntu 26.04 x86_64" ] || terminar "Por ahora Horyzon se instala solo en Ubuntu 26.04 de 64 bits (x86)."
+  # La base y no el nombre: Mint 27 usa los paquetes de Ubuntu 26.04, y el PPA los hace para esa base.
+  [ "$(. /etc/os-release && echo "${UBUNTU_CODENAME:-} $(uname -m)")" = "resolute x86_64" ] || terminar "Por ahora Horyzon se instala solo en Ubuntu 26.04 y Linux Mint 27, de 64 bits (x86)."
   otro=$(readlink "$HOME/.local/bin/horyzon" || true)
   [[ -z $otro || $otro == "$destino"/* ]] || terminar "Horyzon ya está instalado desde ${otro%/bin/horyzon}. Para cambiarlo, primero: ${otro%/bin/horyzon}/instalar.sh sacar"
 
@@ -54,7 +55,7 @@ instalar() {
   echo "Quedó Horyzon $(cat "$destino/bin/version" 2> /dev/null || echo "sin número")."
   # Lo de la versión que acaba de entrar: el primer título de la lista y lo que tiene abajo.
   [ -z "$tenia" ] || [ "$tenia" = "$(en rev-parse HEAD)" ] || [ "${1:-}" = volver ] || awk '/^## /{n++} n==1' "$destino/CAMBIOS.md" 2> /dev/null || true
-  echo "Cerrá sesión y, antes de poner la contraseña, elegí «Niri» con la rueda de abajo a la derecha."
+  echo "Cerrá sesión y, antes de poner la contraseña, elegí «Niri»: en Ubuntu, con la rueda de abajo a la derecha; en Mint, con el ícono a la derecha de tu nombre."
   ! en rev-parse -q --verify $anterior > /dev/null || echo "Para volver a la versión anterior: $destino/obtener.sh volver"
   echo "Para sacarlo: $destino/instalar.sh sacar"
   echo LISTO
