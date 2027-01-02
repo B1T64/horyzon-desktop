@@ -12,6 +12,7 @@ import qs.servicios.equipo
 
 ShellRoot {
     id: raiz
+    Component.onCompleted: Quickshell.watchFiles = false // los cambios entran cuando "iniciar" la lanza de nuevo
     readonly property bool bateria: Bateria.hay // para que avise aunque su pieza no esté en la barra
     // Lo básico, y lo que se deja afuera un rato si la interfaz se cae varias veces seguidas (ver "iniciar").
     readonly property var partes: ["paneles/Buscador", "paneles/Emergentes", "paneles/Menu", "seguridad/Sesion", "seguridad/Permiso", "seguridad/Bloqueo"].concat(Motor.basico ? [] : [

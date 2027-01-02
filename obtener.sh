@@ -109,6 +109,8 @@ bajar() {
   local lista=paquetes-$familia; [ "$familia" != ubuntu ] || lista=paquetes
   # shellcheck disable=SC2046
   "con_$familia" $(grep -v '^#' "$destino/datos/$lista.txt")
+  # Antes de compilar y de cambiar lo que ya anda. Una versión vieja de Horyzon no lo trae.
+  [ ! -x "$destino/revisar.sh" ] || "$destino/revisar.sh" || terminar "No se instaló nada de Horyzon."
   # Acá y no al final: la contraseña ya está puesta, y no se pide otra vez después de compilar.
   local entrada=$destino/datos/horyzon.desktop sesiones=/usr/share/wayland-sessions
   [ ! -f "$entrada" ] || cmp -s "$entrada" $sesiones/horyzon.desktop || sudo install -Dm644 "$entrada" $sesiones/horyzon.desktop < /dev/null

@@ -145,7 +145,7 @@ jobs:
         # Repartidos para que todos tarden parecido, no por tema: manda el más lento. Uno nuevo va al final de una lista.
         include:
           - { grupo: 1, guiones: p1 bateria reabrir vista nombres programas bienvenida }
-          - { grupo: 2, guiones: p2 mismaapp juegow bloqueocerca bloqueocambia romper pantalla }
+          - { grupo: 2, guiones: p2 mismaapp juegow bloqueocerca bloqueocambia bloqueolanzado romper pantalla }
           - { grupo: 3, guiones: p3 p7 herramientas basura minimo horizonte avisabloqueo clicderecho }
           - { grupo: 4, guiones: p4 p6 permiso sincaida monitoresdos haylento }
           - { grupo: 5, guiones: p5 bloqueo comodidad captura cerrar azar }

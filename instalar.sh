@@ -24,6 +24,7 @@ if [ "$1" = sacar ]; then
   echo LISTO; exit 0
 fi
 [ -x "$aca/bin/horyzon" ] || { echo "Primero corré construir.sh"; echo ERROR; exit 1; }
+"$aca/revisar.sh" || { echo ERROR; exit 1; }
 enlazar "$aca/bin/horyzon" ~/.local/bin/horyzon
 enlazar "$aca/iniciar" ~/.local/bin/horyzon-escritorio
 enlazar "$aca/parches/satelite" ~/.local/bin/horyzon-x11
@@ -42,5 +43,4 @@ touch "$conf/horyzon/hyprland-pc.conf"
 if [ -e "$conf/niri/config.kdl" ] && [ "$(readlink -f "$conf/niri/config.kdl")" != "$aca/niri/horyzon.kdl" ]; then
   echo "Ya tenés una configuración de niri; para usar Horyzon: ln -sfn $aca/niri/horyzon.kdl $conf/niri/config.kdl"
 else enlazar "$aca/niri/horyzon.kdl" "$conf/niri/config.kdl"; fi
-command -v quickshell >/dev/null || [ -x "$aca/.trabajo/quickshell/usr/bin/quickshell" ] || echo "Falta instalar Quickshell"
 echo LISTO
