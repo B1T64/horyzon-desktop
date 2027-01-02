@@ -19,6 +19,7 @@ LazyLoader {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         BackgroundEffect.blurRegion: Region { item: caja; radius: Tema.radio }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: Motor.menu = null }
+        Foco {}
         Vidrio {
             id: caja
             readonly property int margen: 6

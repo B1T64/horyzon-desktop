@@ -18,6 +18,7 @@ LazyLoader {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
+        Foco {}
         Item {
             id: taller
             readonly property Item lienzo: taller

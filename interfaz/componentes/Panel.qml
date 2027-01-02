@@ -31,6 +31,7 @@ LazyLoader {
         // La barra queda afuera de la tapa: así, con un panel abierto, tocar otro ícono pasa a ese con un solo clic. Un pedido de contraseña sí tapa todo.
         mask: Region { item: tapa; Region { intersection: Intersection.Subtract; y: caja.bordeBarra; width: ventana.width; height: Motor.panel === cargador.nombre && !Motor.completa ? Diseno.alto : 0 } }
         MouseArea { id: tapa; anchors.fill: parent; onClicked: cargador.alCerrar() }
+        Foco {}
         Vidrio {
             id: caja
             width: cargador.ancho
