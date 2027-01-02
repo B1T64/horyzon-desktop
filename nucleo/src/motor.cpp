@@ -22,8 +22,9 @@ bool esPropio(int c) {
     socklen_t n = sizeof u;
     return getsockopt(c, SOL_SOCKET, SO_PEERCRED, &u, &n) == 0 && u.uid == getuid();
 }
+constexpr int decimal = 10; // en qué base se leen los números
 // Cuánto puede estar callada la interfaz antes de darla por congelada. Motor.qml usa el mismo número para vigilar al motor.
-std::chrono::milliseconds paciencia() { return std::chrono::seconds(std::max(1L, std::strtol(entorno("HORYZON_PACIENCIA", "30").c_str(), nullptr, 10))); }
+std::chrono::milliseconds paciencia() { return std::chrono::seconds(std::max(1L, std::strtol(entorno("HORYZON_PACIENCIA", "30").c_str(), nullptr, decimal))); }
 int falta(std::chrono::steady_clock::time_point t) { return std::max(0, int(std::chrono::ceil<std::chrono::milliseconds>(t - std::chrono::steady_clock::now()).count())); }
 }
 
@@ -46,14 +47,15 @@ Motor::Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
 Motor::~Motor() { std::error_code e; fs::remove_all(copias_, e); }
 
 namespace {
+constexpr int enEspera = 8; // cuántos "horyzon <orden>" pueden hacer cola en la puerta
 int abrirPuerta(const std::string &ruta) { // por donde habla "horyzon <orden>"; -1 si no se puede
     unlink(ruta.c_str());
     sockaddr_un d{};
     d.sun_family = AF_UNIX;
     std::strncpy(d.sun_path, ruta.c_str(), sizeof d.sun_path - 1);
     const int puerta = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-    umask(077);
-    return puerta < 0 || bind(puerta, reinterpret_cast<sockaddr *>(&d), sizeof d) || listen(puerta, 8) ? -1 : puerta;
+    umask(S_IRWXG | S_IRWXO); // lo que se cree de acá en más es solo del usuario
+    return puerta < 0 || bind(puerta, reinterpret_cast<sockaddr *>(&d), sizeof d) || listen(puerta, enEspera) ? -1 : puerta;
 }
 // Si la interfaz deja de leer, escribirle no puede trabar al motor.
 void salidaSinTrabar() {
@@ -62,6 +64,8 @@ void salidaSinTrabar() {
 // Un dato raro puede hacer fallar una vuelta, pero no tirar el motor.
 template <class F> void sinCaerse(F &&f) { try { f(); } catch (const std::exception &x) { std::fprintf(stderr, "horyzon: una vuelta falló y sigo: %s\n", x.what()); } }
 constexpr auto olvidarArchivos = 5min; // sin buscar: se suelta la lista de archivos
+constexpr size_t cerradasQueRecuerda = 10; // para reabrirlas de a una
+constexpr size_t muestra = 300; // bytes de cada texto copiado que van a la lista; entero se pega igual
 }
 
 bool Motor::callada() const { return latido_ && !falta(*latido_ + paciencia()); }
@@ -178,7 +182,7 @@ void Motor::decirAjustes() {
 void Motor::aplicarAjustes() {
     cajon_.gavetas.clear();
     for (const auto &g : ajustes_.todos().value("cajon", json::array())) try {
-        Gaveta n{g.at("nombre"), g.value("titulo", g.at("nombre").get<std::string>()), "", g.at("apps"), {}, g.value("ancho", .62), g.value("alto", .7), g.value("propia", false), {}};
+        Gaveta n{g.at("nombre"), g.value("titulo", g.at("nombre").get<std::string>()), "", g.at("apps"), {}, g.value("ancho", Gaveta{}.ancho), g.value("alto", Gaveta{}.alto), g.value("propia", false), {}};
         if (g.contains("comando")) n.comando = g["comando"];
         for (const auto &a : n.apps)
             if (const auto *x = apps_.porId(a)) { if (n.icono.empty()) n.icono = x->icono; if (n.comando.empty()) n.comando = x->comando; }
@@ -207,6 +211,7 @@ void Motor::pantalla(bool cambiaron) {
     } catch (const json::exception &) {}
 }
 
+// Los mismos resortes que window-movement y window-open en niri/horyzon.kdl (damping-ratio y stiffness): todo se mueve igual.
 json Motor::curvas() { return {{"mover", {{"curva", Resorte::de(.8, 700).curva()}, {"ms", int(Resorte::de(.8, 700).duracion() * 1000)}}},
                                {"abrir", {{"curva", Resorte::de(.75, 600).curva()}, {"ms", int(Resorte::de(.75, 600).duracion() * 1000)}}}}; }
 
@@ -220,7 +225,7 @@ void Motor::anotarCerrada(Id id) { // para poder reabrirla
     const auto *a = i == estado_.ventanas.end() ? nullptr : apps_.porVentana(i->second.app);
     if (!a) return;
     cerradas_.push_back(a->id);
-    if (cerradas_.size() > 10) cerradas_.erase(cerradas_.begin());
+    if (cerradas_.size() > cerradasQueRecuerda) cerradas_.erase(cerradas_.begin());
 }
 void Motor::abiertas(const std::set<Id> &antes) {
     for (const auto &[k, v] : estado_.ventanas) {
@@ -299,8 +304,8 @@ json Motor::loCopiado() const {
     json c = json::array();
     for (const auto &x : copiado_.historial.todas()) {
         if (!x.tipo.empty()) { c.push_back({{"id", x.id}, {"texto", ""}, {"fija", x.fija}, {"largo", x.texto.size()}, {"imagen", verImagen(x)}}); continue; }
-        size_t fin = std::min<size_t>(x.texto.size(), 300);
-        while (fin && fin < x.texto.size() && (x.texto[fin] & 0xC0) == 0x80) --fin; // sin cortar una letra al medio
+        size_t fin = std::min<size_t>(x.texto.size(), muestra);
+        while (fin && fin < x.texto.size() && sigueLetra(x.texto[fin])) --fin; // sin cortar una letra al medio
         c.push_back({{"id", x.id}, {"texto", x.texto.substr(0, fin)}, {"fija", x.fija}, {"largo", x.texto.size()}});
     }
     return c;
@@ -316,7 +321,7 @@ void Motor::avisar() {
         cambioCopiado_ = false;
         const json c = loCopiado();
         std::error_code e; // las imágenes que ya no están en la lista se borran de la carpeta
-        for (const auto &a : fs::directory_iterator(copias_, e)) if (!copiado_.historial.por(std::strtoul(a.path().stem().c_str(), nullptr, 10))) fs::remove(a.path(), e);
+        for (const auto &a : fs::directory_iterator(copias_, e)) if (!copiado_.historial.por(std::strtoul(a.path().stem().c_str(), nullptr, decimal))) fs::remove(a.path(), e);
         decir({{"tipo", "copiado"}, {"copias", c}});
     }
 }

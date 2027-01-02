@@ -25,6 +25,7 @@ std::unique_ptr<Compositor> conectado(const std::string &carpeta); // nullptr si
 // Traducción pura, sin sockets, para poder probarla.
 inline constexpr Id idCajon = 1ull << 40;
 std::string dir(Id ventana); // cómo la nombra Hyprland en sus órdenes
+inline constexpr int hexadecimal = 16; // en qué base escribe esas direcciones
 std::vector<json> eventos(const json &ventanas, const json &escritorios, const json &monitores, const json &activa);
 struct Traductor {
     std::map<Id, int> ancho; // Hyprland pide ancho y alto juntos
