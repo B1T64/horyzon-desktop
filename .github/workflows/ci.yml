@@ -101,7 +101,7 @@ jobs:
       HORYZON_TOPE: "240"
       HORYZON_PARALELO: "1"
     # NO corren acá (en una PC con placa de video sí, con pruebas/todas.sh):
-    #   hypr      Hyprland no arranca sin placa. Con sway por software pide linux-dmabuf 4 y hay 3; con la placa de
+    #   hypr, avisabloqueohypr, bloqueotrabado  Hyprland no arranca sin placa. Con sway por software pide linux-dmabuf 4 y hay 3; con la placa de
     #             mentira (vgem) no se puede pedir memoria por el nodo de dibujo (DRM_IOCTL_MODE_CREATE_DUMB).
     #   brave     Brave abre y dibuja, pero sin placa aparecen además ventanas sin app_id y los guiones fallan.
     #   dialogo   Usa el mismo Brave y falla: la ventana no responde como la prueba espera.
@@ -120,7 +120,7 @@ jobs:
           - { grupo: ventanas, guiones: comodidad captura reabrir cerrar vista guardar }
           - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura acercar minimo mismaapp espiral escritorios editar catalogo horizonte }
           - { grupo: simulados, guiones: aparatos bandeja corte juegow juegox inactiva monitores monitoresdos }
-          - { grupo: seguridad, guiones: dormir hondo bloqueocerca bloqueocambia sinred nombres }
+          - { grupo: seguridad, guiones: dormir hondo bloqueocerca bloqueocambia avisabloqueo sinred nombres }
           - { grupo: fallas, guiones: romper culpable solo partes azar caos }
           - { grupo: instalado, guiones: instalado }
     steps:

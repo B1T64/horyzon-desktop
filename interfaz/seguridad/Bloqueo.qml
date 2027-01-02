@@ -42,6 +42,8 @@ Scope {
     SystemClock { id: reloj; precision: SystemClock.Minutes }
 
     // El botón de encendido, la tapa o "systemctl suspend" duermen la PC sin pasar por el menú: se los demora hasta que la pantalla esté tapada.
+    // Y "loginctl lock-session" la bloquea. "unlock-session" no la abre: lo puede pedir cualquier programa, y sería saltear la contraseña.
+    readonly property string sesion: "/org/freedesktop/login1/session/" + (Quickshell.env("XDG_SESSION_ID") ?? "").replace(/^[0-9]|[^A-Za-z0-9]/g, x => "_" + x.charCodeAt(0).toString(16).padStart(2, "0"))
     property bool durmiendo: false
     function dejarDormir(): void { if (durmiendo && candado.secure) guardia.running = false; }
     onDurmiendoChanged: if (durmiendo) { Motor.bloqueado = true; dejarDormir(); }
@@ -50,18 +52,23 @@ Scope {
         property bool sirve: false // si acá no hay logind, no se insiste
         running: true
         command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=sleep", "--mode=delay", "--who=Horyzon", "--why=Bloquear la pantalla antes de dormir",
-            "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"]
-        stdout: SplitParser { onRead: l => { if (l.includes(".PrepareForSleep (true")) raiz.durmiendo = true; else if (!raiz.durmiendo) guardia.sirve = true; } }
+            "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1"]
+        stdout: SplitParser { onRead: l => { if (l.startsWith(raiz.sesion + ": org.freedesktop.login1.Session.Lock (")) Motor.bloqueado = true; else if (l.includes(".PrepareForSleep (true")) raiz.durmiendo = true; else if (!raiz.durmiendo) guardia.sirve = true; } }
         onExited: if (sirve) otraGuardia.start()
     }
     Timer { id: otraGuardia; interval: 5000; onTriggered: { raiz.durmiendo = false; guardia.running = true; } } // no corre con la PC dormida: es al despertar
 
+    // Hyprland rechaza el bloqueo si en 5 s no pudo dibujarlo: quedaba un cartel de error, sin dónde poner la contraseña. Se insiste hasta que entre.
+    Timer { id: otraVez; interval: 500; onTriggered: if (Motor.bloqueado) candado.locked = Qt.binding(() => Motor.bloqueado) }
     WlSessionLock {
         id: candado
         locked: Motor.bloqueado
         onSecureChanged: {
             if (secure && Motor.alBloquear) { Quickshell.execDetached(Motor.alBloquear); Motor.alBloquear = null; }
             raiz.dejarDormir();
+            if (!secure && Motor.bloqueado) otraVez.start();
+            // Que los demás programas sepan que está bloqueada. niri lo avisa solo; Hyprland no.
+            if (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")) Quickshell.execDetached(["busctl", "--system", "--timeout=5", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session", "SetLockedHint", "b", String(secure)]);
         }
         WlSessionLockSurface {
             color: Tema.fondo
