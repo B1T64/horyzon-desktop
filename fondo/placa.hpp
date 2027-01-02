@@ -25,7 +25,7 @@ using Reloj = std::chrono::steady_clock;
 
 // ---- La placa. Se carga al usarla: compilar no pide nada, y si no hay, se avisa y listo.
 #define FUNCIONES(X) X(ActiveTexture) X(AttachShader) X(BindBuffer) X(BindFramebuffer) X(BindTexture) X(BindVertexArray) X(BlendFunc) X(BufferData) X(CheckFramebufferStatus) X(Clear) X(ClearColor) \
-    X(CompileShader) X(CreateProgram) X(CreateShader) X(DeleteTextures) X(Disable) X(DrawArrays) X(DrawBuffers) X(DrawArraysInstanced) X(Enable) X(EnableVertexAttribArray) X(Finish) X(FramebufferTexture2D) X(FramebufferTextureLayer) \
+    X(CompileShader) X(CreateProgram) X(CreateShader) X(DeleteFramebuffers) X(DeleteTextures) X(Disable) X(DrawArrays) X(DrawBuffers) X(DrawArraysInstanced) X(Enable) X(EnableVertexAttribArray) X(Finish) X(FramebufferTexture2D) X(FramebufferTextureLayer) \
     X(GenBuffers) X(GenFramebuffers) X(GenTextures) X(GenVertexArrays) X(GetError) X(GetProgramInfoLog) X(GetProgramiv) X(GetShaderInfoLog) X(GetShaderiv) X(GetString) X(GetUniformLocation) X(LinkProgram) X(PixelStorei) X(ReadPixels) \
     X(Scissor) X(ShaderSource) X(GenerateMipmap) X(TexImage2D) X(TexParameteri) X(TexStorage2D) X(TexStorage3D) X(Uniform1f) X(Uniform1i) X(Uniform2f) X(Uniform3f) X(UniformMatrix3fv) X(UseProgram) X(VertexAttribDivisor) X(VertexAttribPointer) X(Viewport)
 #define DECLARAR(n) decltype(&::gl##n) n;
@@ -105,6 +105,8 @@ inline Tela tela(int w, int h, GLenum como, GLint filtro = GL_LINEAR, GLint bord
     gl.ClearColor(0, 0, 0, 0); gl.Clear(GL_COLOR_BUFFER_BIT);
     return x;
 }
+
+inline void soltar(const Tela &x) { gl.BindFramebuffer(GL_FRAMEBUFFER, 0); gl.DeleteFramebuffers(1, &x.f); gl.DeleteTextures(1, &x.t); }
 
 class Pasada {
     GLuint p_;

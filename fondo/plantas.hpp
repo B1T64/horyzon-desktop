@@ -37,14 +37,16 @@ class Plantas {
         for (const GLuint t : {copa.t, hoja}) { gl.BindTexture(GL_TEXTURE_2D, t); gl.GenerateMipmap(GL_TEXTURE_2D); gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); }
         gl.DeleteTextures(1, &hondo);
     }
+    GLuint hondo_ = 0;
   public:
     Pasada pPasto;
     Tela copa, pasto; GLuint hoja = 0;
-    Plantas(const std::string &dir, int w, int h, lugar::Especie a, lugar::Especie b, bool hay) : W_(w), H_(h), pPasto(dir, "pasto", "pasto.vert"), pasto(tela(hay ? w : 4, hay ? h : 4, GL_RGBA16F, GL_NEAREST)) {
-        if (!hay) { copa = tela(4, 4, GL_RGBA8); hoja = copa.t; return; }
-        armar(dir, a, b);
-        gl.BindFramebuffer(GL_FRAMEBUFFER, pasto.f); const GLuint hondo = imagen(w, h, GL_DEPTH_COMPONENT24, 1); gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, hondo, 0);
+    Plantas(const std::string &dir, int w, int h, lugar::Especie a, lugar::Especie b, bool hay) : W_(w), H_(h), pPasto(dir, "pasto", "pasto.vert") {
+        if (hay) armar(dir, a, b); else { copa = tela(4, 4, GL_RGBA8); hoja = copa.t; }
+        pasto = tela(hay ? w : 4, hay ? h : 4, GL_RGBA16F, GL_NEAREST); if (!hay) return; // después de los árboles: juntos se pasan del máximo
+        hondo_ = imagen(w, h, GL_DEPTH_COMPONENT24, 1); gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, hondo_, 0);
     }
+    void soltar() const { placa::soltar(copa); placa::soltar(pasto); for (const GLuint t : {hoja, hondo_}) gl.DeleteTextures(1, &t); }
     // De a pedazos: todo junto, sin placa, pide 45 MB más, y con placa no deja pasar al escritorio.
     static void hojas(Pasada &p, int vertices, int cuantas) {
         for (int i = 0; i < cuantas; i += Pedazo) { p.entero("primera", i); gl.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, vertices, std::min(Pedazo, cuantas - i)); gl.Finish(); }

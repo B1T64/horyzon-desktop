@@ -9,6 +9,7 @@
 #include <bit>
 #include <cstdio>
 #include <cstdlib>
+#include <malloc.h>
 #include <ctime>
 #include <future>
 #include <optional>
@@ -238,6 +239,8 @@ class Pintor {
         pFinal.usar().tex("tFoto", foto.t).tex("tBrillo", chicos[0].t).con("expone", expone).con("satura", entre(h.altoSol, satura)).con("blanco", V{1, 1, 1} + TinteNoche * h.noche).en(fin);
         return fin;
     }
+    // Con la foto sacada, el lugar ya no hace falta: lo que sigue lleva su propia memoria.
+    void soltarLugar() { plantas->soltar(); for (const Tela &q : {tTierra, tBosque, tSombra, tNube, tTecho, tTecho2}) soltar(q); }
     void guardar(const Tela &fin, const std::string &sale) const {
         imagen::Puntos px(size_t(W) * size_t(H) * 4); gl.BindFramebuffer(GL_FRAMEBUFFER, fin.f); gl.ReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
         if (const GLenum e = gl.GetError()) mal("la placa se quejó: " + std::to_string(e));
@@ -256,7 +259,7 @@ class Pintor {
         pEscena.emplace(dir, "escena"); paso("sombreador"); ruidoDeNubes(); mapaDeLuna(); paso("ruido");
         plantas.emplace(dir, W, H, l.c.a, l.c.b, l.forma != Mar); paso("plantas");
         tierra(std::move(lluvia)); paso("lluvia"); tablas(); sombras(); paso("sombras"); medirLuz(); estrellas(lineas); paso("luz");
-        sacarFoto(); paso("foto"); aves(semilla); const Tela fin = revelar(); paso("revelar"); guardar(fin, sale); paso("guardar");
+        sacarFoto(); paso("foto"); aves(semilla); soltarLugar(); const Tela fin = revelar(); paso("revelar"); guardar(fin, sale); paso("guardar");
     }
     std::string nombre() const { return reinterpret_cast<const char *>(gl.GetString(GL_RENDERER)); }
 };
@@ -271,6 +274,9 @@ void dibujar(const std::string &sale, const std::string &dir, const Datos &dato)
 }
 
 int main(int n, char **v) {
+#ifdef M_MMAP_THRESHOLD
+    mallopt(M_MMAP_THRESHOLD, 1 << 20); // lo de más de 1 MB vuelve al sistema apenas se suelta: si no, la lluvia se queda con 30 MB
+#endif
     if (n < 2) { std::puts("horyzon-fondo SALIDA.jpg|.ppm [ancho= alto= lat= lon= cuando= semilla= lugar=0..11 clima=0..6 nubes=0..3 aves= erosion= muestras= luz= placa= descanso= ...]"); return 1; }
     try {
         Datos d;
