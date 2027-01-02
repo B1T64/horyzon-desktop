@@ -127,7 +127,7 @@ Singleton {
         control: { c: "ventanas", n: "Panel de control", i: "preferences-system-symbolic", panel: "control", partes: ["red", "bluetooth", "nomolestar", "luz", "cafe", "energia", "volumen", "reproductor", "usb", "captura", "copiartexto", "copiarcolor", "grabar", "notas", "atajos", "ajustes", "bloquear", "prendida"] },
         avisos: { c: "ventanas", n: "Avisos", i: "mail-unread-symbolic", tarjeta: "ListaAvisos", dato: () => Avisos.lista.length || "" },
         acomodar: { c: "ventanas", n: "Acomodar", i: "view-dual-symbolic", panel: "acomodar" },
-        ordenar: { c: "ventanas", n: "Ordenar todo por tipo", i: "view-list-bullet-symbolic", si: () => Motor.niri, f: () => Motor.pedir("ordenar") },
+        ordenar: { c: "ventanas", n: "Ordenar todo por tipo", i: "view-list-bullet-symbolic", f: () => Motor.pedir("ordenar") },
         reabrir: { c: "ventanas", n: "Volver a abrir", i: "edit-undo-symbolic", f: () => Motor.pedir("reabrir") },
 
         // Carpetas

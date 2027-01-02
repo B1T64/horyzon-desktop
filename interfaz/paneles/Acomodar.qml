@@ -27,7 +27,7 @@ Panel {
             Letra { width: todo.util - 34; anchors.verticalCenter: parent.verticalCenter; text: todo.v?.titulo ?? ""; tamano: 15; fuerte: true }
         }
         Row {
-            visible: todo.v !== null && Motor.niri
+            visible: todo.v !== null
             spacing: 8
             Repeater {
                 model: [{ t: "Un tercio", a: 33.3333 }, { t: "Mitad", a: 50 }, { t: "Dos tercios", a: 66.6667 }, { t: "Entera", a: 100 }]
@@ -67,7 +67,7 @@ Panel {
             }
         }
         Rectangle { width: todo.util; height: 1; color: Tema.borde }
-        Titulo { visible: Motor.niri; text: "ESTE GRUPO" }
+        Titulo { text: "ESTE GRUPO" }
         Campo {
             id: nombre
             readonly property var grupo: todo.grupos.find(g => g.foco) ?? null
@@ -79,7 +79,6 @@ Panel {
             onAceptado: { Nombres.poner(grupo.id, texto); Motor.panel = ""; }
         }
         Row {
-            visible: Motor.niri
             enabled: todo.cuantas > 0
             opacity: enabled ? 1 : 0.4
             spacing: 8
@@ -94,7 +93,6 @@ Panel {
             }
         }
         Boton {
-            visible: Motor.niri
             width: todo.util; height: 40; radius: 12
             color: Qt.alpha(Tema.acento, encima ? 0.4 : 0.22)
             onTocado: { Motor.panel = ""; Motor.pedir("ordenar"); }

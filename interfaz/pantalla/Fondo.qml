@@ -42,7 +42,7 @@ PanelWindow {
         onClicked: e => { Motor.panel = ""; Motor.menu = { pantalla: raiz.screen, x: e.x, y: e.y, lista: [
             ...(Motor.cerrada ? [{ t: "Volver a abrir " + Motor.cerrada, i: "edit-undo-symbolic", f: () => Motor.pedir("reabrir") }] : []),
             { t: "Acomodar ventanas", i: "view-dual-symbolic", f: () => { Motor.panel = "acomodar"; } },
-            ...(Motor.niri ? [{ t: "Ordenar todo por tipo", i: "view-grid-symbolic", f: () => Motor.pedir("ordenar") }] : []),
+            { t: "Ordenar todo por tipo", i: "view-grid-symbolic", f: () => Motor.pedir("ordenar") },
             { t: "Editar el escritorio", i: "document-edit-symbolic", f: () => { Motor.panel = "editar"; } },
             { t: "Otro fondo", i: "preferences-desktop-wallpaper-symbolic", f: () => Fondos.otro() },
             { t: "Terminal", i: "utilities-terminal-symbolic", f: () => Motor.pedir("abrir", { id: "org.gnome.Ptyxis" }) },

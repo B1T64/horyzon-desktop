@@ -177,7 +177,7 @@ const Motor::Pedidos &Motor::pedidos() {
         {"andar", &M::andar}, {"ordenar", &M::porGrupos}, {"nombrar", &M::nombrar},
         {"escritorio", [](M &m, J &p) { m.ordenar(ordenes::accion("FocusWorkspace", {{"reference", {{"Id", p.at("id")}}}})); }},
         {"vista", [](M &m, J &) { m.ordenar(ordenes::accion("ToggleOverview")); }},
-        {"acomodar", [](M &m, J &p) { m.grupos_.acomodar(p.at("dato"), p.value("id", Id{})); }},
+        {"acomodar", [](M &m, J &p) { const Id id = p.value("id", Id{}); if (!m.ventanas_->acomodar(p.at("dato"), id)) m.grupos_.acomodar(p.at("dato"), id); }},
         {"llevar", [](M &m, J &p) { m.grupos_.llevar(p.at("id"), p.contains("escritorio") ? std::optional(p["escritorio"].get<Id>()) : std::nullopt); }},
         {"deshacer", [](M &m, J &) { m.grupos_.deshacer(); }},
         // Lo copiado

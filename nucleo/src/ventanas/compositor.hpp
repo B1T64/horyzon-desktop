@@ -15,16 +15,30 @@ public:
     virtual void empezar(const AlLlegar &) {}
     virtual bool atender(const AlLlegar &f) = 0; // false = se cerró
     virtual json ordenar(const json &o) = 0;
+    virtual bool acomodar(const std::string &, Id) { return false; } // true = lo hace él; si no, lo arma Grupos con órdenes de niri
     static std::unique_ptr<Compositor> elegir(); // según la sesión; nullptr si no hay ninguno conocido
 };
 
-namespace hyprland { // traducción pura, sin sockets, para poder probarla
+namespace hyprland {
+std::unique_ptr<Compositor> conectado(const std::string &carpeta); // nullptr si no contesta
+
+// Traducción pura, sin sockets, para poder probarla.
 inline constexpr Id idCajon = 1ull << 40;
+std::string dir(Id ventana); // cómo la nombra Hyprland en sus órdenes
 std::vector<json> eventos(const json &ventanas, const json &escritorios, const json &monitores, const json &activa);
 struct Traductor {
     std::map<Id, int> ancho; // Hyprland pide ancho y alto juntos
     double x = 0, y = 0;     // esquina útil de la pantalla enfocada
     std::vector<std::string> ordenes(const json &accion);
 };
+// Las órdenes que dejan a estas ventanas, en este orden, en la forma pedida. Terminan con el foco en la misma.
+struct Reparto {
+    std::vector<Id> ventanas;
+    std::string forma;
+    std::vector<double> partes; // cuánto ocupa cada columna, de 0 a 1; vacío: lo de siempre en esa forma
+    Id foco = 0, junta = 0;     // junta: una cualquiera de las que están en pestañas
+    std::vector<std::string> ordenes() const;
+};
+std::vector<double> partes(const std::string &forma, int ventanas);
 }
 }

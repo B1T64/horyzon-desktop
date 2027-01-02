@@ -235,7 +235,10 @@ bash pruebas/todas.sh
 - Las pruebas con órdenes (`niri msg`) daban bien y en la sesión real no se podía arrastrar nada: `vista`, `guardar` y `brave` usan mouse y teclado, y un Brave de verdad.
 - Un programa lanzado con `&` desde un script ignora Ctrl+C (INT), y lo heredan sus hijos: el grabador no cerraba el archivo. Se arregla con `env --default-signal=INT`.
 - Para grabar en esta PC solo sirven `h264_nvenc` y `libx264`; por VAAPI la AMD se cuelga y la Nvidia falla. `grabar.sh` prueba en orden y descarta lo que no arranca en 3 segundos.
-- Hyprland 0.53 no entra en sway (pide un protocolo más nuevo) ni crea su canal de avisos si la ruta es larga. Se prueba adentro de otro niri.
+- Hyprland 0.53 no entra solo en sway: pide una versión más nueva de un protocolo y se queda esperando antes del primer dibujo. Las pruebas le cargan `nucleo/pruebas/hyprland_en_sway.cpp`, que arregla las dos cosas; adentro de niri no llegaba a dibujar. Con NVIDIA no consigue memoria de video: usa otra placa, y si no hay se saltea avisando. Con una ruta larga no crea su canal de avisos.
+- En Hyprland los cuadros los arma el motor (`nucleo/src/ventanas/hyprland*.cpp`): su acomodado parte siempre en dos, así que se sueltan las ventanas y vuelven a entrar de a una diciendo dónde, todo en una sola tanda que no se llega a ver. Mientras arrastrás una o hay un panel abierto, espera: cambiar el foco ahí cortaba el arrastre.
+- Las vistas previas y la captura de una ventana sola anduvieron en Hyprland con su protocolo (`hyprland-toplevel-export`) y quedaron afuera: eran 140 líneas para una sola base y el límite es de unas 100. El parche está guardado en `.trabajo/guardado/hyprland-con-vistas-previas.patch`, fuera del repo.
+- La configuración de `hyprland/` sirve hasta Hyprland 0.56: la 0.57 solo lee Lua y cambia la forma de las órdenes.
 - Una superficie que cambia de ancho antes de su primer dibujo a veces queda estirada: el dock ocupa siempre todo el ancho y deja pasar los clics con `mask`.
 - Qt no dice si Bloq Mayús está puesto: se deduce de la letra que llega y de Shift.
 - Al pasar de la vista al buscador se perdían letras: la vista se queda con el teclado hasta que el buscador lo tenga.
