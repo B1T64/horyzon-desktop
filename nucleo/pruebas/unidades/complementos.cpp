@@ -51,6 +51,9 @@ TEST_CASE("el sonido: si está ocupada no se le acumula, y al final le llega el 
     for (int i = 0; i < 50; ++i) p.sonido({i, 9}, t0);
     p.sonido({0, 0}, t0);
     REQUIRE(hasta(p, t0, [&] { return p.muestra().is_object() && p.muestra()["texto"] == "0,0,"; }));
+    p.sonido({5}, t0);
+    p.rato(t0); // ocupada con el sonido: no se pierde
+    CHECK(hasta(p, t0, [&] { return p.muestra().is_object() && p.muestra()["texto"] == ""; }));
     CHECK_FALSE(p.pendiente()); // contestó todo lo que se le mandó: dos o tres renglones, no cincuenta
 }
 

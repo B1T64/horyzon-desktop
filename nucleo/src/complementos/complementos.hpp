@@ -41,6 +41,7 @@ private:
     std::expected<Manifiesto, std::string> aceptada(const std::string &id) const;
     void contar(const std::string &id, const json &muestra, const std::string &error) const;
     static void despertar(Puesta &p, Hora t); // si pasaron los segundos que pidió
+    void ponerAlDia(Puesta &p, Hora t); // recién abierta: lo último que se bajó y lo que suena
     void bajar(Puesta &p, Hora t);
     void leerBajada(Puesta &p, size_t i, Hora t);
     void leerPrueba();

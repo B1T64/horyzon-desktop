@@ -21,7 +21,7 @@ public:
     void leer(Hora t); // hay algo en fd()
     void dato(int direccion, const std::string &texto, Hora t);
     void sonido(const std::vector<int> &bandas, Hora t); // de grave a agudo, de 0 a 100. Si todavía debe una respuesta, espera, y solo cuenta lo último
-    void rato(Hora t);                                   // pasaron los segundos que pidió; si debe una respuesta, se saltea
+    void rato(Hora t);                                   // pasaron los segundos que pidió; también espera
     void clic(const std::string &cual, Hora t); // izquierdo, derecho, medio, arriba o abajo
     void parar();                               // un juego, el bloqueo: no cuenta como falla
     void probarDeNuevo() { fallas_.clear(); sigue_ = {}; cambio_ = true; }
@@ -51,6 +51,7 @@ private:
     std::string resto_;
     json muestra_;
     std::vector<int> bandas_;     // el sonido que falta mandarle
+    bool rato_ = false;           // falta despertarla
     bool saludo_ = false, cambio_ = false;
     int malos_ = 0, leidos_ = 0;  // renglones que no sirven, seguidos; y los de este segundo
     std::optional<Hora> espera_;  // para cuándo tiene que haber contestado

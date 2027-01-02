@@ -187,6 +187,10 @@ void Complementos::leerBajada(Puesta &p, size_t i, Hora t) {
     p.pieza.dato(int(i), b.texto, t);
 }
 
+void Complementos::ponerAlDia(Puesta &p, Hora t) {
+    for (size_t i = 0; i < p.bajadas.size(); ++i) if (p.bajadas[i].tiene) p.pieza.dato(int(i), p.bajadas[i].texto, t);
+    if (p.manifiesto.sonido) p.pieza.sonido(bandas_, t); // aunque no suene nada: así ya dibuja algo
+}
 void Complementos::tic(Hora t) {
     if (encierro_ == Encierro::probando && t >= pruebaHasta_) sinEncerrar();
     if (encierro_ != Encierro::anda) return;
@@ -195,9 +199,7 @@ void Complementos::tic(Hora t) {
             p.pieza.tic(t);
             if (!p.pieza.apagada()) bajar(p, t);
         }
-        const bool lista = p.pieza.lista();
-        if (lista && !p.saludada) for (size_t i = 0; i < p.bajadas.size(); ++i) if (p.bajadas[i].tiene) p.pieza.dato(int(i), p.bajadas[i].texto, t); // recién abierta: lo último que se bajó
-        if (lista && !p.saludada && p.manifiesto.sonido) p.pieza.sonido(bandas_, t); // aunque no suene nada: así ya dibuja algo
+        if (p.pieza.lista() && !p.saludada) ponerAlDia(p, t);
         p.saludada = p.pieza.lista();
         despertar(p, t);
         if (p.pieza.tomarCambio()) contar(id, p.pieza.muestra(), p.pieza.apagada() ? "Falló tres veces seguidas" : "");

@@ -41,7 +41,7 @@ void Pieza::soltar() {
     proceso_.reset();
     resto_.clear();
     bandas_.clear();
-    saludo_ = false;
+    saludo_ = rato_ = false;
     malos_ = leidos_ = 0;
     espera_.reset();
     descanso_.reset();
@@ -76,7 +76,10 @@ void Pieza::sonido(const std::vector<int> &bandas, Hora t) {
     bandas_ = bandas;
     if (saludo_ && !espera_) decir({{"dato", "sonido"}, {"bandas", std::exchange(bandas_, {})}}, t, paciencia);
 }
-void Pieza::rato(Hora t) { if (saludo_ && !espera_) decir({{"dato", "rato"}}, t, paciencia); }
+void Pieza::rato(Hora t) {
+    rato_ = saludo_ && espera_;
+    if (saludo_ && !espera_) decir({{"dato", "rato"}}, t, paciencia);
+}
 void Pieza::clic(const std::string &cual, Hora t) { if (saludo_) decir({{"clic", cual}}, t, paciencia); }
 
 void Pieza::leer(Hora t) {
@@ -101,6 +104,7 @@ void Pieza::renglones(Hora t) {
     }
     if (resto_.size() > masRenglon) return fallar(t);
     if (!bandas_.empty()) sonido(bandas_, t);
+    if (rato_) rato(t);
 }
 
 bool Pieza::entender(std::string_view l) {
