@@ -46,8 +46,9 @@ Singleton {
     // Lo que se cae se deja afuera solo, por un rato (ver "iniciar"): un panel que falló dos veces, o todo menos lo básico.
     property var sin: (Quickshell.env("HORYZON_SIN") ?? "").split(" ").filter(x => x)
     readonly property int basico: Number(Quickshell.env("HORYZON_BASICO")) || 0 // minutos, o 0
-    onEmpezo: if (basico) Avisos.nota("La barra se cayó varias veces", "Dejé lo básico y tus ventanas siguen igual. En " + basico + " minutos vuelve todo solo.", "dialog-warning-symbolic", true, null,
-        [{ identifier: "volver", text: "Probar ahora", invoke: () => Qt.exit(raiz.empezarDeNuevo) }])
+    property bool dicho: false // una vez sola: el motor también vuelve a empezar cuando se cae él
+    onEmpezo: if (basico && !dicho) { dicho = true; Avisos.nota("La barra se cayó varias veces", "Dejé lo básico y tus ventanas siguen igual. En " + basico + " minutos vuelve todo solo.", "dialog-warning-symbolic", true, null,
+        [{ identifier: "volver", text: "Probar ahora", invoke: () => Qt.exit(raiz.empezarDeNuevo) }]); }
     // Los minutos de "basico". Con la paciencia de fábrica, 30 s, 2000 * 30 es un minuto justo; las pruebas la achican y esto se apura igual.
     Timer { interval: raiz.basico * 2000 * raiz.paciencia; repeat: true; running: raiz.basico > 0; onTriggered: if (!raiz.bloqueado && !raiz.panel && !raiz.completa) Qt.exit(raiz.empezarDeNuevo) }
     // Antes de abrir un panel queda anotado cuál es: si se cae todo, "iniciar" sabe por cuál fue.
@@ -188,7 +189,11 @@ Singleton {
         }
         stderr: SplitParser { onRead: linea => console.warn(linea) }
         onRunningChanged: raiz.sinRespuesta = 0
-        onExited: revivir.start()
+        onExited: (codigo, como) => { // sin esto, una caída del motor no dejaba rastro
+            console.warn("horyzon: el motor se cerró " + (como === matado ? "por la señal " : "con código ") + codigo + "; lo levanto de nuevo");
+            revivir.start();
+        }
+        readonly property int matado: 1 // QProcess.CrashExit
     }
     readonly property int msRevivir: 1500 // si se cae apenas arranca, que no sea sin parar
     Timer { id: revivir; interval: raiz.msRevivir; onTriggered: proceso.running = true }
@@ -199,7 +204,7 @@ Singleton {
     readonly property int paciencia: Number(Quickshell.env("HORYZON_PACIENCIA")) || 30 // segundos
     Timer {
         interval: raiz.paciencia * 1000 / raiz.preguntas; repeat: true; running: proceso.running
-        onTriggered: { if (raiz.sinRespuesta++ >= raiz.preguntas) proceso.signal(raiz.matar); else raiz.pedir("vivo"); }
+        onTriggered: { if (raiz.sinRespuesta++ >= raiz.preguntas) { console.warn("horyzon: el motor no contesta hace " + raiz.paciencia + " s: lo cierro"); proceso.signal(raiz.matar); } else raiz.pedir("vivo"); }
     }
     readonly property int msMedir: 3000 // más seguido gasta y no se nota
     // Con un juego en pantalla completa no se mide nada.
