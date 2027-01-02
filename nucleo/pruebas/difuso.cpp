@@ -62,13 +62,21 @@ namespace prueba {
 // Un archivo guardado que aparece roto. La primera letra dice cuál.
 [[maybe_unused]] void archivos(std::string_view t) {
     static const std::map<char, const char *> cual{{'a', "config/horyzon/ajustes.json"}, {'u', "estado/horyzon/uso"}, {'s', "estado/horyzon/sesion.json"}, {'d', "datos/applications/x.desktop"},
-        {'g', ".local/share/gnome-shell/application_state"}, {'c', "code/uno/workspace.json"}};
+        {'g', ".local/share/gnome-shell/application_state"}, {'c', "code/uno/workspace.json"},
+        {'m', "datos/horyzon/complementos/uno/pieza.json"}, {'p', "pantalla"}};
     const auto i = t.empty() ? cual.end() : cual.find(t[0]);
     if (i == cual.end()) return;
     std::error_code e;
-    for (const char *d : {"config", "estado", "datos", ".local", "code"}) fs::remove_all(casa() / d, e);
+    for (const char *d : {"config", "estado", "datos", ".local", "code", "pantalla"}) fs::remove_all(casa() / d, e);
     guardarArchivo(casa() / i->second, std::string(t.substr(1)));
     if (i->first == 'c') { proyectosDeCode(casa() / "code"); return; }
+    if (i->first == 'p') { PruebaPantalla(casa() / "pantalla", [](const json &) { return json{{"Ok", "Handled"}}; }).volver(); return; }
+    if (i->first == 'm') { // de otra persona: lo que se acepta tiene que poder mostrarse
+        guardarArchivo(casa() / "datos/horyzon/complementos/uno/a", "#!/bin/sh\n");
+        fs::permissions(casa() / "datos/horyzon/complementos/uno/a", fs::perms::owner_all);
+        if (const auto f = leerManifiesto(casa() / "datos/horyzon/complementos/uno", "uno"); f && !(nombreDeIcono(f->icono) && std::ranges::all_of(f->internet, direccionBuena))) std::abort();
+        guardarArchivo(casa() / "config/horyzon/ajustes.json", R"({"barra":{"derecha":["otro:uno"]}})");
+    }
     if (i->first == 's') guardarArchivo(casa() / "config/horyzon/ajustes.json", R"({"reabrir":true})");
     Motor m = nuevo();
     evento(m, R"({"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"winit","is_active":true,"is_focused":true}]}})");
