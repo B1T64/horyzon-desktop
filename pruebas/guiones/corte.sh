@@ -11,6 +11,8 @@ trozo() { pw-top -b -n 2 2>/dev/null | awk '$NF=="parlantes"{q=$3} END{print q}'
 oyen() { local i n; for i in $(seq 30); do n=$(pgrep -fc 'node.name=horyzon-rayas'); [ "$n" = "$1" ] && break; sleep .15; done; echo "$n"; }
 pw-play --latency 1024 "$T/nota.wav" & P=$!
 pw-record --target parlantes -P '{ stream.capture.sink=true }' --rate 48000 --channels 1 --format s16 "$T/salio.wav" > /dev/null & G=$!
+# Recién abierto, el parlante arranca con su ritmo y toma el de la nota enseguida: se espera una sola vez. Si cambia después, falla.
+for i in $(seq 20); do [ "$(trozo)" = 1024 ] && break; sleep .1; done
 for i in 1 2 3 4; do
   si "con sonido, las rayas escuchan" "$(oyen 1)" 1; si "y no cambian el ritmo del que suena" "$(trozo)" 1024; sleep 1
   foot -F -a video -T V sleep 60 > /dev/null 2>&1 & V=$!; si "con algo a pantalla completa dejan de escuchar" "$(oyen 0)" 0; si "sin cambiar el ritmo" "$(trozo)" 1024; kill $V
