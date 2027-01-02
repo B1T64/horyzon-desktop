@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "complementos/pieza.hpp"
 #include "base/enchufe.hpp"
-#include "complementos/ficha.hpp"
+#include "complementos/manifiesto.hpp"
 #include <algorithm>
 
 namespace horyzon {
@@ -46,7 +46,7 @@ void Pieza::tic(Hora t) {
         if (apagada() || t < sigue_) return;
         proceso_ = std::make_unique<Proceso>(orden_);
         if (proceso_->salida() < 0) return fallar(t);
-        return decir({{"hola", Ficha::api}}, t, pacienciaAbrir);
+        return decir({{"hola", Manifiesto::api}}, t, pacienciaAbrir);
     }
     if (espera_ && t >= *espera_) return fallar(t);
     if (descanso_ && t >= *descanso_) { descanso_.reset(); renglones(t); }
@@ -87,7 +87,7 @@ bool Pieza::entender(std::string_view l) {
     const json j = json::parse(l, nullptr, false);
     if (!j.is_object() || j.size() != 1) return false;
     const auto &[que, v] = *j.items().begin();
-    if (!saludo_) return saludo_ = que == "hola" && v == Ficha::api;
+    if (!saludo_) return saludo_ = que == "hola" && v == Manifiesto::api;
     if (que == "listo") return true;
     return que == "mostrar" && mostrar(v);
 }

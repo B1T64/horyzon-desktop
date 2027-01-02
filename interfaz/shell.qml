@@ -18,7 +18,7 @@ ShellRoot {
     readonly property var partes: ["paneles/Buscador", "paneles/Emergentes", "paneles/Menu", "seguridad/Sesion", "seguridad/Permiso", "seguridad/Bloqueo"].concat(Motor.basico ? [] : [
         "paneles/VistaBusca", "paneles/Copiado", "paneles/PanelAvisos", "paneles/Control", "paneles/PanelSonido", "paneles/PanelPieza", "pantalla/Edicion",
         "captura/Captura", "paneles/Atajos", "paneles/PanelTiempo", "paneles/Notas", "paneles/Ajustes", "paneles/Musica", "paneles/Monitor",
-        "captura/Marcar", "paneles/Acomodar", "pantalla/Indicador", "paneles/Bienvenida"])
+        "captura/Marcar", "paneles/Acomodar", "pantalla/Indicador", "paneles/Bienvenida", "paneles/PanelComplemento"])
 
     function parte(archivo: string): Component {
         const nombre = archivo.split("/").pop();

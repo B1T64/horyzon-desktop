@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "complementos/ficha.hpp"
+#include "complementos/manifiesto.hpp"
 #include "base/enchufe.hpp"
 #include <algorithm>
 #include <fstream>
@@ -9,7 +9,7 @@ namespace horyzon {
 namespace fs = std::filesystem;
 namespace {
 constexpr size_t letrasNombre = 40, letrasDireccion = 500, masDirecciones = 4, masArchivos = 200;
-constexpr std::uintmax_t masFicha = 16 * 1024, masPieza = 20 * 1024 * 1024;
+constexpr std::uintmax_t masManifiesto = 16 * 1024, masPieza = 20 * 1024 * 1024;
 constexpr int minutosMenos = 5, minutosMas = 24 * 60;
 
 bool solo(std::string_view t, std::string_view demas, size_t tope, bool mayusculas = false) { // letras comunes, números y lo que se diga
@@ -35,13 +35,13 @@ bool invisible(std::string_view letra) {
     static constexpr std::pair<char32_t, char32_t> tramos[] = {{0, 0x1F}, {0x7F, 0x9F}, {0x200B, 0x200F}, {0x2028, 0x202E}, {0x2060, 0x206F}, {0xFEFF, 0xFEFF}};
     return std::ranges::any_of(tramos, [n](const auto &x) { return n >= x.first && n <= x.second; });
 }
-Ficha entender(const json &j, const std::string &id) { // tira el motivo si algo no va
+Manifiesto entender(const json &j, const std::string &id) { // tira el motivo si algo no va
     const auto no = [](const std::string &m) { throw std::runtime_error(m); };
     if (!j.is_object()) no("pieza.json no se entiende");
-    if (j.value("api", 0) != Ficha::api) no("Está hecha para otra versión de Horyzon");
+    if (j.value("api", 0) != Manifiesto::api) no("Está hecha para otra versión de Horyzon");
     static constexpr std::string_view conocidos[] = {"api", "nombre", "icono", "programa", "internet", "cadaMinutos"};
     for (const auto &[k, v] : j.items()) if (!std::ranges::contains(conocidos, k)) no("pieza.json pide algo que no conozco: " + limpio(k, letrasNombre));
-    Ficha f{id, limpio(j.at("nombre").get<std::string>(), letrasNombre), j.at("icono"), j.at("programa"), j.value("internet", std::vector<std::string>{}), j.value("cadaMinutos", Ficha{}.cadaMinutos)};
+    Manifiesto f{id, limpio(j.at("nombre").get<std::string>(), letrasNombre), j.at("icono"), j.at("programa"), j.value("internet", std::vector<std::string>{}), j.value("cadaMinutos", Manifiesto{}.cadaMinutos)};
     if (f.nombre.empty()) no("No tiene nombre");
     if (!nombreDeIcono(f.icono)) no("El ícono va por su nombre");
     if (!solo(f.programa, "-_", letrasNombre, true)) no("El programa tiene que estar en su carpeta");
@@ -84,13 +84,13 @@ std::string limpio(std::string_view t, size_t letras) {
     return r;
 }
 
-std::expected<Ficha, std::string> leerFicha(const fs::path &carpeta, const std::string &id) try {
+std::expected<Manifiesto, std::string> leerManifiesto(const fs::path &carpeta, const std::string &id) try {
     if (!solo(id, "-", letrasNombre)) return std::unexpected("El nombre de la carpeta va en minúsculas, sin espacios");
     const auto r = carpeta / "pieza.json";
-    if (!fs::is_regular_file(fs::symlink_status(r)) || fs::file_size(r) > masFicha) return std::unexpected("No tiene pieza.json");
+    if (!fs::is_regular_file(fs::symlink_status(r)) || fs::file_size(r) > masManifiesto) return std::unexpected("No tiene pieza.json");
     const std::string t = leerEntero(r);
     if (muyHondo(t)) return std::unexpected("pieza.json no se entiende");
-    const Ficha f = entender(json::parse(t), id);
+    const Manifiesto f = entender(json::parse(t), id);
     if (!fs::is_regular_file(fs::symlink_status(carpeta / f.programa)) || !seEjecuta(carpeta / f.programa)) return std::unexpected("Falta su programa: " + f.programa);
     return f;
 } catch (const json::exception &) { return std::unexpected("pieza.json no se entiende"); } catch (const std::exception &e) { return std::unexpected(e.what()); }

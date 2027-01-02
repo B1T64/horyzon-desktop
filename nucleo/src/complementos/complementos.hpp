@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Las piezas de la barra hechas por otros: cuáles hay, cuáles aceptó la persona y cuáles corren.
 #pragma once
-#include "complementos/ficha.hpp"
+#include "complementos/manifiesto.hpp"
 #include "complementos/pieza.hpp"
 #include <functional>
 #include <map>
@@ -19,11 +19,10 @@ public:
     static std::vector<std::string> encerrada(const std::filesystem::path &carpeta, const std::string &programa);
 
     json lista() const;                // para el catálogo
-    void preparar(const std::string &id); // la copia y dice qué permisos pide, para preguntarle a la persona
-    void aceptar(const std::string &id);  // dijo que sí a lo que se preparó
     void poner(const std::vector<std::string> &ids); // las que están en la barra; las demás se cierran
-    void clic(const std::string &id, const std::string &cual, Hora t);
-    void probarDeNuevo(const std::string &id);
+    // "preparar": la copia y dice qué pide, para preguntarle a la persona. "aceptar": dijo que sí a eso.
+    // "probar": otra vez, después de apagada. Si no, un clic: izquierdo, derecho, medio, arriba o abajo.
+    void hacer(const std::string &id, const std::string &que, Hora t);
     void pausar(bool si); // jugando o con la pantalla bloqueada no corre ninguna
 
     void tic(Hora t);
@@ -32,10 +31,12 @@ public:
 
 private:
     struct Bajada { std::unique_ptr<Proceso> curl; std::string viene, texto; Hora cuando{}; bool tiene = false; };
-    struct Puesta { Ficha ficha; Pieza pieza; std::vector<Bajada> bajadas; bool saludada = false; };
+    struct Puesta { Manifiesto manifiesto; Pieza pieza; std::vector<Bajada> bajadas; bool saludada = false; };
     enum class Encierro { sinProbar, probando, anda, no };
+    void preparar(const std::string &id);
+    void aceptar(const std::string &id);
     std::filesystem::path original(const std::string &id) const; // vacío si no está
-    std::expected<Ficha, std::string> aceptada(const std::string &id) const;
+    std::expected<Manifiesto, std::string> aceptada(const std::string &id) const;
     void contar(const std::string &id, const json &muestra, const std::string &error) const;
     void bajar(Puesta &p, Hora t);
     void leerBajada(Puesta &p, size_t i, Hora t);

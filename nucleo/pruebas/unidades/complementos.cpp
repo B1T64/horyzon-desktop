@@ -128,7 +128,7 @@ TEST_CASE("direcciones de internet que se aceptan") {
 
 TEST_CASE("pieza.json: lo que falta o sobra se rechaza y se dice") {
     const Carpeta c;
-    const auto probar = [&](const std::string &j, const std::string &id = "dolar") { c.escribir(id + "/pieza.json", j); return leerFicha(c.r / id, id); };
+    const auto probar = [&](const std::string &j, const std::string &id = "dolar") { c.escribir(id + "/pieza.json", j); return leerManifiesto(c.r / id, id); };
     c.escribir("dolar/dolar", "#!/bin/sh\n");
     const std::string bien = R"({"api":1,"nombre":"Dólar","icono":"money-symbolic","programa":"dolar","internet":["https://dolarapi.com/v1/dolares"]})";
     CHECK(probar(bien).error().contains("programa")); // no se puede ejecutar
@@ -194,11 +194,11 @@ TEST_CASE("el encargado: no corre nada sin aceptar, y si cambia vuelve a pregunt
     CHECK(m.lista()[0]["aceptada"] == false);
     m.poner({"uno"});
     CHECK(dijo.back()["error"].get<std::string>().contains("aceptes"));
-    m.aceptar("uno"); // sin preparar no acepta nada
+    m.hacer("uno", "aceptar", t0); // sin preparar no acepta nada
     CHECK(m.lista()[0]["aceptada"] == false);
-    m.preparar("uno");
+    m.hacer("uno", "preparar", t0);
     CHECK(dijo.back()["nombre"] == "Uno");
-    m.aceptar("uno");
+    m.hacer("uno", "aceptar", t0);
     CHECK(m.lista()[0]["aceptada"] == true);
     SECTION("corre, se pausa y vuelve") {
         m.poner({"uno"});
@@ -226,6 +226,6 @@ TEST_CASE("el encargado: no corre nada sin aceptar, y si cambia vuelve a pregunt
         REQUIRE(vueltas([&] { return dijo.back().value("error", "").contains("encerrar"); }));
         CHECK(m.avisos().empty());
     }
-    for (const auto *n : {"../uno", "..", "", "/etc"}) { m.preparar(n); CHECK(dijo.back()["error"] != ""); }
+    for (const auto *n : {"../uno", "..", "", "/etc"}) { m.hacer(n, "preparar", t0); CHECK(dijo.back()["error"] != ""); }
     borrarPieza(c.r / "aceptadas/uno");
 }

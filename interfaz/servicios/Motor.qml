@@ -142,6 +142,7 @@ Singleton {
             break;
         case "memoria": faltaMemoria(m.quedan, m.programa); break;
         case "sinLuz": Noche.sirve = false; break;
+        case "complementos": case "complemento": case "permiso": Complementos.leer(m); break;
         case "mostrar": mostrar(String(m.que)); break;
         }
     }

@@ -38,13 +38,13 @@ fs::path Complementos::original(const std::string &id) const {
     for (const auto &c : lugares_.carpetas) if (fs::is_directory(c / id, e)) return c / id;
     return {};
 }
-std::expected<Ficha, std::string> Complementos::aceptada(const std::string &id) const {
+std::expected<Manifiesto, std::string> Complementos::aceptada(const std::string &id) const {
     const auto de = original(id);
     if (de.empty()) return std::unexpected("Ya no está instalada");
     const auto copia = lugares_.aceptadas / id;
     if (std::error_code e; !fs::is_directory(copia, e)) return std::unexpected("Falta que la aceptes");
     if (!mismaPieza(de, copia)) return std::unexpected("Cambió: hay que aceptarla de nuevo");
-    return leerFicha(copia, id);
+    return leerManifiesto(copia, id);
 }
 
 json Complementos::lista() const {
@@ -54,7 +54,7 @@ json Complementos::lista() const {
         for (const auto &x : fs::directory_iterator(c, e)) {
             const auto id = x.path().filename().string();
             if (!x.is_directory(e) || r.contains(id)) continue;
-            const auto f = leerFicha(x.path(), id);
+            const auto f = leerManifiesto(x.path(), id);
             r[id] = f ? json{{"id", id}, {"nombre", f->nombre}, {"icono", f->icono}, {"error", ""}, {"aceptada", aceptada(id).has_value()}}
                       : json{{"id", id}, {"nombre", limpio(id, 40)}, {"icono", "dialog-warning-symbolic"}, {"error", f.error()}, {"aceptada", false}};
         }
@@ -67,7 +67,7 @@ void Complementos::preparar(const std::string &id) {
     const auto de = original(id), copia = lugares_.aceptadas / (id + ".nueva");
     json r{{"tipo", "permiso"}, {"id", id}, {"error", de.empty() ? "No está instalada" : copiarPieza(de, copia)}};
     if (r["error"] == "") {
-        const auto f = leerFicha(copia, id); // de la copia: lo que se muestra es lo que va a correr
+        const auto f = leerManifiesto(copia, id); // de la copia: lo que se muestra es lo que va a correr
         if (f) r.update({{"nombre", f->nombre}, {"icono", f->icono}, {"internet", f->internet}});
         else r["error"] = f.error();
     }
@@ -115,11 +115,15 @@ void Complementos::leerPrueba() {
     encierro_ = Encierro::anda;
 }
 
-void Complementos::clic(const std::string &id, const std::string &cual, Hora t) {
-    static constexpr std::string_view cuales[] = {"izquierdo", "derecho", "medio", "arriba", "abajo"};
-    if (const auto i = puestas_.find(id); i != puestas_.end() && std::ranges::contains(cuales, cual)) i->second.pieza.clic(cual, t);
+void Complementos::hacer(const std::string &id, const std::string &que, Hora t) {
+    static constexpr std::string_view clics[] = {"izquierdo", "derecho", "medio", "arriba", "abajo"};
+    if (que == "preparar") return preparar(id);
+    if (que == "aceptar") return aceptar(id);
+    const auto i = puestas_.find(id);
+    if (i == puestas_.end()) return;
+    if (que == "probar") i->second.pieza.probarDeNuevo();
+    else if (std::ranges::contains(clics, que)) i->second.pieza.clic(que, t);
 }
-void Complementos::probarDeNuevo(const std::string &id) { if (const auto i = puestas_.find(id); i != puestas_.end()) i->second.pieza.probarDeNuevo(); }
 void Complementos::pausar(bool si) {
     if (std::exchange(pausa_, si) == si || !si) return;
     for (auto &[id, p] : puestas_) {
@@ -131,10 +135,10 @@ void Complementos::pausar(bool si) {
 void Complementos::bajar(Puesta &p, Hora t) {
     for (size_t i = 0; i < p.bajadas.size(); ++i) {
         auto &b = p.bajadas[i];
-        if (b.curl || (b.cuando != Hora{} && t < b.cuando + std::chrono::minutes(p.ficha.cadaMinutos))) continue;
+        if (b.curl || (b.cuando != Hora{} && t < b.cuando + std::chrono::minutes(p.manifiesto.cadaMinutos))) continue;
         b.cuando = t;
         b.viene.clear();
-        b.curl = std::make_unique<Proceso>(curl(p.ficha.internet[i]));
+        b.curl = std::make_unique<Proceso>(curl(p.manifiesto.internet[i]));
         if (b.curl->salida() < 0) b.curl.reset();
     }
 }
@@ -177,7 +181,7 @@ std::optional<Complementos::Hora> Complementos::pendiente() const {
     const auto antes = [&](std::optional<Hora> t) { if (t && (!r || *t < *r)) r = t; };
     for (const auto &[id, p] : puestas_) {
         antes(p.pieza.pendiente());
-        if (!p.pieza.apagada()) for (const auto &b : p.bajadas) if (!b.curl) antes(b.cuando + std::chrono::minutes(p.ficha.cadaMinutos));
+        if (!p.pieza.apagada()) for (const auto &b : p.bajadas) if (!b.curl) antes(b.cuando + std::chrono::minutes(p.manifiesto.cadaMinutos));
     }
     return r;
 }

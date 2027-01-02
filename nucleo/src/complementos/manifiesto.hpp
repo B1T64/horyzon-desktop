@@ -9,7 +9,7 @@
 
 namespace horyzon {
 using json = nlohmann::json;
-struct Ficha {
+struct Manifiesto {
     static constexpr int api = 1; // cambia cuando una pieza vieja dejaría de andar
     std::string id, nombre, icono, programa;
     std::vector<std::string> internet; // direcciones exactas: las baja el motor y le pasa el texto
@@ -20,7 +20,7 @@ bool direccionBuena(std::string_view t); // https, un sitio con nombre de letras
 std::string limpio(std::string_view t, size_t letras); // sin saltos ni caracteres que dan vuelta el texto, y con tope
 
 // El error es para mostrar. La id es el nombre de la carpeta.
-std::expected<Ficha, std::string> leerFicha(const std::filesystem::path &carpeta, const std::string &id);
+std::expected<Manifiesto, std::string> leerManifiesto(const std::filesystem::path &carpeta, const std::string &id);
 // Solo archivos y carpetas comunes, hasta 20 MB. Queda sin permiso de escritura. Devuelve el error, o vacío.
 std::string copiarPieza(const std::filesystem::path &de, const std::filesystem::path &a);
 bool mismaPieza(const std::filesystem::path &a, const std::filesystem::path &b); // nombres, permiso de ejecución y contenido

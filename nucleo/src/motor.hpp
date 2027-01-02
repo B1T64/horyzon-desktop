@@ -3,6 +3,7 @@
 #pragma once
 #include "ventanas/acompanar.hpp"
 #include "ajustes.hpp"
+#include "complementos/complementos.hpp"
 #include "buscar/aplicaciones.hpp"
 #include "buscar/archivos.hpp"
 #include "ventanas/cajon.hpp"
@@ -125,5 +126,6 @@ private:
     bool cambio_ = false, cambioCopiado_ = false;
     Copiado copiado_;
     std::unique_ptr<Sistema> sistema_;
+    Complementos complementos_; // las piezas de la barra hechas por otros
 };
 }

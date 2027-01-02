@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "nombre": "Dólar blue",
+  "icono": "money-symbolic",
+  "programa": "dolar",
+  "internet": ["https://dolarapi.com/v1/dolares/blue"],
+  "cadaMinutos": 30
+}
