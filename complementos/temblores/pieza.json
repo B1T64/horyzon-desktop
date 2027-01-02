@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "nombre": "Temblores",
+  "icono": "mark-location-symbolic",
+  "programa": "temblores.py",
+  "internet": [
+    "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson"
+  ],
+  "cadaMinutos": 15
+}

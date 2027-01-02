@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "nombre": "Titulares del mundo",
+  "icono": "text-x-generic-symbolic",
+  "programa": "titulares.py",
+  "internet": [
+    "https://es.globalvoices.org/wp-json/wp/v2/posts?per_page=10&_fields=title,date"
+  ],
+  "cadaMinutos": 60
+}

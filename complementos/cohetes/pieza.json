@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "nombre": "Próximo cohete",
+  "icono": "go-up-symbolic",
+  "programa": "cohetes.py",
+  "internet": [
+    "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=4&mode=list"
+  ],
+  "cadaMinutos": 120,
+  "cadaSegundos": 600
+}

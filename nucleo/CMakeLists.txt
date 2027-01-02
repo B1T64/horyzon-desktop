@@ -91,7 +91,7 @@ foreach(p dolar procesador espectro)
 endforeach()
 # Las que no se compilan llevan al lado la ayuda de su lenguaje. Lua no viene con el sistema: sin él, esos ejemplos no se ofrecen.
 find_program(HORYZON_LUA lua)
-foreach(p brecha.py inflacion.py feriado.py gratis.py bitcoin.py caidas.py euro.lua memoria.lua)
+foreach(p brecha.py inflacion.py feriado.py gratis.py bitcoin.py caidas.py temblores.py ofertas.py precio.py cohetes.py uv.py titulares.py plazofijo.py solar.py euro.lua memoria.lua)
   get_filename_component(n ${p} NAME_WE)
   get_filename_component(lenguaje ${p} LAST_EXT)
   if(lenguaje STREQUAL ".lua" AND NOT HORYZON_LUA)

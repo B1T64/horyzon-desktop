@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "nombre": "Tormenta solar",
+  "icono": "weather-clear-night-symbolic",
+  "programa": "solar.py",
+  "internet": [
+    "https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json"
+  ],
+  "cadaMinutos": 180
+}

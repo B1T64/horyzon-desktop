@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "nombre": "Ofertas de juegos",
+  "icono": "starred-symbolic",
+  "programa": "ofertas.py",
+  "internet": [
+    "https://www.cheapshark.com/api/1.0/deals?storeID=1&onSale=1&metacritic=80&sortBy=Reviews&pageSize=12"
+  ],
+  "cadaMinutos": 360
+}

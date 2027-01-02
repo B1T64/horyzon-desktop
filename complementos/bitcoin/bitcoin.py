@@ -17,7 +17,7 @@ def dato(_, texto):
     pesos = f"{precios[-1]:,.0f}".replace(",", ".")
     return muestra(
         texto=f"BTC {pesos}",
-        ayuda=f"{pesos} dólares, {cambio} en una semana. Según CoinGecko",
+        ayuda=f"{pesos} dólares, {cambio} en una semana. Powered by CoinGecko",
         forma="linea",
         valores=[(p - piso) / ((techo - piso) or 1) * 100 for p in linea],
     )

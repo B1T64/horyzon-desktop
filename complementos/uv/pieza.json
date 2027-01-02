@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "nombre": "Sol de ahora",
+  "icono": "weather-clear-symbolic",
+  "programa": "uv.py",
+  "internet": [
+    "https://api.open-meteo.com/v1/forecast?latitude=-34.61&longitude=-58.38&hourly=uv_index&forecast_days=2&timezone=auto"
+  ],
+  "cadaMinutos": 360,
+  "cadaSegundos": 600
+}
