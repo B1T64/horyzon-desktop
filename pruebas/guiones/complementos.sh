@@ -30,6 +30,9 @@ hasta "pidió la dirección exacta" "grep -c 'GET /v1/dolares/blue ' '$T/web.log
 acepta euro; acepta brecha; barra '"otro:euro","otro:brecha"'; hasta "corre la de Lua" "corre euro" 1; hasta "corre la de Python" "corre brecha" 1
 hasta "se baja lo de las dos" "grep -cE 'GET /v1/(cotizaciones/eur|dolares/oficial) ' '$T/web.log'" 2; sleep 1; foto 11-lenguajes; pulsa 60 27; sleep 1; foto 12-euro; mover 960 700
 hasta "la ayuda de Lua entiende cualquier JSON" "cd complementos; lua -e 'local c = require(\"complemento\"); local j = c.leer([[ {\"a\":[1,-2.5e3,true,\"x\"],\"b\":{\"c\":\"A\\u00f1o \\ud83d\\ude00\\\\\"}} ]]); print(j.a[1], j.a[2] == -2500, j.a[4], j.b.c, pcall(c.leer, \"[1,\") and 1 or 0)' | tr '\t' ' '" '1 true x Año 😀\ 0'
+for p in "lua euro/euro.lua" "python3 brecha/brecha.py" "env dolar/dolar"; do # el sitio manda otra cosa: no se cierra
+  hasta "una respuesta mala no cierra ${p#*/}" "cd '$T/datos/horyzon/complementos/$(dirname "${p#* }")'; printf '%s\n' '{\"dato\":\"internet\",\"direccion\":0,\"texto\":\"<html>\"}' '{\"dato\":\"internet\",\"direccion\":0,\"texto\":\"{\\\"venta\\\":[],\\\"compra\\\":null}\"}' '{\"hola\":1}' | ${p% *} ./${p#*/} 2>/dev/null | tail -1 | tr -d ' '" '{"hola":1}'
+done
 
 pieza cuelga Cuelga face-smile-symbolic <<'P'
 read x; echo '{"hola":1}'; echo '{"mostrar":{"icono":"face-smile-symbolic","texto":"viva"}}'; read x; while :; do :; done
