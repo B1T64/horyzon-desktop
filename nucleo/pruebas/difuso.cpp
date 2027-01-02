@@ -5,6 +5,7 @@
 //  - sin él (repaso-*, adentro de ctest): repasa los ejemplos guardados y unas mutaciones de cada uno, siempre las mismas.
 #include "buscar/calculo.hpp"
 #include "motor.hpp"
+#include "base/archivos.hpp"
 #include "base/texto.hpp"
 #include <csignal>
 #include <fcntl.h>

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pegadas: IDEA de niri-float-sticky y niri-pip. Reabrir: IDEA de nirinit y niri-session-manager, y de "restaurar sesión" de KDE.
 #include "ventanas/acompanar.hpp"
+#include "base/archivos.hpp"
 #include "base/texto.hpp"
 #include <algorithm>
-#include <fstream>
 
 namespace horyzon {
 using namespace std::chrono_literals;
@@ -66,8 +66,7 @@ Reabrir::Lista Reabrir::mirar(const Estado &e, const Aplicaciones &apps, const P
     return r;
 }
 Reabrir::Lista Reabrir::empezar(Reloj::time_point ahora) {
-    std::ifstream f(ruta_);
-    const json j = json::parse(f, nullptr, false);
+    const json j = json::parse(leerArchivo(ruta_).value_or(""), nullptr, false);
     if (j.is_array()) for (const auto &x : j) if (x.is_array() && x.size() == 2 && x[0].is_string() && x[1].is_number_integer() && esperando_.size() < programasMaximos) esperando_.emplace_back(x[0], x[1]);
     hasta_ = ahora + esperaAbrir;
     return esperando_;
@@ -104,9 +103,6 @@ void Reabrir::tic(Reloj::time_point ahora) {
     guardada_ = nueva_;
     json j = json::array();
     for (const auto &[a, i] : guardada_) j.push_back({a, i});
-    std::error_code e;
-    std::filesystem::create_directories(ruta_.parent_path(), e);
-    auto otra = ruta_; otra += ".nuevo";
-    if (std::ofstream f(otra); f << j.dump() << "\n" && (f.close(), !f.fail())) std::filesystem::rename(otra, ruta_, e);
+    guardarArchivo(ruta_, j.dump() + "\n");
 }
 }

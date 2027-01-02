@@ -2,6 +2,7 @@
 // IDEA de caelestia (Models/appdb.cpp, GPL-3.0): ordenar por frecuencia. MEJORADO: el uso viejo pesa menos
 // (se reduce a la mitad cada 14 días), sin SQLite y sin volver a ordenar todo en cada consulta.
 #include "buscar/aplicaciones.hpp"
+#include "base/archivos.hpp"
 #include "base/texto.hpp"
 #include <algorithm>
 #include <cmath>
@@ -229,11 +230,9 @@ void Aplicaciones::importarGnome(const fs::path &estado) {
 }
 
 void Aplicaciones::guardar() const {
-    std::error_code e;
-    fs::create_directories(uso_.parent_path(), e);
-    const fs::path nuevo = uso_.string() + ".nuevo";
-    { std::ofstream f(nuevo); for (const auto &[id, u] : usos_) f << u.puntos << ' ' << u.cuando << ' ' << id << '\n'; if (!f) return; }
-    fs::rename(nuevo, uso_, e);
+    std::ostringstream t;
+    for (const auto &[id, u] : usos_) t << u.puntos << ' ' << u.cuando << ' ' << id << '\n';
+    guardarArchivo(uso_, t.str());
 }
 
 const Aplicacion *Aplicaciones::porId(const std::string &id) const {
