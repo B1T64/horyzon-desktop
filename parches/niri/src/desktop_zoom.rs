@@ -18,12 +18,19 @@ use crate::niri_render_elements;
 use crate::render_helpers::renderer::NiriRenderer;
 use crate::window::mapped::MappedId;
 
+/// As close as the wheel gets.
 const MAX_LEVEL: f64 = 12.;
+/// Below this it is as good as not zoomed, so it goes back to the whole desktop.
+const MIN_LEVEL: f64 = 1.05;
+/// Two levels closer than this are the same one.
+const LEVEL_TOLERANCE: f64 = 0.01;
 const DURATION_MS: u64 = 180;
 /// To look at one window, no matter how small it is.
 const MAX_WINDOW_LEVEL: f64 = 40.;
 /// Part of the screen that the window takes then.
 const WINDOW_FILL: f64 = 0.97;
+/// A window that would grow less than this already fills the screen.
+const MIN_WINDOW_LEVEL: f64 = 1.1;
 
 niri_render_elements! {
     ZoomRenderElement<R> => {
@@ -57,7 +64,7 @@ pub struct DesktopZoom {
 /// How much closer a window of that size has to be to fill the screen, unless it already does.
 pub fn level_to_fit(screen: Size<f64, Logical>, window: Size<f64, Logical>) -> Option<f64> {
     let level = f64::min(screen.w / window.w, screen.h / window.h) * WINDOW_FILL;
-    (level > 1.1).then_some(level.min(MAX_WINDOW_LEVEL))
+    (level > MIN_WINDOW_LEVEL).then_some(level.min(MAX_WINDOW_LEVEL))
 }
 
 impl Camera {
@@ -101,7 +108,7 @@ impl Camera {
             end.y.clamp(0., (self.size.h - view.h).max(0.)),
         ));
 
-        if (from - to).abs() < 0.01 {
+        if (from - to).abs() < LEVEL_TOLERANCE {
             self.anchor = end;
             self.on_screen = Point::default();
             let anim = Animation::ease(clock.clone(), 1., 0., 0., DURATION_MS, Curve::EaseOutCubic);
@@ -227,7 +234,7 @@ impl DesktopZoom {
         camera.on_screen = (pos - camera.origin()).upscale(camera.level.value());
         camera.anchor = pos;
         let mut to = (camera.level.to() * factor).min(MAX_LEVEL);
-        if to < 1.05 {
+        if to < MIN_LEVEL {
             to = 1.;
         }
         camera.animate(clock, to);

@@ -26,7 +26,7 @@ index bead904..5498999 100644
              niri_ipc::Action::CenterWindow { id: None } => Self::CenterWindow,
              niri_ipc::Action::CenterWindow { id: Some(id) } => Self::CenterWindowById(id),
 diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
-index c4ba9e5..928b22c 100644
+index c4ba9e5..9faf9cc 100644
 --- a/niri-ipc/src/lib.rs
 +++ b/niri-ipc/src/lib.rs
 @@ -635,6 +635,20 @@ pub enum Action {
@@ -68,7 +68,17 @@ index c4ba9e5..928b22c 100644
  }
  
  /// Output actions that niri can perform.
-@@ -2223,7 +2248,9 @@ impl FromStr for ColumnDisplay {
+@@ -1679,6 +1704,9 @@ pub struct Window {
+     pub is_floating: bool,
+     /// Whether this window requests your attention.
+     pub is_urgent: bool,
++    /// Whether this window was asked to close and its program doesn't answer.
++    #[serde(default)]
++    pub is_unresponsive: bool,
+     /// Position- and size-related properties of the window.
+     pub layout: WindowLayout,
+     /// Timestamp when the window was most recently focused.
+@@ -2223,7 +2251,9 @@ impl FromStr for ColumnDisplay {
          match s {
              "normal" => Ok(Self::Normal),
              "tabbed" => Ok(Self::Tabbed),
@@ -103,19 +113,50 @@ index 75a8648..f37f4fb 100644
  
          // Hand them over to winit.
          let res = {
+diff --git a/src/handlers/mod.rs b/src/handlers/mod.rs
+index 4e960f5..7e9e2b8 100644
+--- a/src/handlers/mod.rs
++++ b/src/handlers/mod.rs
+@@ -706,8 +706,10 @@ impl ForeignToplevelHandler for State {
+     }
+ 
+     fn close(&mut self, wl_surface: WlSurface) {
+-        if let Some((mapped, _)) = self.niri.layout.find_window_and_output(&wl_surface) {
+-            mapped.toplevel().send_close();
++        let found = self.niri.layout.find_window_and_output(&wl_surface);
++        let toplevel = found.map(|(mapped, _)| mapped.toplevel().clone());
++        if let Some(toplevel) = toplevel {
++            self.close_window(&toplevel);
+         }
+     }
+ 
 diff --git a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
-index d553e3b..5f24c02 100644
+index d553e3b..550d4ff 100644
 --- a/src/handlers/xdg_shell.rs
 +++ b/src/handlers/xdg_shell.rs
-@@ -29,6 +29,7 @@ use smithay::wayland::input_method::InputMethodSeat;
+@@ -29,8 +29,9 @@ use smithay::wayland::input_method::InputMethodSeat;
  use smithay::wayland::shell::kde::decoration::{KdeDecorationHandler, KdeDecorationState};
  use smithay::wayland::shell::wlr_layer::{self, Layer};
  use smithay::wayland::shell::xdg::decoration::XdgDecorationHandler;
 +use smithay::wayland::shell::xdg::dialog::XdgDialogHandler;
  use smithay::wayland::shell::xdg::{
-     PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+-    PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
++    PopupSurface, PositionerState, ShellClient, ToplevelSurface, XdgShellHandler, XdgShellState,
      XdgToplevelSurfaceData,
-@@ -158,7 +159,9 @@ impl XdgShellHandler for State {
+ };
+ use smithay::wayland::xdg_foreign::{XdgForeignHandler, XdgForeignState};
+@@ -52,6 +53,10 @@ impl XdgShellHandler for State {
+         &mut self.niri.xdg_shell_state
+     }
+ 
++    fn client_pong(&mut self, client: ShellClient) {
++        self.client_answered(&client);
++    }
++
+     fn new_toplevel(&mut self, surface: ToplevelSurface) {
+         let wl_surface = surface.wl_surface().clone();
+         let unmapped = Unmapped::new(Window::new_wayland_window(surface));
+@@ -158,7 +163,9 @@ impl XdgShellHandler for State {
  
          match &start_data {
              AnyStartData::Pointer(_) => {
@@ -126,7 +167,7 @@ index d553e3b..5f24c02 100644
                      pointer.set_grab(self, grab, serial, Focus::Clear);
                  }
              }
-@@ -982,6 +985,9 @@ impl XdgShellHandler for State {
+@@ -982,6 +989,9 @@ impl XdgShellHandler for State {
      }
  }
  
@@ -137,7 +178,7 @@ index d553e3b..5f24c02 100644
      fn new_decoration(&mut self, toplevel: ToplevelSurface) {
          // If we want CSD, we hide this global altogether.
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index f7660b6..7e56c6f 100644
+index f7660b6..cf1750d 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
 @@ -78,6 +78,7 @@ pub mod scroll_tracker;
@@ -148,7 +189,29 @@ index f7660b6..7e56c6f 100644
  
  use backend_ext::{NiriInputBackend as InputBackend, NiriInputDevice as _};
  
-@@ -2018,6 +2019,13 @@ impl State {
+@@ -1138,14 +1139,17 @@ impl State {
+                 }
+             }
+             Action::CloseWindow => {
+-                if let Some(mapped) = self.niri.layout.focus() {
+-                    mapped.toplevel().send_close();
++                let focus = self.niri.layout.focus().map(|m| m.toplevel().clone());
++                if let Some(toplevel) = focus {
++                    self.close_window(&toplevel);
+                 }
+             }
+             Action::CloseWindowById(id) => {
+                 let id = MappedId::specific(id);
+-                if let Some((mapped, _)) = self.niri.find_mapped_output_by_id(id) {
+-                    mapped.toplevel().send_close();
++                let mapped = self.niri.find_mapped_output_by_id(id);
++                let toplevel = mapped.map(|(mapped, _)| mapped.toplevel().clone());
++                if let Some(toplevel) = toplevel {
++                    self.close_window(&toplevel);
+                 }
+             }
+             Action::FullscreenWindow => {
+@@ -2018,6 +2022,13 @@ impl State {
                  // FIXME: granular
                  self.niri.queue_redraw_all();
              }
@@ -162,7 +225,16 @@ index f7660b6..7e56c6f 100644
              Action::SwitchPresetColumnWidth => {
                  self.niri.layout.toggle_width(true);
              }
-@@ -3092,8 +3100,21 @@ impl State {
+@@ -2876,7 +2887,7 @@ impl State {
+                     if let Some(id) = self.niri.window_mru_ui.current_window_id() {
+                         if let Some(w) = self.niri.find_window_by_id(id) {
+                             if let Some(tl) = w.toplevel() {
+-                                tl.send_close();
++                                self.close_window(tl);
+                             }
+                         }
+                     }
+@@ -3092,8 +3103,21 @@ impl State {
  
          let pos = pointer.current_location();
  
@@ -185,7 +257,7 @@ index f7660b6..7e56c6f 100644
  
          // We received an event for the regular pointer, so show it now.
          self.niri.pointer_visibility = PointerVisibility::Visible;
-@@ -3343,11 +3364,19 @@ impl State {
+@@ -3343,11 +3367,19 @@ impl State {
          }) else {
              return;
          };
@@ -205,7 +277,7 @@ index f7660b6..7e56c6f 100644
          if let Some(output) = self.niri.screenshot_ui.selection_output() {
              let geom = self.niri.global_space.output_geometry(output).unwrap();
              let point = (pos - geom.loc.to_f64())
-@@ -3460,6 +3489,12 @@ impl State {
+@@ -3460,6 +3492,12 @@ impl State {
          let button_code = event.button_code();
  
          let button_state = event.state();
@@ -218,7 +290,7 @@ index f7660b6..7e56c6f 100644
  
          let mod_key = self.backend.mod_key(&self.niri.config.borrow());
  
-@@ -3468,6 +3503,13 @@ impl State {
+@@ -3468,6 +3506,13 @@ impl State {
          let mod_down = modifiers.contains(mod_key.to_modifiers());
  
          if ButtonState::Released == button_state {
@@ -232,7 +304,7 @@ index f7660b6..7e56c6f 100644
              if let Some(bind) = self.niri.pending_mouse_release_binds.remove(&button_code) {
                  self.niri.suppressed_buttons.remove(&button_code);
                  self.handle_bind(bind, false, event.time());
-@@ -3482,6 +3524,16 @@ impl State {
+@@ -3482,6 +3527,16 @@ impl State {
          if ButtonState::Pressed == button_state {
              self.niri.cancel_interrupted_release_binds();
  
@@ -249,7 +321,7 @@ index f7660b6..7e56c6f 100644
              let mut is_mru_open = false;
              if let Some(mru_output) = self.niri.window_mru_ui.output() {
                  is_mru_open = true;
-@@ -3538,6 +3590,13 @@ impl State {
+@@ -3538,6 +3593,13 @@ impl State {
                  }
              }
  
@@ -263,7 +335,7 @@ index f7660b6..7e56c6f 100644
              // We received an event for the regular pointer, so show it now.
              self.niri.pointer_visibility = PointerVisibility::Visible;
              self.niri.tablet_cursor_location = None;
-@@ -3828,6 +3887,16 @@ impl State {
+@@ -3828,6 +3890,17 @@ impl State {
              vertical_amount_v120.unwrap_or(0.0) / 120. * 15.
          });
  
@@ -273,14 +345,15 @@ index f7660b6..7e56c6f 100644
 +            && !self.niri.is_locked()
 +            && self.niri.desktop_zoom.level() > 1.
 +        {
-+            self.zoom_desktop(1.25_f64.powf(-vertical_amount / 15.));
++            let notches = -vertical_amount / window_zoom::WHEEL_NOTCH;
++            self.zoom_desktop(window_zoom::WHEEL_ZOOM.powf(notches));
 +            return;
 +        }
 +
          // Check the contents before updating them as pointer binds are supposed to act on the
          // previous focus.
          //
-@@ -4972,6 +5041,39 @@ impl State {
+@@ -4972,6 +5045,39 @@ impl State {
          evt: &impl AbsolutePositionEvent<I>,
      ) -> Option<Point<f64, Logical>> {
          self.compute_absolute_location(evt, self.niri.output_for_touch())
@@ -320,6 +393,26 @@ index f7660b6..7e56c6f 100644
      }
  
      fn on_touch_down<I: InputBackend>(&mut self, evt: I::TouchDownEvent) {
+diff --git a/src/ipc/server.rs b/src/ipc/server.rs
+index fa80d43..5dc2e50 100644
+--- a/src/ipc/server.rs
++++ b/src/ipc/server.rs
+@@ -531,6 +531,7 @@ fn make_ipc_window(
+         is_focused: mapped.is_focused(),
+         is_floating: mapped.is_floating(),
+         is_urgent: mapped.is_urgent(),
++        is_unresponsive: mapped.is_unresponsive(),
+         layout,
+         focus_timestamp: mapped.get_focus_timestamp().map(Timestamp::from),
+     })
+@@ -725,6 +726,7 @@ impl State {
+             let workspace_id = ws_id.map(|id| id.get());
+             let mut changed =
+                 ipc_win.workspace_id != workspace_id || ipc_win.is_floating != mapped.is_floating();
++            changed |= ipc_win.is_unresponsive != mapped.is_unresponsive();
+ 
+             changed |= with_toplevel_role(mapped.toplevel(), |role| {
+                 ipc_win.title != role.title || ipc_win.app_id != role.app_id
 diff --git a/src/layout/mod.rs b/src/layout/mod.rs
 index 52b9089..08613c0 100644
 --- a/src/layout/mod.rs
@@ -368,7 +461,7 @@ index 52b9089..08613c0 100644
              f64::clamp(pointer_offset_within_window.x / window_size.w, 0., 1.),
              f64::clamp(pointer_offset_within_window.y / window_size.h, 0., 1.),
 diff --git a/src/layout/scrolling.rs b/src/layout/scrolling.rs
-index 045722b..ff46ee9 100644
+index 045722b..2a54da3 100644
 --- a/src/layout/scrolling.rs
 +++ b/src/layout/scrolling.rs
 @@ -7,10 +7,12 @@ use niri_config::utils::MergeWith as _;
@@ -1261,7 +1354,7 @@ index 045722b..ff46ee9 100644
              let mut pos = origin;
  
              if center {
-@@ -5601,6 +6061,22 @@ impl<W: LayoutElement> Column<W> {
+@@ -5601,6 +6061,24 @@ impl<W: LayoutElement> Column<W> {
                  assert!(self.options.layout.preset_window_heights.len() > idx);
              }
  
@@ -1270,7 +1363,9 @@ index 045722b..ff46ee9 100644
 +                let area = self.dwindle_area();
 +                let end = place.loc + place.size.to_point();
 +                let area_end = area.loc + area.size.to_point();
-+                let deep = place.size.w < 30. || place.size.h < 30.;
++                // After many splits, places stop getting smaller and may not fit in the area.
++                const TOO_SMALL: f64 = 30.;
++                let deep = place.size.w < TOO_SMALL || place.size.h < TOO_SMALL;
 +                assert!(
 +                    deep || (place.loc.x >= area.loc.x - 1.
 +                        && place.loc.y >= area.loc.y - 1.
@@ -1573,7 +1668,7 @@ index 571b915..d4fe885 100644
                      let mut edges = ResizeEdge::empty();
                      if pos_within_tile.x < size.w / 3. {
 diff --git a/src/lib.rs b/src/lib.rs
-index d516838..ffa7d01 100644
+index d516838..68ac5eb 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -9,6 +9,7 @@ pub mod cli;
@@ -1584,6 +1679,14 @@ index d516838..ffa7d01 100644
  pub mod frame_clock;
  pub mod handlers;
  pub mod input;
+@@ -22,6 +23,7 @@ pub mod rubber_band;
+ #[cfg(feature = "xdp-gnome-screencast")]
+ pub mod screencasting;
+ pub mod ui;
++pub mod unresponsive;
+ pub mod utils;
+ pub mod window;
+ 
 diff --git a/src/niri.rs b/src/niri.rs
 index d89cfd2..7651ff7 100644
 --- a/src/niri.rs
@@ -1715,7 +1818,7 @@ index d89cfd2..7651ff7 100644
  
              // Also keep redrawing if the current cursor is animated.
 diff --git a/src/window/mapped.rs b/src/window/mapped.rs
-index 3d9d36a..b342543 100644
+index 3d9d36a..b6f735f 100644
 --- a/src/window/mapped.rs
 +++ b/src/window/mapped.rs
 @@ -63,6 +63,9 @@ pub struct Mapped {
@@ -1728,7 +1831,17 @@ index 3d9d36a..b342543 100644
      /// Pre-commit hook that we have on all mapped toplevel surfaces.
      pre_commit_hook: HookId,
  
-@@ -299,10 +302,16 @@ impl Mapped {
+@@ -94,6 +97,9 @@ pub struct Mapped {
+     /// Whether this has an urgent indicator.
+     is_urgent: bool,
+ 
++    /// Whether it was asked to close and its program doesn't answer.
++    is_unresponsive: bool,
++
+     /// Whether this window has the keyboard focus.
+     is_focused: bool,
+ 
+@@ -299,10 +305,16 @@ impl Mapped {
      pub fn new(window: Window, rules: ResolvedWindowRules, hook: HookId, config: &Config) -> Self {
          let surface = window.wl_surface().expect("no X11 support");
          let credentials = get_credentials_for_surface(&surface);
@@ -1745,7 +1858,15 @@ index 3d9d36a..b342543 100644
              pre_commit_hook: hook,
              rules,
              need_to_recompute_rules: false,
-@@ -388,6 +397,10 @@ impl Mapped {
+@@ -310,6 +322,7 @@ impl Mapped {
+             needs_frame_callback: false,
+             offscreen_data: RefCell::new(None),
+             is_urgent: false,
++            is_unresponsive: false,
+             is_focused: false,
+             is_active_in_column: true,
+             is_floating: false,
+@@ -388,6 +401,10 @@ impl Mapped {
          self.credentials.as_ref()
      }
  
@@ -1756,6 +1877,21 @@ index 3d9d36a..b342543 100644
      pub fn offscreen_data(&self) -> Ref<'_, Option<OffscreenData>> {
          self.offscreen_data.borrow()
      }
+@@ -628,6 +645,14 @@ impl Mapped {
+         self.is_urgent
+     }
+ 
++    pub fn set_unresponsive(&mut self, unresponsive: bool) {
++        self.is_unresponsive = unresponsive;
++    }
++
++    pub fn is_unresponsive(&self) -> bool {
++        self.is_unresponsive
++    }
++
+     /// Returns the physical bbox needed to fit a screenshot of this window.
+     pub fn capture_bbox(&self, scale: Scale<f64>) -> Rectangle<i32, Physical> {
+         self.window.bbox_with_popups().to_physical_precise_up(scale)
 diff --git a/src/window/mod.rs b/src/window/mod.rs
 index dfb5850..cfd6678 100644
 --- a/src/window/mod.rs

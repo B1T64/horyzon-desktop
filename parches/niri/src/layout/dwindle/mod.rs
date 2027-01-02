@@ -11,10 +11,14 @@ pub use self::slot::Slot;
 
 mod slot;
 
+/// Each half of a split keeps at least this part of it.
 const MIN_RATIO: f64 = 0.05;
 
 /// How much longer the other side must be to split a space the other way.
 const TURN: f64 = 1.3;
+
+/// Edges closer than this are at the same distance, in logical pixels.
+const EDGE_TOLERANCE: f64 = 0.5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Side {
@@ -417,11 +421,12 @@ pub fn neighbor(
         };
         let distance = a.0 - along.1;
         let shared = f64::min(c.1, across.1) - f64::max(c.0, across.0);
-        if idx == from || distance < -0.5 || shared <= 0. {
+        if idx == from || distance < -EDGE_TOLERANCE || shared <= 0. {
             continue;
         }
         let closer = |(_, d, s): (usize, f64, f64)| {
-            distance < d - 0.5 || (distance < d + 0.5 && shared > s)
+            distance < d - EDGE_TOLERANCE
+                || (distance < d + EDGE_TOLERANCE && shared > s)
         };
         if best.is_none_or(closer) {
             best = Some((idx, distance, shared));

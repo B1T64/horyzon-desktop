@@ -6,6 +6,7 @@
 #include "buscar/calculo.hpp"
 #include "motor.hpp"
 #include "base/texto.hpp"
+#include <csignal>
 #include <fcntl.h>
 #include <fstream>
 #include <iterator>
@@ -14,6 +15,7 @@
 
 // Acá adentro nadie cierra ni abre programas: un pedido inventado al azar podría nombrar uno de verdad.
 extern "C" int kill(pid_t, int) noexcept { return 0; }
+extern "C" int pidfd_send_signal(int, int, siginfo_t *, unsigned) noexcept { return 0; }
 extern "C" pid_t fork() noexcept { return -1; }
 
 using namespace horyzon;

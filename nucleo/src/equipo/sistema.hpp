@@ -6,6 +6,8 @@
 #include <string>
 
 namespace horyzon {
+bool propio(const std::string &programa); // del escritorio: cerrarlo sería cerrar todo
+
 // Procesador, memoria y temperaturas. Una muestra cuesta tres lecturas de archivo; nadie la pide con un juego en pantalla.
 class Sistema {
 public:

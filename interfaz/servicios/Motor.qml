@@ -141,6 +141,7 @@ Singleton {
             else Avisos.nota("Ya estaba ordenado", "", "view-grid-symbolic", false);
             break;
         case "memoria": faltaMemoria(m.quedan, m.programa); break;
+        case "noContesta": noContesta(m.proceso, m.titulo, m.icono); break;
         case "sinLuz": Noche.sirve = false; break;
         case "complementos": case "complemento": case "permiso": Complementos.leer(m); break;
         case "pantallas": Pantallas.leer(m); break;
@@ -152,6 +153,10 @@ Singleton {
         const cerrar = programa ? [{ identifier: "cerrar", text: "Cerrar " + programa.titulo, invoke: () => pedir("terminar", { nombre: programa.nombre, procesos: programa.procesos }) }] : [];
         const consejo = programa ? "Lo que más ocupa es " + programa.titulo + ", con " + gb(programa.mb / Catalogo.kb) + ". Guardá lo que tengas abierto ahí antes de cerrarlo." : "Cerrá algo que no uses.";
         Avisos.nota("Queda poca memoria: " + gb(quedan), consejo, programa?.icono || "dialog-warning-symbolic", true, null, cerrar);
+    }
+    function noContesta(proceso: int, titulo: string, icono: string): void { // nunca se fuerza solo
+        Avisos.nota("No responde: " + titulo, "Le pediste que se cierre y no contesta. Forzar cierra el programa con todas sus ventanas, y perdés lo que no guardaste.", icono || "dialog-warning-symbolic", true, null,
+            [{ identifier: "forzar", text: "Forzar", invoke: () => pedir("forzar", { proceso }) }, { identifier: "esperar", text: "Esperar", invoke: () => {} }]);
     }
     function musica(que: string): void {
         const m = Sonido.musica;

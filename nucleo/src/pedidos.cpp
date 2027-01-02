@@ -148,16 +148,19 @@ void Motor::dejarPantalla(const json &) {
     if (const json elegido = prueba_.dejar(); !elegido.is_null()) ajustar({{"parche", elegido}});
     decirPantallas();
 }
-void Motor::forzar(const json &p) {
+void Motor::forzar(const json &p) { // por ventana, o por el proceso que se avisó que no contesta
+    if (p.contains("proceso")) {
+        if (!cierre_.forzar(p["proceso"])) decir({{"tipo", "nota"}, {"titulo", "No hizo falta forzarlo"}, {"texto", "Volvió a contestar o ya se cerró"}, {"icono", "dialog-information"}});
+        return;
+    }
     const auto i = estado_.ventanas.find(p.at("id"));
-    if (i == estado_.ventanas.end() || i->second.proceso <= 1) return;
-    std::string programa; // Linux corta este nombre a las 15 letras: entero es xwayland-satellite
-    std::getline(std::ifstream("/proc/" + std::to_string(i->second.proceso) + "/comm"), programa);
-    if (programa != "xwayland-satell") { kill(i->second.proceso, SIGKILL); return; }
-    // Las ventanas X11 figuran todas con el proceso del traductor: matarlo las cerraría a todas.
+    if (i == estado_.ventanas.end()) return;
+    if (!esTraductor(i->second.proceso)) { if (!cierre_.forzarVentana(i->first)) noSePuedeForzar(); return; }
+    // Las ventanas X11 figuran todas con el proceso del traductor. El verdadero lo dice él cuando se le pide cerrar esa.
+    cierre_.esperarX11(i->second, Reloj::now());
     ordenar(ordenes::cerrar(i->first));
-    decir({{"tipo", "nota"}, {"titulo", "Le pedí que se cierre"}, {"texto", "A este programa no se lo puede forzar sin cerrar otros"}, {"icono", "dialog-warning"}});
 }
+void Motor::noSePuedeForzar() { decir({{"tipo", "nota"}, {"titulo", "No se puede forzar"}, {"texto", "No se sabe de qué programa es la ventana, o es parte del escritorio"}, {"icono", "dialog-warning"}}); }
 namespace {
 std::string nombreDeGrupo(std::string_view s) { // una línea, sin espacios de sobra y corta
     std::string r;
@@ -215,6 +218,7 @@ const Motor::Pedidos &Motor::pedidos() {
         {"agrandar", aVentana("MaximizeWindowToEdges")}, {"flotar", aVentana("ToggleWindowFloating")}, {"completa", aVentana("FullscreenWindow")},
         {"acercar", [](M &m, J &p) { m.ordenar(ordenes::accion("ToggleWindowZoom", {{"id", p.contains("id") ? p["id"] : json()}})); }},
         {"cerrar", [](M &m, J &p) { m.ordenar(ordenes::cerrar(p.at("id"))); }},
+        {"cierreX11", [](M &m, J &p) { m.cierre_.deX11(p.at("dato"), Reloj::now()); }}, // lo cuenta parches/satelite
         {"miniaturas", [](M &m, J &p) { if (!m.retratista_) m.retratista_ = std::make_unique<Retratista>(m.copias_); m.retratista_->pedir(p.at("ids"), p.value("ancho", Retratista::ancho), p.value("alto", Retratista::alto)); }},
         // El cajón
         {"cajon", [](M &m, J &p) { m.cajon_.alternar(p.at("dato")); }},

@@ -14,12 +14,13 @@ corre() { pgrep -fxc "(/bin/sh )?$T/estado/horyzon/complementos/$1/$1"; }
 pieza() { local d=$T/datos/horyzon/complementos/$1; mkdir -p "$d"; printf '{"api":1,"nombre":"%s","icono":"%s","programa":"%s"}' "$2" "$3" "$1" > "$d/pieza.json"; { echo '#!/bin/sh'; cat; } > "$d/$1"; chmod +x "$d/$1"; }
 acepta() { pide "{\"hace\":\"complemento\",\"id\":\"$1\",\"que\":\"preparar\"}"; pide "{\"hace\":\"complemento\",\"id\":\"$1\",\"que\":\"aceptar\"}"; pide '{"hace":"complementosHay"}'; sleep .4; }
 barra() { pide "{\"hace\":\"ajustar\",\"parche\":{\"barra\":{\"borde\":\"arriba\",\"lejos\":8,\"izquierda\":[$1],\"medio\":[\"hora\"],\"derecha\":[\"otro:dolar\"]}}}"; }
+# El botón está al final de la tarjeta; de arriba hacia abajo, lo demás no hace nada.
+permite() { local y; for y in $(seq 290 12 530); do [ "$(capa complemento)" = 0 ] && break; pulsa 1128 $y; sleep .3; done; }
 gasto() { awk '{print $14+$15}' "/proc/$1/stat"; }
 
 hasta "sin permiso no corre" "corre dolar" 0
 DOLAR="1886 27"; pulsa $DOLAR; hasta "tocarla muestra qué pide" "capa complemento" 1; sleep .5; foto 1-permiso
-# El botón está al final de la tarjeta; de arriba hacia abajo, lo demás no hace nada.
-for y in 350 362 374 386 398 410 422; do [ "$(capa complemento)" = 0 ] && break; pulsa 1128 $y; sleep .3; done
+permite
 hasta "con el permiso, corre" "corre dolar" 1; hasta "la tarjeta se cierra" "capa complemento" 0
 mover 960 700; sleep 2; foto 2-dolar; pulsa 1870 27; sleep 1; foto 3-compra; mover 1872 29; sleep 1; foto 4-globo; mover 960 700
 hasta "pidió la dirección exacta" "grep -c 'GET /v1/dolares/blue ' '$T/web.log'" 1
@@ -51,6 +52,7 @@ a=$(gasto "$M"); b=$(gasto "$I"); command sleep 5; a=$(($(gasto "$M")-a)); b=$((
 [ $a -lt 50 ]; hasta "sin gastarle procesador al motor" "echo $?" 0
 [ "$(motor) $(interfaz)" = "$M $I" ]; hasta "motor e interfaz son los mismos" "echo $?" 0
 
+hasta "no hay ninguna tarjeta abierta" "capa complemento" 0
 barra '"otro:cuelga","otro:html","otro:nueva"'; hasta "al agregar una sin permiso, pregunta sola" "capa complemento" 1; sleep .5; foto 7-nueva
 wtype -k Escape; hasta "decir que no la deja sin correr" "corre nueva" 0; hasta "y las que saqué se cierran" "corre inunda" 0
 
@@ -58,11 +60,13 @@ horyzon mostrar bloqueo; hasta "con la pantalla bloqueada no corre ninguna" "pgr
 
 echo '# otra versión' >> "$T/datos/horyzon/complementos/html/html"; kill $(interfaz); sleep 3.5
 hasta "la que cambió no corre sin preguntar" "corre html" 0; hasta "las demás sí" "corre dolar" 1; foto 8-cambio
+hasta "al arrancar no vuelve a pedir un permiso ya dado" "capa complemento" 0
 
 # Un sitio de nombre larguísimo se tiene que ver entero: el dueño de verdad es lo último.
 pieza larga Larga list-add-symbolic <<< 'read x'
 python3 -c "import json,sys; f=sys.argv[1]; j=json.load(open(f)); j['internet']=['https://dolarapi.com.'+'a'*60+'.'+'b'*40+'.otro.com/v1']; json.dump(j,open(f,'w'))" "$T/datos/horyzon/complementos/larga/pieza.json"
-barra '"otro:larga"'; hasta "pregunta por la del sitio largo" "capa complemento" 1; sleep .5; foto 10-largo; wtype -k Escape; sleep .5
+barra '"otro:larga"'; hasta "pregunta por la del sitio largo" "capa complemento" 1; sleep .5; foto 10-largo
+permite; hasta "y era la tarjeta de esa" "corre larga" 1
 
 # Sin el servidor no hay datos: lo dice y no se cae.
 kill "$(pgrep -f 'http.server 18765' | head -1)"; kill $(interfaz); sleep 4; pulsa 1886 27 der; hasta "sin internet sigue, y lo cuenta" "corre dolar" 1; sleep .5; foto 9-sininternet

@@ -20,6 +20,9 @@ use smithay::backend::renderer::{Bind, Color32F};
 use smithay::output::Output;
 use smithay::reexports::wayland_server::Display;
 
+/// Cada cuánto se dibujan las pantallas: unas 30 veces por segundo.
+const CUADRO: Duration = Duration::from_millis(33);
+
 fn medida(t: &str) -> Option<(u16, u16)> {
     let (a, b) = t.split_once('x')?;
     Some((a.parse().ok()?, b.parse().ok()?))
@@ -107,7 +110,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let r = rastros.entry(o.user_data().get::<OutputName>().unwrap().connector.clone()).or_insert_with(|| OutputDamageTracker::from_output(&o));
             dibujar(s, &o, r);
         }
-        TimeoutAction::ToDuration(Duration::from_millis(33))
+        TimeoutAction::ToDuration(CUADRO)
     })?;
     vueltas.run(None, &mut s, |s| s.refresh_and_flush_clients())?;
     Ok(())

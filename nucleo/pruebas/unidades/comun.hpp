@@ -8,9 +8,20 @@
 #include <fstream>
 #include <rapidcheck.h>
 #include <string>
+extern "C" {
+#include <sys/pidfd.h>
+}
 #include <unistd.h>
 
 using Catch::Approx;
+
+// Forzar un programa usa su ficha (pidfd). valgrind todavía no conoce esa llamada: ahí se saltea lo que la necesita.
+inline void hacenFaltaFichas() {
+    const int f = pidfd_open(getpid(), 0);
+    const bool anda = f >= 0 && !pidfd_send_signal(f, 0, nullptr, 0); // la señal 0 solo pregunta
+    if (f >= 0) close(f);
+    if (!anda) SKIP("este sistema no deja mandar señales por pidfd");
+}
 
 struct Carpeta { // vacía y propia de la prueba
     std::filesystem::path r = std::filesystem::temp_directory_path() / ("horyzon-prueba-" + std::to_string(getpid()));

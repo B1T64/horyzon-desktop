@@ -24,6 +24,14 @@ Singleton {
     property bool falta: false // pediste otro y justo se estaba dibujando
     property bool anda: true // sin placa no se insiste
 
+    readonly property int minuto: 60000
+    readonly property int esperaMirar: 30000        // ms: cada cuánto se fija si toca cambiar
+    readonly property int tope: 180                 // segundos: si dibujar tarda más, se corta y queda el que estaba
+    readonly property int puntosMuchos: 3e6         // desde ahí (más que 1440p no; 4K sí) alcanza con menos vueltas: los puntos son más chicos
+    readonly property int vueltas: 24
+    readonly property int vueltasMenos: 16
+    readonly property real descanso: 0.3            // cuánto para entre pedazo y pedazo, respecto de lo que tardó: más alto, más lento y menos calor
+
     function nuevo(): void {
         mirarSol();
         const listo = listos[momento];
@@ -50,8 +58,8 @@ Singleton {
         const s = [...Quickshell.screens].map(x => [Math.round(x.width * x.devicePixelRatio), Math.round(x.height * x.devicePixelRatio)]).sort((a, b) => b[0] * b[1] - a[0] * a[1])[0];
         if (!s) return;
         pincel.archivo = archivo; pincel.para = para;
-        pincel.command = ["sh", "-c", 'd=$1; n=$2; p=$3; shift 3; mkdir -p "$d" && timeout 180 nice -n 19 "$p" "$n" "$@" && { [ -n "$0" ] || ' + limpiar + '; }', para, archivo.replace(/[^/]+$/, ""), archivo, (Quickshell.env("HORYZON_MOTOR") ?? dibujos + "../bin/horyzon") + "-fondo",
-            "ancho=" + s[0], "alto=" + s[1], "lat=" + lugar.lat, "lon=" + lugar.lon, "cuando=" + Math.floor(cuando / 1000), "semilla=" + /(\d+)-\d+\.jpg$/.exec(archivo)[1], "muestras=" + (s[0] * s[1] > 3e6 ? 16 : 24), "descanso=0.3"];
+        pincel.command = ["sh", "-c", 'd=$1; n=$2; p=$3; t=$4; shift 4; mkdir -p "$d" && timeout "$t" nice -n 19 "$p" "$n" "$@" && { [ -n "$0" ] || ' + limpiar + '; }', para, archivo.replace(/[^/]+$/, ""), archivo, (Quickshell.env("HORYZON_MOTOR") ?? dibujos + "../bin/horyzon") + "-fondo", tope,
+            "ancho=" + s[0], "alto=" + s[1], "lat=" + lugar.lat, "lon=" + lugar.lon, "cuando=" + Math.floor(cuando / 1000), "semilla=" + /(\d+)-\d+\.jpg$/.exec(archivo)[1], "muestras=" + (s[0] * s[1] > puntosMuchos ? vueltasMenos : vueltas), "descanso=" + descanso];
         pincel.running = true;
     }
     Process {
@@ -69,8 +77,8 @@ Singleton {
     // Mira la hora cada tanto en vez de esperar tres horas seguidas: así también cuenta el tiempo suspendida. Con algo en pantalla completa no se ve, y espera.
     Timer {
         running: raiz.cada >= 0 && inicio.leido && !Motor.juego && !Motor.completa
-        repeat: true; interval: 30000; triggeredOnStart: true
-        onTriggered: if (!raiz.hecha || raiz.cada && Math.abs(Date.now() - raiz.hecha) >= raiz.cada * 60000) raiz.nuevo(); else if (raiz.anda && !pincel.running) raiz.reponer()
+        repeat: true; interval: Number(Quickshell.env("HORYZON_FONDO_CADA")) || raiz.esperaMirar; triggeredOnStart: true
+        onTriggered: if (!raiz.hecha || raiz.cada && Math.abs(Date.now() - raiz.hecha) >= raiz.cada * raiz.minuto) raiz.nuevo(); else if (raiz.anda && !pincel.running) raiz.reponer()
     }
     // Todo lo que hay que saber antes de mostrar algo, de una sola vez: qué hay puesto, qué hay listo y dónde estamos, según la zona horaria (no pregunta nada a internet).
     Process {
@@ -92,22 +100,25 @@ Singleton {
 
     // ---- Dónde está el sol
     readonly property var momentos: [[20, "dia"], [4, "tarde"], [-0.5, "puesta"], [-3.5, "arrebol"], [-7, "crepusculo"], [-90, "noche"]] // desde qué altura del sol, en grados
+    // La cuenta corta del Almanaque Astronómico: se equivoca en centésimas de grado. Días desde el 1-1-2000 a mediodía; ángulos en grados, la hora en horas.
     function alturaSol(cuando: var, lat: real, lon: real): real {
         const r = Math.PI / 180, dia = cuando.getTime() / 86400000 - 10957.5, g = (357.529 + 0.98560028 * dia) * r;
         const l = (280.459 + 0.98564736 * dia + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * r, e = 23.439 * r;
         const hora = (18.697374558 + 24.06570982441908 * dia) * 15 * r + lon * r - Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l));
         return Math.asin(Math.sin(lat * r) * Math.sin(e) * Math.sin(l) + Math.cos(lat * r) * Math.cos(Math.asin(Math.sin(e) * Math.sin(l))) * Math.cos(hora)) / r;
     }
-    readonly property var lugar: Motor.ajustes.clima ?? zona ?? { lat: 0, lon: -new Date().getTimezoneOffset() / 4 }
+    readonly property int minutosPorGrado: 4 // lo que tarda la Tierra en girar un grado
+    readonly property var lugar: Motor.ajustes.clima ?? zona ?? { lat: 0, lon: -new Date().getTimezoneOffset() / minutosPorGrado }
     function momentoDe(cuando: var): string { const alto = alturaSol(cuando, lugar.lat, lugar.lon); return momentos.find(m => alto >= m[0])[1]; }
     function mirarSol(): void { momento = momentoDe(new Date()); }
+    readonly property int cadaRato: 4 // minutos
     // Algún rato de las próximas 24 horas en que sea ese momento; 0 si no hay, como la noche en el verano del polo.
     function proxima(cual: string): real {
-        const ratos = Array.from({ length: 360 }, (x, i) => Date.now() + i * 240000).filter(t => momentoDe(new Date(t)) === cual);
+        const ratos = Array.from({ length: 24 * 60 / cadaRato }, (x, i) => Date.now() + i * cadaRato * minuto).filter(t => momentoDe(new Date(t)) === cual);
         return ratos.length ? ratos[Math.floor(Math.random() * ratos.length)] : 0;
     }
     onZonaChanged: mirarSol()
     property var zona: null // { lat, lon }
     property string momento: "noche"
-    Timer { running: !Motor.juego; repeat: true; interval: 120000; triggeredOnStart: true; onTriggered: raiz.mirarSol() }
+    Timer { running: !Motor.juego; repeat: true; interval: 2 * raiz.minuto; triggeredOnStart: true; onTriggered: raiz.mirarSol() }
 }

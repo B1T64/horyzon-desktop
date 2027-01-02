@@ -25,7 +25,7 @@ using Reloj = std::chrono::steady_clock;
 
 // ---- La placa. Se carga al usarla: compilar no pide nada, y si no hay, se avisa y listo.
 #define FUNCIONES(X) X(ActiveTexture) X(AttachShader) X(BindBuffer) X(BindFramebuffer) X(BindTexture) X(BindVertexArray) X(BlendFunc) X(BufferData) X(CheckFramebufferStatus) X(Clear) X(ClearColor) \
-    X(CompileShader) X(CreateProgram) X(CreateShader) X(DeleteTextures) X(Disable) X(DrawArrays) X(DrawArraysInstanced) X(Enable) X(EnableVertexAttribArray) X(Finish) X(FramebufferTexture2D) X(FramebufferTextureLayer) \
+    X(CompileShader) X(CreateProgram) X(CreateShader) X(DeleteFramebuffers) X(DeleteTextures) X(Disable) X(DrawArrays) X(DrawBuffers) X(DrawArraysInstanced) X(Enable) X(EnableVertexAttribArray) X(Finish) X(FramebufferTexture2D) X(FramebufferTextureLayer) \
     X(GenBuffers) X(GenFramebuffers) X(GenTextures) X(GenVertexArrays) X(GetError) X(GetProgramInfoLog) X(GetProgramiv) X(GetShaderInfoLog) X(GetShaderiv) X(GetString) X(GetUniformLocation) X(LinkProgram) X(PixelStorei) X(ReadPixels) \
     X(Scissor) X(ShaderSource) X(GenerateMipmap) X(TexImage2D) X(TexParameteri) X(TexStorage2D) X(TexStorage3D) X(Uniform1f) X(Uniform1i) X(Uniform2f) X(Uniform3f) X(UniformMatrix3fv) X(UseProgram) X(VertexAttribDivisor) X(VertexAttribPointer) X(Viewport)
 #define DECLARAR(n) decltype(&::gl##n) n;
@@ -35,52 +35,61 @@ inline GL gl;
 struct SinPlaca : std::runtime_error { using std::runtime_error::runtime_error; };
 [[noreturn]] inline void mal(const std::string &q) { throw std::runtime_error(q); }
 
-struct Placa {
+// Lo que abre la placa, sin ventana. Igual que GL: se carga al usarlo.
+#define DE_EGL(X) X(GetProcAddress) X(Initialize) X(BindAPI) X(ChooseConfig) X(CreateContext) X(MakeCurrent) X(Terminate) X(GetDisplay)
+#define DECLARAR_EGL(n) decltype(&::egl##n) n = nullptr;
+
+class Placa {
     void *lib;
+    DE_EGL(DECLARAR_EGL)
+    template <class F> bool pedir(F &f, const char *n) const { f = reinterpret_cast<F>(GetProcAddress(n)); return f != nullptr; }
     // Mejor una que no esté mostrando la pantalla, así ni se nota; y una dormida queda para el final: despertarla gasta batería.
+    static constexpr int SinPlacaDeVideo = 9, Dormida = 2;
     static int orden(const char *nodo) {
-        if (!nodo) return 9; // sin nodo: dibuja el procesador
+        if (!nodo) return SinPlacaDeVideo; // sin nodo: dibuja el procesador
         const std::filesystem::path p = "/sys/class/drm/" + std::filesystem::path(nodo).filename().string();
         const auto dice = [](const std::filesystem::path &f) { std::string s; std::ifstream(f) >> s; return s; };
-        int o = dice(p / "device/power/runtime_status") == "suspended" ? 2 : 0; std::error_code e;
+        int o = dice(p / "device/power/runtime_status") == "suspended" ? Dormida : 0; std::error_code e;
         for (const auto &x : std::filesystem::directory_iterator(p, e)) if (dice(x.path() / "status") == "connected") return o + 1;
         return o;
     }
+    // Las que se pueden usar, de la mejor a la peor.
+    std::vector<EGLDisplay> candidatas(int cual, bool programa) const {
+        PFNEGLQUERYDEVICESEXTPROC placas = nullptr; PFNEGLGETPLATFORMDISPLAYEXTPROC pantalla = nullptr; PFNEGLQUERYDEVICESTRINGEXTPROC dato = nullptr;
+        if (!pedir(placas, "eglQueryDevicesEXT") || !pedir(pantalla, "eglGetPlatformDisplayEXT")) return {GetDisplay(EGL_DEFAULT_DISPLAY)};
+        constexpr size_t MaxPlacas = 16; std::array<EGLDeviceEXT, MaxPlacas> p{}; EGLint n = 0;
+        placas(EGLint(p.size()), p.data(), &n); pedir(dato, "eglQueryDeviceStringEXT");
+        std::vector<std::pair<int, EGLDeviceEXT>> v;
+        for (int i = 0; i < n; ++i) { const int o = orden(dato ? dato(p[size_t(i)], EGL_DRM_DEVICE_FILE_EXT) : nullptr); if (cual < 0 ? programa == (o == SinPlacaDeVideo) : cual == i) v.emplace_back(o, p[size_t(i)]); }
+        std::ranges::stable_sort(v, {}, &std::pair<int, EGLDeviceEXT>::first);
+        std::vector<EGLDisplay> d; for (const auto &x : v) d.push_back(pantalla(EGL_PLATFORM_DEVICE_EXT, x.second, nullptr));
+        return d;
+    }
+    bool abrir(EGLDisplay x) const {
+        if (x == EGL_NO_DISPLAY || !Initialize(x, nullptr, nullptr)) return false;
+        BindAPI(EGL_OPENGL_ES_API);
+        const std::array<EGLint, 3> pido{EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_NONE};
+        EGLConfig c = nullptr; EGLint n = 0;
+        ChooseConfig(x, pido.data(), &c, 1, &n);
+        // Prioridad baja: primero el escritorio.
+        for (const bool baja : {true, false}) {
+            const std::array<EGLint, 5> como{EGL_CONTEXT_CLIENT_VERSION, 3, baja ? EGL_CONTEXT_PRIORITY_LEVEL_IMG : EGL_NONE, EGL_CONTEXT_PRIORITY_LOW_IMG, EGL_NONE};
+            const EGLContext k = CreateContext(x, n ? c : nullptr, EGL_NO_CONTEXT, como.data());
+            if (k != EGL_NO_CONTEXT && MakeCurrent(x, EGL_NO_SURFACE, EGL_NO_SURFACE, k)) return true;
+        }
+        Terminate(x); return false;
+    }
+    void cargar() const {
+#define CARGAR(n) if (!pedir(gl.n, "gl" #n)) mal("falta gl" #n);
+        FUNCIONES(CARGAR)
+    }
+
+  public:
     Placa(int cual, bool programa) : lib(dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL)) {
         if (!lib) throw SinPlaca("no hay EGL");
-        const auto de = [&]<class F>(F *, const char *n) { return reinterpret_cast<F *>(dlsym(lib, n)); };
-#define EGL(n) const auto n = de(static_cast<decltype(&::n)>(nullptr), #n)
-        EGL(eglGetProcAddress); EGL(eglInitialize); EGL(eglBindAPI); EGL(eglChooseConfig); EGL(eglCreateContext); EGL(eglMakeCurrent); EGL(eglTerminate); EGL(eglGetDisplay);
-#undef EGL
-        const auto pedir = [&]<class F>(F &f, const char *n) { f = reinterpret_cast<F>(eglGetProcAddress(n)); return f != nullptr; };
-        PFNEGLQUERYDEVICESEXTPROC placas = nullptr; PFNEGLGETPLATFORMDISPLAYEXTPROC pantalla = nullptr;
-        std::vector<EGLDisplay> d;
-        if (pedir(placas, "eglQueryDevicesEXT") && pedir(pantalla, "eglGetPlatformDisplayEXT")) {
-            std::array<EGLDeviceEXT, 16> p{}; EGLint n = 0;
-            placas(EGLint(p.size()), p.data(), &n);
-            PFNEGLQUERYDEVICESTRINGEXTPROC dato = nullptr; pedir(dato, "eglQueryDeviceStringEXT");
-            std::vector<std::pair<int, EGLDeviceEXT>> v;
-            for (int i = 0; i < n; ++i) { const int o = orden(dato ? dato(p[size_t(i)], EGL_DRM_DEVICE_FILE_EXT) : nullptr); if (cual < 0 ? programa == (o == 9) : cual == i) v.emplace_back(o, p[size_t(i)]); }
-            std::ranges::stable_sort(v, {}, &std::pair<int, EGLDeviceEXT>::first);
-            for (const auto &x : v) d.push_back(pantalla(EGL_PLATFORM_DEVICE_EXT, x.second, nullptr));
-        } else d.push_back(eglGetDisplay(EGL_DEFAULT_DISPLAY));
-        for (EGLDisplay x : d) {
-            if (x == EGL_NO_DISPLAY || !eglInitialize(x, nullptr, nullptr)) continue;
-            eglBindAPI(EGL_OPENGL_ES_API);
-            const std::array<EGLint, 3> pido{EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_NONE};
-            EGLConfig c = nullptr; EGLint n = 0;
-            eglChooseConfig(x, pido.data(), &c, 1, &n);
-            // Prioridad baja: primero el escritorio.
-            for (const bool baja : {true, false}) {
-                const std::array<EGLint, 5> como{EGL_CONTEXT_CLIENT_VERSION, 3, baja ? EGL_CONTEXT_PRIORITY_LEVEL_IMG : EGL_NONE, EGL_CONTEXT_PRIORITY_LOW_IMG, EGL_NONE};
-                const EGLContext k = eglCreateContext(x, n ? c : nullptr, EGL_NO_CONTEXT, como.data());
-                if (k == EGL_NO_CONTEXT || !eglMakeCurrent(x, EGL_NO_SURFACE, EGL_NO_SURFACE, k)) continue;
-#define CARGAR(n) if (!pedir(gl.n, "gl" #n)) mal("falta gl" #n);
-                FUNCIONES(CARGAR)
-                return;
-            }
-            eglTerminate(x);
-        }
+#define CARGAR_EGL(n) n = reinterpret_cast<decltype(n)>(dlsym(lib, "egl" #n));
+        DE_EGL(CARGAR_EGL)
+        for (EGLDisplay x : candidatas(cual, programa)) if (abrir(x)) { cargar(); return; }
         throw SinPlaca("ninguna placa sirve");
     }
 };
@@ -97,13 +106,15 @@ inline Tela tela(int w, int h, GLenum como, GLint filtro = GL_LINEAR, GLint bord
     return x;
 }
 
+inline void soltar(const Tela &x) { gl.BindFramebuffer(GL_FRAMEBUFFER, 0); gl.DeleteFramebuffers(1, &x.f); gl.DeleteTextures(1, &x.t); }
+
 class Pasada {
     GLuint p_;
     int unidad_ = 0;
     static std::string leer(const std::string &r) { std::ifstream f(r); if (!f) mal("falta " + r); std::stringstream s; s << f.rdbuf(); return s.str(); }
     // «//+ nombre» trae otro archivo de dibujo a ese lugar.
     static std::string armar(const std::string &dir, const std::string &n) { std::istringstream f(leer(dir + "/" + n + ".glsl")); std::string r; for (std::string l; std::getline(f, l);) r += (l.starts_with("//+ ") ? armar(dir, l.substr(4)) : l) + "\n"; return r; }
-    [[noreturn]] static void queja(auto leerla, GLuint x, const std::string &n) { GLsizei l = 0; std::string e(4000, '\0'); leerla(x, 4000, &l, e.data()); mal(n + ": " + e.substr(0, size_t(l))); }
+    [[noreturn]] static void queja(auto leerla, GLuint x, const std::string &n) { GLsizei l = 0; std::string e(4000, '\0'); leerla(x, GLsizei(e.size()), &l, e.data()); mal(n + ": " + e.substr(0, size_t(l))); }
     static GLuint parte(GLenum tipo, const std::string &s, const std::string &n) {
         const GLuint x = gl.CreateShader(tipo); const char *c = s.c_str(); GLint bien = 0;
         gl.ShaderSource(x, 1, &c, nullptr); gl.CompileShader(x); gl.GetShaderiv(x, GL_COMPILE_STATUS, &bien);
@@ -114,7 +125,7 @@ class Pasada {
   public:
     Pasada(const std::string &dir, const std::string &n, const std::string &vert = "") : p_(gl.CreateProgram()) {
         const std::string v = "#version 300 es\n", c = v + leer(dir + "/comun.glsl");
-        gl.AttachShader(p_, parte(GL_VERTEX_SHADER, vert.empty() ? v + "out vec2 uv; void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(uv * 2. - 1., 0, 1); }" : v + "precision highp float;\n" + leer(dir + "/" + vert), n + " (puntas)"));
+        gl.AttachShader(p_, parte(GL_VERTEX_SHADER, vert.empty() ? v + "out vec2 uv; void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(uv * 2. - 1., 0, 1); }" : v + "precision highp float;\n" + armar(dir, vert), n + " (puntas)"));
         gl.AttachShader(p_, parte(GL_FRAGMENT_SHADER, c + armar(dir, n), n));
         gl.LinkProgram(p_); GLint bien = 0; gl.GetProgramiv(p_, GL_LINK_STATUS, &bien);
         if (!bien) queja(gl.GetProgramInfoLog, p_, n);
@@ -132,9 +143,10 @@ class Pasada {
 
 // Dibuja de a franjas que tardan unos milisegundos, y entre una y otra deja pasar al escritorio.
 inline void deAPoco(const Pasada &p, const Tela &x, double descanso) {
-    static int alto = 8;
+    constexpr double Largo = .006, Corto = .002; constexpr int Empieza = 8, Menos = 2, Mas = 256, AnchoMin = 64; // segundos por pedazo: con más de 6 ms, el escritorio pierde un cuadro; y cuántos renglones
+    static int alto = Empieza;
     gl.Enable(GL_SCISSOR_TEST);
-    const int ancho = std::max(64, x.w / 4);
+    const int ancho = std::max(AnchoMin, x.w / 4);
     for (int y = 0; y < x.h;) {
         const int h = std::min(alto, x.h - y); double peor = 0;
         for (int i = 0; i < x.w; i += ancho) {
@@ -142,7 +154,7 @@ inline void deAPoco(const Pasada &p, const Tela &x, double descanso) {
             const std::chrono::duration<double> d = Reloj::now() - t; peor = std::max(peor, d.count());
             if (descanso > 0) std::this_thread::sleep_for(d * descanso);
         }
-        y += h; alto = std::clamp(peor > .006 ? alto / 2 : peor < .002 ? alto * 2 : alto, 2, 256);
+        y += h; alto = std::clamp(peor > Largo ? alto / 2 : peor < Corto ? alto * 2 : alto, Menos, Mas);
     }
     gl.Disable(GL_SCISSOR_TEST);
 }
@@ -152,7 +164,7 @@ inline void dibujarPuntos(const Puntos &p, const Tela &x, bool sumar) {
     if (p.empty()) return;
     GLuint b = 0, a = 0; gl.GenVertexArrays(1, &a); gl.BindVertexArray(a); gl.GenBuffers(1, &b); gl.BindBuffer(GL_ARRAY_BUFFER, b);
     gl.BufferData(GL_ARRAY_BUFFER, GLsizeiptr(p.size() * sizeof p[0]), p.data(), GL_STATIC_DRAW);
-    for (GLuint i = 0; i < 2; ++i) { gl.EnableVertexAttribArray(i); gl.VertexAttribPointer(i, 4, GL_FLOAT, GL_FALSE, 32, reinterpret_cast<const void *>(uintptr_t(i * 16))); gl.VertexAttribDivisor(i, 1); }
+    for (GLuint i = 0; i < 2; ++i) { gl.EnableVertexAttribArray(i); gl.VertexAttribPointer(i, 4, GL_FLOAT, GL_FALSE, sizeof p[0], reinterpret_cast<const void *>(uintptr_t(i * 16))); gl.VertexAttribDivisor(i, 1); }
     gl.BindFramebuffer(GL_FRAMEBUFFER, x.f); gl.Viewport(0, 0, x.w, x.h); gl.Enable(GL_BLEND); gl.BlendFunc(GL_ONE, sumar ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
     gl.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(p.size())); gl.Disable(GL_BLEND); gl.BindVertexArray(0);
 }

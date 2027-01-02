@@ -14,6 +14,7 @@ Singleton {
     property string cual: ""   // la de la tarjeta
     property string falta: ""  // recién agregada: se pregunta al salir de la edición
     property var vistas: null  // las que ya estaban en la barra
+    property bool sabe: false  // ya llegó la lista: antes, una aceptada parecería nueva
     readonly property var ids: lista.map(x => antes + x.id)
     readonly property var puestas: [...Diseno.barra.izquierda, ...Diseno.barra.medio, ...Diseno.barra.derecha].filter(es).map(suId)
     readonly property bool pausa: Motor.bloqueado || Motor.juego
@@ -28,6 +29,9 @@ Singleton {
     function hacer(id: string, que: string): void { Motor.pedir("complemento", { id, que }); }
     function avisar(): void {
         Motor.pedir("complementos", { puestas, pausa });
+        if (sabe) verNuevas();
+    }
+    function verNuevas(): void {
         const nueva = vistas && puestas.find(x => !vistas.includes(x) && !lista.find(l => l.id === x)?.aceptada);
         vistas = puestas;
         if (nueva) { falta = nueva; preguntar(); }
@@ -42,7 +46,7 @@ Singleton {
     function aceptar(): void { hacer(cual, "aceptar"); mirar(); avisar(); Motor.panel = ""; }
     function probar(): void { hacer(cual, "probar"); avisar(); Motor.panel = ""; }
     function leer(m: var): void {
-        if (m.tipo === "complementos") lista = m.lista;
+        if (m.tipo === "complementos") { lista = m.lista; if (!sabe) { sabe = true; verNuevas(); } }
         else if (m.tipo === "complemento") estados = Object.assign({}, estados, { [m.id]: { muestra: m.muestra, error: m.error } });
         else if (m.id === cual) { permiso = m; Motor.panel = "complemento"; }
     }
@@ -50,7 +54,7 @@ Singleton {
     Component.onCompleted: { mirar(); avisar(); }
     Connections {
         target: Motor
-        function onEmpezo(): void { if (!raiz.lista.length) raiz.mirar(); raiz.avisar(); } // también después de cada cambio en los ajustes
+        function onEmpezo(): void { if (!raiz.sabe) raiz.mirar(); raiz.avisar(); } // también después de cada cambio en los ajustes
         function onPanelChanged(): void { raiz.preguntar(); }
     }
 }

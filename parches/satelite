@@ -3,5 +3,6 @@
 # niri abre esto cuando un programa X11 lo necesita. Usa el traductor arreglado y, si no está compilado, el del sistema.
 aca=$(dirname "$(dirname "$(readlink -f "$0")")")
 export XWLS_MINIMIZE_COMMAND="${XWLS_MINIMIZE_COMMAND:-\"\$HOME/.local/bin/horyzon\" minimizar}"
+export XWLS_CLOSE_COMMAND="${XWLS_CLOSE_COMMAND:-\"\$HOME/.local/bin/horyzon\" cierreX11 \"\$@\"}"
 [ -x "$aca/bin/xwayland-satellite" ] && exec "$aca/bin/xwayland-satellite" "$@"
 exec xwayland-satellite "$@"

@@ -7,6 +7,7 @@
 #include "buscar/aplicaciones.hpp"
 #include "buscar/archivos.hpp"
 #include "ventanas/cajon.hpp"
+#include "ventanas/cierre.hpp"
 #include "ventanas/compositor.hpp"
 #include "equipo/aparatos.hpp"
 #include "equipo/copiado.hpp"
@@ -80,6 +81,7 @@ private:
     void dejarPantalla(const json &p);
     void decirPantallas();
     void forzar(const json &p);
+    void noSePuedeForzar();
     void nombrar(const json &p);
     void abrirGrupo(const json &p);
 
@@ -93,6 +95,7 @@ private:
     struct Aviso { int fd; std::function<void()> atender; short que = POLLIN; };
     std::vector<Aviso> avisos(int puerta);
     int espera() const;
+    void atenderVencidos(); // lo que espera() estaba esperando
     bool callada() const; // la interfaz dejó de dar señales
     void entrar(int puerta);
     void leerCliente(int c);
@@ -100,6 +103,7 @@ private:
     void llegaronRayas();
     void llegaronMiniaturas();
     void faltaMemoria();
+    void noContesta(int proceso, const std::string &titulo, const std::string &app);
 
     fs::path config_, copias_;
     Lineas interfaz_;
@@ -121,6 +125,7 @@ private:
     Cajon cajon_;
     Pegadas pegadas_;
     Cuadros cuadros_;
+    Cierre cierre_;
     Grupos grupos_;
     bool achicar_ = false; // que las ventanas se achiquen para entrar todas
     std::vector<std::string> cerradas_; // programas que cerraste, el último al final

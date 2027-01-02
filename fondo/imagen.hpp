@@ -21,7 +21,8 @@ inline std::string jpg(const Puntos &px, int w, int h) {
     const auto de = [&]<class F>(F *, const char *n) { F *f = lib ? reinterpret_cast<F *>(dlsym(lib.get(), n)) : nullptr; if (!f) throw std::runtime_error("falta libturbojpeg"); return f; };
     Comprimir *const comprimir = de(static_cast<Comprimir *>(nullptr), "tjCompress2"); Soltar *const soltar = de(static_cast<Soltar *>(nullptr), "tjFree"); Cerrar *const cerrar = de(static_cast<Cerrar *>(nullptr), "tjDestroy");
     void *const t = de(static_cast<Abrir *>(nullptr), "tjInitCompress")();
-    constexpr int Rgba = 7, ColorEntero = 0, DeAbajo = 2, Calidad = 95;
+    constexpr int Rgba = 7, ColorEntero = 0, DeAbajo = 2; // TJPF_RGBA, TJSAMP_444 y TJFLAG_BOTTOMUP, en turbojpeg.h
+    constexpr int Calidad = 95;                           // de 1 a 100: con menos, el cielo hace escalones
     unsigned char *b = nullptr; unsigned long n = 0;
     const bool bien = t && comprimir(t, px.data(), w, w * 4, h, Rgba, &b, &n, ColorEntero, Calidad, DeAbajo) == 0;
     std::string r; if (bien) r.assign(reinterpret_cast<const char *>(b), n);
