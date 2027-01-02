@@ -6,8 +6,10 @@
 si() { if [ "$2" = "$3" ]; then echo "bien  $1"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 llego() { local i; for i in $(seq 30); do [ -s "$T/bandeja.txt" ] && break; sleep .15; done; si "$1" "$(tail -1 "$T/bandeja.txt")" "$2"; : > "$T/bandeja.txt"; }
 lugar() { WAYLAND_DISPLAY=$H grim -t ppm -g "1660,14 62x26" - | md5sum; } # donde van los íconos
+# La foto de antes, con la barra ya armada: en una máquina lenta los íconos de los programas entran después.
+quieto() { local i n=0 a b; for i in $(seq 40); do b=$(lugar); [ "$a" = "$b" ] && n=$((n+1)) || n=0; a=$b; [ $n -ge 6 ] && break; sleep .2; done; echo "$a"; }
 mudo() { local i; for i in $(seq 20); do [ "$(lugar)" = "$1" ] && break; sleep .15; done; lugar; }
-: > "$T/bandeja.txt"; mover 960 600; sleep .4; vacio=$(lugar)
+: > "$T/bandeja.txt"; mover 960 600; sleep .4; vacio=$(quieto)
 python3 pruebas/bandeja_falsa.py uno mail-unread-symbolic >> "$T/bandeja.txt" 2>&1 & B1=$!
 sleep 1.2; foto 1-uno
 clic 1709 27; llego "clic" "uno clic"
