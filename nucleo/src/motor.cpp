@@ -209,7 +209,11 @@ int Motor::correr() {
 }
 
 void Motor::decir(const json &j) { if (!escribir(STDOUT_FILENO, j.dump(-1, ' ', false, json::error_handler_t::replace) + "\n")) cerrada_ = true; } // se fue la interfaz: correr() termina ordenado
-json Motor::ordenar(const json &o) { return ventanas_->ordenar(o); }
+json Motor::ordenar(const json &o) {
+    if (!o.is_array()) return ventanas_->ordenar(o);
+    if (o.size() < 2 || !ventanas_->juntas(o)) for (const auto &una : o) ventanas_->ordenar(una);
+    return {};
+}
 void Motor::decirProblemas() {
     const auto mal = [this](const char *titulo, const std::string &texto) { decir({{"tipo", "nota"}, {"titulo", titulo}, {"texto", texto}, {"icono", "dialog-warning"}}); };
     if (!ajustes_.mal().empty()) mal("Hay un problema con tus ajustes", ajustes_.mal());

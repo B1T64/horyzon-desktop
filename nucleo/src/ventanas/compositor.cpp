@@ -29,7 +29,16 @@ public:
         }
         return {};
     }
+    bool juntas(const json &ordenes) override {
+        if (!sabeJuntas_) return false;
+        json l = json::array();
+        for (const auto &o : ordenes) l.push_back(o.at("Action"));
+        // Sin respuesta quizás las hizo: no se repiten. Un niri sin lo nuestro las rechaza, y se le pregunta una vez sola.
+        const json r = ordenar({{"Actions", std::move(l)}});
+        return sabeJuntas_ = !r.is_object() || !r.contains("Err");
+    }
 private:
+    bool sabeJuntas_ = true;
     std::optional<std::string> preguntar(std::string_view que) const {
         if (!escribir(ordenes_, que)) return std::nullopt;
         std::optional<std::string> r;

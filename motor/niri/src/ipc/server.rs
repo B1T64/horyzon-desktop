@@ -381,28 +381,8 @@ async fn process(ctx: &ClientCtx, request: Request) -> Reply {
             let color = result.map_err(|_| String::from("error getting picked color"))?;
             Response::PickedColor(color)
         }
-        Request::Action(action) => {
-            validate_action(&action)?;
-
-            let (tx, rx) = async_channel::bounded(1);
-
-            let action = niri_config::Action::from(action);
-            ctx.event_loop.insert_idle(move |state| {
-                // Make sure some logic like workspace clean-up has a chance to run before doing
-                // actions.
-                state.niri.advance_animations();
-                // This action didn't come from an input, so just use the current time.
-                let time = InputTime::now();
-                state.do_action(action, false, time);
-                let _ = tx.send_blocking(());
-            });
-
-            // Wait until the action has been processed before returning. This is important for a
-            // few actions, for instance for DoScreenTransition this wait ensures that the screen
-            // contents were sampled into the texture.
-            let _ = rx.recv().await;
-            Response::Handled
-        }
+        Request::Action(action) => perform(ctx, vec![action]).await?,
+        Request::Actions(actions) => perform(ctx, actions).await?,
         Request::Output { output, action } => {
             action.validate()?;
 
@@ -463,6 +443,32 @@ async fn process(ctx: &ClientCtx, request: Request) -> Reply {
     };
 
     Ok(response)
+}
+
+async fn perform(ctx: &ClientCtx, actions: Vec<Action>) -> Result<Response, String> {
+    for action in &actions {
+        validate_action(action)?;
+    }
+
+    let (tx, rx) = async_channel::bounded(1);
+
+    ctx.event_loop.insert_idle(move |state| {
+        for action in actions {
+            // Make sure some logic like workspace clean-up has a chance to run before doing
+            // actions.
+            state.niri.advance_animations();
+            // This action didn't come from an input, so just use the current time.
+            let time = InputTime::now();
+            state.do_action(action.into(), false, time);
+        }
+        let _ = tx.send_blocking(());
+    });
+
+    // Wait until the action has been processed before returning. This is important for a
+    // few actions, for instance for DoScreenTransition this wait ensures that the screen
+    // contents were sampled into the texture.
+    let _ = rx.recv().await;
+    Ok(Response::Handled)
 }
 
 fn validate_action(action: &Action) -> Result<(), String> {

@@ -87,6 +87,10 @@ pub enum Request {
     PickColor,
     /// Perform an action.
     Action(Action),
+    /// Horyzon: perform several actions in order, all before the next frame.
+    ///
+    /// If any of them is invalid, none is performed.
+    Actions(Vec<Action>),
     /// Change output configuration temporarily.
     ///
     /// The configuration is changed temporarily and not saved into the config file. If the output

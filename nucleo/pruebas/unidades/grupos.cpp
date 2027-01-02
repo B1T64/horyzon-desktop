@@ -53,7 +53,7 @@ TEST_CASE("grupos: ordenar por tipo no pierde ventanas y se deshace") {
         acomodarse();
         // El motor lee el estado de antes mientras ordena, porque los eventos llegan después: por eso va una copia.
         Estado viejo = e;
-        Grupos g(viejo, [&](const json &o) -> json {
+        Grupos g(viejo, deAUna([&](const json &o) -> json {
             if (o == "Workspaces") { json l = json::array(); for (auto &[k, x] : e.escritorios) l.push_back({{"id", k}, {"idx", x.indice}, {"name", nullptr}, {"output", "A"}, {"is_urgent", false}, {"is_active", x.foco}, {"is_focused", x.foco}, {"active_window_id", nullptr}}); return {{"Ok", {{"Workspaces", l}}}}; }
             if (o == "Windows") { json l = json::array(); for (auto &[k, v] : e.ventanas) l.push_back({{"id", k}, {"title", ""}, {"app_id", ""}, {"pid", 1}, {"workspace_id", v.escritorio}, {"is_focused", false}, {"is_floating", false}, {"is_urgent", false}, {"layout", {{"pos_in_scrolling_layout", {v.columna, v.fila}}, {"tile_size", {9, 9}}, {"window_size", {9, 9}}, {"tile_pos_in_workspace_view", nullptr}, {"window_offset_in_tile", {0, 0}}}}}); return {{"Ok", {{"Windows", l}}}}; }
             const auto &a = o["Action"].begin();
@@ -64,7 +64,7 @@ TEST_CASE("grupos: ordenar por tipo no pierde ventanas y se deshace") {
                 acomodarse();
             }
             return {{"Ok", "Handled"}};
-        });
+        }));
         const auto grupos = [&](const Estado &s) { std::map<Id, std::set<Id>> m; for (auto &[k, v] : s.ventanas) m[v.escritorio].insert(k); std::set<std::set<Id>> r; for (auto &[k, x] : m) r.insert(x); return r; };
         const auto antes = grupos(e);
         const int movidas = g.porTipo({"a", "b", "c", "otros"}, [&](const Ventana &v) { return tipo[v.id]; }, {});
@@ -87,7 +87,7 @@ TEST_CASE("grupos: al abrir y cerrar, las ventanas entran todas") {
             for (size_t c = 0; c < columnas.size(); ++c) for (size_t f = 0; f < columnas[c].size(); ++f) { auto &v = e.ventanas.at(columnas[c][f]); v.columna = int(c) + 1; v.fila = int(f) + 1; }
         };
         const auto donde = [&](Id v) { for (size_t c = 0; c < columnas.size(); ++c) if (std::ranges::contains(columnas[c], v)) return c; RC_FAIL("ventana que no está"); return size_t(0); };
-        Grupos g(e, [&](const json &o) -> json {
+        Grupos g(e, deAUna([&](const json &o) -> json {
             if (o.is_string()) return {};
             ++ordenes;
             const auto &a = o["Action"].begin();
@@ -103,7 +103,7 @@ TEST_CASE("grupos: al abrir y cerrar, las ventanas entran todas") {
                 else columnas.insert(columnas.begin() + long(izquierda ? c : c + 1), std::vector<Id>{v});
             }
             return {{"Ok", "Handled"}};
-        });
+        }));
         Id ultima = 100;
         for (const bool abre : *rc::gen::container<std::vector<bool>>(rc::gen::weightedElement<bool>({{3, true}, {1, false}}))) {
             const Id foco = e.escritorios[1].ventana.value_or(0);
@@ -146,7 +146,7 @@ TEST_CASE("grupos: la que se abre mientras se acomoda va después de la que usab
     const auto numerar = [&] { for (size_t i = 0; i < orden.size(); ++i) { auto &v = e.ventanas[orden[i]]; v.id = orden[i]; v.escritorio = 1; v.columna = int(i) + 1; v.fila = 1; } };
     numerar(); e.escritorios[1].ventana = usada;
     int van = 0; bool abrio = false;
-    Grupos g(e, [&](const json &o) -> json {
+    Grupos g(e, deAUna([&](const json &o) -> json {
         if (o.is_string()) return {};
         const auto a = o["Action"].begin(); auto &foco = e.escritorios[1].ventana;
         if (a.key() == "FocusWindow") {
@@ -154,7 +154,7 @@ TEST_CASE("grupos: la que se abre mientras se acomoda va después de la que usab
             if (++van == cuando) { orden.insert(std::ranges::find(orden, *foco) + 1, 8); foco = 8; abrio = true; numerar(); } // niri la pone al lado de la que tiene el foco
         } else if (a.key() == "MoveColumnToIndex") { std::erase(orden, *foco); orden.insert(orden.begin() + a.value()["index"].get<int>() - 1, *foco); numerar(); }
         return {};
-    });
+    }));
     if (aMano) g.acomodar("lado", usada); else g.revisar();
     if (!abrio) return;
     CHECK(e.escritorios[1].ventana == Id{8});
@@ -165,7 +165,7 @@ TEST_CASE("grupos: lo que no hay que acomodar solo") {
     Estado e;
     e.escritorios[1] = {1, 1, "", "A", true, true};
     std::vector<std::string> pedidas;
-    Grupos g(e, [&](const json &o) -> json { if (o.is_string()) return {}; pedidas.push_back(o["Action"].begin().key()); return {{"Ok", "Handled"}}; });
+    Grupos g(e, deAUna([&](const json &o) -> json { if (o.is_string()) return {}; pedidas.push_back(o["Action"].begin().key()); return {{"Ok", "Handled"}}; }));
     e.ventanas[5] = {.id = 5, .escritorio = 1, .columna = 1, .fila = 1};
     g.yaEstaban();
     g.revisar();
@@ -197,14 +197,14 @@ TEST_CASE("grupos: niri acomoda solo y acá se suma lo que quedó afuera") {
     e.escritorios[1] = {1, 1, "", "A", true, true};
     std::vector<std::string> pedidas;
     std::string pantalla;
-    Grupos g(e, [&](const json &o) -> json {
+    Grupos g(e, deAUna([&](const json &o) -> json {
         if (o.is_string()) return {};
         pedidas.push_back(o["Action"].begin().key());
         const auto &p = o["Action"].begin().value();
         if (pedidas.back() == "SetDefaultColumnDisplay" && (!niri || (niri == 1 && p["display"] == "Grid"))) return {{"Err", "error parsing request"}};
         if (p.contains("display")) pantalla = p["display"];
         return {{"Ok", "Handled"}};
-    });
+    }));
     g.verFormas();
     if (!forma.empty()) g.acomodar(forma);
     const auto abrir = [&](Id id, int columna, int fila) { pedidas.clear(); e.ventanas[id] = {.id = id, .escritorio = 1, .columna = columna, .fila = fila}; e.escritorios[1].ventana = id; g.revisar(); };
@@ -236,12 +236,12 @@ TEST_CASE("grupos: los pasos para acomodar a mano, uno por uno") {
     e.escritorios[1] = {1, 1, "", "A", true, true};
     for (const Id i : {5, 6, 7}) e.ventanas[i] = {.id = i, .escritorio = 1, .columna = i == 7 ? 2 : 1, .fila = i == 6 ? 2 : 1};
     std::string pasos;
-    Grupos g(e, [&](const json &o) -> json {
+    Grupos g(e, deAUna([&](const json &o) -> json {
         if (o.is_string()) return {};
         const auto a = o["Action"].begin(); const json &d = a.value();
         pasos += a.key() + (d.contains("id") ? " " + d["id"].dump() : "") + (d.contains("change") ? " " + d["change"]["SetProportion"].dump() : "") + (d.contains("display") ? " " + d["display"].get<std::string>() : "") + "\n";
         return {{"Ok", "Handled"}};
-    });
+    }));
     g.acomodar("principal", 7);
     CHECK(pasos == "UnsetWindowMaximizedToEdges 5\nUnsetWindowMaximizedToEdges 6\nUnsetWindowMaximizedToEdges 7\nConsumeOrExpelWindowRight 6\nFocusWindow 7\nMoveColumnToFirst\n"
         "SetWindowWidth 7 60.0\nFocusWindow 7\nSetColumnDisplay Normal\nConsumeOrExpelWindowLeft 6\nSetWindowWidth 5 40.0\nFocusWindow 5\nSetColumnDisplay Normal\n"
@@ -254,15 +254,29 @@ TEST_CASE("grupos: la que se abre mientras se juntan se queda con el foco") {
     e.escritorios[1] = {1, 1, "", "A", true, true};
     auto &foco = e.escritorios[1].ventana;
     int van = -100;
-    Grupos g(e, [&](const json &o) -> json {
+    Grupos g(e, deAUna([&](const json &o) -> json {
         if (o.is_object() && o["Action"].begin().key() == "FocusWindow") foco = o["Action"].begin().value()["id"].get<Id>();
         if (o.is_object() && ++van == cuando) { e.ventanas[9] = {.id = 9, .escritorio = 1, .columna = 1, .fila = 2}; foco = 9; }
         return {{"Ok", "Handled"}};
-    });
+    }));
     g.verFormas();
     g.acomodar(GENERATE("espiral", "grilla"));
     for (int i = 1; i <= cuantas; ++i) e.ventanas[Id(i)] = {.id = Id(i), .escritorio = 1, .columna = i, .fila = 1};
     foco = Id(cuantas); van = 0;
     g.revisar();
     CHECK(foco == (e.ventanas.contains(9) ? Id{9} : Id(cuantas)));
+}
+
+TEST_CASE("grupos: acomodar doce ventanas son pocos pedidos, no uno por paso") {
+    const std::string forma = GENERATE("grilla", "lado", "principal", "pestanas", "espiral");
+    Estado e;
+    e.escritorios[1] = {1, 1, "", "A", true, true};
+    for (int i = 1; i <= 12; ++i) e.ventanas[i] = {.id = Id(i), .escritorio = 1, .columna = (i + 1) / 2, .fila = 2 - i % 2};
+    int pedidos = 0, pasos = 0;
+    Grupos g(e, [&](const json &o) -> json { ++pedidos; if (o.is_array()) pasos += int(o.size()); return {{"Ok", "Handled"}}; });
+    g.verFormas(); pedidos = 0;
+    REQUIRE(g.acomodar(forma, 3));
+    CAPTURE(forma, pasos);
+    CHECK(pasos > 30);
+    CHECK(pedidos <= 10); // tres preguntas dobles, y las órdenes que hay entre una y otra
 }

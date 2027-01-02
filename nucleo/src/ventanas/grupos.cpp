@@ -39,13 +39,17 @@ double ancho(const std::string &forma, size_t c, size_t cuantas) {
 }
 }
 
-void Grupos::con(const char *que, Id id) const { pedir_(ordenes::accion(que, {{"id", id}})); }
-void Grupos::mostrar(const char *como) const { pedir_(ordenes::accion("SetColumnDisplay", {{"display", como}})); }
+void Grupos::orden(json o) { cola_.push_back(std::move(o)); }
+void Grupos::mandar() { if (!cola_.empty()) pedir_(std::exchange(cola_, json::array())); }
+json Grupos::preguntar(const json &o) { mandar(); return pedir_(o); }
+void Grupos::con(const char *que, Id id) { orden(ordenes::accion(que, {{"id", id}})); }
+void Grupos::mostrar(const char *como) { orden(ordenes::accion("SetColumnDisplay", {{"display", como}})); }
 
-Estado Grupos::ahora() const {
+Estado Grupos::ahora() {
+    mandar(); // antes de copiarlo
     Estado e = estado_;
     for (const auto &[pregunta, aviso, clave] : {std::tuple("Workspaces", "WorkspacesChanged", "workspaces"), std::tuple("Windows", "WindowsChanged", "windows")})
-        if (const json r = pedir_(pregunta); r.is_object() && r.contains("Ok") && r["Ok"].is_object() && r["Ok"].contains(pregunta)) e.leer({{aviso, {{clave, r["Ok"][pregunta]}}}});
+        if (const json r = preguntar(pregunta); r.is_object() && r.contains("Ok") && r["Ok"].is_object() && r["Ok"].contains(pregunta)) e.leer({{aviso, {{clave, r["Ok"][pregunta]}}}});
     return e;
 }
 
@@ -58,7 +62,7 @@ std::vector<const Ventana *> Grupos::enMosaico(const Estado &e, Id escritorio) {
 
 void Grupos::verFormas(bool solas) {
     const auto sabe = [&](const char *cual) {
-        const json r = pedir_(ordenes::accion("SetDefaultColumnDisplay", {{"display", cual}}));
+        const json r = preguntar(ordenes::accion("SetDefaultColumnDisplay", {{"display", cual}}));
         return r.is_object() && r.contains("Ok");
     };
     espiral_ = sabe("Normal"); // el niri del sistema no conoce ni la orden
@@ -72,7 +76,7 @@ bool Grupos::junta(const std::string &forma) const { return (forma == "grilla" &
 void Grupos::abrirEn(const std::string &forma) {
     const std::string como = junta(forma) ? enNiri(forma) : "Normal";
     if (!espiral_ || como == abre_) return;
-    pedir_(ordenes::accion("SetDefaultColumnDisplay", {{"display", como}}));
+    preguntar(ordenes::accion("SetDefaultColumnDisplay", {{"display", como}}));
     abre_ = como;
 }
 
@@ -89,6 +93,7 @@ bool Grupos::acomodar(const std::string &forma, Id principal) {
     const auto vs = enMosaico(fresco, e->id);
     if (vs.empty()) return false;
     repartirColumnas(vs, cual(forma), principal ? principal : activa(fresco), true); // la de este momento: la del último aviso puede ser otra
+    mandar();
     return true;
 }
 
@@ -113,6 +118,7 @@ void Grupos::revisar() {
     if (vs.empty()) { vista.forma.clear(); abrirEn(cual(vista.forma)); }
     else if (const auto forma = cual(vista.forma); junta(forma)) juntar(vs, forma);
     else repartirColumnas(vs, forma, activa(fresco), false);
+    mandar();
 }
 
 // Las que se abren entran solas: acá se suman las que quedaron afuera, sin desarmar lo que hay.
@@ -139,7 +145,7 @@ void Grupos::repartirColumnas(std::vector<const Ventana *> vs, const std::string
     separar(vs, principal, cs.size() > 1);
     if (forma == "principal" && aMano) {
         con("FocusWindow", principal);
-        pedir_(ordenes::accion("MoveColumnToFirst"));
+        orden(ordenes::accion("MoveColumnToFirst"));
         std::ranges::stable_partition(vs, [&](auto *v) { return v->id == principal; });
     }
     armar(vs, cs, forma, aMano);
@@ -151,7 +157,7 @@ void Grupos::repartirColumnas(std::vector<const Ventana *> vs, const std::string
 }
 
 // Cada una en su columna.
-void Grupos::separar(const std::vector<const Ventana *> &vs, Id principal, bool varias) const {
+void Grupos::separar(const std::vector<const Ventana *> &vs, Id principal, bool varias) {
     if (espiral_ && varias && enUna(vs)) { // salir de los cuadros o de la espiral
         con("FocusWindow", vs[0]->id);
         mostrar("Normal");
@@ -162,21 +168,21 @@ void Grupos::separar(const std::vector<const Ventana *> &vs, Id principal, bool 
 }
 
 // Con cada una en su columna, las junta: cs dice cuántas lleva cada una.
-void Grupos::armar(const std::vector<const Ventana *> &vs, const std::vector<int> &cs, const std::string &forma, bool aMano) const {
+void Grupos::armar(const std::vector<const Ventana *> &vs, const std::vector<int> &cs, const std::string &forma, bool aMano) {
     const char *como = junta(forma) || forma == "pestanas" ? enNiri(forma) : "Normal";
     size_t i = 0;
     for (size_t c = 0; c < cs.size(); ++c) {
         const Id primera = vs[i]->id;
         for (int f = 1; f < cs[c]; ++f) con("ConsumeOrExpelWindowLeft", vs[i + f]->id);
         i += cs[c];
-        pedir_(ordenes::accion("SetWindowWidth", {{"id", primera}, {"change", {{"SetProportion", ancho(forma, c, cs.size())}}}}));
+        orden(ordenes::accion("SetWindowWidth", {{"id", primera}, {"change", {{"SetProportion", ancho(forma, c, cs.size())}}}}));
         if (!aMano) continue; // sin esto, el foco pasaría por todas cada vez que se abre algo
         con("FocusWindow", primera);
         mostrar(como);
     }
 }
 
-bool Grupos::hayQueVolver(Id primera, Id principal) const {
+bool Grupos::hayQueVolver(Id primera, Id principal) {
     const Estado e = ahora();
     // Mientras se acomodaba pudo abrirse otra, o elegiste otra: esa se queda con el foco.
     if (activa(e) != principal) return false;
@@ -185,19 +191,19 @@ bool Grupos::hayQueVolver(Id primera, Id principal) const {
 }
 
 // Si mientras tanto se abrió otra, quedó al lado de la que tenía el foco en ese instante: va después de la que estabas usando, y el foco es suyo.
-void Grupos::ubicarNuevas(const std::vector<const Ventana *> &vs, Id principal) const {
+void Grupos::ubicarNuevas(const std::vector<const Ventana *> &vs, Id principal) {
     const Estado e = ahora();
     const auto p = e.ventanas.find(principal);
     for (const auto *v : enMosaico(e, vs[0]->escritorio)) {
         if (std::ranges::contains(vs, v->id, &Ventana::id)) continue;
         con("FocusWindow", v->id);
-        if (p != e.ventanas.end() && v->columna < p->second.columna) pedir_(ordenes::accion("MoveColumnToIndex", {{"index", p->second.columna}}));
+        if (p != e.ventanas.end() && v->columna < p->second.columna) orden(ordenes::accion("MoveColumnToIndex", {{"index", p->second.columna}}));
     }
 }
 
 std::optional<Id> Grupos::vacio() {
     const auto *f = estado_.enfocado();
-    const json r = pedir_("Workspaces"); // se pregunta: los eventos de lo recién ordenado todavía no llegaron
+    const json r = preguntar("Workspaces"); // se pregunta: los eventos de lo recién ordenado todavía no llegaron
     if (!f || !r.is_object() || !r.contains("Ok") || !r["Ok"].is_object() || !r["Ok"].contains("Workspaces")) return std::nullopt;
     std::optional<Id> id;
     int ultimo = 0;
@@ -209,7 +215,8 @@ std::optional<Id> Grupos::vacio() {
 void Grupos::llevar(Id v, std::optional<Id> e) {
     if (!estado_.ventanas.contains(v)) return;
     if (!e) e = vacio();
-    if (e && estado_.ventanas.at(v).escritorio != *e) pedir_(ordenes::mover(v, *e, false));
+    if (e && estado_.ventanas.at(v).escritorio != *e) orden(ordenes::mover(v, *e, false));
+    mandar();
 }
 
 Grupos::Lista Grupos::comoEstan(const Estado &e, const std::set<Id> &quietas) {
@@ -243,11 +250,12 @@ int Grupos::repartir(const Estado &e, const Lista &l) {
     for (size_t i = 0; i < l.size(); ++i) {
         if (!casa[i]) casa[i] = vacio();
         if (!casa[i]) return movidas;
-        for (const Id v : l[i]) if (e.ventanas.at(v).escritorio != *casa[i]) { pedir_(ordenes::mover(v, *casa[i], false)); ++movidas; }
+        for (const Id v : l[i]) if (e.ventanas.at(v).escritorio != *casa[i]) { orden(ordenes::mover(v, *casa[i], false)); ++movidas; }
     }
-    for (size_t i = 0; i < l.size(); ++i) pedir_(ordenes::accion("MoveWorkspaceToIndex", {{"index", i + 1}, {"reference", {{"Id", *casa[i]}}}}));
+    for (size_t i = 0; i < l.size(); ++i) orden(ordenes::accion("MoveWorkspaceToIndex", {{"index", i + 1}, {"reference", {{"Id", *casa[i]}}}}));
     // NOLINTEND(bugprone-unchecked-optional-access)
-    if (foco) pedir_(ordenes::enfocar(foco->id));
+    if (foco) orden(ordenes::enfocar(foco->id));
+    mandar();
     return movidas;
 }
 
