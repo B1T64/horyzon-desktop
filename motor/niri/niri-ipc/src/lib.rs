@@ -1134,6 +1134,10 @@ pub enum Action {
         #[cfg_attr(feature = "clap", arg(long))]
         id: Option<u64>,
     },
+    /// Horyzon: tell the applications in the background that their keys were released.
+    ///
+    /// For right before changing which keys they have.
+    ReleasePortalKeys {},
     /// Horyzon: turn a workspace into a plane without borders, or back.
     SetWorkspaceCanvas {
         /// Id of the workspace.

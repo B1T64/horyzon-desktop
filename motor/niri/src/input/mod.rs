@@ -75,6 +75,7 @@ pub mod click_grab;
 pub mod move_grab;
 pub mod pick_color_grab;
 pub mod pick_window_grab;
+pub mod portal_keys;
 pub mod resize_grab;
 pub mod scroll_swipe_gesture;
 pub mod scroll_tracker;
@@ -2705,6 +2706,7 @@ impl State {
                 // FIXME: granular
                 self.niri.queue_redraw_all();
             }
+            Action::ReleasePortalKeys => self.release_portal_keys(time),
             Action::SetWorkspaceCanvas { id, on } => self.set_workspace_canvas(id, on),
             Action::PlaceWindowsOnCanvas { id, windows } => {
                 self.place_windows_on_canvas(id, &windows)

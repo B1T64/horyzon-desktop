@@ -533,6 +533,8 @@ pub enum Action {
     #[knuffel(skip)]
     MoveWindowToTilingById(u64),
     #[knuffel(skip)]
+    ReleasePortalKeys,
+    #[knuffel(skip)]
     SetWorkspaceCanvas {
         id: u64,
         on: bool,
@@ -971,6 +973,7 @@ impl From<niri_ipc::Action> for Action {
             niri_ipc::Action::MoveWindowToTiling { id: Some(id) } => {
                 Self::MoveWindowToTilingById(id)
             }
+            niri_ipc::Action::ReleasePortalKeys {} => Self::ReleasePortalKeys,
             niri_ipc::Action::SetWorkspaceCanvas { id, on } => Self::SetWorkspaceCanvas { id, on },
             niri_ipc::Action::PlaceWindowsOnCanvas { id, windows } => {
                 Self::PlaceWindowsOnCanvas { id, windows }
