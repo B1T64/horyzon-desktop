@@ -18,6 +18,8 @@ if [ -z "$HORYZON_BUS" ]; then
 fi
 # Si por lo que sea no quedó aislado, no se prueba nada: el 1 de enero de 2027 una prueba sin aislar cerró programas reales.
 [ "$(cat /proc/1/comm)" = bwrap ] || { echo "MAL   la prueba ve los procesos de verdad: no sigo"; exit 1; }
+# Sin un idioma con acentos, como en la CI, wtype no puede escribir una "í"; y con coma decimal, sleep no entiende las esperas.
+[ "$(locale charmap)" = UTF-8 ] || export LC_ALL=C.UTF-8; export LC_NUMERIC=C
 # HORYZON_LENTO=2 duplica todas las esperas, para máquinas lentas (la CI). Sin la variable no cambia nada.
 [ -n "$HORYZON_LENTO" ] && sleep() { command sleep "$(awk "BEGIN{print $1*$HORYZON_LENTO}")"; }
 # Sin placa de video, sway dibuja con el procesador.
