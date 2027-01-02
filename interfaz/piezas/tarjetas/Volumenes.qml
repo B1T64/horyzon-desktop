@@ -25,9 +25,9 @@ Column {
         return completo.replace(/ (Mono|Estéreo analógico|Analog Stereo)$/, "");
     }
     function programa(n: var): string { return n.properties["application.name"] || aparato(n); }
-    spacing: 6
+    spacing: Tema.juntas
     PwObjectTracker { objects: todo.nodos }
-    component Titulo: Letra { color: Tema.tenue; tamano: 12; leftPadding: 10; topPadding: todo.donde === "menu" ? 8 : 0 }
+    component Titulo: Letra { color: Tema.tenue; tamano: Tema.letraChica; leftPadding: 10; topPadding: todo.donde === "menu" ? 8 : 0 }
 
     Volumen { visible: todo.que === "parlante"; nodo: Sonido.parlante }
 
@@ -38,12 +38,12 @@ Column {
     }
 
     Titulo { visible: todo.que === "programas"; text: "Cada programa" }
-    Letra { visible: todo.que === "programas" && !todo.programas.length; leftPadding: 10; width: 380; text: "Ninguno suena ahora"; color: Tema.tenue }
+    Letra { visible: todo.que === "programas" && !todo.programas.length; leftPadding: 10; width: Tema.anchoUtil; text: "Ninguno suena ahora"; color: Tema.tenue }
     Repeater {
         model: todo.que === "programas" ? todo.programas : []
         Column {
             required property var modelData
-            Letra { leftPadding: 42; width: 380; text: todo.programa(parent.modelData); tamano: 12 }
+            Letra { leftPadding: 42; width: Tema.anchoUtil; text: todo.programa(parent.modelData); tamano: Tema.letraChica }
             Volumen { nodo: parent.modelData }
         }
     }
@@ -54,5 +54,5 @@ Column {
         model: todo.que === "micro" && todo.micros.length > 1 ? todo.micros : []
         Fila { required property var modelData; icono: "audio-input-microphone-symbolic"; texto: todo.aparato(modelData); activo: modelData === Sonido.micro; detalle: Sonido.microPedido === modelData && !activo ? "Nada enchufado" : ""; onTocado: Pipewire.preferredDefaultAudioSource = modelData }
     }
-    Letra { visible: todo.que === "micro" && todo.escuchan.length > 0; leftPadding: 10; width: 380; color: Tema.alerta; tamano: 12; text: "Lo usa: " + todo.escuchan.map(todo.programa).join(", ") }
+    Letra { visible: todo.que === "micro" && todo.escuchan.length > 0; leftPadding: 10; width: Tema.anchoUtil; color: Tema.alerta; tamano: Tema.letraChica; text: "Lo usa: " + todo.escuchan.map(todo.programa).join(", ") }
 }

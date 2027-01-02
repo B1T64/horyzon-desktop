@@ -4,6 +4,6 @@ import qs.servicios
 
 Item {
     property bool edita
-    implicitWidth: 28; implicitHeight: 28
+    implicitWidth: Tema.altoPieza; implicitHeight: Tema.altoPieza
     Rectangle { visible: parent.edita; anchors.fill: parent; radius: 8; color: Qt.alpha(Tema.texto, 0.08); border { width: 1; color: Qt.alpha(Tema.texto, 0.25) } }
 }

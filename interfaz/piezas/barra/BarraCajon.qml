@@ -15,7 +15,7 @@ Row {
             activo: modelData.visible
             onTocado: Motor.pedir("cajon", { dato: modelData.nombre })
             Icono { nombre: parent.parent.modelData.icono; implicitSize: 20; opacity: parent.parent.modelData.abierta ? 1 : 0.55 }
-            Rectangle { visible: parent.parent.modelData.urgente || Avisos.cuantos(parent.parent.modelData.nombre, parent.parent.modelData.titulo ?? "") > 0; x: 14; width: 7; height: 7; radius: 4; color: Tema.alerta }
+            Rectangle { visible: parent.parent.modelData.urgente || Avisos.cuantos(parent.parent.modelData.nombre, parent.parent.modelData.titulo ?? "") > 0; x: 14; width: 7; height: width; radius: width / 2; color: Tema.alerta }
         }
     }
 }

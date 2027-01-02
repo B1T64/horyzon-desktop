@@ -16,12 +16,12 @@ Column {
         const nuevas = d.programas ?? [], lugar = p => { const i = filas.findIndex(f => f.nombre === p.nombre); return i < 0 ? filas.length : i; };
         filas = mira.hovered ? [...nuevas].sort((a, b) => lugar(a) - lugar(b)) : nuevas;
     }
-    spacing: 14
+    spacing: Tema.entrePartes
     function n(x: real, dec: int): string { return x.toFixed(dec).replace(".", ","); }
     Component.onCompleted: { Motor.terminado = ""; filas = d.programas ?? []; }
     HoverHandler { id: mira }
-    Timer { id: olvidar; interval: 4000; onTriggered: todo.seguro = "" }
-    Letra { text: "LO QUE MÁS GASTA"; tamano: 12; fuerte: true; color: Tema.acento }
+    Timer { id: olvidar; interval: Diseno.msSegundoToque; onTriggered: todo.seguro = "" }
+    Seccion { text: "LO QUE MÁS GASTA" }
     Column {
         spacing: 4
         Letra { visible: todo.filas.length === 0; text: "Midiendo…"; color: Tema.tenue }
@@ -34,7 +34,18 @@ Column {
                 width: todo.util; height: 36
                 Icono { id: dibujo; nombre: fila.modelData.icono ?? fila.modelData.nombre; implicitSize: 24; anchors.verticalCenter: parent.verticalCenter }
                 Letra { anchors { left: dibujo.right; leftMargin: 10; right: gasto.left; verticalCenter: parent.verticalCenter } text: fila.pregunta ? "¿Seguro? Se pierde lo que no guardaste" : fila.modelData.titulo ?? fila.modelData.nombre; color: fila.pregunta ? Tema.alerta : Tema.texto }
-                Letra { id: gasto; visible: !fila.pregunta; width: visible ? 130 : 0; anchors { right: boton.left; rightMargin: 8; verticalCenter: parent.verticalCenter } horizontalAlignment: Text.AlignRight; tamano: 12; color: Tema.tenue; text: todo.n(fila.modelData.cpu * 100, fila.modelData.cpu < 0.1 ? 1 : 0) + "%  ·  " + (fila.modelData.mb >= 1024 ? todo.n(fila.modelData.mb / 1024, 1) + " GB" : Math.round(fila.modelData.mb) + " MB") }
+                Letra {
+                    id: gasto
+                    readonly property string cpu: todo.n(fila.modelData.cpu * 100, fila.modelData.cpu < 0.1 ? 1 : 0) + "%" // con un decimal si es menos del 10%
+                    readonly property string memoria: fila.modelData.mb >= Catalogo.kb ? todo.n(fila.modelData.mb / Catalogo.kb, 1) + " GB" : Math.round(fila.modelData.mb) + " MB"
+                    visible: !fila.pregunta
+                    width: visible ? 130 : 0
+                    anchors { right: boton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    horizontalAlignment: Text.AlignRight
+                    tamano: Tema.letraChica
+                    color: Tema.tenue
+                    text: cpu + "  ·  " + memoria
+                }
                 Boton {
                     id: boton
                     visible: fila.modelData.cerrable

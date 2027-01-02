@@ -9,8 +9,8 @@ Row {
         model: [["Procesador", Motor.sistema.temp ?? 0], ["Placa de video", Motor.sistema.tempPlaca ?? 0]].filter(x => x[1] > 0)
         Column {
             required property var modelData
-            Letra { text: Math.round(parent.modelData[1]) + "°"; tamano: 26; fuerte: true; color: parent.modelData[1] > 80 ? Tema.alerta : Tema.segundo }
-            Letra { text: parent.modelData[0]; tamano: 12; color: Tema.tenue }
+            Letra { text: Math.round(parent.modelData[1]) + "°"; tamano: 26; fuerte: true; color: parent.modelData[1] > Catalogo.caliente ? Tema.alerta : Tema.segundo }
+            Letra { text: parent.modelData[0]; tamano: Tema.letraChica; color: Tema.tenue }
         }
     }
     Letra { visible: !(Motor.sistema.temp || Motor.sistema.tempPlaca); text: "Esta PC no dice su temperatura"; color: Tema.tenue }

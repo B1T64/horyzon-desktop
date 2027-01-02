@@ -14,8 +14,9 @@ Column {
         const h = reloj.date, hoy = new Date(h.getFullYear(), h.getMonth(), h.getDate());
         let f = new Date(h.getFullYear(), puesto.mes - 1, puesto.dia);
         if (f < hoy) f = new Date(h.getFullYear() + 1, puesto.mes - 1, puesto.dia);
-        return Math.round((f - hoy) / 86400000);
+        return Math.round((f - hoy) / msDia); // redondeado: con el cambio de hora un día dura 23 o 25
     }
+    readonly property int msDia: 24 * 3600 * 1000
     width: 220
     spacing: 4
     SystemClock { id: reloj; precision: SystemClock.Hours }
@@ -24,7 +25,7 @@ Column {
     Campo {
         id: campo
         visible: raiz.escribiendo
-        width: 220; implicitHeight: 34
+        width: raiz.width; implicitHeight: Tema.altoFila
         vacio: "20/3 Cumple"
         onAceptado: {
             const m = texto.trim().match(/^(\d{1,2})[\/-](\d{1,2})\s*(.*)$/);
