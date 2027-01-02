@@ -4,6 +4,7 @@
 #include "ventanas/cajon.hpp"
 #include "ventanas/compositor.hpp"
 #include "ventanas/estado.hpp"
+#include <thread>
 using namespace horyzon;
 
 static json ventana(int id, const char *app, int esc, bool foco = false, bool flot = false, double x = 0, double y = 0, int w = 900, int h = 900) {
@@ -283,4 +284,32 @@ TEST_CASE("reabrir: guarda lo estable, no lo que queda al apagar") {
     { std::ofstream(dir / "roto.json") << "[[1,2],\"x\",[\"a\"]"; }
     CHECK(Reabrir(dir / "roto.json").empezar(t).empty());
     std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("niri: un pedido que no contesta no traba al motor") {
+    Carpeta c;
+    const std::string ruta = c.r / "niri.sock";
+    const int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    sockaddr_un d{};
+    d.sun_family = AF_UNIX;
+    ruta.copy(d.sun_path, sizeof d.sun_path - 1);
+    REQUIRE(bind(s, reinterpret_cast<sockaddr *>(&d), sizeof d) == 0);
+    REQUIRE(listen(s, 8) == 0);
+    setenv("NIRI_SOCKET", ruta.c_str(), 1);
+    const auto niri = Compositor::elegir(50);
+    unsetenv("NIRI_SOCKET");
+    REQUIRE(niri);
+    const int ordenes = accept(s, nullptr, nullptr), eventos = accept(s, nullptr, nullptr); // en la primera charla no contesta nunca
+    std::string llego;
+    std::thread otra([&] {
+        const int n = accept(s, nullptr, nullptr);
+        Lineas l;
+        while (l.leer(n, [&](std::string_view x) { llego += x; if (x.contains("Windows")) escribir(n, "{\"Ok\":{\"Windows\":[]}}\n"); })) {}
+        close(n);
+    });
+    CHECK(niri->ordenar("Windows").contains("Ok")); // la pregunta se hace de nuevo
+    CHECK(niri->ordenar({{"Action", "x"}}).is_null()); // la orden no: quizás la hizo
+    otra.join();
+    CHECK(llego == "\"Windows\"{\"Action\":\"x\"}");
+    for (const int f : {ordenes, eventos, s}) close(f);
 }
