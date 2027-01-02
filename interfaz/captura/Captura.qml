@@ -347,15 +347,20 @@ LazyLoader {
             onFormaChanged: { elegida = null; if (forma === "ventana") Motor.pedir("miniaturas", { ids: ventanas.map(v => v.id), ancho: miniatura.width, alto: miniatura.height }); }
             Component.onCompleted: formaChanged()
             Component.onDestruction: { if (area && que !== "texto") raiz.ultima = caja; Motor.miniaturas = ({}); }
+            readonly property var flechas: ({ [Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1] })
+            function conFlechas(e: var): bool { // mueven la zona elegida, o la agrandan con Mayús; con Ctrl, de a más
+                const hacia = flechas[e.key];
+                if (!hacia || !area) return false;
+                const paso = e.modifiers & Qt.ControlModifier ? pasoRapido : 1, c = caja, dx = hacia[0] * paso, dy = hacia[1] * paso;
+                if (e.modifiers & Qt.ShiftModifier) entre(c.x, c.y, Math.max(c.x + 1, c.x + c.width + dx), Math.max(c.y + 1, c.y + c.height + dy));
+                else caja = Qt.rect(Math.max(0, Math.min(width - c.width, c.x + dx)), Math.max(0, Math.min(height - c.height, c.y + dy)), c.width, c.height);
+                return true;
+            }
             Keys.onPressed: e => {
-                const paso = e.modifiers & Qt.ControlModifier ? pasoRapido : 1, c = caja, dx = e.key === Qt.Key_Left ? -paso : e.key === Qt.Key_Right ? paso : 0, dy = e.key === Qt.Key_Up ? -paso : e.key === Qt.Key_Down ? paso : 0;
                 if (e.key === Qt.Key_Escape) Motor.panel = "";
-                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) disparar();
+                else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(e.key)) disparar();
                 else if (e.key === Qt.Key_C && e.modifiers & Qt.ControlModifier && que === "foto" && forma !== "ventana") disparar("copiar");
-                else if ((dx || dy) && area) {
-                    if (e.modifiers & Qt.ShiftModifier) entre(c.x, c.y, Math.max(c.x + 1, c.x + c.width + dx), Math.max(c.y + 1, c.y + c.height + dy));
-                    else caja = Qt.rect(Math.max(0, Math.min(width - c.width, c.x + dx)), Math.max(0, Math.min(height - c.height, c.y + dy)), c.width, c.height);
-                } else return;
+                else if (!conFlechas(e)) return;
                 e.accepted = true;
             }
         }

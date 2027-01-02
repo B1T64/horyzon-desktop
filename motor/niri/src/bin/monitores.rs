@@ -58,26 +58,24 @@ fn dibujar(s: &mut State, o: &Output, rastro: &mut OutputDamageTracker) {
     niri.queue_redraw(o);
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
-    // Para abrir programas, niri se llama a sí mismo con este nombre.
-    if env::args().next().is_some_and(|a| a == "niri-spawnserver") {
-        return run_spawnserver().map_err(Into::into);
+// Un renglón de la entrada.
+fn atender(s: &mut State, l: &str) {
+    match l.split_whitespace().collect::<Vec<_>>()[..] {
+        ["poner", n, m] => if let (Ok(n), Some(m)) = (n.parse(), medida(m)) { poner(s, n, m) },
+        ["sacar", n] => if let Ok(n) = n.parse() { sacar(s, n) },
+        _ => eprintln!("no entiendo: {l}"),
     }
-    let args: Vec<String> = env::args().skip(1).collect();
-    let [c, archivo, medidas @ ..] = &args[..] else { return Err("uso: monitores -c niri.kdl ANCHOxALTO...".into()) };
-    if c != "-c" {
-        return Err("falta -c".into());
-    }
-    signals::block_early()?;
+}
+
+// Lo que niri arma en su propio "main", con pantallas de mentira en vez de las de verdad.
+fn armar(vueltas: &EventLoop<'static, State>, archivo: &str, medidas: &[String]) -> Result<State, Box<dyn Error>> {
+    let h = vueltas.handle();
+    signals::listen(&h);
     let camino = ConfigPath::Explicit(archivo.into());
     let (_, leida) = camino.load_or_create();
     let mut config = leida.config.map_err(|e| format!("{e:?}"))?;
     *CHILD_ENV.write().unwrap() = mem::take(&mut config.environment);
-
-    let mut vueltas = EventLoop::<State>::try_new()?;
-    let h = vueltas.handle();
-    signals::listen(&h);
-    let mut s = State::new(config, h.clone(), vueltas.get_signal(), Display::new()?, true, true, false)?;
+    let mut s = State::new(config, h, vueltas.get_signal(), Display::new()?, true, true, false)?;
     s.backend.headless().add_renderer()?;
     env::set_var("WAYLAND_DISPLAY", s.niri.socket_name.as_deref().unwrap());
     if let Some(i) = &s.niri.ipc_server {
@@ -91,17 +89,30 @@ fn main() -> Result<(), Box<dyn Error>> {
         *CHILD_DISPLAY.write().unwrap() = Some(x.display_name().to_owned());
     }
     watcher::setup(&mut s, &camino, leida.includes);
+    Ok(s)
+}
 
+fn main() -> Result<(), Box<dyn Error>> {
+    // Para abrir programas, niri se llama a sí mismo con este nombre.
+    if env::args().next().is_some_and(|a| a == "niri-spawnserver") {
+        return run_spawnserver().map_err(Into::into);
+    }
+    let args: Vec<String> = env::args().skip(1).collect();
+    let [c, archivo, medidas @ ..] = &args[..] else { return Err("uso: monitores -c niri.kdl ANCHOxALTO...".into()) };
+    if c != "-c" {
+        return Err("falta -c".into());
+    }
+    signals::block_early()?;
+
+    let mut vueltas = EventLoop::<State>::try_new()?;
+    let mut s = armar(&vueltas, archivo, medidas)?;
+    let h = vueltas.handle();
     h.insert_source(Generic::new(io::stdin(), Interest::READ, Mode::Level), |_, _, s: &mut State| {
         let mut l = String::new();
         if io::stdin().read_line(&mut l)? == 0 {
             return Ok(PostAction::Remove);
         }
-        match l.split_whitespace().collect::<Vec<_>>()[..] {
-            ["poner", n, m] => if let (Ok(n), Some(m)) = (n.parse(), medida(m)) { poner(s, n, m) },
-            ["sacar", n] => if let Ok(n) = n.parse() { sacar(s, n) },
-            _ => eprintln!("no entiendo: {l}"),
-        }
+        atender(s, &l);
         Ok(PostAction::Continue)
     })?;
     let mut rastros = HashMap::<String, OutputDamageTracker>::new();

@@ -54,17 +54,16 @@ horyzon_analizador(cppcheck cppcheck --quiet --std=c++23 --language=c++ --enable
   --error-exitcode=1 -j ${HORYZON_TAREAS} -I src ${HORYZON_FUENTES})
 
 # Ninguna función con más de 15 caminos, salvo las de complejas.txt. Lizard es de Python: lo baja uv, o pipx donde no hay uv.
-find_program(HORYZON_UVX uvx)
+find_program(HORYZON_UV uv)
 find_program(HORYZON_PIPX pipx)
-set(HORYZON_LIZARD lizard==1.26.3)
-if(HORYZON_UVX)
-  set(HORYZON_LIZARD ${HORYZON_UVX} ${HORYZON_LIZARD})
+if(HORYZON_UV)
+  set(HORYZON_COMPLEJIDAD ${HORYZON_UV} run --no-project --script)
 elseif(HORYZON_PIPX)
-  set(HORYZON_LIZARD ${HORYZON_PIPX} run --spec ${HORYZON_LIZARD} lizard)
+  set(HORYZON_COMPLEJIDAD ${HORYZON_PIPX} run)
 else()
-  set(HORYZON_LIZARD ${CMAKE_COMMAND} -E false "Falta instalar uv o pipx")
+  set(HORYZON_COMPLEJIDAD ${CMAKE_COMMAND} -E false "Falta instalar uv o pipx")
 endif()
-add_custom_target(complejidad COMMAND ${HORYZON_LIZARD} -C 15 -w -W nucleo/cmake/complejas.txt nucleo/src fondo
+add_custom_target(complejidad COMMAND ${HORYZON_COMPLEJIDAD} nucleo/cmake/complejidad.py -W nucleo/cmake/complejas.txt nucleo/src fondo interfaz
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/.. USES_TERMINAL VERBATIM)
 
 # Mutation testing con Mull (https://github.com/mull-project/mull), que necesita clang: cambia una cosa por vez en el código y mira si alguna

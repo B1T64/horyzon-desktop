@@ -116,49 +116,52 @@ Singleton {
         return nombre.startsWith("/") ? direccion(nombre) : Quickshell.iconPath(nombre, "application-x-executable");
     }
 
-    function leer(m: var): void {
-        switch (m.tipo) {
-        case "inicio":
+    function porId(lista: var): var { return lista.reduce((f, x) => { f[x.id] = x; return f; }, {}); }
+    // Qué se hace con cada cosa que cuenta el motor, por su "tipo". Uno que no está acá se ignora.
+    readonly property var alLlegar: ({
+        inicio: m => {
             ajustes = m.ajustes; curvas = m.curvas;
             pedir("fichas", { ids: m.ajustes.fijadas ?? [] });
             empezo();
-            break;
-        case "estado":
+        },
+        estado: m => {
             ventanas = m.ventanas; escritorios = m.escritorios; cajon = m.cajon; foco = m.foco;
             cerrada = m.cerrada;
             if (foco !== null) actual = foco;
-            else if (!ventanas.some(v => v.id === actual && !v.escondida && escritorios.some(e => e.id === v.escritorio && e.activo))) actual = null;
+            else if (!seVe(ventanas.find(v => v.id === actual))) actual = null;
             lienzos = m.lienzos ?? false; camara = null;
             vista = m.vista; completa = m.completa; juego = m.juego; miran = m.miran;
-            break;
-        case "camara": camara = m.camara; break;
-        case "resultados": resultados = m.lista; break;
-        case "calculo": calculado(m.texto, m.cuenta); break;
-        case "fichas": fichas = m.lista.reduce((f, x) => { f[x.id] = x; return f; }, {}); break;
-        case "copiado": copias = m.copias; break;
-        case "sistema":
+        },
+        camara: m => { camara = m.camara; },
+        resultados: m => { resultados = m.lista; },
+        calculo: m => calculado(m.texto, m.cuenta),
+        fichas: m => { fichas = porId(m.lista); },
+        copiado: m => { copias = m.copias; },
+        sistema: m => {
             sistema = m;
             if (m.programas) detalle = m;
             historia = [...historia.slice(1 - mediciones), { cpu: m.cpu, placa: m.placa ?? 0, memoria: m.memoria, red: m.baja }];
-            break;
-        case "terminado": terminado = m.nombre; break;
-        case "rayas": Sonido.rayas = Sonido.escuchar ? m.v : Sonido.nada; break;
-        case "miniaturas": miniaturas = m.lista.reduce((f, x) => { f[x.id] = x; return f; }, {}); break;
-        case "captura": if (m.ruta) capturada(m.ruta, alCapturar || "guardar"); alCapturar = ""; break;
-        case "nota": Avisos.nota(m.titulo, m.texto, m.icono, false); break;
-        case "ordenado":
-            if (m.movidas) Avisos.nota("Todo en su grupo", m.movidas === 1 ? "Moví una ventana" : "Moví " + m.movidas + " ventanas", "view-grid-symbolic", true, null, [{ identifier: "deshacer", text: "Dejar como estaba", invoke: () => pedir("deshacer") }]);
-            else Avisos.nota("Ya estaba ordenado", "", "view-grid-symbolic", false);
-            break;
-        case "memoria": faltaMemoria(m.quedan, m.programa); break;
-        case "noContesta": noContesta(m.proceso, m.titulo, m.icono); break;
-        case "saltoHora": saltoHora(); break;
-        case "sinLuz": Noche.sirve = false; break;
-        case "complementos": case "complemento": case "permiso": Complementos.leer(m); break;
-        case "pantallas": Pantallas.leer(m); break;
-        case "teclados": Entrada.leer(m); break;
-        case "mostrar": mostrar(String(m.que)); break;
-        }
+        },
+        terminado: m => { terminado = m.nombre; },
+        rayas: m => { Sonido.rayas = Sonido.escuchar ? m.v : Sonido.nada; },
+        miniaturas: m => { miniaturas = porId(m.lista); },
+        captura: m => { if (m.ruta) capturada(m.ruta, alCapturar || "guardar"); alCapturar = ""; },
+        nota: m => Avisos.nota(m.titulo, m.texto, m.icono, false),
+        ordenado: m => ordenado(m.movidas),
+        memoria: m => faltaMemoria(m.quedan, m.programa),
+        noContesta: m => noContesta(m.proceso, m.titulo, m.icono),
+        saltoHora: () => saltoHora(),
+        sinLuz: () => { Noche.sirve = false; },
+        complementos: m => Complementos.leer(m), complemento: m => Complementos.leer(m), permiso: m => Complementos.leer(m),
+        pantallas: m => Pantallas.leer(m),
+        teclados: m => Entrada.leer(m),
+        mostrar: m => mostrar(String(m.que))
+    })
+    function leer(m: var): void { const hacer = alLlegar[m.tipo]; if (hacer) hacer(m); } // alLlegar[m.tipo]?.(m) no llama a nada en QML, y no avisa
+    function seVe(v: var): bool { return !!v && !v.escondida && escritorios.some(e => e.id === v.escritorio && e.activo); }
+    function ordenado(movidas: int): void {
+        if (!movidas) { Avisos.nota("Ya estaba ordenado", "", "view-grid-symbolic", false); return; }
+        Avisos.nota("Todo en su grupo", movidas === 1 ? "Moví una ventana" : "Moví " + movidas + " ventanas", "view-grid-symbolic", true, null, [{ identifier: "deshacer", text: "Dejar como estaba", invoke: () => pedir("deshacer") }]);
     }
     function faltaMemoria(quedan: real, programa: var): void {
         const gb = n => n.toFixed(1).replace(".", ",") + " GB";
