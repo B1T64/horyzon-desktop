@@ -9,9 +9,10 @@ horyzon mostrar sistema; sleep 3.4; foto 0-lista
 A=$(ajenos | sort -u | paste -sd' '); es "programas ajenos a la vista" "${A:-ninguno}" ninguno
 if [ -z "$A" ]; then
   clic 1861 328; sleep .4; foto 1-seguro; es "tras un clic" "$(vive)" vivo
+  # Dos clics pegados son un doble clic y cuentan como uno: para confirmar hay que esperar un poco.
   # A los 4 segundos se olvida de la pregunta: sacar la foto puede tardar más, así que se empieza de nuevo y sin nada en el medio.
   sleep 4.5; clic 1861 328; es "si no confirmás a tiempo, vuelve a preguntar" "$(vive)" vivo
-  clic 1861 328; sleep .5; es "tras confirmar" "$(vive)" cerrado; sleep 1.6; foto 2-despues
+  sleep .6; clic 1861 328; sleep .5; es "tras confirmar" "$(vive)" cerrado; sleep 1.6; foto 2-despues
 fi
 pkill -x gastador; wtype -k Escape
 # Rueda sobre un ícono del dock: pasa de una ventana a otra. Y el globito de avisos.
