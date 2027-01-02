@@ -14,6 +14,7 @@ constexpr size_t letrasNombre = Manifiesto::letrasNombre, letrasIcono = 80, letr
 constexpr size_t letrasSitio = 253; // lo más largo que puede ser un nombre de internet
 constexpr std::uintmax_t masManifiesto = 16 * kibi, masPieza = 20 * mebi;
 constexpr size_t bytesDeLetra = 4; // lo más que ocupa una en UTF-8
+constexpr size_t primerRenglon = 256; // Linux tampoco lee más que eso para saber con qué se abre
 constexpr int minutosMenos = 5, minutosMas = 24 * 60;
 
 bool solo(std::string_view t, std::string_view demas, size_t tope, bool mayusculas = false) { // letras comunes, números y lo que se diga
@@ -24,10 +25,12 @@ bool seEjecuta(const fs::path &r) { return (fs::status(r).permissions() & fs::pe
 
 // "#!/usr/bin/env lua" -> "lua", si no está instalado. Adentro del encierro solo hay lo de /usr.
 std::string leFalta(const fs::path &programa) {
-    std::string renglon, quien, otro;
+    std::string renglon(primerRenglon, 0), quien, otro;
     std::ifstream f(programa, std::ios::binary);
-    if (f.get() != '#' || f.get() != '!' || !std::getline(f, renglon)) return "";
-    std::istringstream(renglon) >> quien >> otro;
+    f.read(renglon.data(), primerRenglon);
+    renglon.resize(f.gcount());
+    if (!renglon.starts_with("#!")) return "";
+    std::istringstream(renglon.substr(2, renglon.find('\n') - 2)) >> quien >> otro;
     const auto nombre = fs::path(quien.ends_with("/env") ? otro : quien).filename();
     return fs::exists("/usr/bin" / nombre) ? "" : limpio(nombre.string(), letrasNombre);
 }
