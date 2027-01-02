@@ -324,7 +324,7 @@ LazyLoader {
                 hoja.grabToImage(r => {
                     const bien = r.saveToFile(ruta);
                     Motor.panel = "";
-                    if (!bien) Avisos.nota("No se pudo guardar la captura", ruta, "dialog-warning", false);
+                    if (!bien) { Quickshell.execDetached(["rm", "-f", ruta]); Avisos.nota("No se pudo guardar la captura", ruta, "dialog-warning", false); } // queda empezada: sin lugar, vacía
                     else if (que === "texto") Quickshell.execDetached(["horyzon", "texto", ruta]);
                     else { Motor.pedir("copiarImagen", { ruta }); Motor.capturada(ruta, luego); }
                 }, hoja.textureSize);

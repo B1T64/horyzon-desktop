@@ -14,12 +14,22 @@ Column {
     property bool cargado: false
     readonly property string ruta: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/horyzon/notas.txt"
     spacing: 10
-    Component.onDestruction: guardar()
-    function guardar(): void { pronto.stop(); if (cargado && !edita && papel.text !== archivo.text()) archivo.setText(papel.text); }
+    property bool fallo: false // no hay dónde escribirlo: disco lleno o sin permiso
+    // Al cerrarlo sin haber podido guardar, lo escrito queda en lo copiado: es lo único que no necesita disco.
+    Component.onDestruction: { guardar(); if (fallo) Motor.pedir("copiar", { texto: papel.text }); }
+    function guardar(): void {
+        pronto.stop();
+        if (!cargado || edita || papel.text === archivo.text()) return;
+        archivo.setText(papel.text);
+        archivo.reload(); // con el disco lleno, Quickshell 0.3.2 dice que guardó: se mira si quedó
+        const mal = archivo.text() !== papel.text;
+        if (mal && !fallo) Avisos.nota("No pude guardar las notas", "¿Está lleno el disco? Lo que escribiste queda en lo copiado al cerrarlas.", "dialog-warning-symbolic", true);
+        fallo = mal;
+    }
     FileView {
         id: archivo
         path: raiz.ruta
-        blockLoading: true
+        blockAllReads: true // con blockLoading, lo releído llegaba tarde
         blockWrites: true
         printErrors: false
         watchChanges: true
