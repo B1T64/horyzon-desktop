@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+# a mano: necesita los grupos que le da pruebas/juegomemoria.sh
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Igual que juegocierra, con la memoria de Brave en el disco, como el 1-1-2027. Se corre con pruebas/juegomemoria.sh, que le da sus grupos:
 #   nada: sin tocar la memoria · disco: la de Brave va al disco con el juego puesto · apretado: además no puede volver a crecer · aviso: se le avisa que falta memoria, y va al disco · todo: también la de niri, el traductor y la interfaz

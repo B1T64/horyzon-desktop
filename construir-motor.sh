@@ -3,7 +3,7 @@
 # Compila niri (GPL-3.0) y xwayland-satellite (MPL-2.0) con los arreglos de Horyzon: su código está en motor/. Dice LISTO o ERROR.
 # No instala nada en el sistema: baja el compilador y las bibliotecas de Ubuntu a .trabajo/rust y deja los programas en bin/.
 # Con HORYZON_PRUEBAS=1 arma también bin/monitores, el niri con pantallas de mentira que usan las pruebas de dos monitores.
-# Con "pruebas" no compila los programas: corre las pruebas de los dos.
+# Con "pruebas" no compila los programas: corre las pruebas de los dos, o de uno: "pruebas niri", "pruebas x11".
 # Sin esto Horyzon anda igual con los del sistema, pero las ventanas X11 no se arrastran, arrastrar de costado desliza el escritorio y algunos cuadros de guardar no flotan.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
@@ -50,8 +50,8 @@ if [ "${1:-}" = pruebas ]; then
   # Las de ellos y las nuestras. Quedan afuera las de window_opening, que comparan con 5.280 resultados guardados que no se copiaron.
   # Necesitan Mesa y Xwayland.
   tope+=(timeout 30m) # una prueba que se cuelga no puede dejar la terminal esperando
-  con_cargo niri test --lib -- --skip tests::window_opening::
-  con_cargo xwayland-satellite test
+  [ "${2:-}" = x11 ] || con_cargo niri test --lib -- --skip tests::window_opening::
+  [ "${2:-}" = niri ] || con_cargo xwayland-satellite test
   exit
 fi
 [ "${1:-}" = niri ] || compilar xwayland-satellite

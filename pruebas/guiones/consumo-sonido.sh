@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# a mano: mide, no dice si está bien
 # antes: sonido_propio() { mkdir -p "$T/config/wireplumber/wireplumber.conf.d" "$T/config/pipewire/pipewire.conf.d"; printf 'wireplumber.profiles = { main = { hardware.audio = disabled, hardware.bluetooth = disabled, hardware.video-capture = disabled } }\n' > "$T/config/wireplumber/wireplumber.conf.d/90.conf"; printf 'context.objects = [ { factory = adapter args = { factory.name = support.null-audio-sink node.name = mudo media.class = Audio/Sink object.linger = true audio.position = [ FL FR ] monitor.channel-volumes = true } } ]\n' > "$T/config/pipewire/pipewire.conf.d/90.conf"; unset PULSE_SERVER; pipewire > "$T/pw.log" 2>&1 & sleep .6; wireplumber > "$T/wp.log" 2>&1 & sleep 1.2; }; sonido_propio
 # Lo que cuestan las rayas mientras suena música: milisegundos de procesador en 10 s.
 python3 -c "

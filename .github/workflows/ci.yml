@@ -47,6 +47,11 @@ jobs:
         run: |
           cmake --build build
           ctest --test-dir build --output-on-failure -j 4
+      - name: Cada escenario corre en algún grupo, o abajo dice por qué no
+        if: matrix.control == 'complejidad'
+        run: |
+          for g in $(bash pruebas/todas.sh --lista); do grep -qE "(guiones:|^ +#   ).*\b$g\b" .github/workflows/ci.yml || { echo "MAL: $g no corre en ningún grupo"; mal=1; }; done
+          exit ${mal:-0}
       - name: ${{ matrix.control }}
         if: matrix.control != 'pruebas'
         run: cmake --build build --target ${{ matrix.control }}
@@ -119,6 +124,45 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Las de niri y las nuestras del reparto. Si este mismo código ya pasó, no se corren de nuevo: son siete minutos de máquina.
+  motor-pruebas:
+    name: pruebas de niri
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container:
+      image: ubuntu:26.04
+    steps:
+      - name: Instalar dependencias
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -yq build-essential python3 git ca-certificates pkg-config zstd xwayland libegl1 libgles2 libgl1-mesa-dri
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: paso # solo se guarda si el trabajo terminó bien
+        with:
+          path: .trabajo/paso
+          key: motor-pruebas-${{ hashFiles('motor/**', 'nucleo/src/reparto/**', 'construir-motor.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.paso.outputs.cache-hit != 'true'
+        with:
+          path: |
+            .trabajo/rust
+            .trabajo/fuentes/*/target
+          key: bibliotecas-ubuntu2604-${{ hashFiles('construir-motor.sh', 'motor/*/Cargo.lock') }}
+          restore-keys: bibliotecas-ubuntu2604-
+      - name: niri
+        if: steps.paso.outputs.cache-hit != 'true'
+        run: |
+          export XDG_RUNTIME_DIR=/run/pruebas; mkdir -p -m 700 $XDG_RUNTIME_DIR
+          ./construir-motor.sh pruebas niri
+          mkdir -p .trabajo/paso; date > .trabajo/paso/cuando
+      # Las del traductor fallan solas entre 17 y 24 de cada 120 veces con la máquina cargada, también las del original: se miran, no frenan.
+      - name: el traductor de X11 (solo avisa)
+        if: steps.paso.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: XDG_RUNTIME_DIR=/run/pruebas ./construir-motor.sh pruebas x11
+
   escenarios:
     name: escenarios (${{ matrix.grupo }})
     needs: motor
@@ -135,8 +179,8 @@ jobs:
     #             Los demás de Hyprland sí corren: maneja él mismo una pantalla virtual (grupo hyprland).
     #   brave     Brave abre y dibuja, pero sin placa aparecen además ventanas sin app_id y los guiones fallan.
     #   dialogo   Usa el mismo Brave y falla: la ventana no responde como la prueba espera.
-    #   congelarx, congelarw  Miden cuánto dibuja Brave escondido: usan el mismo Brave.
-    #   recorte   Adentro de otra ventana y sin placa, niri ofrece linux-dmabuf 3 y Quickshell pide 4 para copiar la pantalla.
+    #   congelarx, congelarw, braveespiral  Miden cuánto dibuja Brave escondido, o lo mueven en la espiral: usan el mismo Brave.
+    #   recorte, grabar-caida  Abren la captura. Adentro de otra ventana y sin placa, niri ofrece linux-dmabuf 3 y Quickshell pide 4 para copiar la pantalla.
     #             Manejando la pantalla, niri siempre ofrece 4: en una PC de verdad no pasa.
     #   bravegpu  Prueba justamente Brave con placa de video.
     #   juegocierra  Lo mismo: Brave con placa, tapado por un juego que se cierra.
