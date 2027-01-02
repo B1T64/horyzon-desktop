@@ -53,9 +53,10 @@ juntas() { for k in 1 2 3; do ${FALLA[RANDOM % (${#FALLA[@]} - 1)]}; done; }
 
 # ---- Antes: que esté sano, y cuánto gasta
 # Un clic al azar puede caer en la X de la barra: esa ventana no se perdió, y queda anotado que se le pidió cerrarse. O en "Forzar cierre": termina con 137 sin que nadie se lo pida.
+# Y foot 1.25 se cae solo si la ventana se achica después de seleccionar con el mouse (codeberg.org/dnkl/foot/issues/2435): 139 o 134. Se dice, pero no es una ventana que perdió el escritorio.
 rm -f "$T"/testigo*; for i in 1 2 3; do { WAYLAND_DEBUG=client foot -a "testigo$i" -T "Testigo $i" sleep 600; echo $? > "$T/testigo$i.salida.txt"; } 2>&1 > /dev/null | grep --line-buffered 'xdg_toplevel.*\.close()' > "$T/testigo$i.cerrar" & done; sleep 1.5
 testigos() { echo $(($(niri msg -j windows | grep -o '"app_id":"testigo' | wc -l) + $(idas))); }
-idas() { local i n=0; for i in 1 2 3; do { [ -s "$T/testigo$i.cerrar" ] || [ "$(cat "$T/testigo$i.salida.txt" 2>/dev/null)" = 137 ]; } && n=$((n+1)); done; echo $n; }
+idas() { local i n=0; for i in 1 2 3; do { [ -s "$T/testigo$i.cerrar" ] || grep -qx '137\|139\|134' "$T/testigo$i.salida.txt" 2>/dev/null; } && n=$((n+1)); done; echo $n; }
 gasto() { local p; for p in $(interfaz) $(mot); do echo "$(ls /proc/$p/fd | wc -l) $(awk '/VmRSS/{print int($2/1024)}' /proc/$p/status)"; done | paste -sd' '; }
 PANELES=("${PANELES[@]/sesion/control}"); PANELES=("${PANELES[@]/bloqueo/control}") # cerrar la sesión es otra prueba; bloquear va al final
 antes=$(gasto); [ "$(testigos)" = 3 ] && bien "sano para empezar" || mal "no arrancó sano"
@@ -83,6 +84,7 @@ hasta "barra, dock y fondo de vuelta" 45 completo
 hasta "los paneles abren" 15 atiende; horyzon mostrar nada 2>/dev/null
 hasta "los ajustes se guardan" 10 guarda
 hasta "los avisos llegan" 10 avisa
+n=$(cat "$T"/testigo*.salida.txt 2>/dev/null | grep -cx "139\|134"); [ "$n" -gt 0 ] && echo "dice  foot se cayó solo: $n"
 t=$(testigos); [ "$t" = 3 ] && bien "las ventanas siguen, menos las que se cerraron o forzaron con un clic: $(idas)" || mal "quedaron $t ventanas de 3"
 sleep 1; foto despues; ahora=$(gasto)
 python3 - $antes $ahora <<'P' || mal "gasta mucho más que antes"
