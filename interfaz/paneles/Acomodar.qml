@@ -11,7 +11,18 @@ Panel {
     lado: Qt.AlignLeft
     Column {
         id: todo
-        readonly property var v: Motor.ventanas.find(x => x.id === Motor.actual) ?? null
+        readonly property var v: Motor.ventanas.find(x => x.id === (Ventanas.senalada || Motor.actual)) ?? null
+        Component.onDestruction: Ventanas.senalada = 0
+        property int cerrando: 0 // a esta se le pidió que se cierre
+        property bool noResponde: false
+        readonly property bool insiste: noResponde && v?.id === cerrando // el botón no cambia de lugar: queda abajo del mouse
+        readonly property bool sigue: Motor.ventanas.some(x => x.id === cerrando)
+        onSigueChanged: if (cerrando && !sigue) Motor.panel = ""
+        function cerrar(): void {
+            if (insiste) { hacer("forzar"); return; }
+            noResponde = false; cerrando = v.id; paciencia.restart(); Motor.pedir("cerrar", { id: v.id });
+        }
+        Timer { id: paciencia; interval: 1000; onTriggered: todo.noResponde = true }
         readonly property real util: 380
         readonly property var grupos: Motor.escritorios.filter(e => e.salida === Motor.escritorios.find(x => x.foco)?.salida)
         readonly property int cuantas: Motor.ventanas.filter(x => !x.flotante && x.escritorio === nombre.grupo?.id).length
@@ -24,7 +35,7 @@ Panel {
             visible: todo.v !== null
             spacing: 10
             Icono { nombre: todo.v?.icono ?? ""; implicitSize: 24 }
-            Letra { width: todo.util - 34; anchors.verticalCenter: parent.verticalCenter; text: todo.v?.titulo ?? ""; tamano: 15; fuerte: true }
+            Letra { width: todo.util - 34; anchors.verticalCenter: parent.verticalCenter; text: (todo.insiste ? "Sigue abierta: " : "") + (todo.v?.titulo ?? ""); tamano: 15; fuerte: true }
         }
         Row {
             visible: todo.v !== null
@@ -45,6 +56,7 @@ Panel {
                     { t: "Pantalla completa", f: () => todo.hacer("completa") }]
                 Boton { required property var modelData; height: 32; color: Qt.alpha(Tema.superficie, encima ? 1 : 0.7); onTocado: modelData.f(); Letra { text: parent.parent.modelData.t } }
             }
+            Boton { height: 32; color: Qt.alpha(Tema.alerta, encima ? 0.6 : 0.35); onTocado: todo.cerrar(); Letra { text: todo.insiste ? "Forzar" : "Cerrar"; fuerte: true } }
         }
         Titulo { visible: todo.v !== null; text: "LLEVARLA A" }
         Flow {

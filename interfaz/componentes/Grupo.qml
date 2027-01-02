@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Un escritorio en la barra, con los íconos de lo que tiene abierto. IDEA de Space Bar (GNOME) y Caelestia.
-// Si le pusiste nombre (Nombres.qml), va adelante. Clic en un ícono va a esa ventana; arrastrarlo a otro grupo la lleva; clic derecho abre "Acomodar".
+// Si le pusiste nombre (Nombres.qml), va adelante. Clic en un ícono va a esa ventana; arrastrarlo a otro grupo la lleva; clic derecho abre "Acomodar" para esa ventana; clic del medio la cierra.
 import QtQuick
 import Quickshell
 import qs.servicios
@@ -25,19 +25,22 @@ Rectangle {
         anchors { fill: parent; margins: raiz.lleno ? 0 : -6 }
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         property var tomada: null
         property real desde: 0
         property bool lejos: false
         function en(x: real): var { return raiz.suyas[cual(x)] ?? null; }
         function cual(x: real): int { return Math.floor((x - fila.x - (rotulo.visible ? rotulo.width + fila.spacing : 0)) / 24); }
-        onPressed: e => { desde = e.x; lejos = false; tomada = raiz.suyas.length && e.button === Qt.LeftButton && cual(e.x) < raiz.maximo ? en(e.x) : null; }
+        onPressed: e => { desde = e.x; lejos = false; tomada = e.button === Qt.LeftButton ? tocada(e.x) : null; }
+        function tocada(x: real): var { return cual(x) < raiz.maximo ? en(x) : null; }
         onPositionChanged: e => { if (!pressed || !tomada) return; lejos = lejos || Math.abs(e.x - desde) > 10; if (lejos) raiz.lleva(tomada, mapToItem(null, e.x, 0).x); }
         onCanceled: { if (lejos) raiz.suelta(null, 0); tomada = null; }
         onReleased: e => { if (lejos) raiz.suelta(tomada, mapToItem(null, e.x, 0).x); }
         onClicked: e => {
             if (lejos) return;
-            if (e.button === Qt.RightButton) { Motor.pedir("escritorio", { id: raiz.grupo.id }); Motor.panel = "acomodar"; }
+            const v = tocada(e.x);
+            if (e.button === Qt.MiddleButton) { if (v) Motor.pedir("cerrar", { id: v.id }); }
+            else if (e.button === Qt.RightButton) { Motor.pedir("escritorio", { id: raiz.grupo.id }); Ventanas.senalada = v?.id ?? 0; Motor.panel = "acomodar"; }
             else if (tomada) Motor.pedir("enfocar", { id: tomada.id });
             else Motor.pedir("escritorio", { id: raiz.grupo.id });
         }

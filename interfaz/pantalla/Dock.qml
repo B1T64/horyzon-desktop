@@ -174,8 +174,7 @@ PanelWindow {
                             { t: (Motor.ajustes.fijadas ?? []).includes(opciones.app.id) ? "Quitar del dock" : "Fijar en el dock", f: () => dock.fijar(opciones.app.id) },
                             { t: (Motor.ajustes.cajon ?? []).some(g => g.apps.includes(opciones.app.id)) ? "Sacar del cajón" : "Poner en el cajón", f: () => dock.encajonar(opciones.app) }] : []),
                         ...(opciones.app.ventanas.length ? [
-                            { t: opciones.app.ventanas.length > 1 ? "Cerrar todas" : "Cerrar", f: () => opciones.app.ventanas.forEach(v => Motor.pedir("cerrar", { id: v.id })) },
-                            { t: "Forzar cierre (si no responde)", peligro: true, f: () => opciones.app.ventanas.forEach(v => Motor.pedir("forzar", { id: v.id })) }] : [])
+                            ...Ventanas.opciones(opciones.app.ventanas)] : [])
                     ] : []
                     Boton {
                         required property var modelData

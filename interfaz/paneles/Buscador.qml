@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // IDEA de KRunner: un solo lugar para abrir, calcular y convertir. Sin texto muestra lo que más se usa.
 import QtQuick
+import Quickshell
 import qs.componentes
 import qs.servicios
 import qs.servicios.equipo
@@ -23,6 +24,13 @@ Panel {
             else if (r.comando) Motor.pedir("lanzar", { comando: r.comando });
             else Motor.pedir("abrir", { id: r.id });
             Motor.panel = "";
+        }
+        // Clic derecho: la carpeta de un archivo, o cerrar un programa que está abierto.
+        function masCosas(r: var, donde: point, pantalla: var): bool {
+            if (r.archivo) Motor.correr(["xdg-open", r.archivo.replace(/\/[^/]*$/, "")]);
+            else if (!Ventanas.menu(r.id ?? "", donde, pantalla)) return false;
+            Motor.panel = "";
+            return true;
         }
         Component.onCompleted: { entrada.text = Motor.textoInicial; Motor.pedir("buscar", { texto: entrada.text }); entrada.forceActiveFocus(); }
         Connections { target: Motor; function onTextoInicialChanged(): void { if (Motor.textoInicial) entrada.text = Motor.textoInicial; } }
@@ -65,7 +73,7 @@ Panel {
                     Text { width: parent.width; elide: Text.ElideRight; text: fila.modelData.nombre; textFormat: Text.PlainText; color: fila.modelData.cuenta ? Tema.segundo : Tema.texto; font { family: Tema.letra; pixelSize: fila.modelData.cuenta ? 19 : 15; weight: Font.Medium } }
                     Text { width: parent.width; elide: Text.ElideRight; visible: text; text: fila.modelData.detalle; textFormat: Text.PlainText; color: Tema.tenue; font { family: Tema.letra; pixelSize: 12 } }
                 }
-                MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton; onPositionChanged: raiz.elegido = fila.index; onClicked: e => { if (e.button === Qt.RightButton && fila.modelData.archivo) Motor.correr(["xdg-open", fila.modelData.archivo.replace(/\/[^/]*$/, "")]); else raiz.usar(fila.index); } }
+                MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton; onPositionChanged: raiz.elegido = fila.index; onClicked: e => { if (e.button === Qt.LeftButton || !raiz.masCosas(fila.modelData, mapToItem(null, e.x, e.y), fila.QsWindow.window.screen)) raiz.usar(fila.index); } }
             }
         }
     }
