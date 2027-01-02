@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+# antes: export HORYZON_FONDO_CADA=7000
 # El fondo propio: se elige en Ajustes, lo dibuja la placa, y si no hay queda la foto de esa hora. Tocarlo de nuevo da otro lugar.
 . pruebas/comun.sh
 hechas() { ls "$XDG_RUNTIME_DIR/horyzon-fondo" 2>/dev/null | grep 'jpg$'; }
@@ -19,7 +20,8 @@ if [ $placa = si ]; then
 fi
 # Al entrar no se dibuja nada: se pone el que ya estaba hecho para este momento del día, y después se repone.
 if [ $placa = si ]; then
-  kill $(interfaz); rm -rf "$XDG_RUNTIME_DIR/horyzon-fondo"; mkdir -p "$reserva"; find "$reserva" -type f -delete
+  kill $(interfaz); for i in $(seq 100); do pgrep -f -- "-fondo $reserva" >/dev/null || break; sleep .1; done # si quedó uno a medio dibujar, que termine: si no, aparece de más
+  rm -rf "$XDG_RUNTIME_DIR/horyzon-fondo"; mkdir -p "$reserva"; find "$reserva" -type f -delete
   for m in dia tarde puesta arrebol crepusculo noche; do cp "$T/puesta.jpg" "$reserva/$m-7-1700000000.jpg"; done
   while [ -z "$(interfaz)" ]; do command sleep .02; done; t=$(date +%s%N)
   # Cuenta hasta que se ve en la pantalla, no hasta que está el archivo.

@@ -5,6 +5,7 @@
 #include "imagen.hpp"
 #include "lugar.hpp"
 #include "placa.hpp"
+#include "plantas.hpp"
 #include <bit>
 #include <cstdio>
 #include <cstdlib>
@@ -24,16 +25,18 @@ class Pintor {
     static constexpr int Ruido = 128;
     const Datos &dato; const Lugar &l; const Hora &h; const std::string dir;
     const int W = int(dato("ancho", 1920)), H = int(dato("alto", 1080)), muestras = int(dato("muestras", 16)), mapa = std::clamp(int(dato("mapa", 4096)), 64, 8192);
-    const double descanso = dato("descanso", 1), horizonte = l.forma == Sierras ? .46 : .34;
+    const double descanso = dato("descanso", 1), horizonte = l.f.horizonte;
     const Placa placa{int(dato("placa", -1)), dato("programa", 0) > 0};
-    Pasada pPasa{dir, "pasa"}, pRebote{dir, "rebote"}, pCielo{dir, "cielo"}, pTierra{dir, "tierra"}, pBosque{dir, "bosque"}, pRuido{dir, "ruido3"}, pPuntos{dir, "puntos", "puntos.vert.glsl"}, pAves{dir, "aves", "aves.vert.glsl"}, pChico{dir, "chico"}, pMide{dir, "mide"}, pFinal{dir, "final"};
+    Pasada pPasa{dir, "pasa"}, pRebote{dir, "rebote"}, pCielo{dir, "cielo"}, pTierra{dir, "tierra"}, pBosque{dir, "bosque"}, pRuido{dir, "ruido3"}, pPuntos{dir, "puntos", "puntos.vert"}, pAves{dir, "aves", "aves.vert"}, pChico{dir, "chico"}, pMide{dir, "mide"}, pFinal{dir, "final"}, pSombra{dir, "sombra"}, pNube{dir, "sombranube"}, pTecho{dir, "techo"};
     Tela tPasa = tela(512, 128, GL_RGBA16F), tRebote = tela(64, 32, GL_RGBA16F), tCielo = tela(720, 400, GL_RGBA16F, GL_LINEAR, GL_REPEAT), tTierra = tela(l.forma ? mapa : 4, l.forma ? mapa : 4, GL_R32F);
-    Tela tBosque = tela(l.forma ? mapa / 2 : 4, l.forma ? mapa / 2 : 4, GL_R8);
-    Tela mini = tela(192, 108, GL_RGBA16F), tEstrellas = tela(W, H, GL_RGBA16F, GL_NEAREST), foto = tela(W, H, GL_RGBA16F);
+    Tela tBosque = tela(l.forma ? mapa / 2 : 4, l.forma ? mapa / 2 : 4, GL_RGBA8), tSombra = tela(l.forma ? mapa / 4 : 4, l.forma ? mapa / 4 : 4, GL_RGBA16F), tNube = tela(l.forma ? 512 : 4, l.forma ? 512 : 4, GL_R8);
+    Tela tTecho = tela(l.forma ? std::min(512, mapa) : 4, l.forma ? std::min(512, mapa) : 4, GL_R32F, GL_NEAREST), tTecho2 = tela(l.forma ? 64 : 4, l.forma ? 64 : 4, GL_R32F, GL_NEAREST);
+    std::optional<Plantas> plantas;
+    Tela mini = tela(192, 108, GL_RGBA16F), tEstrellas = tela(h.noche > 0 ? W : 4, h.noche > 0 ? H : 4, GL_RGBA16F, GL_NEAREST), foto = tela(W, H, GL_RGBA16F);
     std::optional<Pasada> pEscena; // tarda en prepararse: se hace mientras llueve
     GLuint tRuido = 0, tLuna = 0;
     std::vector<float> chica; // la miniatura; en el cuarto valor, cuánto cielo se ve
-    double ojo = l.forma == Costa ? .075 : l.forma == Lago ? .03 : .014, expone = 0, techo = l.forma == Sierras ? 2.3 : 3.2; // en la costa, desde un acantilado. techo: más alto que eso no hay cerros
+    double ojo = l.f.alto, expone = 0, techo = 3.2, cerca = .4; // techo: más alto que eso no hay cerros; cerca: dónde empieza lo que se ve
 
     static std::vector<float> leer(const Tela &t, int x, int y, int w, int a) {
         std::vector<float> q(size_t(w) * size_t(a) * 4); gl.BindFramebuffer(GL_FRAMEBUFFER, t.f); gl.ReadPixels(x, y, w, a, GL_RGBA, GL_FLOAT, q.data()); return q;
@@ -46,9 +49,9 @@ class Pintor {
     std::future<erosion::Alturas> llover() {
         if (l.forma == Mar) return {};
         pTierra.usar().con("lado", Lado).entero("lugar", l.forma).con("sitio", l.x, l.y).con("abra", l.costado * std::tan(l.corre * grado));
-        const int n = std::min(int(dato("erosion", 1024)), int(std::bit_floor(unsigned(mapa / 2)))); if (n <= 0) return {};
+        const int n = !l.f.lluvia ? 0 : std::min(int(dato("erosion", 1024)), int(std::bit_floor(unsigned(mapa / 2)))); if (n <= 0) return {};
         const Tela chico = tela(n, n, GL_R32F); pTierra.entero("detalle", 7).entero("gasto", 0).tex("tGasto", 0); deAPoco(pTierra, chico, descanso);
-        const std::vector<float> q = leer(chico, 0, 0, n, n);
+        const std::vector<float> q = leer(chico, 0, 0, n, n); gl.DeleteTextures(1, &chico.t);
         erosion::Alturas piso(size_t(n) * size_t(n)); for (size_t i = 0; i < piso.size(); ++i) piso[i] = q[i * 4];
         return std::async(std::launch::async, [this, piso = std::move(piso), n] { erosion::Alturas g = erosion::gastar(piso, n, Lado); techo = double(std::ranges::max(g)) + .12; for (size_t i = 0; i < g.size(); ++i) g[i] -= piso[i]; return g; });
     }
@@ -60,12 +63,18 @@ class Pintor {
             gl.GenTextures(1, &gasto); gl.BindTexture(GL_TEXTURE_2D, gasto); gl.TexImage2D(GL_TEXTURE_2D, 0, GL_R32F, n, n, 0, GL_RED, GL_FLOAT, g.data());
             for (const GLenum filtro : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) gl.TexParameteri(GL_TEXTURE_2D, filtro, GL_NEAREST);
         }
-        pTierra.usar().entero("detalle", 13).entero("gasto", hay).tex("tGasto", gasto); deAPoco(pTierra, tTierra, descanso);
-        pBosque.usar().tex("tTierra", tTierra.t).con("lado", Lado).con("sitio", l.x, l.y).con("nieve", l.nieve); deAPoco(pBosque, tBosque, descanso);
-        if (l.forma != Sierras) return;
-        const std::vector<float> q = leer(tTierra, mapa * 451 / 1000, 0, mapa * 98 / 1000, mapa * 49 / 1000); // arriba de lo que haya cerca
-        double alto = 0; for (size_t i = 0; i < q.size(); i += 4) alto = std::max(alto, double(q[i])); ojo = alto + l.sobre;
+        pTierra.usar().entero("detalle", 13).entero("gasto", hay).tex("tGasto", gasto); deAPoco(pTierra, tTierra, descanso); gl.DeleteTextures(1, &gasto);
+        pTecho.usar().tex("tTierra", tTierra.t).en(tTecho); pTecho.usar().tex("tTierra", tTecho.t).en(tTecho2);
+        const double orilla = enLaOrilla(), limite = l.clima == Nevado ? 1.9 : l.nieve;
+        pBosque.usar().tex("tTierra", tTierra.t).con("lado", Lado).con("sitio", l.x, l.y).con("nieve", l.nieve).con("limite", limite).con("orilla", orilla).con("arboleda", l.c.bosque * (l.forma == Banado ? 0 : l.forma == Pradera ? .55 : l.forma == Acantilado ? .35 : 1)).con("sueltos", l.c.sueltos * (l.forma == Dunas ? .07 : l.forma == Sierras && l.clima != Arido ? 2 : 1)); deAPoco(pBosque, tBosque, descanso);
+        if (l.forma == Sierras) { // arriba de lo que haya cerca
+            const std::vector<float> q = leer(tTierra, mapa * 451 / 1000, 0, mapa * 98 / 1000, mapa * 49 / 1000);
+            double alto = 0; for (size_t i = 0; i < q.size(); i += 4) alto = std::max(alto, double(q[i])); ojo = alto + l.sobre; cerca = .05;
+        } else { // parado en el suelo, si hay
+            const std::vector<float> q = leer(tTierra, mapa / 2 - 1, 0, 2, 2); const double suelo = double(std::max({q[0], q[4], q[8], q[12]})); if (suelo > 0) { ojo = suelo + l.f.alto; cerca = l.f.alto * 1.4; }
+        }
     }
+    double enLaOrilla() const { return !l.f.agua || l.forma == Banado || l.forma == Acantilado ? 1e-4 : .012; } // hasta qué alto es playa
     void tablas() {
         comun(pPasa).en(tPasa);
         comun(pRebote).tex("tPasa", tPasa.t).en(tRebote);
@@ -88,14 +97,29 @@ class Pintor {
         for (const GLenum b : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) gl.TexParameteri(GL_TEXTURE_2D, b, GL_CLAMP_TO_EDGE);
     }
 
+    // Lo que necesita cualquiera que dibuje el lugar: la tierra, la luz y las nubes.
+    Pasada &mundo(Pasada &p) {
+        const double corre = std::fmod(h.cuando, 86400) / 3600 * 4; const int n = l.nubes; // corre: el viento, en km
+        return comun(p).tex("tTierra", tTierra.t).tex("tBosque", tBosque.t).tex("tTecho", tTecho.t).tex("tTecho2", tTecho2.t).tex("tRuido", tRuido, GL_TEXTURE_3D)
+            .entero("lugar", l.forma).entero("moja", l.f.agua).con("lado", Lado).con("sitio", l.x, l.y).con("maxTierra", techo).con("desde", cerca).con("ojo", ojo).con("zoom", Zoom).con("horizonte", horizonte).con("nieve", l.nieve)
+            .con("cubre", l.cubre * (1 - .22 * h.noche)).con("base", std::max(n == Manto ? 1.5 : 1.3, ojo + .12)).con("alto", n == Pocas ? 1.5 : n == Muchas ? 2.4 : .8).con("arriba", n == Pocas ? 3 : 1, n == Pocas ? 12 : n == Muchas ? 9 : 4).con("viento", l.x * .3 + corre, l.y * .3 + corre * .4)
+            .con("luz", h.mandaSol() ? h.sol : h.luna).con("luzE", h.mandaSol() ? 1 : h.lunaE);
+    }
+    // Las sombras de los cerros y de las nubes se calculan una vez: el sol no se mueve, y antes se repetían en cada punto de cada vuelta.
+    void sombras() {
+        if (l.forma == Mar) return;
+        deAPoco(mundo(pSombra), tSombra, descanso); deAPoco(mundo(pNube), tNube, descanso);
+    }
     Pasada &escena(const Tela &x, int pasadas) {
-        const double corre = std::fmod(h.cuando, 86400) / 3600 * 4, k = expone > 0 ? 1 / expone : 0; // el viento, en km; y cuánto hay que subir lo que no depende del sol
-        const int n = l.nubes;
-        return comun(*pEscena).tex("tPasa", tPasa.t).tex("tCielo", tCielo.t).tex("tTierra", tTierra.t).tex("tBosque", tBosque.t).con("arboles", l.forma == Mar ? 0 : dato("arboles", 8)).tex("tRuido", tRuido, GL_TEXTURE_3D).tex("tEstrellas", tEstrellas.t).tex("tLuna", tLuna)
-            .con("tam", x.w, x.h).con("zoom", Zoom).con("horizonte", horizonte).con("ojo", ojo).con("pasadas", pasadas)
-            .entero("lugar", l.forma).con("lado", Lado).con("sitio", l.x, l.y).con("maxTierra", techo).con("nieve", l.nieve).con("niebla", l.niebla)
-            .con("cubre", l.cubre * (1 - .22 * h.noche)).con("base", std::max(n == Manto ? 1.5 : 1.3, ojo + .12)).con("alto", n == Pocas ? 1.5 : n == Muchas ? 2.4 : .8).con("arriba", n == Pocas ? 3 : 1, n == Pocas ? 12 : n == Muchas ? 9 : 4).con("cirros", l.cirros).con("viento", l.x * .3 + corre, l.y * .3 + corre * .4)
-            .con("luz", h.mandaSol() ? h.sol : h.luna).con("luzE", h.mandaSol() ? 1 : h.lunaE).con("halos", .9 * k, h.a.llena).con("solR", .0085)
+        const double k = expone > 0 ? 1 / expone : 0; const Planta &a = lugar::plantas[size_t(l.c.a)], &b = lugar::plantas[size_t(l.c.b)]; // k: cuánto hay que subir lo que no depende del sol
+        const Datos_clima &c = l.c; const auto talla = [](const Planta &q) { return V{q.ancho, q.bajo, q.alto}; };
+        return mundo(*pEscena).tex("tPasa", tPasa.t).tex("tCielo", tCielo.t).tex("tEstrellas", tEstrellas.t).tex("tLuna", tLuna).tex("tSombra", tSombra.t).tex("tSombraNube", tNube.t)
+            .tex("tCopa", plantas->copa.t).tex("tHoja", plantas->hoja).tex("tPasto", plantas->pasto.t).con("hayPasto", 0)
+            .con("arboles", l.forma == Mar ? 0 : dato("arboles", 8)).con("mezcla", c.mezcla).con("tope", std::max(a.alto, b.alto) * 1.03).con("pixel", 1 / (x.h * Zoom)).con("nevado", c.nevado).con("tallaA", talla(a)).con("tallaB", talla(b))
+            .con("hojaA1", c.a1).con("hojaA2", c.a2).con("hojaB1", c.b1).con("hojaB2", c.b2).con("troncoA", a.tronco).con("troncoB", b.tronco)
+            .con("pasto1", c.pasto).con("pasto2", c.seco).con("seca", c.sequia + l.verde + (l.forma == Costa ? .15 : 0)).con("roca1", c.roca1).con("roca2", c.roca2).con("arena", V{.46, .27, .13}).con("desierto", l.forma == Dunas ? 1 : l.clima == Arido ? .75 : 0).con("estratos", l.forma == Mesas ? 1 : l.forma == Acantilado ? .7 : l.clima == Arido ? .5 : .12)
+            .con("orilla", enLaOrilla()).con("cerca", .30).con("pastos", l.c.altoPasto).con("flor1", V{.75, .62, .08}).con("flor2", l.verde > 0 ? V{.72, .70, .74} : V{.42, .16, .55}).entero("mansa", l.forma == Lago || l.forma == Banado || l.forma == Fiordo)
+            .con("tam", x.w, x.h).con("pasadas", pasadas).con("niebla", l.niebla).con("cirros", l.cirros).con("halos", .9 * k, h.a.llena).con("solR", .0085)
             .con("lunaR", .027).con("lunaArriba", h.camara({0, 0, 1})).con("ceniza", .035 * (1 - h.a.llena)).con("lunaB", entre(h.altoSol, {{-12, 3.4}, {-3, 2.2}, {8, 1.0}}) * k)
             .con("polo", h.camara(poloGalaxia)).con("centro", h.camara(centroGalaxia)).con("lactea", .40 * h.noche * (1 - .7 * h.lunaTapa) * k);
     }
@@ -107,17 +131,20 @@ class Pintor {
         double suma = 0; std::vector<float> luces; for (size_t i = 0; i < m.size(); i += 4) { suma += double(m[i]); luces.push_back(m[i]); }
         const auto claro = luces.end() - std::ssize(luces) / 64; std::ranges::nth_element(luces, claro); // lo más claro, sin contar el sol
         const double tope = entre(h.altoSol, {{-12, .8}, {-2, 1.6}}) / std::exp(double(*claro)), medio = .15 * entre(h.altoSol, {{-18, .34}, {-9, .5}, {-5, .95}, {-2, 1.15}, {1.2, 1.15}, {7, 1.4}, {38, 2.0}}) / std::exp(suma / double(luces.size()));
-        expone = dato("luz", 1) * std::min(tope, medio);
+        expone = dato("luz", 1) * std::min(tope, medio * (1 + .22 * l.c.nevado)); // la nieve es blanca: si no, el promedio la deja gris
     }
 
     struct EnFoto { V c; double x, y; }; // x, y: de 0 a 1 en el alto de la foto, con x desde el centro
     EnFoto enFoto(const V &estrella) const { const V c = h.camara(estrella); const double k = 2 / (1 + c.z) * Zoom; return {c, k * c.x, k * c.y + horizonte}; }
     bool cielo(double x, double y) const { return chica[size_t(std::clamp(int(y * mini.h), 0, mini.h - 1) * mini.w + std::clamp(int((x * H / W + .5) * mini.w), 0, mini.w - 1)) * 4 + 3] >= .6F; } // ¿ahí no hay nada adelante?
+    bool entera(const Linea &k) const { return std::ranges::all_of(k.p, [&](const V &e) { const EnFoto q = enFoto(e); return q.c.z >= .1 && q.c.y >= .09 && q.y <= .97 && std::abs(q.x) <= .48 * W / H; }); }
+    bool libre(const Linea &k) const { // sin nada adelante de ninguna raya
+        const auto tapado = [&](const V &e) { const EnFoto q = enFoto(e); return !cielo(q.x, q.y); };
+        for (size_t i = 1; i < k.p.size(); ++i) for (int j = 0; j <= 6; ++j) if (tapado(unidad(k.p[i - 1] * (1 - j / 6.) + k.p[i] * (j / 6.)))) return false;
+        return true;
+    }
     // Solo las tres constelaciones más conocidas que entran enteras y sin nada adelante: cortadas no se reconocen y ensucian.
     std::vector<Linea> visibles(const std::vector<Linea> &lineas) const {
-        const auto entera = [&](const Linea &k) { return std::ranges::all_of(k.p, [&](const V &e) { const EnFoto q = enFoto(e); return q.c.z >= .1 && q.c.y >= .09 && q.y <= .97 && std::abs(q.x) <= .48 * W / H; }); };
-        const auto tapado = [&](const V &e) { const EnFoto q = enFoto(e); return !cielo(q.x, q.y); };
-        const auto libre = [&](const Linea &k) { for (size_t i = 1; i < k.p.size(); ++i) for (int j = 0; j <= 6; ++j) if (tapado(unidad(k.p[i - 1] * (1 - j / 6.) + k.p[i] * (j / 6.)))) return false; return true; };
         std::map<std::string, double> va;
         for (const Linea &k : lineas) { double &g = va.try_emplace(k.id, gustos().contains(k.id) ? gustos().at(k.id) : k.rango == 1 ? 1 : .3).first->second; if (g > 0 && !(entera(k) && libre(k))) g = 0; }
         std::vector<std::pair<double, std::string>> mejores; for (const auto &[id, g] : va) if (g > 0) mejores.emplace_back(-g, id);
@@ -144,8 +171,13 @@ class Pintor {
     }
 
     void sacarFoto() {
-        Pasada &p = escena(foto, muestras); gl.BlendFunc(GL_ONE, GL_ONE);
-        for (int i = 0; i < muestras; ++i) { p.con("vuelta", i); gl.Enable(GL_BLEND); deAPoco(p, foto, descanso); gl.Disable(GL_BLEND); }
+        const double alto = l.forma == Sierras ? l.sobre : ojo > l.f.alto ? l.f.alto : 0; // a cuánto del suelo se mira
+        const double empieza = alto > 0 ? alto / std::tan(1.9 * std::atan(horizonte / Zoom / 2)) * .8 : .3; const bool hay = l.forma != Mar && l.forma != Dunas && dato("pasto", 1) > 0;
+        for (int i = 0; i < muestras; ++i) {
+            // El pasto de esta vuelta, corrido menos de un punto: al promediar, los bordes quedan suaves.
+            if (hay) { const double x = std::fmod(.5 + i * .7548776662, 1) - .5, y = std::fmod(.5 + i * .5698402910, 1) - .5; plantas->crecer(mundo(plantas->pPasto).con("tam", W, H).con("corre", x, y).con("altoPasto", l.c.altoPasto * (l.forma == Banado ? 2.6 : 1)).con("flores", l.forma == Banado ? 0 : l.c.flores).con("brisa", .8), empieza); }
+            Pasada &p = escena(foto, muestras).con("vuelta", i).con("hayPasto", hay); gl.BlendFunc(GL_ONE, GL_ONE); gl.Enable(GL_BLEND); deAPoco(p, foto, descanso); gl.Disable(GL_BLEND);
+        }
     }
     // Una bandada, si es de día o casi: una V acostada en el aire, con la punta adelante, y todas mirando para donde van. Lejos se ven a contraluz.
     void aves(uint64_t semilla) {
@@ -193,10 +225,13 @@ class Pintor {
         gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1); gl.PixelStorei(GL_PACK_ALIGNMENT, 1);
     }
     void pintar(const std::string &sale, const std::vector<Linea> &lineas, uint64_t semilla) {
-        std::future<erosion::Alturas> lluvia = llover();
-        pEscena.emplace(dir, "escena"); ruidoDeNubes(); mapaDeLuna();
-        tierra(std::move(lluvia)); tablas(); medirLuz(); estrellas(lineas); sacarFoto(); aves(semilla);
-        guardar(revelar(), sale);
+        const bool dice = dato("tiempos", 0) > 0; auto antes = Reloj::now(); // tiempos=1: en qué se va el tiempo
+        const auto paso = [&](const char *n) { if (!dice) return; gl.Finish(); const auto t = Reloj::now(); std::fprintf(stderr, "%-12s %7.1f ms\n", n, std::chrono::duration<double, std::milli>(t - antes).count()); antes = t; };
+        std::future<erosion::Alturas> lluvia = llover(); paso("relieve");
+        pEscena.emplace(dir, "escena"); paso("sombreador"); ruidoDeNubes(); mapaDeLuna(); paso("ruido");
+        plantas.emplace(dir, W, H, l.c.a, l.c.b, l.forma != Mar); paso("plantas");
+        tierra(std::move(lluvia)); paso("lluvia"); tablas(); sombras(); paso("sombras"); medirLuz(); estrellas(lineas); paso("luz");
+        sacarFoto(); paso("foto"); aves(semilla); const Tela fin = revelar(); paso("revelar"); guardar(fin, sale); paso("guardar");
     }
     std::string nombre() const { return reinterpret_cast<const char *>(gl.GetString(GL_RENDERER)); }
 };
@@ -206,12 +241,12 @@ void dibujar(const std::string &sale, const std::string &dir, const Datos &dato)
     const auto semilla = uint64_t(dato("semilla", 1)); const std::vector<Linea> lineas = constelaciones(dir + "/../datos/constelaciones.txt");
     const Lugar l(semilla, dato); const Hora h(dato("cuando", double(std::time(nullptr))), dato("lat", -34.6), dato("lon", -58.4), l, lineas, dato);
     Pintor p(dato, l, h, dir); p.pintar(sale, lineas, semilla);
-    std::printf("lugar=%d nubes=%d sol=%.1f luna=%.1f llena=%.2f rumbo=%.0f placa=%s\n", l.forma, l.nubes, h.altoSol, h.altoLuna, h.a.llena, h.rumbo, p.nombre().c_str());
+    std::printf("lugar=%d clima=%d nubes=%d sol=%.1f luna=%.1f llena=%.2f rumbo=%.0f placa=%s\n", l.forma, l.clima, l.nubes, h.altoSol, h.altoLuna, h.a.llena, h.rumbo, p.nombre().c_str());
 }
 }
 
 int main(int n, char **v) {
-    if (n < 2) { std::puts("horyzon-fondo SALIDA.jpg|.ppm [ancho= alto= lat= lon= cuando= semilla= lugar=0..4 nubes=0..3 aves= erosion= muestras= luz= placa= descanso= ...]"); return 1; }
+    if (n < 2) { std::puts("horyzon-fondo SALIDA.jpg|.ppm [ancho= alto= lat= lon= cuando= semilla= lugar=0..11 clima=0..6 nubes=0..3 aves= erosion= muestras= luz= placa= descanso= ...]"); return 1; }
     try {
         Datos d;
         for (int i = 2; i < n; ++i) { const std::string s = v[i]; const size_t k = s.find('='); if (k == std::string::npos) mal("no entiendo " + s); d.v[s.substr(0, k)] = std::stod(s.substr(k + 1)); }

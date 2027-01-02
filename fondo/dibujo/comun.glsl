@@ -38,5 +38,5 @@ vec3 pasa(sampler2D t, float h, float mu) {
 vec2 enCielo(vec3 d) { return vec2(atan(d.x, d.z) / (2. * PI) + .5, sqrt(asin(clamp(d.y, 0., 1.)) / (PI / 2.))); }
 float hg(float mu, float g) { return (1. - g * g) / (4. * PI * pow(1. + g * g - 2. * g * mu, 1.5)); }
 float polvoFase(float mu) { const float g = .78; return 3. / (8. * PI) * (1. - g * g) * (1. + mu * mu) / ((2. + g * g) * pow(1. + g * g - 2. * g * mu, 1.5)); }
-// Dónde crece bosque: ni muy empinado, ni muy alto, ni en la playa. k y k2 son las manchas, grandes y chicas.
-float hayBosque(float h, float lisa, float k, float k2, float nieve) { return smoothstep(.80, .90, lisa + k2 * .07) * smoothstep(nieve * .72, nieve * .5, h + k * .16) * smoothstep(-.18, .12, k + .1) * smoothstep(.012, .03, h); }
+// Dónde crece bosque: ni muy empinado, ni más alto que el límite, ni en la playa. k y k2 son las manchas, grandes y chicas.
+float hayBosque(float h, float lisa, float k, float k2, float limite, float orilla) { return smoothstep(.80, .90, lisa + k2 * .07) * smoothstep(limite * .72, limite * .5, h + k * .16) * smoothstep(-.18, .12, k + .1) * smoothstep(orilla, orilla * 2.5, h); }

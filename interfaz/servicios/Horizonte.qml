@@ -69,7 +69,7 @@ Singleton {
     // Mira la hora cada tanto en vez de esperar tres horas seguidas: así también cuenta el tiempo suspendida. Con algo en pantalla completa no se ve, y espera.
     Timer {
         running: raiz.cada >= 0 && inicio.leido && !Motor.juego && !Motor.completa
-        repeat: true; interval: 30000; triggeredOnStart: true
+        repeat: true; interval: Number(Quickshell.env("HORYZON_FONDO_CADA")) || 30000; triggeredOnStart: true
         onTriggered: if (!raiz.hecha || raiz.cada && Math.abs(Date.now() - raiz.hecha) >= raiz.cada * 60000) raiz.nuevo(); else if (raiz.anda && !pincel.running) raiz.reponer()
     }
     // Todo lo que hay que saber antes de mostrar algo, de una sola vez: qué hay puesto, qué hay listo y dónde estamos, según la zona horaria (no pregunta nada a internet).

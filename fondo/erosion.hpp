@@ -65,6 +65,8 @@ class Cuenca {
 
     static constexpr uint32_t Uno = 2654435761U, Otro = 2246822519U;
     static float azar(uint32_t uno, uint32_t otro) { return .7F + .6F * float(int((uno ^ otro) >> 16)) / 65536.F; } // sin un poco de azar, los ríos salen derechos como la cuadrícula
+    bool adentro(int i, size_t k) const { const int u = i % n_ + dx[k], v = i / n_ + dy[k]; return u >= 0 && v >= 0 && u < n_ && v < n_; } // ¿tiene vecino de ese lado?
+    bool tocaTierra(int i) const { for (size_t k = 0; k < 8; ++k) if (adentro(i, k) && !(nace_[size_t(i + lados_[k])] & Fijo)) return true; return false; }
     void baja(size_t i, size_t lado) { estado_[i] = uint8_t((estado_[i] & ~Lado) | lado); }
 
     // Desde el mar hacia arriba. Cada punto baja al que lo encontró; en un pozo, que se llena hasta que rebalsa, al más empinado de los que ya tienen salida.
@@ -76,7 +78,7 @@ class Cuenca {
             int i = 0; if (visita < pozo_.size()) i = pozo_[visita++]; else if (i = cola_.sale(p_); i < 0) break;
             const float a = p_[size_t(i)].h; const uint8_t soy = estado_[size_t(i)]; float mejor = 0;
             for (size_t k = 0; k < 8; ++k) {
-                if (soy & Borde) if (const int u = i % n_ + dx[k], v = i / n_ + dy[k]; u < 0 || v < 0 || u >= n_ || v >= n_) continue;
+                if ((soy & Borde) && !adentro(i, k)) continue;
                 const int j = i + lados_[k]; const auto q = size_t(j);
                 if (estado_[q] & Visto) {
                     if ((soy & Pozo) && (estado_[q] & Hecho)) if (const float s = (a - p_[q].h) / lejos_[k] * azar(uint32_t(i) * Uno, uint32_t(j) * Otro); s > mejor) { mejor = s; baja(size_t(i), k); }
@@ -107,10 +109,7 @@ class Cuenca {
     Cuenca(const Alturas &piso, int n, double celda) : n_(n), celda_(float(celda)), nace_(piso.size()), p_(piso.size()), mejor_(size_t(n)), cual_(size_t(n)), uno_(size_t(n)), otro_(size_t(n)), cola_(piso.size()) {
         for (size_t k = 0; k < 8; ++k) { lados_[k] = dy[k] * n + dx[k]; lejos_[k] = celda_ * (k < 4 ? 1.F : 1.41421356F); }
         for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) { const auto i = size_t(y * n + x); const bool borde = !x || !y || x == n - 1 || y == n - 1; nace_[i] = uint8_t((borde ? Borde : 0) | (borde || piso[i] <= 0 ? Fijo | Visto : 0)); }
-        for (int i = 0; i < n * n; ++i) { // mar adentro no pasa nada: se empieza por los que tocan tierra
-            bool toca = false; for (size_t k = 0; k < 8; ++k) if (const int u = i % n + dx[k], v = i / n + dy[k]; u >= 0 && v >= 0 && u < n && v < n && !(nace_[size_t(v * n + u)] & Fijo)) toca = true;
-            if (toca && nace_[size_t(i)] & Fijo) orillas_.push_back(i);
-        }
+        for (int i = 0; i < n * n; ++i) if ((nace_[size_t(i)] & Fijo) && tocaTierra(i)) orillas_.push_back(i); // mar adentro no pasa nada: se empieza por los que tocan tierra
         orden.reserve(piso.size());
     }
     void llenar(Alturas &h) { inundar(h); bajar(h); }
@@ -140,7 +139,7 @@ inline Alturas gastar(const Alturas &piso, int n, double lado, const Lluvia &l =
     const Alturas medio = achicar(piso, n), abajo = agrandar(medio, n / 2);
     Alturas h = agrandar(gastar(medio, n / 2, lado, l), n / 2);
     for (size_t i = 0; i < h.size(); ++i) h[i] = piso[i] > 0 ? h[i] + piso[i] - abajo[i] : piso[i];
-    llover(h, piso, n, lado / n, n <= 256 ? 30 : n <= 512 ? 14 : 6, l);
+    llover(h, piso, n, lado / n, n <= 256 ? 30 : n <= 512 ? 12 : 4, l);
     return h;
 }
 }

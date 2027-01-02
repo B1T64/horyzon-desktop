@@ -53,3 +53,13 @@ TEST_CASE("Lugar: lo pedido manda, y la misma semilla da lo mismo") {
     const Lugar mar(77, Datos{{{"lugar", Mar}, {"nubes", Despejado}}}); CHECK(mar.forma == Mar); CHECK(mar.cubre == 0); CHECK(mar.x == a.x);
     const Hora h(1797868320, -34.6, -58.4, a, {}, {}); CHECK(std::abs(std::remainder(astros::rumbo(Mirada(h.a.sideral, -34.6, 0)(h.a.sol)) - h.rumbo, 360)) < 31); // de día, el sol entra en la foto
 }
+
+TEST_CASE("Lugar: salen todos los lugares y todos los climas, cada uno donde va") {
+    using namespace lugar;
+    double suma = 0; for (const Datos_forma &q : formas) { suma += q.peso; double c = 0; for (const double x : q.climas) c += x; CHECK(std::abs(c - 1) < 1e-9); } CHECK(std::abs(suma - 1) < 1e-9);
+    std::array<int, Formas> van{}; std::array<int, Climas> climasVan{};
+    for (uint64_t s = 1; s <= 3000; ++s) { const Lugar l(s, {}); ++van[size_t(l.forma)]; ++climasVan[size_t(l.clima)]; REQUIRE(l.f.climas[size_t(l.clima)] > 0); REQUIRE(l.sobre > 0); } // nada de palmeras en el hielo
+    for (size_t i = 0; i < van.size(); ++i) CHECK(std::abs(van[i] / (3000 * formas[i].peso) - 1) < .35);
+    for (const int n : climasVan) CHECK(n > 60);
+    const Lugar raro(5, Datos{{{"lugar", 99}, {"clima", -3}}}); CHECK(raro.forma == Acantilado); CHECK(raro.clima == Templado); // un número que no existe no rompe nada
+}
