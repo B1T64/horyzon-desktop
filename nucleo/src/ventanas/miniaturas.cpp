@@ -22,6 +22,7 @@ using namespace std::chrono_literals;
 constexpr auto plazo = 400ms;         // para toda la tanda: si el motor de ventanas no contesta, se sigue sin fotos
 constexpr uint32_t ladoMaximo = 8192; // en puntos: más que eso no es una ventana, es un dato roto
 constexpr int bytesPorPunto = 4;      // los cuatro formatos que se aceptan: 8 bits por color y uno de relleno
+constexpr int colores = 3;            // rojo, verde y azul: el relleno no se guarda
 
 struct Todo {
     wl_shm *shm = nullptr;
@@ -61,8 +62,8 @@ void guardar(const std::string &ruta, const uint8_t *p, uint32_t an, uint32_t al
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const uint32_t x0 = uint64_t(x) * an / w, x1 = std::max<uint32_t>(x0 + 1, uint64_t(x + 1) * an / w), y0 = uint64_t(y) * al / h, y1 = std::max<uint32_t>(y0 + 1, uint64_t(y + 1) * al / h);
-            uint32_t c[3]{};
-            for (uint32_t j = y0; j < y1; ++j) for (uint32_t i = x0; i < x1; ++i) for (int k = 0; k < 3; ++k) c[k] += p[(size_t(j) * an + i) * bytesPorPunto + (rgb ? k : 2 - k)];
+            uint32_t c[colores]{};
+            for (uint32_t j = y0; j < y1; ++j) for (uint32_t i = x0; i < x1; ++i) for (int k = 0; k < colores; ++k) c[k] += p[(size_t(j) * an + i) * bytesPorPunto + (rgb ? k : colores - 1 - k)];
             for (const uint32_t v : c) s += char(v / ((x1 - x0) * (y1 - y0)));
         }
     std::ofstream(ruta, std::ios::binary) << s;
