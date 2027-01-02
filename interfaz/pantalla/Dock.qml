@@ -86,6 +86,7 @@ PanelWindow {
         WlrLayershell.namespace: "horyzon-borde"
         Item { anchors.fill: parent; HoverHandler { id: borde } }
     }
+    Redibujo { mira: dock.width }
     Vidrio {
         id: fondo
         visible: dock.lista.length > 0 // sin nada fijado ni abierto quedaba una tirita vacía
