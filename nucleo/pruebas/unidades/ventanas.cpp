@@ -164,6 +164,30 @@ TEST_CASE("Hyprland: se ve igual que niri y las órdenes se traducen") {
     const auto tam = ordenes::tamano(0x5a, 640, 480);
     CHECK(t.ordenes(tam[0]).empty()); CHECK(t.ordenes(tam[1]) == V{"dispatch resizewindowpixel exact 640 480,address:0x5a"});
     CHECK(t.ordenes(ordenes::lanzar({"foot", "-T", "it's; rm"})) == V{"dispatch exec 'foot' '-T' 'it'\\''s; rm'"});
+    // El resto de la tabla, una por una.
+    const json esa{{"id", 0x5a}};
+    const std::pair<const char *, V> todas[] = {{"CloseWindow", {"dispatch closewindow address:0x5a"}}, {"MoveWindowToFloating", {"dispatch setfloating address:0x5a"}}, {"ToggleWindowFloating", {"dispatch togglefloating address:0x5a"}},
+        {"MaximizeWindowToEdges", {"dispatch focuswindow address:0x5a", "dispatch fullscreen 1"}}, {"ToggleWindowZoom", {"dispatch focuswindow address:0x5a", "dispatch fullscreen 1"}}, {"FullscreenWindow", {"dispatch focuswindow address:0x5a", "dispatch fullscreen 0"}},
+        {"FocusColumnLeft", {"dispatch movefocus l"}}, {"FocusColumnRight", {"dispatch movefocus r"}}, {"PowerOffMonitors", {"dispatch dpms off"}}, {"Quit", {"dispatch exit"}}, {"NoExiste", {}}};
+    for (const auto &[que, da] : todas) { INFO(que); CHECK(t.ordenes(ordenes::accion(que, esa)) == da); }
+    CHECK(t.ordenes(ordenes::accion("ToggleWindowZoom", {{"id", nullptr}})) == V{"dispatch fullscreen 1"}); // la que tiene el foco
+    CHECK(t.ordenes(ordenes::accion("FocusWorkspace", {{"reference", {{"Id", 3}}}})) == V{"dispatch workspace 3"});
+    CHECK(t.ordenes("Windows").empty());
+}
+TEST_CASE("Hyprland: columna, fila y espacio de cada ventana, con dos monitores") {
+    const json monitores = json::parse(R"([{"id":0,"name":"A","x":0,"y":0,"focused":false,"reserved":[0,46,0,0],"activeWorkspace":{"id":1}},{"id":1,"name":"B","x":1920,"y":0,"focused":true,"reserved":[0,0,0,0],"activeWorkspace":{"id":3}}])");
+    const json escritorios = json::parse(R"([{"id":3,"name":"Juegos","monitor":"B"},{"id":1,"name":"1","monitor":"A"},{"id":-98,"name":"special:cajon","monitor":"A"}])");
+    const auto v = [](const char *d, int x, int y, int e, bool visible = true) { return json{{"address", d}, {"mapped", visible}, {"at", {x, y}}, {"size", {9, 9}}, {"workspace", {{"id", e}, {"name", std::to_string(e)}}}, {"monitor", e == 3 ? 1 : 0}}; };
+    const auto es = hyprland::eventos({v("0x1", 1930, 10, 3), v("0x2", 2500, 500, 3), v("0x3", 2500, 10, 3), v("0x4", 0, 56, 1), v("0x5", 0, 900, 1, false)}, escritorios, monitores, json::array());
+    const json ws = es[0]["WorkspacesChanged"]["workspaces"], vs = es[1]["WindowsChanged"]["windows"];
+    REQUIRE(ws.size() == 3); // el cajón va una sola vez, adelante y en la pantalla que se usa
+    CHECK(ws[0]["name"] == "cajon"); CHECK(ws[0]["output"] == "B");
+    CHECK(ws[1]["name"].is_null()); CHECK(ws[1]["is_active"] == true); CHECK(ws[1]["is_focused"] == false);
+    CHECK(ws[2]["name"] == "Juegos"); CHECK(ws[2]["is_focused"] == true);
+    REQUIRE(vs.size() == 4); // la que todavía no se ve no cuenta
+    const auto lugar = [&](int i) { return vs[size_t(i)]["layout"]["pos_in_scrolling_layout"]; };
+    CHECK(lugar(0) == json{1, 1}); CHECK(lugar(1) == json{2, 2}); CHECK(lugar(2) == json{2, 1}); CHECK(lugar(3) == json{1, 1});
+    CHECK(vs[0]["layout"]["tile_pos_in_workspace_view"] == json{10., 10.}); CHECK(vs[3]["layout"]["tile_pos_in_workspace_view"] == json{0., 10.});
 }
 
 static Estado dosEspacios() {
