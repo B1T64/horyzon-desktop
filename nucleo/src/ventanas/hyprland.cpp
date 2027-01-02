@@ -40,16 +40,9 @@ public:
         const json &d = o["Action"].begin().value();
         if (a == "SetWindowWidth" && d.at("change").contains("SetProportion")) ancho(d.at("id"), d["change"]["SetProportion"].get<double>() / 100);
         else if (a == "UnsetWindowMaximizedToEdges") { if (agrandadas_.contains(d.at("id"))) mandar(achicar(d.at("id"))); }
-        else if (a == "ToggleOverview") {
-            // Hyprland no trae vista general. Si está el complemento hyprexpo se usa; si no, el buscador de Horyzon.
-            if (hablar("dispatch hyprexpo:expo toggle") != "ok") { std::error_code e; mandar(traductor_.ordenes(ordenes::lanzar({std::filesystem::read_symlink("/proc/self/exe", e).string(), "mostrar", "buscador"}))); }
-        }
+        else if (a == "ToggleOverview") vistaGeneral();
         else if (a == "FocusWorkspaceUp" || a == "FocusWorkspaceDown") irAlLado(a.ends_with("Down"));
-        else if (a == "FocusWindowOrWorkspaceUp" || a == "FocusWindowOrWorkspaceDown") {
-            const json antes = pedir("j/activewindow");
-            mandar({a.ends_with("Down") ? "dispatch movefocus d" : "dispatch movefocus u"});
-            if (pedir("j/activewindow").value("address", "") == antes.value("address", "")) irAlLado(a.ends_with("Down"));
-        }
+        else if (a == "FocusWindowOrWorkspaceUp" || a == "FocusWindowOrWorkspaceDown") enfocarOIrAlLado(a.ends_with("Down"));
         else {
             const auto cs = traductor_.ordenes(o);
             if (cs.empty() && a != "SetWindowWidth") return {{"Err", "Hyprland no sabe hacer " + a}};
@@ -160,6 +153,17 @@ private:
         for (const auto &[k, e] : estado_.escritorios)
             if (e.salida == f->salida && e.indice > 0 && (abajo ? e.indice > f->indice && (!a || e.indice < a->indice) : e.indice < f->indice && (!a || e.indice > a->indice))) a = &e;
         if (const Id n = a ? a->id : abajo ? nuevo(f->salida) : 0) mandar({"dispatch workspace " + std::to_string(static_cast<std::int64_t>(n))});
+    }
+    void enfocarOIrAlLado(bool abajo) { // si no hay otra ventana para ese lado, el foco queda donde estaba
+        const json antes = pedir("j/activewindow");
+        mandar({abajo ? "dispatch movefocus d" : "dispatch movefocus u"});
+        if (pedir("j/activewindow").value("address", "") == antes.value("address", "")) irAlLado(abajo);
+    }
+    // Hyprland no trae vista general. Si está el complemento hyprexpo se usa; si no, el buscador de Horyzon.
+    void vistaGeneral() {
+        if (hablar("dispatch hyprexpo:expo toggle") == "ok") return;
+        std::error_code e;
+        mandar(traductor_.ordenes(ordenes::lanzar({std::filesystem::read_symlink("/proc/self/exe", e).string(), "mostrar", "buscador"})));
     }
     static std::vector<std::string> achicar(Id v) { return {"dispatch focuswindow " + dir(v), "dispatch fullscreenstate 0 0 set"}; }
 
