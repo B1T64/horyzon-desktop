@@ -56,6 +56,7 @@ class Pintor {
     Tela tTecho = tela(l.forma ? std::min(Techo, mapa) : 4, l.forma ? std::min(Techo, mapa) : 4, GL_R32F, GL_NEAREST), tTecho2 = tela(l.forma ? Techo2 : 4, l.forma ? Techo2 : 4, GL_R32F, GL_NEAREST);
     std::optional<Plantas> plantas;
     Tela mini = tela(192, 108, GL_RGBA16F), tEstrellas = tela(h.noche > 0 ? W : 4, h.noche > 0 ? H : 4, GL_RGBA16F, GL_NEAREST), foto = tela(W, H, GL_RGBA16F);
+    Pasada pClaridad{dir, "claridad"}, pFalta{dir, "falta"};
     std::optional<Pasada> pEscena; // tarda en prepararse: se hace mientras llueve
     GLuint tRuido = 0, tLuna = 0;
     std::vector<float> chica; // la miniatura; en el cuarto valor, cuánto cielo se ve
@@ -194,15 +195,34 @@ class Pintor {
         pPuntos.entero("lineas", 1); dibujarPuntos(q, tEstrellas, true);
     }
 
+    static constexpr int Primeras = 8, Cuadro = 64; // con estas vueltas ya se ve qué está listo; y de a cuadrados de tantos puntos (el de falta.glsl)
+    static constexpr double Listo = .6 / 255;       // cuánto se puede equivocar un punto sin que se vea: más alto, más rápido y con más grano en el cielo
     void sacarFoto() {
         constexpr double R2x = .7548776662, R2y = .5698402910; // la serie R2 (Roberts, 2018): reparte los puntos parejo, sean los que sean
         const double alto = l.forma == Sierras ? l.sobre : ojo > l.f.alto ? l.f.alto : 0; // a cuánto del suelo se mira
         const double empieza = alto > 0 ? alto / std::tan(1.9 * std::atan(horizonte / Zoom / 2)) * .8 : .3; const bool hay = l.f.pasto > 0 && dato("pasto", 1) > 0;
-        for (int i = 0; i < muestras; ++i) {
+        const bool corta = muestras > Primeras && dato("corta", 1) > 0; std::vector<Zona> zonas{{0, 0, W, H}}; Tela mitad{};
+        for (int i = 0; i < muestras && !zonas.empty(); ++i) {
             // El pasto de esta vuelta, corrido menos de un punto: al promediar, los bordes quedan suaves.
             if (hay) { const double x = std::fmod(.5 + i * R2x, 1) - .5, y = std::fmod(.5 + i * R2y, 1) - .5; plantas->crecer(mundo(plantas->pPasto).con("tam", W, H).con("corre", x, y).con("altoPasto", l.c.altoPasto * l.f.pasto).con("flores", l.forma == Banado ? 0 : l.c.flores).con("brisa", .8), empieza); }
-            Pasada &p = escena(foto, muestras).con("vuelta", i).con("hayPasto", hay); gl.BlendFunc(GL_ONE, GL_ONE); gl.Enable(GL_BLEND); deAPoco(p, foto, descanso); gl.Disable(GL_BLEND);
+            const bool todo = !corta || i < Primeras; Pasada &p = escena(foto, todo && corta ? Primeras : muestras).con("vuelta", i).con("hayPasto", hay);
+            gl.BlendFunc(GL_ONE, GL_ONE); gl.Enable(GL_BLEND); if (todo) deAPoco(p, foto, descanso); else deAPoco(p, foto, descanso, zonas); gl.Disable(GL_BLEND);
+            if (corta && i + 1 == Primeras / 2) { mitad = tela(W, H, GL_R16F, GL_NEAREST); pClaridad.usar().tex("tFoto", foto.t).con("expone", expone * 2).en(mitad); } // van la mitad de las vueltas: para compararla, el doble de luz
+            if (corta && i + 1 == Primeras) { zonas = faltan(mitad); soltar(mitad); }
         }
+    }
+    // Las partes que todavía tienen grano. Las otras, casi siempre el cielo, ya están: repetirlas no cambia nada que se vea. Mira la foto y no el reloj: la misma semilla da siempre lo mismo.
+    std::vector<Zona> faltan(const Tela &mitad) {
+        const Tela q = tela((W + Cuadro - 1) / Cuadro, (H + Cuadro - 1) / Cuadro, GL_R32F, GL_NEAREST);
+        pFalta.usar().tex("tMitad", mitad.t).tex("tFoto", foto.t).con("expone", expone).en(q); const std::vector<float> e = leer(q, 0, 0, q.w, q.h); std::vector<Zona> r;
+        for (int y = 0; y < q.h; ++y) for (int x = 0; x < q.w; ++x) {
+            if (double(e[size_t(y * q.w + x) * 4]) <= Listo) continue;
+            if (!r.empty() && r.back().y == y * Cuadro && r.back().x + r.back().w == x * Cuadro && r.back().w < W / 4) r.back().w += Cuadro; else r.push_back({x * Cuadro, y * Cuadro, Cuadro, Cuadro});
+        }
+        if (dato("tiempos", 0) > 0) { int n = 0; for (const Zona &z : r) n += z.w / Cuadro; std::fprintf(stderr, "siguen %d de %d\n", n, q.w * q.h); }
+        // Lo que sigue se va a promediar entre todas las vueltas: lo que ya tiene pasa a pesar menos.
+        const float k = float(Primeras) / float(muestras); gl.BlendColor(k, k, k, k); gl.BlendFunc(GL_ZERO, GL_CONSTANT_COLOR); gl.Enable(GL_BLEND); deAPoco(pClaridad.usar().tex("tFoto", mitad.t), foto, descanso, r); gl.Disable(GL_BLEND);
+        soltar(q); return r;
     }
     // Una bandada, si es de día o casi: una V acostada en el aire, con la punta adelante, y todas mirando para donde van. Lejos se ven a contraluz.
     void aves(uint64_t semilla) {
@@ -240,6 +260,7 @@ class Pintor {
         return fin;
     }
     // Con la foto sacada, el lugar ya no hace falta: lo que sigue lleva su propia memoria.
+    void soltarPasadas() const { for (const Pasada *p : {&pPasa, &pRebote, &pCielo, &pTierra, &pBosque, &pRuido, &pMide, &pSombra, &pNube, &pTecho}) p->soltar(); } // las que en la foto ya no hacen falta
     void soltarLugar() { plantas->soltar(); for (const Tela &q : {tTierra, tBosque, tSombra, tNube, tTecho, tTecho2}) soltar(q); }
     void guardar(const Tela &fin, const std::string &sale) const {
         imagen::Puntos px(size_t(W) * size_t(H) * 4); gl.BindFramebuffer(GL_FRAMEBUFFER, fin.f); gl.ReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
@@ -256,10 +277,10 @@ class Pintor {
         const bool dice = dato("tiempos", 0) > 0; auto antes = Reloj::now(); // tiempos=1: en qué se va el tiempo
         const auto paso = [&](const char *n) { if (!dice) return; gl.Finish(); const auto t = Reloj::now(); std::fprintf(stderr, "%-12s %7.1f ms\n", n, std::chrono::duration<double, std::milli>(t - antes).count()); antes = t; };
         std::future<erosion::Alturas> lluvia = llover(); paso("relieve");
-        pEscena.emplace(dir, "escena"); paso("sombreador"); ruidoDeNubes(); mapaDeLuna(); paso("ruido");
-        plantas.emplace(dir, W, H, l.c.a, l.c.b, l.forma != Mar); paso("plantas");
+        ruidoDeNubes(); mapaDeLuna(); paso("ruido");
+        plantas.emplace(dir, W, H, l.c.a, l.c.b, l.forma != Mar); paso("plantas"); pEscena.emplace(dir, "escena"); paso("sombreador"); // después de los árboles: juntos piden 30 MB más
         tierra(std::move(lluvia)); paso("lluvia"); tablas(); sombras(); paso("sombras"); medirLuz(); estrellas(lineas); paso("luz");
-        sacarFoto(); paso("foto"); aves(semilla); soltarLugar(); const Tela fin = revelar(); paso("revelar"); guardar(fin, sale); paso("guardar");
+        soltarPasadas(); sacarFoto(); paso("foto"); aves(semilla); soltarLugar(); const Tela fin = revelar(); paso("revelar"); guardar(fin, sale); paso("guardar");
     }
     std::string nombre() const { return reinterpret_cast<const char *>(gl.GetString(GL_RENDERER)); }
 };
