@@ -119,6 +119,45 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Las de niri y las nuestras del reparto. Si este mismo código ya pasó, no se corren de nuevo: son siete minutos de máquina.
+  motor-pruebas:
+    name: pruebas de niri
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container:
+      image: ubuntu:26.04
+    steps:
+      - name: Instalar dependencias
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -yq build-essential python3 git ca-certificates pkg-config zstd xwayland libegl1 libgles2 libgl1-mesa-dri
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: paso # solo se guarda si el trabajo terminó bien
+        with:
+          path: .trabajo/paso
+          key: motor-pruebas-${{ hashFiles('motor/**', 'nucleo/src/reparto/**', 'construir-motor.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.paso.outputs.cache-hit != 'true'
+        with:
+          path: |
+            .trabajo/rust
+            .trabajo/fuentes/*/target
+          key: bibliotecas-ubuntu2604-${{ hashFiles('construir-motor.sh', 'motor/*/Cargo.lock') }}
+          restore-keys: bibliotecas-ubuntu2604-
+      - name: niri
+        if: steps.paso.outputs.cache-hit != 'true'
+        run: |
+          export XDG_RUNTIME_DIR=/run/pruebas; mkdir -p -m 700 $XDG_RUNTIME_DIR
+          ./construir-motor.sh pruebas niri
+          mkdir -p .trabajo/paso; date > .trabajo/paso/cuando
+      # Las del traductor fallan solas entre 17 y 24 de cada 120 veces con la máquina cargada, también las del original: se miran, no frenan.
+      - name: el traductor de X11 (solo avisa)
+        if: steps.paso.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: XDG_RUNTIME_DIR=/run/pruebas ./construir-motor.sh pruebas x11
+
   escenarios:
     name: escenarios (${{ matrix.grupo }})
     needs: motor
