@@ -56,6 +56,7 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **H
 - Ningún archivo propio pasa de 500 líneas. Uno nuevo va en la carpeta de su tema; si no hay, se crea una.
 - `niri/horyzon.kdl` y `hyprland/horyzon.conf`: configuración de cada motor. `datos/ajustes.json`: valores de fábrica. Lo de cada persona va en `~/.config/horyzon/`: `ajustes.json` (lo escribe la ventana Ajustes) `pc.kdl` (pantalla, teclado, cursor), `hyprland-pc.conf` (lo mismo, para Hyprland) y `niri.kdl` (lo escribe el motor con lo que elegís). Para usar Hyprland hay que instalarlo aparte y sumar `hyprland/horyzon.conf` a su configuración con `source`: `instalar.sh` no lo hace.
 - `parches/`: arreglos a niri y al traductor de programas X11 (lo nuevo entero en `parches/niri/`, lo que se toca de ellos en los `.patch`; `parches/guardar` trae lo editado en `.trabajo/fuentes`), que `./construir-motor.sh` compila en `bin/` sin tocar el sistema. Si el niri propio no llega a mostrar la barra, la vez siguiente arranca el del sistema.
+- `complementos/`: cómo hacer piezas de la barra, y una de ejemplo. Las maneja `nucleo/src/complementos/`.
 - `fondo/`: el fondo de pantalla propio. `lugar.hpp` decide qué lugar, qué clima y hacia dónde se mira (con los astros de `astros.hpp`), `climas.hpp` tiene los datos de los 12 lugares y los 7 climas (ahí se agrega uno nuevo), `plantas.hpp` arma los árboles y el pasto, `erosion.hpp` gasta las montañas con lluvia, `placa.hpp` maneja la placa, `horizonte.cpp` saca la foto e `imagen.hpp` la guarda; `dibujo/` son los sombreadores (`escena.glsl` suma a los otros con `//+ nombre`); `datos/`, estrellas, constelaciones y el mapa de la luna. Las seis fotos `.jpg` son el repuesto (`./fondo/crear.sh` las rehace). Necesita una placa con OpenGL ES 3.0; si no hay, quedan las fotos.
 - `COPIADO.md`: qué salió de dónde. `referencias/`: código que no se pudo juntar.
 
@@ -122,6 +123,8 @@ Si queda poca memoria, avisa y ofrece cerrar lo que más ocupa.
 En Ajustes, Pantalla, se elige el tamaño de las cosas, la resolución y las veces por segundo de cada monitor. El cambio vuelve solo a los 15 segundos si no decís que se ve bien, o antes con Escape. Por ahora, solo con niri.
 
 Si pedís cerrar una ventana y el programa no contesta en 5 segundos, sale un aviso con Forzar y Esperar. No sale si está preguntando si guardar, y nunca se fuerza solo. También anda con programas X11.
+
+Piezas de la barra hechas por otros: un programa chico puede mostrar un ícono y un texto en la barra, y enterarse cuando lo tocás. Corre encerrado: no ve tus archivos, tus ventanas ni internet; si necesita un dato de un sitio, lo baja Horyzon y solo de la dirección que aceptaste. Antes de correr pide permiso, y si cambia, lo pide de nuevo. Si se cuelga o se cae, la barra sigue, y a la tercera falla queda apagado. Viene un ejemplo, el dólar, y cómo hacer uno está en `complementos/README.md`. Donde el sistema no deja encerrar programas (Ubuntu 24.04 tal como viene) no corren, y se avisa.
 
 El botón Todos del buscador, o Tab, muestra todos los programas de la A a la Z. También encuentra archivos, proyectos de VS Code, busca en la web y cambia monedas ("100 usd a pesos", con el blue). "Copiar texto" también lee códigos QR.
 
