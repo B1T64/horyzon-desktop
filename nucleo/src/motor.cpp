@@ -36,7 +36,8 @@ Motor::Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
       archivos_(entorno("HOME")),
       apps_(Aplicaciones::carpetasDelSistema(), deEstado() / "uso", entorno("LANG", "es").substr(0, 2)),
       cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }),
-      cuadros_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }),
+      cuadros_(estado_, [this](const json &o) { ordenar(o); }), cierre_(estado_, [this](int p, const std::string &t, const std::string &a) { noContesta(p, t, a); }),
+      grupos_(estado_, [this](const json &o) { return ordenar(o); }),
       reabrir_(deEstado() / "sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
     std::error_code e;
     // La primera vez: ni ajustes propios ni programas abiertos desde acá. Se mira antes de traer lo de GNOME, que crea ese archivo, y queda anotado hasta que cierre la tarjeta.
@@ -88,6 +89,7 @@ int Motor::espera() const { // hasta lo próximo que hay que hacer a una hora; -
     const auto hasta = [&](std::optional<Reloj::time_point> t) { if (t) ms = ms < 0 ? falta(*t) : std::min(ms, falta(*t)); };
     hasta(cajon_.pendiente());
     hasta(reabrir_.pendiente());
+    hasta(cierre_.pendiente());
     if (buscando_) hasta(buscado_ + olvidarArchivos);
     hasta(prueba_.pendiente());
     if (latido_) hasta(*latido_ + paciencia());
@@ -138,6 +140,11 @@ void Motor::faltaMemoria() {
     decir({{"tipo", "memoria"}, {"quedan", *quedan}, {"programa", p}});
 }
 
+void Motor::noContesta(int proceso, const std::string &titulo, const std::string &app) {
+    const auto *a = apps_.porVentana(app);
+    decir({{"tipo", "noContesta"}, {"proceso", proceso}, {"titulo", titulo.empty() ? (a ? a->nombre : app) : titulo}, {"icono", a ? a->icono : ""}});
+}
+
 // Todo lo que puede despertar al motor y qué se hace. La interfaz va primera: correr() la mira aparte.
 std::vector<Motor::Aviso> Motor::avisos(int puerta) {
     std::vector<Aviso> r{
@@ -153,6 +160,13 @@ std::vector<Motor::Aviso> Motor::avisos(int puerta) {
     for (const auto &[c, l] : clientes_) r.push_back({c, [this, c] { leerCliente(c); }});
     for (const int t : copiado_.lecturas()) r.push_back({t, [this, t] { copiado_.leer(t); }});
     return r;
+}
+
+void Motor::atenderVencidos() {
+    cajon_.tic(Cajon::Reloj::now());
+    reabrir_.tic(Cajon::Reloj::now());
+    if (cierre_.seVencio(Reloj::now())) noSePuedeForzar();
+    if (prueba_.tic(Reloj::now())) decirPantallas();
 }
 
 int Motor::correr() {
@@ -174,9 +188,7 @@ int Motor::correr() {
         if (buscando_ && Reloj::now() >= buscado_ + olvidarArchivos) { archivos_.soltar(); buscando_ = false; }
         if (callada() && !p[0].revents) break;
         sinCaerse([&] {
-            cajon_.tic(Cajon::Reloj::now());
-            reabrir_.tic(Cajon::Reloj::now());
-            if (prueba_.tic(Reloj::now())) decirPantallas();
+            atenderVencidos();
             for (size_t i = 0; i < p.size(); ++i) if (p[i].revents) quienes[i].atender();
             avisar();
         });
@@ -283,6 +295,7 @@ void Motor::evento(const json &e) {
         if (t == "WindowsChanged" && !conocidas_) conocerlas();
         pegadas_.revisar();
         cuadros_.revisar();
+        cierre_.revisar();
         if (!conocidas_) return;
         if (ajustes_.todos().value("reabrir", false)) reabrir_.anotar(Reabrir::mirar(estado_, apps_, pegadas_), Reabrir::Reloj::now());
         cajon_.ordenar();

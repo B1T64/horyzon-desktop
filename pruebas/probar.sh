@@ -37,7 +37,7 @@ rm -rf "$T/config" "$T/datos/horyzon" "$T/videos" "$T/imagenes" 2>/dev/null; mkd
 printf '#!/bin/sh\nread -r c || [ -n "$c" ]; [ "$c" = prueba ]\n' > "$T/pam/ver.sh"; chmod +x "$T/pam/ver.sh"
 # pam_exec dice "error del sistema" cuando no coincide; con pam_deny contesta "contraseña mala", como las reglas de verdad.
 printf 'auth [success=1 default=ignore] pam_exec.so quiet expose_authtok %s/ver.sh\nauth requisite pam_deny.so\nauth required pam_permit.so\n' "$T/pam" > "$T/pam/horyzon"
-SAT=$(sed -n 's/^# satelite: //p' "$1"); export XWLS_MINIMIZE_COMMAND="$PWD/.trabajo/${OBRA:-obra}/horyzon minimizar"
+SAT=$(sed -n 's/^# satelite: //p' "$1"); export XWLS_MINIMIZE_COMMAND="$PWD/.trabajo/${OBRA:-obra}/horyzon minimizar" XWLS_CLOSE_COMMAND="$PWD/.trabajo/${OBRA:-obra}/horyzon cierreX11 \"\$@\""
 sed -e '/spawn-at-startup/d' -e "s|~/.local/bin/horyzon-x11|${SAT:-$PWD/parches/satelite}|" -e "s|~/.config/horyzon|$T/config/horyzon|; s|~/.local/bin/horyzon|$PWD/.trabajo/${OBRA:-obra}/horyzon|" "${KDL:-niri/horyzon.kdl}" > "$T/niri.kdl"
 python3 - "$T" <<'P'
 import json,sys

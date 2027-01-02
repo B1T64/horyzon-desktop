@@ -18,8 +18,14 @@ use crate::window::mapped::MappedId;
 const DOUBLE_CLICK: Duration = Duration::from_millis(250);
 /// Moving the mouse further than this means that it is not a click.
 const CLICK_DISTANCE: f64 = 6.;
+/// How many times closer the desktop gets with each notch of the wheel.
+pub const WHEEL_ZOOM: f64 = 1.25;
+/// What libinput reports for one notch of the wheel, in degrees.
+pub const WHEEL_NOTCH: f64 = 15.;
 /// Contents are not rendered bigger than this, no matter how close the window is.
 const MAX_SCALE: f64 = 4.;
+/// The scale goes in quarters, so that it isn't rendered again for every small change.
+const SCALE_STEPS: f64 = 4.;
 
 /// A press of the wheel that the window didn't get yet.
 #[derive(Debug)]
@@ -183,8 +189,7 @@ impl State {
             }
             let base = output.current_scale().fractional_scale();
             let scale = (base * level * tile.resting_scale()).clamp(base, f64::max(base, MAX_SCALE));
-            // In steps, so that it isn't rendered again for every small change.
-            let scale = f64::max(base, (scale * 4.).round() / 4.);
+            let scale = f64::max(base, (scale * SCALE_STEPS).round() / SCALE_STEPS);
             (scale != base).then_some((id, scale))
         });
         if niri.zoomed_window_scale == wanted {

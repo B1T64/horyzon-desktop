@@ -150,7 +150,7 @@ jobs:
           - { grupo: 6, guiones: ajustes extras novedades completa plantillas hondo culpable }
           - { grupo: 7, guiones: clima grupos espiral catalogo corte juegox todos }
           - { grupo: 8, guiones: rayas iconos fondo escritorios inactiva sinred caos }
-          - { grupo: 9, guiones: musica botones acercar editar dormir actualizar avisos }
+          - { grupo: 9, guiones: musica botones acercar editar dormir actualizar avisos noresponde }
           - { grupo: 10, guiones: guardar aparatos bandeja monitores cerrarventana solo partes pantallaver }
           - { grupo: instalado, guiones: instalado }
     steps:
