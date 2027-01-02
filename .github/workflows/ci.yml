@@ -47,6 +47,11 @@ jobs:
         run: |
           cmake --build build
           ctest --test-dir build --output-on-failure -j 4
+      - name: Cada escenario corre en algún grupo, o abajo dice por qué no
+        if: matrix.control == 'complejidad'
+        run: |
+          for g in $(bash pruebas/todas.sh --lista); do grep -qE "(guiones:|^ +#   ).*\b$g\b" .github/workflows/ci.yml || { echo "MAL: $g no corre en ningún grupo"; mal=1; }; done
+          exit ${mal:-0}
       - name: ${{ matrix.control }}
         if: matrix.control != 'pruebas'
         run: cmake --build build --target ${{ matrix.control }}
@@ -173,8 +178,8 @@ jobs:
     #             Los demás de Hyprland sí corren: maneja él mismo una pantalla virtual (grupo hyprland).
     #   brave     Brave abre y dibuja, pero sin placa aparecen además ventanas sin app_id y los guiones fallan.
     #   dialogo   Usa el mismo Brave y falla: la ventana no responde como la prueba espera.
-    #   congelarx, congelarw  Miden cuánto dibuja Brave escondido: usan el mismo Brave.
-    #   recorte   Adentro de otra ventana y sin placa, niri ofrece linux-dmabuf 3 y Quickshell pide 4 para copiar la pantalla.
+    #   congelarx, congelarw, braveespiral  Miden cuánto dibuja Brave escondido, o lo mueven en la espiral: usan el mismo Brave.
+    #   recorte, grabar-caida  Abren la captura. Adentro de otra ventana y sin placa, niri ofrece linux-dmabuf 3 y Quickshell pide 4 para copiar la pantalla.
     #             Manejando la pantalla, niri siempre ofrece 4: en una PC de verdad no pasa.
     #   bravegpu  Prueba justamente Brave con placa de video.
     #   juegocierra  Lo mismo: Brave con placa, tapado por un juego que se cierra.
