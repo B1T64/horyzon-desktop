@@ -112,6 +112,8 @@ struct WindowAttributes {
     group: Option<x::Window>,
     decorations: Option<Decorations>,
     transient_for: Option<x::Window>,
+    /// Asked for before the window had a role, usually before it was mapped.
+    fullscreen: bool,
 }
 
 impl WindowAttributes {
@@ -240,6 +242,8 @@ struct ToplevelData {
     toplevel: XdgToplevel,
     xdg: XdgSurfaceData,
     fullscreen: bool,
+    maximized: bool,
+    hidden: bool,
     decoration: decoration::DecorationsData,
 }
 
@@ -427,7 +431,7 @@ impl<S: X11Selection> XConnection for NoConnection<S> {
     fn send_take_focus(&mut self, _: x::Window) {
         debug!("could not send take focus without XWayland initialized");
     }
-    fn close_window(&mut self, _: x::Window) {
+    fn close_window(&mut self, _: x::Window, _: &str) {
         debug!("could not close window without XWayland initialized");
     }
     fn unmap_window(&mut self, _: x::Window) {
@@ -436,7 +440,7 @@ impl<S: X11Selection> XConnection for NoConnection<S> {
     fn raise_to_top(&mut self, _: x::Window) {
         debug!("could not raise window to top without XWayland initialized");
     }
-    fn set_fullscreen(&mut self, _: x::Window, _: bool) {
+    fn set_fullscreen(&mut self, _: x::Window, _: bool, _: bool, _: bool) {
         debug!("could not toggle fullscreen without XWayland initialized");
     }
     fn set_window_dims(&mut self, _: x::Window, _: crate::server::PendingSurfaceState) -> bool {
@@ -807,7 +811,16 @@ impl<C: XConnection> ServerState<C> {
 
     fn close_x_window(&mut self, window: x::Window) {
         debug!("sending close request to {window:?}");
-        self.connection.close_window(window);
+        let title = self
+            .windows
+            .get(&window)
+            .and_then(|id| self.world.entity(*id).ok())
+            .and_then(|data| {
+                let win = data.get::<&WindowData>()?;
+                Some(win.attrs.title.as_ref()?.name().to_string())
+            });
+        self.connection
+            .close_window(window, title.as_deref().unwrap_or_default());
         if self.last_focused_toplevel == Some(window) {
             self.last_focused_toplevel.take();
         }
@@ -1180,6 +1193,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
                 self.last_hovered.take();
             }
             win.mapped = false;
+            win.attrs.fullscreen = false;
         }
 
         if let Ok(mut role) = self.world.remove_one::<SurfaceRole>(entity.unwrap()) {
@@ -1205,7 +1219,12 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
         };
 
         let Some(role) = data.get::<&SurfaceRole>() else {
-            warn!("Tried to set window without role fullscreen: {window:?}");
+            let mut win = data.get::<&mut WindowData>().unwrap();
+            win.attrs.fullscreen = match state {
+                super::xstate::SetState::Add => true,
+                super::xstate::SetState::Remove => false,
+                super::xstate::SetState::Toggle => !win.attrs.fullscreen,
+            };
             return;
         };
 
@@ -1225,6 +1244,53 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
                     toplevel.toplevel.set_fullscreen(None)
                 }
             }
+        }
+    }
+
+    pub fn set_maximized(&mut self, window: x::Window, state: super::xstate::SetState) {
+        let Some(data) = self
+            .windows
+            .get(&window)
+            .copied()
+            .and_then(|id| self.world.entity(id).ok())
+        else {
+            warn!("Tried to maximize unknown window {window:?}");
+            return;
+        };
+        let role = data.get::<&SurfaceRole>();
+        let Some(SurfaceRole::Toplevel(Some(toplevel))) = role.as_deref() else {
+            warn!("Tried to maximize an unmapped toplevel or non toplevel: {window:?}");
+            return;
+        };
+
+        use crate::xstate::SetState;
+        let maximize = match state {
+            SetState::Add => true,
+            SetState::Remove => false,
+            SetState::Toggle => !toplevel.maximized,
+        };
+        if maximize {
+            toplevel.toplevel.set_maximized();
+        } else {
+            toplevel.toplevel.unset_maximized();
+        }
+    }
+
+    /// niri ignores minimize requests, so the desktop can do it with the program in
+    /// `XWLS_MINIMIZE_COMMAND`, which acts on the focused window. Requests from other windows are
+    /// ignored: some games send them when they lose focus.
+    pub fn minimize_window(&mut self, window: x::Window) {
+        if self.last_focused_toplevel != Some(window) {
+            return;
+        }
+        let Ok(command) = std::env::var("XWLS_MINIMIZE_COMMAND") else {
+            return;
+        };
+        match std::process::Command::new("sh").args(["-c", &command]).spawn() {
+            Ok(mut child) => {
+                std::thread::spawn(move || child.wait());
+            }
+            Err(e) => warn!("Failed to run {command:?}: {e}"),
         }
     }
 
@@ -1401,7 +1467,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
     fn create_role_window(&mut self, window: x::Window, entity: Entity) -> bool {
         let xdg_surface;
         let mut popup_for = None;
-        let mut fullscreen = false;
+        let mut fullscreen;
         let splash;
 
         {
@@ -1417,6 +1483,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
                 popup_for = self.last_hovered.or(self.last_focused_toplevel);
             }
             splash = window_data.attrs.role == WindowRole::Splash;
+            fullscreen = window_data.attrs.fullscreen;
 
             let (width, height) = (window_data.attrs.dims.width, window_data.attrs.dims.height);
             for (_, dimensions) in self.world.query::<&OutputDimensions>().iter() {
@@ -1589,6 +1656,8 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
             },
             toplevel,
             fullscreen: false,
+            maximized: false,
+            hidden: false,
             decoration: DecorationsData {
                 wl: wl_decoration,
                 satellite: sat_decoration,

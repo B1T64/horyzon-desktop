@@ -9,6 +9,7 @@ pub mod cli;
 pub mod cursor;
 #[cfg(feature = "dbus")]
 pub mod dbus;
+pub mod desktop_zoom;
 pub mod frame_clock;
 pub mod handlers;
 pub mod input;
@@ -22,6 +23,7 @@ pub mod rubber_band;
 #[cfg(feature = "xdp-gnome-screencast")]
 pub mod screencasting;
 pub mod ui;
+pub mod unresponsive;
 pub mod utils;
 pub mod window;
 

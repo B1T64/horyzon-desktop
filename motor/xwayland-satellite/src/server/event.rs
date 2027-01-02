@@ -388,13 +388,29 @@ impl SurfaceEvents {
                 let mut role = data.get::<&mut SurfaceRole>().unwrap();
                 if let SurfaceRole::Toplevel(Some(toplevel)) = &mut *role {
                     let prev_fs = toplevel.fullscreen;
+                    let prev_max = toplevel.maximized;
+                    toplevel.maximized =
+                        states.contains(&(u32::from(xdg_toplevel::State::Maximized) as u8));
                     toplevel.fullscreen =
                         states.contains(&(u32::from(xdg_toplevel::State::Fullscreen) as u8));
-                    if toplevel.fullscreen != prev_fs {
+                    // Out of sight, like on another workspace: X11 apps only stop drawing when told
+                    // that they are hidden. Their sound and timers keep going. Not in fullscreen: some
+                    // games take it as being minimized and don't come back well.
+                    let prev_hidden = toplevel.hidden;
+                    toplevel.hidden = !toplevel.fullscreen
+                        && states.contains(&(u32::from(xdg_toplevel::State::Suspended) as u8));
+                    if toplevel.fullscreen != prev_fs
+                        || toplevel.maximized != prev_max
+                        || toplevel.hidden != prev_hidden
+                    {
                         state.connection.set_fullscreen(
                             *data.get::<&x::Window>().unwrap(),
                             toplevel.fullscreen,
+                            toplevel.maximized,
+                            toplevel.hidden,
                         );
+                    }
+                    if toplevel.fullscreen != prev_fs {
                         if let Some(decorations) = toplevel.decoration.satellite.as_mut() {
                             decorations.handle_fullscreen(toplevel.fullscreen);
                         }

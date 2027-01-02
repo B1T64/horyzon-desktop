@@ -29,8 +29,9 @@ use smithay::wayland::input_method::InputMethodSeat;
 use smithay::wayland::shell::kde::decoration::{KdeDecorationHandler, KdeDecorationState};
 use smithay::wayland::shell::wlr_layer::{self, Layer};
 use smithay::wayland::shell::xdg::decoration::XdgDecorationHandler;
+use smithay::wayland::shell::xdg::dialog::XdgDialogHandler;
 use smithay::wayland::shell::xdg::{
-    PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+    PopupSurface, PositionerState, ShellClient, ToplevelSurface, XdgShellHandler, XdgShellState,
     XdgToplevelSurfaceData,
 };
 use smithay::wayland::xdg_foreign::{XdgForeignHandler, XdgForeignState};
@@ -50,6 +51,10 @@ use crate::window::{InitialConfigureState, ResolvedWindowRules, Unmapped, Window
 impl XdgShellHandler for State {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
         &mut self.niri.xdg_shell_state
+    }
+
+    fn client_pong(&mut self, client: ShellClient) {
+        self.client_answered(&client);
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
@@ -158,7 +163,9 @@ impl XdgShellHandler for State {
 
         match &start_data {
             AnyStartData::Pointer(_) => {
-                if let Some(grab) = MoveGrab::new(self, start_data, window.clone(), true, None) {
+                // tero: dragging a titlebar sideways with the mouse moves the window, like in any
+                // other desktop, instead of scrolling the view and hiding the other windows.
+                if let Some(grab) = MoveGrab::new(self, start_data, window.clone(), false, None) {
                     pointer.set_grab(self, grab, serial, Focus::Clear);
                 }
             }
@@ -981,6 +988,9 @@ impl XdgShellHandler for State {
         }
     }
 }
+
+// tero: the hint is only read when the window opens, in compute_open_floating().
+impl XdgDialogHandler for State {}
 
 impl XdgDecorationHandler for State {
     fn new_decoration(&mut self, toplevel: ToplevelSurface) {

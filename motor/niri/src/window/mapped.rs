@@ -63,6 +63,9 @@ pub struct Mapped {
     /// Credentials of the process that created the Wayland connection.
     credentials: Option<Credentials>,
 
+    /// Whether it is an X11 window, which only knows about whole scales that are the same for all.
+    is_x11: bool,
+
     /// Pre-commit hook that we have on all mapped toplevel surfaces.
     pre_commit_hook: HookId,
 
@@ -93,6 +96,9 @@ pub struct Mapped {
 
     /// Whether this has an urgent indicator.
     is_urgent: bool,
+
+    /// Whether it was asked to close and its program doesn't answer.
+    is_unresponsive: bool,
 
     /// Whether this window has the keyboard focus.
     is_focused: bool,
@@ -299,10 +305,16 @@ impl Mapped {
     pub fn new(window: Window, rules: ResolvedWindowRules, hook: HookId, config: &Config) -> Self {
         let surface = window.wl_surface().expect("no X11 support");
         let credentials = get_credentials_for_surface(&surface);
+        // The kernel cuts the names of the processes at 15 letters.
+        let is_x11 = credentials.is_some_and(|credentials| {
+            std::fs::read_to_string(format!("/proc/{}/comm", credentials.pid))
+                .is_ok_and(|name| name.trim_end() == "xwayland-satell")
+        });
         let mut rv = Self {
             window,
             id: MappedId::next(),
             credentials,
+            is_x11,
             pre_commit_hook: hook,
             rules,
             need_to_recompute_rules: false,
@@ -310,6 +322,7 @@ impl Mapped {
             needs_frame_callback: false,
             offscreen_data: RefCell::new(None),
             is_urgent: false,
+            is_unresponsive: false,
             is_focused: false,
             is_active_in_column: true,
             is_floating: false,
@@ -386,6 +399,10 @@ impl Mapped {
 
     pub fn credentials(&self) -> Option<&Credentials> {
         self.credentials.as_ref()
+    }
+
+    pub fn is_x11(&self) -> bool {
+        self.is_x11
     }
 
     pub fn offscreen_data(&self) -> Ref<'_, Option<OffscreenData>> {
@@ -626,6 +643,14 @@ impl Mapped {
 
     pub fn is_urgent(&self) -> bool {
         self.is_urgent
+    }
+
+    pub fn set_unresponsive(&mut self, unresponsive: bool) {
+        self.is_unresponsive = unresponsive;
+    }
+
+    pub fn is_unresponsive(&self) -> bool {
+        self.is_unresponsive
     }
 
     /// Returns the physical bbox needed to fit a screenshot of this window.

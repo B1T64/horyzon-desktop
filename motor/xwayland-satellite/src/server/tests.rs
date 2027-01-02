@@ -204,13 +204,13 @@ impl crate::X11Selection for Vec<testwl::PasteData> {
 impl super::XConnection for FakeXConnection {
     type X11Selection = FakeX11Selection;
     #[track_caller]
-    fn close_window(&mut self, window: Window) {
+    fn close_window(&mut self, window: Window, _: &str) {
         log::debug!("closing window {window:?}");
         self.window_mut(window).mapped = false;
     }
 
     #[track_caller]
-    fn set_fullscreen(&mut self, window: xcb::x::Window, fullscreen: bool) {
+    fn set_fullscreen(&mut self, window: xcb::x::Window, fullscreen: bool, _: bool, _: bool) {
         self.window_mut(window).fullscreen = fullscreen;
     }
 

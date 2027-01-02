@@ -78,6 +78,7 @@ pub mod scroll_tracker;
 pub mod spatial_movement_grab;
 pub mod swipe_tracker;
 pub mod touch_overview_grab;
+pub mod window_zoom;
 
 use backend_ext::{NiriInputBackend as InputBackend, NiriInputDevice as _};
 
@@ -1138,14 +1139,17 @@ impl State {
                 }
             }
             Action::CloseWindow => {
-                if let Some(mapped) = self.niri.layout.focus() {
-                    mapped.toplevel().send_close();
+                let focus = self.niri.layout.focus().map(|m| m.toplevel().clone());
+                if let Some(toplevel) = focus {
+                    self.close_window(&toplevel);
                 }
             }
             Action::CloseWindowById(id) => {
                 let id = MappedId::specific(id);
-                if let Some((mapped, _)) = self.niri.find_mapped_output_by_id(id) {
-                    mapped.toplevel().send_close();
+                let mapped = self.niri.find_mapped_output_by_id(id);
+                let toplevel = mapped.map(|(mapped, _)| mapped.toplevel().clone());
+                if let Some(toplevel) = toplevel {
+                    self.close_window(&toplevel);
                 }
             }
             Action::FullscreenWindow => {
@@ -2018,6 +2022,13 @@ impl State {
                 // FIXME: granular
                 self.niri.queue_redraw_all();
             }
+            Action::SetDefaultColumnDisplay(display) => {
+                let mut config = self.niri.config.borrow_mut();
+                config.layout.default_column_display = display;
+                self.niri.layout.update_config(&config);
+            }
+            Action::ToggleWindowZoom => self.toggle_window_zoom(None),
+            Action::ToggleWindowZoomById(id) => self.toggle_window_zoom_by_id(id),
             Action::SwitchPresetColumnWidth => {
                 self.niri.layout.toggle_width(true);
             }
@@ -2876,7 +2887,7 @@ impl State {
                     if let Some(id) = self.niri.window_mru_ui.current_window_id() {
                         if let Some(w) = self.niri.find_window_by_id(id) {
                             if let Some(tl) = w.toplevel() {
-                                tl.send_close();
+                                self.close_window(tl);
                             }
                         }
                     }
@@ -3092,8 +3103,21 @@ impl State {
 
         let pos = pointer.current_location();
 
+        // Horyzon: when zoomed in, the pointer keeps its speed on the screen.
+        let zoom = self
+            .niri
+            .desktop_zoom
+            .level_on(self.niri.output_under_cursor().as_ref());
+        let delta = event.delta().downscale(zoom);
+        if self.niri.desktop_zoom.is_dragging() {
+            self.niri.desktop_zoom.drag(delta);
+            self.niri.queue_redraw_all();
+            return;
+        }
+
         // We have an output, so we can compute the new location and focus.
-        let mut new_pos = pos + event.delta();
+        let mut new_pos = pos + delta;
+        self.wheel_click_moved(new_pos);
 
         // We received an event for the regular pointer, so show it now.
         self.niri.pointer_visibility = PointerVisibility::Visible;
@@ -3343,10 +3367,18 @@ impl State {
         }) else {
             return;
         };
+        let pos = self.zoomed_location(pos);
+        self.wheel_click_moved(pos);
 
         let serial = SERIAL_COUNTER.next_serial();
 
         let pointer = self.niri.seat.get_pointer().unwrap();
+
+        if self.niri.desktop_zoom.is_dragging() {
+            self.niri.desktop_zoom.drag(pos - pointer.current_location());
+            self.niri.queue_redraw_all();
+            return;
+        }
 
         if let Some(output) = self.niri.screenshot_ui.selection_output() {
             let geom = self.niri.global_space.output_geometry(output).unwrap();
@@ -3460,6 +3492,12 @@ impl State {
         let button_code = event.button_code();
 
         let button_state = event.state();
+        let button_event = ButtonEvent {
+            button: button_code,
+            state: button_state,
+            serial,
+            time: event.time(),
+        };
 
         let mod_key = self.backend.mod_key(&self.niri.config.borrow());
 
@@ -3468,6 +3506,13 @@ impl State {
         let mod_down = modifiers.contains(mod_key.to_modifiers());
 
         if ButtonState::Released == button_state {
+            if self.niri.desktop_zoom.release(button_code) {
+                return;
+            }
+            if self.hold_wheel_release(button_event) {
+                return;
+            }
+
             if let Some(bind) = self.niri.pending_mouse_release_binds.remove(&button_code) {
                 self.niri.suppressed_buttons.remove(&button_code);
                 self.handle_bind(bind, false, event.time());
@@ -3481,6 +3526,16 @@ impl State {
 
         if ButtonState::Pressed == button_state {
             self.niri.cancel_interrupted_release_binds();
+
+            // Horyzon: when it is up close, Ctrl+Mod and the mouse move around the desktop. It is not
+            // a regular action so that the same config also works in a niri without this.
+            if button == Some(MouseButton::Left)
+                && modifiers == mod_key.to_modifiers() | Modifiers::CTRL
+                && !self.niri.is_locked()
+                && self.niri.desktop_zoom.press(button_code)
+            {
+                return;
+            }
 
             let mut is_mru_open = false;
             if let Some(mru_output) = self.niri.window_mru_ui.output() {
@@ -3536,6 +3591,13 @@ impl State {
                     }
                     return;
                 }
+            }
+
+            // Horyzon: two clicks of the wheel get closer to the window.
+            if button != Some(MouseButton::Middle) || !modifiers.is_empty() {
+                self.let_wheel_click_go();
+            } else if self.hold_wheel_click(button_event) {
+                return;
             }
 
             // We received an event for the regular pointer, so show it now.
@@ -3827,6 +3889,17 @@ impl State {
             // Winit backend, discrete scrolling.
             vertical_amount_v120.unwrap_or(0.0) / 120. * 15.
         });
+
+        // Horyzon: when it is already up close, Ctrl+Mod+wheel gets closer or further.
+        let mods = self.niri.seat.get_keyboard().unwrap().modifier_state();
+        if modifiers_from_state(mods) == mod_key.to_modifiers() | Modifiers::CTRL
+            && !self.niri.is_locked()
+            && self.niri.desktop_zoom.level() > 1.
+        {
+            let notches = -vertical_amount / window_zoom::WHEEL_NOTCH;
+            self.zoom_desktop(window_zoom::WHEEL_ZOOM.powf(notches));
+            return;
+        }
 
         // Check the contents before updating them as pointer binds are supposed to act on the
         // previous focus.
@@ -4972,6 +5045,39 @@ impl State {
         evt: &impl AbsolutePositionEvent<I>,
     ) -> Option<Point<f64, Logical>> {
         self.compute_absolute_location(evt, self.niri.output_for_touch())
+            .map(|pos| self.zoomed_location(pos))
+    }
+
+    /// Horyzon: what is seen at a place on the screen when the desktop is zoomed in.
+    fn zoomed_location(&self, pos: Point<f64, Logical>) -> Point<f64, Logical> {
+        let Some((output, pos_within_output)) = self.niri.output_under(pos) else {
+            return pos;
+        };
+        let output_loc = pos - pos_within_output;
+        output_loc + self.niri.desktop_zoom.from_screen(output, pos_within_output)
+    }
+
+    /// Horyzon: zooms towards the pointer.
+    fn zoom_desktop(&mut self, factor: f64) {
+        let pointer = self.niri.seat.get_pointer().unwrap().current_location();
+        let Some((output, pos)) = self.niri.output_under(pointer) else {
+            return;
+        };
+        let output = output.clone();
+        let Some(monitor) = self.niri.layout.monitor_for_output(&output) else {
+            return;
+        };
+        let size = self.niri.global_space.output_geometry(&output).unwrap().size;
+        self.niri.desktop_zoom.zoom_by(
+            &self.niri.clock,
+            &output,
+            size.to_f64(),
+            monitor.active_workspace_ref().id(),
+            self.niri.layout.focus().map(|mapped| mapped.id()),
+            pos,
+            factor,
+        );
+        self.niri.queue_redraw_all();
     }
 
     fn on_touch_down<I: InputBackend>(&mut self, evt: I::TouchDownEvent) {

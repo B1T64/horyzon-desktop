@@ -16,6 +16,7 @@ use smithay::utils::Rectangle;
 use super::*;
 
 mod animations;
+mod dwindle;
 mod fullscreen;
 
 impl<W: LayoutElement> Default for Layout<W> {
@@ -403,7 +404,12 @@ fn arbitrary_scroll_direction() -> impl Strategy<Value = ScrollDirection> {
 }
 
 fn arbitrary_column_display() -> impl Strategy<Value = ColumnDisplay> {
-    prop_oneof![Just(ColumnDisplay::Normal), Just(ColumnDisplay::Tabbed)]
+    prop_oneof![
+        Just(ColumnDisplay::Normal),
+        Just(ColumnDisplay::Tabbed),
+        Just(ColumnDisplay::Dwindle),
+        Just(ColumnDisplay::Grid)
+    ]
 }
 
 #[derive(Debug, Clone, Arbitrary)]

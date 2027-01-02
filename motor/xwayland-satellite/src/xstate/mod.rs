@@ -1,4 +1,6 @@
+mod closing;
 mod settings;
+use closing::Closing;
 use settings::Settings;
 mod selection;
 use selection::{Selection, SelectionState};
@@ -15,6 +17,9 @@ use std::rc::Rc;
 use wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1;
 use xcb::{Xid, XidNew, x};
 use xcb_util_cursor::{Cursor, CursorContext};
+
+/// How many states of `_NET_WM_STATE` are read from a window; the standard has 13.
+const MAX_STATES: u32 = 16;
 
 // Sometimes we'll get events on windows that have already been destroyed
 #[derive(Debug)]
@@ -291,8 +296,12 @@ impl XState {
             &[
                 self.atoms.active_win,
                 self.atoms.motif_wm_hints,
+                self.atoms.net_wm_ping,
                 self.atoms.net_wm_state,
                 self.atoms.wm_fullscreen,
+                self.atoms.wm_maximized_vert,
+                self.atoms.wm_maximized_horz,
+                self.atoms.wm_hidden,
                 self.atoms.moveresize,
             ],
         );
@@ -356,7 +365,7 @@ impl XState {
                         e.window(),
                         e.override_redirect(),
                         (&e).into(),
-                        self.get_pid(e.window()),
+                        get_pid(&self.connection, e.window()),
                     );
                 }
                 xcb::Event::X(x::Event::ReparentNotify(e)) => {
@@ -383,7 +392,7 @@ impl XState {
                                 width: geometry.width(),
                                 height: geometry.height(),
                             },
-                            self.get_pid(e.window()),
+                            get_pid(&self.connection, e.window()),
                         );
                     } else {
                         debug!("destroying window since its parent is no longer root!");
@@ -463,9 +472,17 @@ impl XState {
                             data: &[WmState::Withdrawn as u32, x::Window::none().resource_id()],
                         }
                     ));
+                    // EWMH: the state ends with the window, so that the next time it starts clean.
+                    unwrap_or_skip_bad_window_cont!(self.connection.send_and_check_request(
+                        &x::DeleteProperty {
+                            window: e.window(),
+                            property: self.atoms.net_wm_state,
+                        }
+                    ));
                 }
                 xcb::Event::X(x::Event::DestroyNotify(e)) => {
                     debug!("destroying window {:?}", e.window());
+                    server_state.connection.closing.remove(&e.window());
                     server_state.destroy_window(e.window());
                 }
                 xcb::Event::X(x::Event::PropertyNotify(e)) => {
@@ -538,6 +555,15 @@ impl XState {
                 };
                 server_state.set_window_serial(e.window(), [data[0], data[1]]);
             }
+            x if x == self.atoms.wm_protocols => {
+                let x::ClientMessageData::Data32(data) = e.data() else {
+                    return;
+                };
+                if data[0] == self.atoms.net_wm_ping.resource_id() {
+                    let window = x::Window::new(data[2]);
+                    server_state.connection.closing.remove(&window);
+                }
+            }
             x if x == self.atoms.net_wm_state => {
                 let x::ClientMessageData::Data32(data) = e.data() else {
                     unreachable!();
@@ -559,6 +585,19 @@ impl XState {
                         _ => {}
                     }
                 }
+                // Both halves normally arrive together: toggle only once.
+                let maximized = [self.atoms.wm_maximized_vert, self.atoms.wm_maximized_horz];
+                if maximized.contains(&prop1) || maximized.contains(&prop2) {
+                    server_state.set_maximized(e.window(), action);
+                }
+            }
+            x if x == self.atoms.wm_change_state => {
+                let x::ClientMessageData::Data32(data) = e.data() else {
+                    unreachable!();
+                };
+                if data[0] == WmState::Iconic as u32 {
+                    server_state.minimize_window(e.window());
+                }
             }
             x if x == self.atoms.active_win => {
                 server_state.activate_window(e.window());
@@ -576,7 +615,8 @@ impl XState {
                 let button = data[3];
                 // XXX: This can technically be driven by keyboard events and other mouse buttons as well,
                 // but I haven't found an application that does this yet. We'll cross that bridge when we get to it.
-                if button != 1 {
+                // Chromium always sends 0 here, even for a left click drag.
+                if button > 1 {
                     warn!(
                         "Attempted move/resize of {:?} with non left click button ({button})",
                         e.window()
@@ -677,6 +717,13 @@ impl XState {
             );
         }
         server_state.set_window_role(window, role);
+        // EWMH: a window that is born fullscreen says so in the property, before being mapped.
+        if self
+            .get_net_wm_state(window)?
+            .is_some_and(|states| states.contains(&self.atoms.wm_fullscreen))
+        {
+            server_state.set_fullscreen(window, SetState::Add);
+        }
         if let Some(parent) = transient_for.and_then(|t| (!role.is_popup()).then_some(t)) {
             server_state.set_transient_for(window, parent);
         }
@@ -801,6 +848,13 @@ impl XState {
         PropertyCookieWrapper::new(&self.connection, cookie).resolve(resolver)
     }
 
+    fn get_net_wm_state(&self, window: x::Window) -> XResult<Option<Vec<x::Atom>>> {
+        let cookie =
+            self.get_property_cookie(window, self.atoms.net_wm_state, x::ATOM_ATOM, MAX_STATES);
+        let resolver = |reply: x::GetPropertyReply| reply.value::<x::Atom>().to_vec();
+        PropertyCookieWrapper::new(&self.connection, cookie).resolve(resolver)
+    }
+
     fn get_override_redirect(&self, window: x::Window) -> XResult<bool> {
         self.connection
             .wait_for_reply(
@@ -809,24 +863,6 @@ impl XState {
             )
             .map(|w| w.override_redirect())
             .map_err(MaybeBadWindow::from)
-    }
-
-    fn get_pid(&self, window: x::Window) -> Option<u32> {
-        let Some(pid) = self
-            .connection
-            .wait_for_reply(self.connection.send_request(&xcb::res::QueryClientIds {
-                specs: &[xcb::res::ClientIdSpec {
-                    client: window.resource_id(),
-                    mask: xcb::res::ClientIdMask::LOCAL_CLIENT_PID,
-                }],
-            }))
-            .ok()
-            .and_then(|reply| Some(*reply.ids().next()?.value().first()?))
-        else {
-            warn!("Failed to get pid of window: {window:?}");
-            return None;
-        };
-        Some(pid)
     }
 
     fn handle_property_change(
@@ -896,6 +932,7 @@ xcb::atoms_struct! {
         wm_protocols => b"WM_PROTOCOLS" only_if_exists = false,
         wm_take_focus => b"WM_TAKE_FOCUS" only_if_exists = false,
         wm_delete_window => b"WM_DELETE_WINDOW" only_if_exists = false,
+        net_wm_ping => b"_NET_WM_PING" only_if_exists = false,
         wm_transient_for => b"WM_TRANSIENT_FOR" only_if_exists = false,
         wm_state => b"WM_STATE" only_if_exists = false,
         wm_s0 => b"WM_S0" only_if_exists = false,
@@ -905,6 +942,10 @@ xcb::atoms_struct! {
         wm_pid => b"_NET_WM_PID" only_if_exists = false,
         net_wm_state => b"_NET_WM_STATE" only_if_exists = false,
         wm_fullscreen => b"_NET_WM_STATE_FULLSCREEN" only_if_exists = false,
+        wm_maximized_vert => b"_NET_WM_STATE_MAXIMIZED_VERT" only_if_exists = false,
+        wm_maximized_horz => b"_NET_WM_STATE_MAXIMIZED_HORZ" only_if_exists = false,
+        wm_hidden => b"_NET_WM_STATE_HIDDEN" only_if_exists = false,
+        wm_change_state => b"WM_CHANGE_STATE" only_if_exists = false,
         active_win => b"_NET_ACTIVE_WINDOW" only_if_exists = false,
         client_list => b"_NET_CLIENT_LIST" only_if_exists = false,
         supported => b"_NET_SUPPORTED" only_if_exists = false,
@@ -1272,11 +1313,29 @@ pub enum MoveResizeDirection {
     Cancel,
 }
 
+fn get_pid(connection: &xcb::Connection, window: x::Window) -> Option<u32> {
+    let Some(pid) = connection
+        .wait_for_reply(connection.send_request(&xcb::res::QueryClientIds {
+            specs: &[xcb::res::ClientIdSpec {
+                client: window.resource_id(),
+                mask: xcb::res::ClientIdMask::LOCAL_CLIENT_PID,
+            }],
+        }))
+        .ok()
+        .and_then(|reply| Some(*reply.ids().next()?.value().first()?))
+    else {
+        warn!("Failed to get pid of window: {window:?}");
+        return None;
+    };
+    Some(pid)
+}
+
 pub struct RealConnection {
     atoms: Atoms,
     connection: Rc<xcb::Connection>,
     outputs: HashMap<String, xcb::randr::Output>,
     primary_output: xcb::randr::Output,
+    closing: HashMap<x::Window, Closing>,
 }
 
 impl RealConnection {
@@ -1286,6 +1345,7 @@ impl RealConnection {
             connection,
             outputs: Default::default(),
             primary_output: Xid::none(),
+            closing: Default::default(),
         }
     }
 
@@ -1357,12 +1417,23 @@ impl XConnection for RealConnection {
         true
     }
 
-    fn set_fullscreen(&mut self, window: x::Window, fullscreen: bool) {
-        let data = if fullscreen {
-            std::slice::from_ref(&self.atoms.wm_fullscreen)
-        } else {
-            &[]
-        };
+    fn set_fullscreen(
+        &mut self,
+        window: x::Window,
+        fullscreen: bool,
+        maximized: bool,
+        hidden: bool,
+    ) {
+        let mut data = Vec::new();
+        if fullscreen {
+            data.push(self.atoms.wm_fullscreen);
+        }
+        if maximized {
+            data.extend([self.atoms.wm_maximized_vert, self.atoms.wm_maximized_horz]);
+        }
+        if hidden {
+            data.push(self.atoms.wm_hidden);
+        }
 
         if let Err(e) = self
             .connection
@@ -1371,7 +1442,7 @@ impl XConnection for RealConnection {
                 window,
                 property: self.atoms.net_wm_state,
                 r#type: x::ATOM_ATOM,
-                data,
+                data: &data,
             })
         {
             warn!("Failed to set fullscreen state on {window:?} ({e})");
@@ -1453,7 +1524,7 @@ impl XConnection for RealConnection {
         }));
     }
 
-    fn close_window(&mut self, window: x::Window) {
+    fn close_window(&mut self, window: x::Window, title: &str) {
         let cookie = self.connection.send_request(&x::GetProperty {
             window,
             delete: false,
@@ -1463,28 +1534,39 @@ impl XConnection for RealConnection {
             long_length: 10,
         });
         let reply = unwrap_or_skip_bad_window_ret!(self.connection.wait_for_reply(cookie));
+        let protocols = reply.value::<x::Atom>();
 
-        if reply
-            .value::<x::Atom>()
-            .contains(&self.atoms.wm_delete_window)
-        {
-            let data = [self.atoms.wm_delete_window.resource_id(), 0, 0, 0, 0];
-            let event = &x::ClientMessageEvent::new(
-                window,
-                self.atoms.wm_protocols,
-                x::ClientMessageData::Data32(data),
-            );
-
-            unwrap_or_skip_bad_window_ret!(self.connection.send_and_check_request(&x::SendEvent {
+        if !protocols.contains(&self.atoms.wm_delete_window) {
+            unwrap_or_skip_bad_window_ret!(self.connection.send_and_check_request(&x::KillClient {
+                resource: window.resource_id()
+            }));
+            return;
+        }
+        let send = |protocol: x::Atom, window_arg: u32| {
+            let data = [protocol.resource_id(), x::CURRENT_TIME, window_arg, 0, 0];
+            self.connection.send_and_check_request(&x::SendEvent {
                 destination: x::SendEventDest::Window(window),
                 propagate: false,
                 event_mask: x::EventMask::empty(),
-                event,
-            }));
-        } else {
-            unwrap_or_skip_bad_window_ret!(self.connection.send_and_check_request(&x::KillClient {
-                resource: window.resource_id()
-            }))
+                event: &x::ClientMessageEvent::new(
+                    window,
+                    self.atoms.wm_protocols,
+                    x::ClientMessageData::Data32(data),
+                ),
+            })
+        };
+        unwrap_or_skip_bad_window_ret!(send(self.atoms.wm_delete_window, 0));
+
+        let pinged = protocols.contains(&self.atoms.net_wm_ping);
+        if pinged {
+            unwrap_or_skip_bad_window_ret!(send(self.atoms.net_wm_ping, window.resource_id()));
+        }
+        if let Some(closing) = self.closing.get(&window) {
+            closing.again();
+        } else if let Some(closing) = get_pid(&self.connection, window)
+            .and_then(|pid| Closing::new(pid, title.to_string(), pinged))
+        {
+            self.closing.insert(window, closing);
         }
     }
 

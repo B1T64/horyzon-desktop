@@ -635,6 +635,20 @@ pub enum Action {
         #[cfg_attr(feature = "clap", arg())]
         display: ColumnDisplay,
     },
+    /// Horyzon: set the display mode of new columns until the config is reloaded.
+    SetDefaultColumnDisplay {
+        /// Display mode to set.
+        #[cfg_attr(feature = "clap", arg())]
+        display: ColumnDisplay,
+    },
+    /// Horyzon: get closer to a window so that it fills the screen, or go back.
+    ToggleWindowZoom {
+        /// Id of the window to get closer to.
+        ///
+        /// If `None`, uses the focused window.
+        #[cfg_attr(feature = "clap", arg(long))]
+        id: Option<u64>,
+    },
     /// Center the focused column on the screen.
     CenterColumn {},
     /// Center a window on the screen.
@@ -1301,6 +1315,17 @@ pub enum ColumnDisplay {
     Normal,
     /// Windows are in tabs.
     Tabbed,
+    /// Horyzon: every new window takes half of the space of another one.
+    Dwindle,
+    /// Horyzon: all the windows take the same space, in rows and columns.
+    Grid,
+}
+
+impl ColumnDisplay {
+    /// Horyzon: whether the windows share the whole screen, however many there are.
+    pub fn shares_screen(self) -> bool {
+        matches!(self, Self::Dwindle | Self::Grid)
+    }
 }
 
 /// Output actions that niri can perform.
@@ -1679,6 +1704,9 @@ pub struct Window {
     pub is_floating: bool,
     /// Whether this window requests your attention.
     pub is_urgent: bool,
+    /// Whether this window was asked to close and its program doesn't answer.
+    #[serde(default)]
+    pub is_unresponsive: bool,
     /// Position- and size-related properties of the window.
     pub layout: WindowLayout,
     /// Timestamp when the window was most recently focused.
@@ -2223,7 +2251,9 @@ impl FromStr for ColumnDisplay {
         match s {
             "normal" => Ok(Self::Normal),
             "tabbed" => Ok(Self::Tabbed),
-            _ => Err(r#"invalid column display, can be "normal" or "tabbed""#),
+            "dwindle" => Ok(Self::Dwindle),
+            "grid" => Ok(Self::Grid),
+            _ => Err(r#"invalid column display, can be "normal", "tabbed", "dwindle" or "grid""#),
         }
     }
 }

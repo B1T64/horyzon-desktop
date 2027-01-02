@@ -10,6 +10,7 @@ use niri_ipc::ColumnDisplay;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::utils::{Logical, Size};
 use smithay::wayland::compositor::with_states;
+use smithay::wayland::shell::xdg::dialog::ToplevelDialogHint;
 use smithay::wayland::shell::xdg::{
     SurfaceCachedState, ToplevelSurface, XdgToplevelSurfaceRoleAttributes,
 };
@@ -394,6 +395,12 @@ impl ResolvedWindowRules {
 
         // Windows with a parent (usually dialogs) open as floating by default.
         if toplevel.parent().is_some() {
+            return true;
+        }
+
+        // tero: so do modal dialogs that couldn't name their parent, like the file chooser that a
+        // portal opens for an X11 app. That app ignores all input until the dialog is closed.
+        if with_toplevel_role(toplevel, |role| role.dialog_hint == ToplevelDialogHint::Modal) {
             return true;
         }
 

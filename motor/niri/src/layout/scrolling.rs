@@ -7,10 +7,12 @@ use niri_config::utils::MergeWith as _;
 use niri_config::{CenterFocusedColumn, PresetSize, Struts};
 use niri_ipc::{ColumnDisplay, SizeChange, WindowLayout};
 use ordered_float::NotNan;
+use smithay::backend::renderer::element::utils::RescaleRenderElement;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::utils::{Logical, Point, Rectangle, Scale, Serial, Size};
 
 use super::closing_window::{ClosingWindow, ClosingWindowRenderElement};
+use super::dwindle::{self, Side, Slot};
 use super::monitor::InsertPosition;
 use super::tab_indicator::{TabIndicator, TabIndicatorRenderElement, TabInfo};
 use super::tile::{Tile, TileRenderElement, TileRenderSnapshot};
@@ -98,6 +100,7 @@ pub struct ScrollingSpace<W: LayoutElement> {
 niri_render_elements! {
     ScrollingSpaceRenderElement<R> => {
         Tile = TileRenderElement<R>,
+        ScaledTile = RescaleRenderElement<TileRenderElement<R>>,
         ClosingWindow = ClosingWindowRenderElement,
         TabIndicator = TabIndicatorRenderElement,
     }
@@ -209,6 +212,15 @@ pub struct Column<W: LayoutElement> {
     /// How this column displays and arranges windows.
     display_mode: ColumnDisplay,
 
+    /// Who shares the space with whom in the dwindle display mode.
+    dwindle: dwindle::Tree<W::Id>,
+
+    /// The dwindle column to go back to after being fullscreen or maximized, as it was.
+    came_from: Option<dwindle::Tree<W::Id>>,
+
+    /// The dwindle layout when the current interactive resize began.
+    dwindle_before_resize: Option<dwindle::Tree<W::Id>>,
+
     /// Tab indicator for the tabbed display mode.
     tab_indicator: TabIndicator,
 
@@ -255,6 +267,9 @@ struct TileData {
 
     /// Cached whether the tile is being interactively resized by its left edge.
     interactively_resizing_by_left_edge: bool,
+
+    /// Cached place of the tile in a dwindle column.
+    place: Option<Point<f64, Logical>>,
 }
 
 /// Width of a column.
@@ -524,6 +539,27 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         let display_mode = rules
             .default_column_display
             .unwrap_or(self.options.layout.default_column_display);
+
+        let dwindle = self.dwindle_column_idx();
+        if dwindle.is_some() || (self.is_empty() && display_mode.shares_screen()) {
+            let gaps = self.options.layout.gaps;
+            let place = dwindle.map(|idx| {
+                let col = &self.columns[idx];
+                let area = col.dwindle_area();
+                let place = col.dwindle.place_after(area, gaps, col.active_tile_idx);
+                Slot::new(place, Size::default(), area.size).size()
+            });
+            let mut size = place.unwrap_or(Size::from((
+                self.working_area.size.w - gaps * 2.,
+                self.working_area.size.h - gaps * 2.,
+            )));
+            if !border.off {
+                size.w -= border.width * 2.;
+                size.h -= border.width * 2.;
+            }
+            return Size::from((max(size.w as i32, 1), max(size.h as i32, 1)));
+        }
+
         let will_tab = display_mode == ColumnDisplay::Tabbed;
         let extra = if will_tab {
             TabIndicator::new(self.options.layout.tab_indicator).extra_size(1, self.scale)
@@ -872,6 +908,26 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         // Find the closest gap between tiles.
         let col = &self.columns[col_idx];
 
+        // In a dwindle column, it takes half of the closest tile.
+        if col.is_dwindle() {
+            let pos = Point::from((x - self.column_x(col_idx), y));
+            let distance = |place: Rectangle<f64, Logical>| {
+                let off = pos - pos.constrain(place);
+                NotNan::new(off.x.hypot(off.y)).unwrap()
+            };
+            // In a grid, it gets the place that will be there.
+            let gaps = self.options.layout.gaps;
+            if let Some(places) = col.dwindle.grid_with_one_more(col.dwindle_area(), gaps) {
+                let places = places.into_iter().enumerate();
+                let (idx, _) = places.min_by_key(|(_, place)| distance(*place)).unwrap();
+                return InsertPosition::InColumn(col_idx, idx);
+            }
+            let places = col.tiles.iter().filter_map(Tile::place).enumerate();
+            if let Some((idx, _)) = places.min_by_key(|(_, place)| distance(*place)) {
+                return InsertPosition::InColumn(col_idx, idx + 1);
+            }
+        }
+
         let (closest_tile_idx, tile_y) = if col.display_mode == ColumnDisplay::Tabbed {
             // In tabbed mode, there's only one tile visible, and we want to check its top and
             // bottom.
@@ -909,7 +965,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         is_full_width: bool,
         anim: Option<niri_config::Animation>,
     ) {
-        let column = Column::new_with_tile(
+        let mut column = Column::new_with_tile(
             tile,
             self.view_size,
             self.working_area,
@@ -919,7 +975,51 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             is_full_width,
         );
 
+        // It only makes sense to share the space when there is nothing else there yet.
+        if !self.columns.is_empty() && column.display_mode.shares_screen() {
+            column.display_mode = ColumnDisplay::Normal;
+            column.update_tile_sizes(false);
+        }
+
         self.add_column(col_idx, column, activate, anim);
+    }
+
+    fn dwindle_column_idx(&self) -> Option<usize> {
+        let active = self.active_column_idx;
+        (0..self.columns.len())
+            .filter(|idx| self.columns[*idx].is_dwindle())
+            .min_by_key(|idx| idx.abs_diff(active))
+    }
+
+    /// Adds a tile into the dwindle column of this workspace, or if there isn't one, as usual.
+    pub fn add_tile_dwindling(
+        &mut self,
+        col_idx: Option<usize>,
+        next_to: Option<&W::Id>,
+        tile: Tile<W>,
+        activate: bool,
+        width: ColumnWidth,
+        is_full_width: bool,
+        anim: Option<niri_config::Animation>,
+    ) {
+        let target = self.dwindle_column_idx();
+        let is_normal = tile.window().pending_sizing_mode().is_normal();
+        let Some(target) = target.filter(|_| is_normal) else {
+            let id = tile.window().id().clone();
+            self.add_tile(col_idx, tile, activate, width, is_full_width, anim);
+            if let Some(target) = self.dwindle_column_idx() {
+                // It opened fullscreen or maximized; it joins them when it stops being so.
+                let tree = self.columns[target].dwindle.clone();
+                let col = self.columns.iter_mut().find(|col| col.contains(&id));
+                col.unwrap().came_from = (!is_normal).then_some(tree);
+            }
+            return;
+        };
+
+        let column = &self.columns[target];
+        let idx = next_to.and_then(|id| column.position(id));
+        let idx = idx.unwrap_or(column.active_tile_idx) + 1;
+        self.add_tile_to_column(target, Some(idx), tile, activate);
     }
 
     pub fn add_tile_to_column(
@@ -991,9 +1091,17 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             .iter()
             .position(|col| col.contains(right_of))
             .unwrap();
-        let col_idx = right_of_idx + 1;
+        let col_idx = Some(right_of_idx + 1);
 
-        self.add_tile(Some(col_idx), tile, activate, width, is_full_width, anim);
+        self.add_tile_dwindling(
+            col_idx,
+            Some(right_of),
+            tile,
+            activate,
+            width,
+            is_full_width,
+            anim,
+        );
     }
 
     pub fn add_column(
@@ -1081,8 +1189,10 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         // If this is the only tile in the column, remove the whole column.
         if self.columns[column_idx].tiles.len() == 1 {
             let mut column = self.remove_column_by_idx(column_idx, anim_config);
+            let mut tile = column.tiles.remove(tile_idx);
+            tile.set_slot(None, false);
             return RemovedTile {
-                tile: column.tiles.remove(tile_idx),
+                tile,
                 width: column.width,
                 is_full_width: column.is_full_width,
                 is_floating: false,
@@ -1110,7 +1220,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
 
         let was_normal = column.sizing_mode().is_normal();
 
-        let tile = column.tiles.remove(tile_idx);
+        let is_dwindle = column.is_dwindle();
+        let mut tile = column.tiles.remove(tile_idx);
+        tile.set_slot(None, false);
         column.data.remove(tile_idx);
 
         // If an active column became non-fullscreen after removing the tile, clear the stored
@@ -1146,7 +1258,10 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             column.active_tile_idx -= 1;
         } else if tile_idx == column.active_tile_idx {
             // The active tile was removed, so the active tile index shifted to the next tile.
-            if tile_idx == column.tiles.len() {
+            if is_dwindle && tile_idx > 0 {
+                // Go back to the one that it took its space from.
+                column.activate_idx(tile_idx - 1);
+            } else if tile_idx == column.tiles.len() {
                 // The bottom tile was removed and it was active, update active idx to remain valid.
                 column.activate_idx(tile_idx - 1);
             } else {
@@ -1507,6 +1622,11 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         let col = &self.columns[col_idx];
         let removing_last = col.tiles.len() == 1;
 
+        // The snapshot is of the unscaled window.
+        if col.tiles[tile_idx].render_scale() != Scale::from(1.) {
+            return;
+        }
+
         // Skip closing animation for invisible tiles in a tabbed column.
         if col.display_mode == ColumnDisplay::Tabbed && tile_idx != col.active_tile_idx {
             return;
@@ -1578,7 +1698,36 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             .any(|col| col.start_open_animation(id))
     }
 
+    /// The tile on that side of the active one, when they are in a dwindle column.
+    fn dwindle_neighbor(&self, side: Side) -> Option<usize> {
+        let column = self.active_column().filter(|col| col.is_dwindle())?;
+        let places: Vec<_> = column.tiles.iter().map(Tile::place).collect();
+        dwindle::neighbor(&places, column.active_tile_idx, side)
+    }
+
+    fn focus_dwindle(&mut self, side: Side) -> bool {
+        let idx = self.dwindle_neighbor(side);
+        idx.is_some_and(|idx| self.columns[self.active_column_idx].activate_idx(idx))
+    }
+
+    fn move_dwindle(&mut self, side: Side, focus: bool) -> bool {
+        let Some(idx) = self.dwindle_neighbor(side) else {
+            return false;
+        };
+        let column = &mut self.columns[self.active_column_idx];
+        column.tiles.swap(column.active_tile_idx, idx);
+        column.data.swap(column.active_tile_idx, idx);
+        if focus {
+            column.active_tile_idx = idx;
+        }
+        column.update_tile_sizes(true);
+        true
+    }
+
     pub fn focus_left(&mut self) -> bool {
+        if self.focus_dwindle(Side::Left) {
+            return true;
+        }
         if self.active_column_idx == 0 {
             return false;
         }
@@ -1587,6 +1736,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
     }
 
     pub fn focus_right(&mut self) -> bool {
+        if self.focus_dwindle(Side::Right) {
+            return true;
+        }
         if self.active_column_idx + 1 >= self.columns.len() {
             return false;
         }
@@ -1628,6 +1780,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             return false;
         }
 
+        if self.columns[self.active_column_idx].is_dwindle() {
+            return self.focus_dwindle(Side::Down);
+        }
         self.columns[self.active_column_idx].focus_down()
     }
 
@@ -1636,6 +1791,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             return false;
         }
 
+        if self.columns[self.active_column_idx].is_dwindle() {
+            return self.focus_dwindle(Side::Up);
+        }
         self.columns[self.active_column_idx].focus_up()
     }
 
@@ -1759,6 +1917,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
     }
 
     pub fn move_left(&mut self, focus: bool) -> bool {
+        if self.move_dwindle(Side::Left, focus) {
+            return true;
+        }
         if self.active_column_idx == 0 {
             return false;
         }
@@ -1768,6 +1929,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
     }
 
     pub fn move_right(&mut self, focus: bool) -> bool {
+        if self.move_dwindle(Side::Right, focus) {
+            return true;
+        }
         let new_idx = self.active_column_idx + 1;
         if new_idx >= self.columns.len() {
             return false;
@@ -1795,6 +1959,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             return false;
         }
 
+        if self.columns[self.active_column_idx].is_dwindle() {
+            return self.move_dwindle(Side::Down, focus);
+        }
         self.columns[self.active_column_idx].move_down(focus)
     }
 
@@ -1803,6 +1970,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             return false;
         }
 
+        if self.columns[self.active_column_idx].is_dwindle() {
+            return self.move_dwindle(Side::Up, focus);
+        }
         self.columns[self.active_column_idx].move_up(focus)
     }
 
@@ -2212,8 +2382,8 @@ impl<W: LayoutElement> ScrollingSpace<W> {
 
         let col = &mut self.columns[self.active_column_idx];
         let display = match col.display_mode {
-            ColumnDisplay::Normal => ColumnDisplay::Tabbed,
             ColumnDisplay::Tabbed => ColumnDisplay::Normal,
+            _ => ColumnDisplay::Tabbed,
         };
 
         self.set_column_display(display);
@@ -2570,6 +2740,27 @@ impl<W: LayoutElement> ScrollingSpace<W> {
                     return None;
                 }
 
+                let gaps = self.options.layout.gaps;
+                let grid = col.dwindle.grid_with_one_more(col.dwindle_area(), gaps);
+                if let Some(places) = grid.filter(|_| col.is_dwindle()) {
+                    let mut place = places[tile_index];
+                    place.loc.x += self.column_x(column_index) - self.view_pos();
+                    return Some(place);
+                }
+
+                let place = tile_index.checked_sub(1).and_then(|idx| col.tiles[idx].place());
+                if let Some(mut half) = place.filter(|_| col.is_dwindle()) {
+                    if half.size.w > half.size.h {
+                        half.size.w = f64::max(1., (half.size.w - gaps) / 2.);
+                        half.loc.x += half.size.w + gaps;
+                    } else {
+                        half.size.h = f64::max(1., (half.size.h - gaps) / 2.);
+                        half.loc.y += half.size.h + gaps;
+                    }
+                    half.loc.x += self.column_x(column_index) - self.view_pos();
+                    return Some(half);
+                }
+
                 let is_tabbed = col.display_mode == ColumnDisplay::Tabbed;
 
                 let (height, y) = if is_tabbed {
@@ -2642,9 +2833,13 @@ impl<W: LayoutElement> ScrollingSpace<W> {
 
         let (tile, tile_off) = col.tiles().nth(col.active_tile_idx).unwrap();
 
-        let window_pos = view_off + tile_off + tile.window_loc();
-        let window_size = tile.window_size();
-        let window_rect = Rectangle::new(window_pos, window_size);
+        let window_rect = match tile.place() {
+            Some(place) => Rectangle::new(view_off + place.loc, place.size),
+            None => Rectangle::new(
+                view_off + tile_off + tile.window_loc(),
+                tile.window_size(),
+            ),
+        };
 
         let view = Rectangle::from_size(self.view_size);
         view.intersection(window_rect)
@@ -2668,15 +2863,18 @@ impl<W: LayoutElement> ScrollingSpace<W> {
                         let mut target = self.parent_area;
                         target.loc.x -= col_x - view_pos;
                         target.loc -= pos;
+                        let scale = tile.render_scale();
+                        target.loc = target.loc.downscale(scale);
+                        target.size = target.size.downscale(scale);
                         target.loc -= tile.window_loc();
                         target
                     } else {
                         let width = tile.window_size().w;
-                        let height = self.parent_area.size.h;
+                        let scale = tile.render_scale();
+                        let height = self.parent_area.size.h / scale.y;
 
                         let mut target = Rectangle::from_size(Size::from((width, height)));
-                        target.loc.y += self.parent_area.loc.y;
-                        target.loc.y -= pos.y;
+                        target.loc.y += (self.parent_area.loc.y - pos.y) / scale.y;
                         target.loc.y -= tile.window_loc().y;
                         target
                     };
@@ -2697,6 +2895,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         col.toggle_width(None, forwards);
 
         cancel_resize_for_column(&mut self.interactive_resize, col);
+        self.settle_columns();
     }
 
     pub fn toggle_full_width(&mut self) {
@@ -2704,10 +2903,20 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             return;
         }
 
+        // There, the whole width is already taken; what is missing is the rest of the space.
+        let col = &self.columns[self.active_column_idx];
+        if col.came_from.is_some() || (col.is_dwindle() && col.tiles.len() > 1) {
+            let maximize = !col.is_pending_maximized;
+            let window = col.tiles[col.active_tile_idx].window().id().clone();
+            self.set_maximized(&window, maximize);
+            return;
+        }
+
         let col = &mut self.columns[self.active_column_idx];
         col.toggle_full_width();
 
         cancel_resize_for_column(&mut self.interactive_resize, col);
+        self.settle_columns();
     }
 
     pub fn set_window_width(&mut self, window: Option<&W::Id>, change: SizeChange) {
@@ -2732,6 +2941,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         col.set_column_width(change, tile_idx, true);
 
         cancel_resize_for_column(&mut self.interactive_resize, col);
+        self.settle_columns();
     }
 
     pub fn set_window_height(&mut self, window: Option<&W::Id>, change: SizeChange) {
@@ -2756,6 +2966,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         col.set_window_height(change, tile_idx, true);
 
         cancel_resize_for_column(&mut self.interactive_resize, col);
+        self.settle_columns();
     }
 
     pub fn reset_window_height(&mut self, window: Option<&W::Id>) {
@@ -2780,6 +2991,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         col.reset_window_height(tile_idx);
 
         cancel_resize_for_column(&mut self.interactive_resize, col);
+        self.settle_columns();
     }
 
     pub fn toggle_window_width(&mut self, window: Option<&W::Id>, forwards: bool) {
@@ -2804,6 +3016,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         col.toggle_width(tile_idx, forwards);
 
         cancel_resize_for_column(&mut self.interactive_resize, col);
+        self.settle_columns();
     }
 
     pub fn toggle_window_height(&mut self, window: Option<&W::Id>, forwards: bool) {
@@ -2828,6 +3041,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         col.toggle_window_height(tile_idx, forwards);
 
         cancel_resize_for_column(&mut self.interactive_resize, col);
+        self.settle_columns();
     }
 
     pub fn expand_column_to_available_width(&mut self) {
@@ -2945,15 +3159,18 @@ impl<W: LayoutElement> ScrollingSpace<W> {
 
         if is_fullscreen && (col.tiles.len() > 1 && !is_tabbed) {
             // This wasn't the only window in its column; extract it into a separate column.
+            let came_from = col.is_dwindle().then(|| col.dwindle.clone());
             self.consume_or_expel_window_right(Some(window));
             col_idx += 1;
             col = &mut self.columns[col_idx];
+            col.came_from = came_from;
         }
 
         col.set_fullscreen(is_fullscreen);
 
         // With place_within_column, the tab indicator changes the column size immediately.
         self.data[col_idx].update(col);
+        self.return_to_dwindle(col_idx);
 
         true
     }
@@ -2976,17 +3193,81 @@ impl<W: LayoutElement> ScrollingSpace<W> {
 
         if maximize && (col.tiles.len() > 1 && !is_tabbed) {
             // This wasn't the only window in its column; extract it into a separate column.
+            let came_from = col.is_dwindle().then(|| col.dwindle.clone());
             self.consume_or_expel_window_right(Some(window));
             col_idx += 1;
             col = &mut self.columns[col_idx];
+            col.came_from = came_from;
         }
 
         col.set_maximized(maximize);
 
         // With place_within_column, the tab indicator changes the column size immediately.
-        self.data[col_idx].update(col);
+        self.settle_columns();
 
         true
+    }
+
+    /// See [`Slot::enlarge`].
+    pub fn enlarge_window(&mut self, window: &W::Id, times: f64) -> bool {
+        let Some(col) = self.columns.iter_mut().find(|col| col.contains(window)) else {
+            return false;
+        };
+        let tile_idx = col.position(window).unwrap();
+        col.tiles[tile_idx].set_enlarged(times);
+        if col.is_dwindle() {
+            col.update_tile_sizes(false);
+        }
+        true
+    }
+
+    /// Resizing a window can also make it stop being maximized, which changes the column at once.
+    fn settle_columns(&mut self) {
+        for (data, column) in zip(&mut self.data, &self.columns) {
+            data.update(column);
+        }
+        for col_idx in (0..self.columns.len()).rev() {
+            self.return_to_dwindle(col_idx);
+        }
+    }
+
+    /// Puts a window that is no longer fullscreen or maximized back in the place that it had.
+    fn return_to_dwindle(&mut self, col_idx: usize) {
+        let col = &mut self.columns[col_idx];
+        if !col.pending_sizing_mode().is_normal() {
+            return;
+        }
+        let Some(tree) = col.came_from.take() else {
+            return;
+        };
+        if col.tiles.len() > 1 {
+            return;
+        }
+        let others = self.columns.iter().enumerate().filter(|(idx, _)| *idx != col_idx);
+        let Some(target_idx) = others
+            .filter(|(_, other)| other.is_dwindle())
+            .map(|(idx, _)| idx)
+            .min_by_key(|idx| idx.abs_diff(col_idx))
+        else {
+            return;
+        };
+
+        let id = self.columns[col_idx].tiles[0].window().id().clone();
+        let was_active = self.active_column_idx == col_idx;
+        if was_active && target_idx + 1 == col_idx {
+            // Make sure the dwindle column is the one that gets activated.
+            let offset = self.view_offset.stationary();
+            self.activate_prev_column_on_removal.get_or_insert(offset);
+        }
+        let removed = self.remove_tile_by_idx(col_idx, 0, Transaction::new(), None);
+        let target_idx = target_idx - usize::from(target_idx > col_idx);
+
+        let target = &mut self.columns[target_idx];
+        let before = tree.ids().into_iter().take_while(|other| *other != id);
+        let after = before.filter_map(|other| target.position(&other)).last();
+        target.dwindle = tree;
+        let idx = after.map_or(0, |idx| idx + 1);
+        self.add_tile_to_column(target_idx, Some(idx), removed.tile, was_active);
     }
 
     pub fn fullscreen_window_above_top_layer(&self) -> Option<&W> {
@@ -3070,8 +3351,14 @@ impl<W: LayoutElement> ScrollingSpace<W> {
                 }
 
                 let xray_pos = xray_pos.offset(tile_pos);
+                let shrink = tile.render_scale();
+                let origin = tile_pos.to_physical_precise_round(scale);
                 tile.render(ctx.r(), tile_pos, xray_pos, focus_ring, &mut |elem| {
-                    push(elem.into())
+                    push(if shrink == Scale::from(1.) {
+                        elem.into()
+                    } else {
+                        RescaleRenderElement::from_element(elem, origin, shrink).into()
+                    })
                 });
             }
         }
@@ -3626,6 +3913,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             .unwrap();
 
         let original_window_size = tile.window_size();
+        col.dwindle_before_resize = Some(col.dwindle.clone());
 
         let resize = InteractiveResize {
             window,
@@ -3665,6 +3953,24 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             .iter()
             .position(|tile| tile.window().id() == window)
             .unwrap();
+
+        if col.is_dwindle() {
+            if let Some(before) = &col.dwindle_before_resize {
+                col.dwindle = before.clone();
+            }
+            for (edge, side, by) in [
+                (ResizeEdge::LEFT, Side::Left, delta.x),
+                (ResizeEdge::RIGHT, Side::Right, delta.x),
+                (ResizeEdge::TOP, Side::Up, delta.y),
+                (ResizeEdge::BOTTOM, Side::Down, delta.y),
+            ] {
+                if resize.data.edges.contains(edge) {
+                    col.drag_dwindle(tile_idx, side, by);
+                }
+            }
+            col.update_tile_sizes(false);
+            return true;
+        }
 
         if resize.data.edges.intersects(ResizeEdge::LEFT_RIGHT) {
             let mut dx = delta.x;
@@ -3985,6 +4291,7 @@ impl TileData {
             height,
             size: Size::default(),
             interactively_resizing_by_left_edge: false,
+            place: None,
         };
         rv.update(tile);
         rv
@@ -3992,6 +4299,7 @@ impl TileData {
 
     pub fn update<W: LayoutElement>(&mut self, tile: &Tile<W>) {
         self.size = tile.tile_size();
+        self.place = tile.place().map(|place| place.loc);
         self.interactively_resizing_by_left_edge = tile
             .window()
             .interactive_resize_data()
@@ -4058,6 +4366,9 @@ impl<W: LayoutElement> Column<W> {
             is_pending_maximized: false,
             is_pending_fullscreen: false,
             display_mode,
+            dwindle: dwindle::Tree::default(),
+            dwindle_before_resize: None,
+            came_from: None,
             tab_indicator: TabIndicator::new(options.layout.tab_indicator),
             move_x_animation: None,
             move_y_animation: None,
@@ -4111,6 +4422,7 @@ impl<W: LayoutElement> Column<W> {
         if self.view_size != view_size
             || self.working_area != working_area
             || self.parent_area != parent_area
+            || (self.scale != scale && self.is_dwindle())
         {
             update_sizes = true;
         }
@@ -4603,6 +4915,15 @@ impl<W: LayoutElement> Column<W> {
     }
 
     fn update_tile_sizes_with_transaction(&mut self, animate: bool, transaction: Transaction) {
+        if self.is_dwindle() {
+            self.update_dwindle(animate, transaction);
+            return;
+        }
+        for (tile, data) in zip(&mut self.tiles, &mut self.data) {
+            tile.set_slot(None, false);
+            data.update(tile);
+        }
+
         let sizing_mode = self.pending_sizing_mode();
         if matches!(sizing_mode, SizingMode::Fullscreen | SizingMode::Maximized) {
             for (tile_idx, tile) in self.tiles.iter_mut().enumerate() {
@@ -4896,7 +5217,88 @@ impl<W: LayoutElement> Column<W> {
         }
     }
 
+    /// Whether the windows of this column are arranged in a dwindle layout or a grid right now.
+    pub fn is_dwindle(&self) -> bool {
+        self.display_mode.shares_screen() && self.pending_sizing_mode().is_normal()
+    }
+
+    fn dwindle_area(&self) -> Rectangle<f64, Logical> {
+        let gaps = self.options.layout.gaps;
+        let size = Size::from((
+            f64::max(1., self.working_area.size.w - gaps * 2.),
+            f64::max(1., self.working_area.size.h - gaps * 2.),
+        ));
+        Rectangle::new(Point::from((0., self.working_area.loc.y + gaps)), size)
+    }
+
+    fn update_dwindle(&mut self, animate: bool, transaction: Transaction) {
+        let ids: Vec<_> = self.tiles.iter().map(|tile| tile.window().id().clone()).collect();
+        let area = self.dwindle_area();
+        let is_grid = self.display_mode == ColumnDisplay::Grid;
+        self.dwindle.sync(&ids, is_grid, area, self.options.layout.gaps);
+        let places = self.dwindle.places(area, self.options.layout.gaps);
+        for ((tile, data), place) in zip(zip(&mut self.tiles, &mut self.data), places) {
+            // Round the edges rather than the size so that the gaps are all the same.
+            let end = place.loc + place.size.to_point();
+            let round = |point: Point<f64, Logical>| -> Point<f64, Logical> {
+                point.to_physical_precise_round(self.scale).to_logical(self.scale)
+            };
+            let loc = round(place.loc);
+            let size = round(end) - loc;
+            let size = Size::from((f64::max(1., size.x), f64::max(1., size.y)));
+
+            let min_size = tile.min_size_nonfullscreen();
+            let mut slot = Slot::new(Rectangle::new(loc, size), min_size, area.size);
+            slot.enlarge(tile.enlarged());
+            let mut size = slot.size();
+            let max_size = tile.max_size_nonfullscreen();
+            if max_size.w > 0. {
+                size.w = f64::min(size.w, max_size.w);
+            }
+            if max_size.h > 0. {
+                size.h = f64::min(size.h, max_size.h);
+            }
+
+            tile.set_slot(Some(slot), animate);
+            tile.request_tile_size(size, false, Some(transaction.clone()));
+            data.update(tile);
+        }
+    }
+
+    fn drag_dwindle(&mut self, tile_idx: usize, side: Side, by: f64) -> bool {
+        let gaps = self.options.layout.gaps;
+        self.dwindle.drag(self.dwindle_area(), gaps, tile_idx, side, by)
+    }
+
+    /// Makes a tile bigger by `change`, along the sides of `sides`.
+    fn resize_dwindle(&mut self, tile_idx: Option<usize>, change: SizeChange, sides: [Side; 2]) {
+        let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
+        let Some(place) = self.tiles[tile_idx].place() else {
+            return;
+        };
+        let (len, full) = if sides[0] == Side::Left {
+            (place.size.w, self.dwindle_area().size.w)
+        } else {
+            (place.size.h, self.dwindle_area().size.h)
+        };
+        let by = match change {
+            SizeChange::SetFixed(px) => f64::from(px) - len,
+            SizeChange::SetProportion(percent) => full * percent / 100. - len,
+            SizeChange::AdjustFixed(px) => f64::from(px),
+            SizeChange::AdjustProportion(percent) => full * percent / 100.,
+        };
+        let by = by.clamp(-full, full);
+        if !self.drag_dwindle(tile_idx, sides[1], by) {
+            self.drag_dwindle(tile_idx, sides[0], -by);
+        }
+        self.update_tile_sizes(true);
+    }
+
     fn width(&self) -> f64 {
+        if self.is_dwindle() {
+            return self.dwindle_area().size.w;
+        }
+
         let mut tiles_width = self
             .data
             .iter()
@@ -4989,6 +5391,12 @@ impl<W: LayoutElement> Column<W> {
     }
 
     fn toggle_width(&mut self, tile_idx: Option<usize>, forwards: bool) {
+        if self.is_dwindle() {
+            self.dwindle.even();
+            self.update_tile_sizes(true);
+            return;
+        }
+
         let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
 
         let preset_idx = if self.is_full_width || self.is_pending_maximized {
@@ -5052,6 +5460,11 @@ impl<W: LayoutElement> Column<W> {
     }
 
     fn set_column_width(&mut self, change: SizeChange, tile_idx: Option<usize>, animate: bool) {
+        if self.is_dwindle() {
+            self.resize_dwindle(tile_idx, change, [Side::Left, Side::Right]);
+            return;
+        }
+
         let current = if self.is_full_width || self.is_pending_maximized {
             ColumnWidth::Proportion(1.)
         } else {
@@ -5102,6 +5515,11 @@ impl<W: LayoutElement> Column<W> {
     }
 
     fn set_window_height(&mut self, change: SizeChange, tile_idx: Option<usize>, animate: bool) {
+        if self.is_dwindle() {
+            self.resize_dwindle(tile_idx, change, [Side::Up, Side::Down]);
+            return;
+        }
+
         let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
 
         // Start by converting all heights to automatic, since only one window in the column can be
@@ -5181,7 +5599,9 @@ impl<W: LayoutElement> Column<W> {
     }
 
     fn reset_window_height(&mut self, tile_idx: Option<usize>) {
-        if self.display_mode == ColumnDisplay::Tabbed {
+        if self.is_dwindle() {
+            self.dwindle.even();
+        } else if self.display_mode == ColumnDisplay::Tabbed {
             // When tabbed, reset window height should work on any window, not just the fixed-size
             // one.
             for data in &mut self.data {
@@ -5196,6 +5616,12 @@ impl<W: LayoutElement> Column<W> {
     }
 
     fn toggle_window_height(&mut self, tile_idx: Option<usize>, forwards: bool) {
+        if self.is_dwindle() {
+            self.dwindle.even();
+            self.update_tile_sizes(true);
+            return;
+        }
+
         let tile_idx = tile_idx.unwrap_or(self.active_tile_idx);
 
         // Start by converting all heights to automatic, since only one window in the column can be
@@ -5300,6 +5726,35 @@ impl<W: LayoutElement> Column<W> {
 
     fn set_column_display(&mut self, display: ColumnDisplay) {
         if self.display_mode == display {
+            return;
+        }
+
+        // Every window moves and changes its size at once.
+        if display.shares_screen() || self.display_mode.shares_screen() {
+            let origin = self.tiles_origin();
+            let was_tabbed = self.display_mode == ColumnDisplay::Tabbed;
+            let from: Vec<_> = self
+                .tiles()
+                .map(|(tile, pos)| {
+                    Rectangle::new(pos + tile.render_offset(), tile.visual_size())
+                })
+                .collect();
+            self.display_mode = display;
+            self.update_tile_sizes(true);
+            for (idx, (tile, from)) in zip(&mut self.tiles, from).enumerate() {
+                let is_active = idx == self.active_tile_idx;
+                tile.animate_slot_from(if was_tabbed {
+                    Rectangle::new(origin, from.size)
+                } else {
+                    from
+                });
+                let (before, after) = (!was_tabbed, display != ColumnDisplay::Tabbed);
+                if !is_active && before != after {
+                    let value = |visible| if visible { 1. } else { 0. };
+                    let config = self.options.animations.window_movement.0;
+                    tile.animate_alpha(value(before), value(after), config);
+                }
+            }
             return;
         }
 
@@ -5408,10 +5863,15 @@ impl<W: LayoutElement> Column<W> {
             height: WindowHeight::auto_1(),
             size: Size::default(),
             interactively_resizing_by_left_edge: false,
+            place: None,
         };
         let data = data.chain(iter::once(dummy));
 
         data.map(move |data| {
+            if let Some(place) = data.place {
+                return place;
+            }
+
             let mut pos = origin;
 
             if center {
@@ -5599,6 +6059,24 @@ impl<W: LayoutElement> Column<W> {
 
             if let WindowHeight::Preset(idx) = data.height {
                 assert!(self.options.layout.preset_window_heights.len() > idx);
+            }
+
+            assert_eq!(self.is_dwindle(), tile.place().is_some());
+            if let Some(place) = tile.place() {
+                let area = self.dwindle_area();
+                let end = place.loc + place.size.to_point();
+                let area_end = area.loc + area.size.to_point();
+                // After many splits, places stop getting smaller and may not fit in the area.
+                const TOO_SMALL: f64 = 30.;
+                let deep = place.size.w < TOO_SMALL || place.size.h < TOO_SMALL;
+                assert!(
+                    deep || (place.loc.x >= area.loc.x - 1.
+                        && place.loc.y >= area.loc.y - 1.
+                        && end.x <= area_end.x + 1.
+                        && end.y <= area_end.y + 1.),
+                    "a place of a dwindle column mustn't go beyond its area"
+                );
+                continue;
             }
 
             let requested_size = tile.window().requested_size().unwrap();

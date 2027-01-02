@@ -706,8 +706,10 @@ impl ForeignToplevelHandler for State {
     }
 
     fn close(&mut self, wl_surface: WlSurface) {
-        if let Some((mapped, _)) = self.niri.layout.find_window_and_output(&wl_surface) {
-            mapped.toplevel().send_close();
+        let found = self.niri.layout.find_window_and_output(&wl_surface);
+        let toplevel = found.map(|(mapped, _)| mapped.toplevel().clone());
+        if let Some(toplevel) = toplevel {
+            self.close_window(&toplevel);
         }
     }
 

@@ -358,6 +358,7 @@ xcb::atoms_struct! {
         wm_delete_window => b"WM_DELETE_WINDOW",
         net_wm_state => b"_NET_WM_STATE",
         skip_taskbar => b"_NET_WM_STATE_SKIP_TASKBAR",
+        fullscreen => b"_NET_WM_STATE_FULLSCREEN" only_if_exists = false,
         transient_for => b"WM_TRANSIENT_FOR",
         clipboard => b"CLIPBOARD",
         primary => b"PRIMARY",
@@ -846,6 +847,37 @@ fn toplevel_flow() {
     f.wait_and_dispatch();
 
     assert!(!toplevel.is_alive());
+}
+
+#[test]
+fn born_fullscreen() {
+    let mut f = Fixture::new();
+    let connection = Connection::new(&f.display);
+    let window = connection.new_window(connection.root, 0, 0, 200, 200, false);
+    let is_fullscreen = |f: &mut Fixture| {
+        let surface = f.testwl.last_created_surface_id().unwrap();
+        let data = f.testwl.get_surface_data(surface).unwrap();
+        data.toplevel()
+            .states
+            .contains(&xdg_toplevel::State::Fullscreen)
+    };
+
+    connection.set_property(
+        window,
+        x::ATOM_ATOM,
+        connection.atoms.net_wm_state,
+        &[connection.atoms.fullscreen],
+    );
+    connection.map_window(window);
+    f.wait_and_dispatch();
+    assert!(is_fullscreen(&mut f));
+
+    // Hidden and shown again without asking for it: a common window.
+    connection.unmap_window(window);
+    f.wait_and_dispatch();
+    connection.map_window(window);
+    f.wait_and_dispatch();
+    assert!(!is_fullscreen(&mut f));
 }
 
 #[test]

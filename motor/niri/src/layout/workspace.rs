@@ -639,8 +639,15 @@ impl<W: LayoutElement> Workspace<W> {
                         self.floating_is_active = FloatingActive::Yes;
                     }
                 } else {
-                    self.scrolling
-                        .add_tile(None, tile, activate, width, is_full_width, anim);
+                    self.scrolling.add_tile_dwindling(
+                        None,
+                        None,
+                        tile,
+                        activate,
+                        width,
+                        is_full_width,
+                        anim,
+                    );
 
                     if activate {
                         self.floating_is_active = FloatingActive::No;
@@ -649,8 +656,15 @@ impl<W: LayoutElement> Workspace<W> {
             }
             WorkspaceAddWindowTarget::NewColumnAt(col_idx) => {
                 let activate = activate.map_smart(|| false);
-                self.scrolling
-                    .add_tile(Some(col_idx), tile, activate, width, is_full_width, anim);
+                self.scrolling.add_tile_dwindling(
+                    Some(col_idx),
+                    None,
+                    tile,
+                    activate,
+                    width,
+                    is_full_width,
+                    anim,
+                );
 
                 if activate {
                     self.floating_is_active = FloatingActive::No;
@@ -676,7 +690,7 @@ impl<W: LayoutElement> Workspace<W> {
                         // dialog opening on top of a window.
                         let tile_size = tile.tile_size();
                         let pos = render_pos
-                            + (next_to_tile.tile_size().to_point() - tile_size.to_point())
+                            + (next_to_tile.visual_size().to_point() - tile_size.to_point())
                                 .downscale(2.);
                         let pos = self.floating.clamp_within_working_area(pos, tile_size);
                         let pos = self.floating.logical_to_size_frac(pos);
@@ -689,8 +703,15 @@ impl<W: LayoutElement> Workspace<W> {
                         self.floating_is_active = FloatingActive::Yes;
                     }
                 } else if floating_has_window {
-                    self.scrolling
-                        .add_tile(None, tile, activate, width, is_full_width, anim);
+                    self.scrolling.add_tile_dwindling(
+                        None,
+                        None,
+                        tile,
+                        activate,
+                        width,
+                        is_full_width,
+                        anim,
+                    );
 
                     if activate {
                         self.floating_is_active = FloatingActive::No;
@@ -1267,6 +1288,10 @@ impl<W: LayoutElement> Workspace<W> {
         }
     }
 
+    pub fn enlarge_window(&mut self, window: &W::Id, times: f64) -> bool {
+        self.scrolling.enlarge_window(window, times)
+    }
+
     pub fn expand_column_to_available_width(&mut self) {
         if self.floating_is_active.get() {
             return;
@@ -1419,7 +1444,8 @@ impl<W: LayoutElement> Workspace<W> {
         if self.floating.has_window(&id) {
             let removed = self.floating.remove_tile(&id);
             // FIXME: compute closest pos?
-            self.scrolling.add_tile(
+            self.scrolling.add_tile_dwindling(
+                None,
                 None,
                 removed.tile,
                 target_is_active,
@@ -1809,7 +1835,7 @@ impl<W: LayoutElement> Workspace<W> {
                 let pos_within_tile = pos - tile_pos;
 
                 if tile.hit(pos_within_tile).is_some() {
-                    let size = tile.tile_size().to_f64();
+                    let size = tile.visual_size();
 
                     let mut edges = ResizeEdge::empty();
                     if pos_within_tile.x < size.w / 3. {

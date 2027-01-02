@@ -76,6 +76,7 @@ use crate::utils::{
 use crate::window::ResolvedWindowRules;
 
 pub mod closing_window;
+pub mod dwindle;
 pub mod floating;
 pub mod focus_ring;
 pub mod insert_hint_element;
@@ -3177,6 +3178,18 @@ impl<W: LayoutElement> Layout<W> {
         workspace.toggle_window_width(window, forwards);
     }
 
+    /// Makes a window that is drawn smaller be at least that many times bigger than its place.
+    pub fn enlarge_window(&mut self, window: &W::Id, times: f64) {
+        if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
+            if window == move_.tile.window().id() {
+                move_.tile.set_enlarged(times);
+                return;
+            }
+        }
+        let mut workspaces = self.workspaces_mut();
+        workspaces.any(|ws| ws.enlarge_window(window, times));
+    }
+
     pub fn toggle_window_height(&mut self, window: Option<&W::Id>, forwards: bool) {
         if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
             if window.is_none() || window == Some(move_.tile.window().id()) {
@@ -4010,13 +4023,13 @@ impl<W: LayoutElement> Layout<W> {
             .tiles_with_render_positions()
             .find(|(tile, _, _)| tile.window().id() == &window_id)
             .unwrap();
-        let window_offset = tile.window_loc();
+        let Rectangle { loc: window_offset, size: window_size } = tile.visual_window_rect();
 
         let tile_pos = ws_geo.loc + tile_offset.upscale(zoom);
 
         let pointer_offset_within_window =
             start_pos_within_output - tile_pos - window_offset.upscale(zoom);
-        let window_size = tile.window_size().upscale(zoom);
+        let window_size = window_size.upscale(zoom);
         let pointer_ratio_within_window = (
             f64::clamp(pointer_offset_within_window.x / window_size.w, 0., 1.),
             f64::clamp(pointer_offset_within_window.y / window_size.h, 0., 1.),

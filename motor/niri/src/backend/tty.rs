@@ -1927,6 +1927,7 @@ impl Tty {
             let output_state = niri.output_state.get_mut(output).unwrap();
             draw_damage(&mut output_state.debug_damage_tracker, &mut elements);
         }
+        let elements = niri.desktop_zoom.apply(output, elements);
 
         // Overlay planes are disabled by default as they cause weird performance issues on my
         // system.

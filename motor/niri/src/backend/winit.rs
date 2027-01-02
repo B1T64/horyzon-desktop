@@ -344,6 +344,7 @@ impl Winit {
             let output_state = niri.output_state.get_mut(output).unwrap();
             draw_damage(&mut output_state.debug_damage_tracker, &mut elements);
         }
+        let elements = niri.desktop_zoom.apply(output, elements);
 
         // Hand them over to winit.
         let res = {

@@ -108,6 +108,7 @@ use smithay::wayland::session_lock::{LockSurface, SessionLockManagerState, Sessi
 use smithay::wayland::shell::kde::decoration::KdeDecorationState;
 use smithay::wayland::shell::wlr_layer::{self, Layer, WlrLayerShellState};
 use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
+use smithay::wayland::shell::xdg::dialog::XdgDialogState;
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shm::ShmState;
 #[cfg(test)]
@@ -138,6 +139,7 @@ use crate::dbus::gnome_shell::{GlobalShortcutsPortalBinds, ShellToNiri};
 use crate::dbus::gnome_shell_introspect::{self, IntrospectToNiri, NiriToIntrospect};
 #[cfg(feature = "dbus")]
 use crate::dbus::gnome_shell_screenshot::{NiriToScreenshot, ScreenshotToNiri};
+use crate::desktop_zoom::DesktopZoom;
 use crate::frame_clock::FrameClock;
 use crate::handlers::image_copy_capture::{
     self as image_copy_capture_impl, CursorCaptureGeometry, ImageCopyCursorSession,
@@ -148,6 +150,7 @@ use crate::handlers::{configure_lock_surface, XDG_ACTIVATION_TOKEN_TIMEOUT};
 use crate::input::pick_color_grab::PickColorGrab;
 use crate::input::scroll_swipe_gesture::ScrollSwipeGesture;
 use crate::input::scroll_tracker::ScrollTracker;
+use crate::input::window_zoom::HeldClick;
 use crate::input::{
     apply_libinput_settings, has_bind_shadowing_xx_hotkey, mods_with_finger_scroll_binds,
     mods_with_horizontal_wheel_binds, mods_with_mouse_binds, mods_with_tablet_stylus_binds,
@@ -464,6 +467,9 @@ pub struct Niri {
     pub config_error_notification: ConfigErrorNotification,
     pub hotkey_overlay: HotkeyOverlay,
     pub exit_confirm_dialog: ExitConfirmDialog,
+    pub desktop_zoom: DesktopZoom,
+    pub held_wheel_click: Option<HeldClick>,
+    pub zoomed_window_scale: Option<(MappedId, f64)>,
     #[cfg(feature = "dbus")]
     pub global_shortcuts_portal_binds: GlobalShortcutsPortalBinds,
 
@@ -913,6 +919,8 @@ impl State {
         self.niri.refresh_pointer_outputs();
         self.niri.global_space.refresh();
         self.niri.refresh_idle_inhibit();
+        self.refresh_desktop_zoom();
+        self.refresh_zoomed_window_scale();
         self.refresh_pointer_contents();
         foreign_toplevel::refresh(self);
         ext_workspace::refresh(self);
@@ -935,6 +943,47 @@ impl State {
         // Needs to be called after updating the keyboard focus.
         #[cfg(feature = "dbus")]
         self.niri.refresh_a11y();
+    }
+
+    /// Horyzon: the zoom is for moving around one workspace, anything else needs the whole screen.
+    fn refresh_desktop_zoom(&mut self) {
+        let Some(output) = self.niri.desktop_zoom.output().cloned() else {
+            return;
+        };
+
+        let niri = &mut self.niri;
+        let Some(monitor) = niri.layout.monitor_for_output(&output) else {
+            niri.desktop_zoom.clear();
+            return;
+        };
+        if niri.is_locked() || niri.screenshot_ui.is_open() {
+            niri.desktop_zoom.clear();
+            niri.queue_redraw_all();
+            return;
+        }
+
+        if !niri.desktop_zoom.is_on(monitor.active_workspace_ref().id())
+            || !niri.keyboard_focus.is_layout()
+            || niri.layout.is_overview_open()
+            || niri.window_mru_ui.is_open()
+            || niri.exit_confirm_dialog.is_open()
+        {
+            niri.desktop_zoom.leave(&niri.clock);
+            niri.queue_redraw(&output);
+            return;
+        }
+
+        let pointer = niri.seat.get_pointer().unwrap().current_location();
+        let output_loc = niri.global_space.output_geometry(&output).unwrap().loc;
+        let pos = pointer - output_loc.to_f64();
+        let window = niri.layout.focus().map(|mapped| mapped.id());
+        let rect = monitor.active_window_visual_rectangle();
+        if let Some(by) = niri.desktop_zoom.go_to(&niri.clock, window, rect, pos) {
+            self.move_cursor(pointer + by);
+            self.niri.queue_redraw(&output);
+        } else if niri.output_under_cursor().as_ref() == Some(&output) {
+            niri.desktop_zoom.follow(pos);
+        }
     }
 
     /// Stop sessions whose source is gone and sync buffer constraints. Runs as
@@ -2728,6 +2777,7 @@ impl Niri {
             &display_handle,
             [WmCapabilities::Fullscreen, WmCapabilities::Maximize],
         );
+        XdgDialogState::new::<State>(&display_handle);
         let xdg_decoration_state =
             XdgDecorationState::new_with_filter::<State, _>(&display_handle, |client| {
                 client
@@ -3159,6 +3209,9 @@ impl Niri {
             config_error_notification,
             hotkey_overlay,
             exit_confirm_dialog,
+            desktop_zoom: DesktopZoom::default(),
+            held_wheel_click: None,
+            zoomed_window_scale: None,
             #[cfg(feature = "dbus")]
             global_shortcuts_portal_binds: global_shortcuts,
 
@@ -4768,6 +4821,7 @@ impl Niri {
     }
 
     pub fn advance_animations(&mut self) {
+        self.desktop_zoom.advance_animations();
         let _span = tracy_client::span!("Niri::advance_animations");
 
         self.layout.advance_animations();
@@ -5390,6 +5444,8 @@ impl Niri {
             state.unfinished_animations_remain |= self.exit_confirm_dialog.are_animations_ongoing();
             state.unfinished_animations_remain |= self.screenshot_ui.are_animations_ongoing();
             state.unfinished_animations_remain |= self.window_mru_ui.are_animations_ongoing();
+            state.unfinished_animations_remain |= self.desktop_zoom.output() == Some(output)
+                && self.desktop_zoom.are_animations_ongoing();
             state.unfinished_animations_remain |= state.screen_transition.is_some();
 
             // Also keep redrawing if the current cursor is animated.

@@ -377,6 +377,10 @@ pub enum Action {
     SwapWindowRight(#[knuffel(property(name = "focus"), default = true)] bool),
     ToggleColumnTabbedDisplay,
     SetColumnDisplay(#[knuffel(argument, str)] ColumnDisplay),
+    SetDefaultColumnDisplay(#[knuffel(argument, str)] ColumnDisplay),
+    ToggleWindowZoom,
+    #[knuffel(skip)]
+    ToggleWindowZoomById(u64),
     CenterColumn,
     CenterWindow,
     #[knuffel(skip)]
@@ -751,6 +755,11 @@ impl From<niri_ipc::Action> for Action {
             niri_ipc::Action::SwapWindowLeft { focus } => Self::SwapWindowLeft(focus),
             niri_ipc::Action::ToggleColumnTabbedDisplay {} => Self::ToggleColumnTabbedDisplay,
             niri_ipc::Action::SetColumnDisplay { display } => Self::SetColumnDisplay(display),
+            niri_ipc::Action::SetDefaultColumnDisplay { display } => {
+                Self::SetDefaultColumnDisplay(display)
+            }
+            niri_ipc::Action::ToggleWindowZoom { id: None } => Self::ToggleWindowZoom,
+            niri_ipc::Action::ToggleWindowZoom { id: Some(id) } => Self::ToggleWindowZoomById(id),
             niri_ipc::Action::CenterColumn {} => Self::CenterColumn,
             niri_ipc::Action::CenterWindow { id: None } => Self::CenterWindow,
             niri_ipc::Action::CenterWindow { id: Some(id) } => Self::CenterWindowById(id),
