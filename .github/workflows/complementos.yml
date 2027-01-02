@@ -1,0 +1,69 @@
+# TEMPORAL, no se une: los controles del motor con las piezas de otros.
+name: Complementos (temporal)
+on:
+  push:
+    branches: [vigia-complementos]
+permissions:
+  contents: read
+concurrency:
+  group: complementos
+  cancel-in-progress: true
+jobs:
+  calidad:
+    name: calidad (${{ matrix.control }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: ubuntu:26.04 # el mismo sistema donde se desarrolla
+      # LeakSanitizer usa ptrace y ThreadSanitizer apaga el ASLR: docker no deja ninguna de las dos por defecto.
+      options: --cap-add SYS_PTRACE --security-opt seccomp=unconfined
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { control: pruebas, extra: libegl1 libgles2 libgl1-mesa-dri } # Mesa dibuja con el procesador
+          - { control: asan, extra: "" }
+          - { control: tsan, extra: "" }
+          - { control: memcheck, extra: valgrind libc6-dbg }
+          - { control: tidy, extra: clang-tidy }
+          - { control: cppcheck, extra: cppcheck }
+          - { control: complejidad, extra: pipx } # ninguna función de más de 15 caminos
+          - { control: difuso, extra: clang libclang-rt-dev } # un minuto de datos rotos al azar por programa
+    steps:
+      - name: Instalar dependencias
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -yq build-essential cmake ninja-build git ca-certificates pkg-config \
+            libwayland-dev wayland-protocols libwayland-bin ${{ matrix.extra }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
+      - name: Configurar
+        run: cmake -S nucleo -B build -G Ninja
+      - name: Compilar y probar (Release)
+        if: matrix.control == 'pruebas'
+        run: |
+          cmake --build build
+          ctest --test-dir build --output-on-failure -j 4
+      - name: ${{ matrix.control }}
+        if: matrix.control != 'pruebas'
+        run: cmake --build build --target ${{ matrix.control }}
+      - name: Guardar lo que lo rompió
+        if: failure() && matrix.control == 'difuso'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: difuso, path: build/difuso/roto-*, retention-days: 30 }
+
+
+  encierro: # Ubuntu 24.04 con su systemd: lo más parecido a Mint 22
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: |
+          sudo apt-get update -q; sudo apt-get install -yq bubblewrap g++-14 lua5.4
+          curl -fsSLo json.tar.xz https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+          echo "42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa  json.tar.xz" | sha256sum -c; tar xf json.tar.xz
+          g++-14 -std=c++23 -O1 -Inucleo/src -Ijson/include nucleo/pruebas/encierro.cpp nucleo/src/complementos/*.cpp -o encierro
+          sudo loginctl enable-linger "$USER"; export XDG_RUNTIME_DIR=/run/user/$(id -u); sleep 2
+          echo "== como viene"; ./encierro || true
+          echo "== sin la traba de Ubuntu"; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; ./encierro
