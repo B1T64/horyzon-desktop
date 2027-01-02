@@ -151,7 +151,7 @@ void Motor::abrirGrupo(const json &p) { // los que faltan los elige la interfaz;
         idos += (idos.empty() ? "" : ", ") + id;
         quedan.erase(std::remove_if(quedan.begin(), quedan.end(), [&](const json &x) { return x.value("id", "") == id; }), quedan.end());
     }
-    if (idos.empty()) return;
+    if (idos.empty() || e->second.nombre.empty()) return;
     ajustes_.cambiar({{"programas", {{e->second.nombre, quedan}}}}); decirAjustes();
     decir({{"tipo", "nota"}, {"titulo", "Saqué del grupo lo que ya no está instalado"}, {"texto", idos}, {"icono", "dialog-information"}});
 }

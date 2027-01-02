@@ -162,6 +162,20 @@ TEST_CASE("nombrar: los grupos llevan nombre, sin repetir ni pisar el del cajón
     CHECK(nombra("Otro", 5).empty());                                 // el cajón no se toca
 }
 
+TEST_CASE("abrirGrupo: cada uno va a su grupo, y lo que no está instalado se saca y se avisa una vez") {
+    Escena e;
+    e.cuenta(R"({"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"X","is_active":true,"is_focused":true},{"id":5,"idx":2,"name":"Taller","output":"X","is_active":false,"is_focused":false}]}})");
+    e.pedir(R"({"hace":"ajustar","parche":{"programas":{"Taller":[{"id":"ido","icono":""},{"id":"uno","icono":""}]}}})");
+    for (const char *p : {R"({"hace":"abrirGrupo"})", R"({"hace":"abrirGrupo","id":99,"programas":["ido"]})", R"({"hace":"abrirGrupo","id":5,"programas":7})", R"({"hace":"abrirGrupo","id":5,"programas":[null]})", R"({"hace":"abrirGrupo","id":"x","programas":["ido"]})"}) CHECK(e.pedir(p).empty());
+    const auto r = e.pedir(R"({"hace":"abrirGrupo","id":5,"programas":["ido","uno"]})"); // el que falta va primero y no traba al otro
+    const auto nota = json::parse(r.back());
+    CHECK(nota["tipo"] == "nota"); CHECK(nota["texto"] == "ido");
+    const json queda = json::parse(r.at(r.size() - 2));
+    CHECK(queda.dump().find(R"("programas":{"Taller":[{"icono":"","id":"uno"}]})") != std::string::npos);
+    const auto abre = e.cuenta(R"({"WindowOpenedOrChanged":{"window":{"id":9,"app_id":"uno","title":"N","pid":0,"is_focused":true,"workspace_id":1,"layout":{"pos_in_scrolling_layout":[2,1],"window_size":[900,900],"tile_pos_in_workspace_view":[12,58]}}}})");
+    CHECK(std::ranges::count_if(abre, [](const std::string &l) { return l.starts_with("MoveWindowToWorkspace") && l.find(R"("Id":5)") != std::string::npos; }) == 1);
+}
+
 TEST_CASE("forzar: mata al programa, pero nunca al traductor de X11, que es de todas") {
     Escena e;
     for (const bool x11 : {false, true}) {
