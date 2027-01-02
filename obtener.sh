@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Instala o actualiza Horyzon en Ubuntu 26.04, Linux Mint 27 o Arch Linux:
+# Instala o actualiza Horyzon en Ubuntu 26.04 o 24.04, Linux Mint 27 o 22, o Arch Linux:
 #   curl -fsSL https://raw.githubusercontent.com/B1T64/horyzon-desktop/main/obtener.sh | bash
 # Baja la última versión publicada (la etiqueta vN.N más alta); si no hay ninguna, lo último de main. Otra, para probar: HORYZON_VERSION=main
-# Instala los programas que faltan (datos/paquetes*.txt; en Ubuntu y Mint agrega el PPA de niri y Quickshell), baja el código a ~/.local/share/horyzon-desktop y lo compila.
+# Instala los programas que faltan (datos/paquetes*.txt; en Ubuntu 26.04 y Mint 27 agrega el PPA de niri y Quickshell; en los de base 24.04, llamada noble, los compila preparar-noble.sh), baja el código a ~/.local/share/horyzon-desktop y lo compila.
 # Si la versión nueva no compila, queda la que andaba. Para volver a la anterior, sin internet: ~/.local/share/horyzon-desktop/obtener.sh volver
 # No saca ni cambia el escritorio que ya uses: se elige al iniciar sesión, donde agrega «Horyzon». Dice LISTO o ERROR.
 set -euo pipefail
@@ -26,6 +26,7 @@ sistema() { # de qué familia es; nada si ahí no se instala
   . /etc/os-release
   case "$(uname -m) ${ID:-} ${UBUNTU_CODENAME:-}" in
     "x86_64 "*" resolute") echo ubuntu ;; # la base y no el nombre: Mint 27 usa los paquetes de Ubuntu 26.04, y el PPA los hace para esa base
+    "x86_64 "*" noble") echo noble ;;
     "x86_64 arch "*) echo arch ;;
   esac
 }
@@ -38,9 +39,10 @@ parecido() { # basado en Arch. SteamOS no: su sistema es de solo lectura
 con_ubuntu() {
   local ppa=$destino/datos/duxlabs-ubuntu-dux-repo-resolute.sources
   apt() { sudo env DEBIAN_FRONTEND=noninteractive apt-get -yq -o DPkg::Lock::Timeout=300 "$@" < /dev/null; }
-  [ ! -f "$ppa" ] || grep -rqs duxlabs/dux-repo /etc/apt/sources.list.d || sudo install -m644 "$ppa" /etc/apt/sources.list.d/ < /dev/null
+  [ "$familia" != ubuntu ] || [ ! -f "$ppa" ] || grep -rqs duxlabs/dux-repo /etc/apt/sources.list.d || sudo install -m644 "$ppa" /etc/apt/sources.list.d/ < /dev/null
   apt update; apt install "$@"
 }
+con_noble() { con_ubuntu "$@"; } # igual, sin el PPA: no tiene nada para 24.04
 con_arch() {
   local faltan; faltan=$(pacman -T "$@") || [ -n "$faltan" ]
   [ -n "$faltan" ] || return 0 # actualizar Horyzon no actualiza la PC
@@ -56,7 +58,7 @@ instalar() {
   local origen=${HORYZON_ORIGEN:-https://github.com/B1T64/horyzon-desktop.git} anterior=refs/horyzon/anterior tenia= otro
   [ "$(id -u)" != 0 ] || terminar "Corrélo con tu usuario, sin sudo: la contraseña la pide cuando hace falta."
   familia=${HORYZON_FAMILIA:-$(sistema)}
-  declare -F "con_$familia" > /dev/null || { parecido >&2; terminar "Por ahora Horyzon se instala en Ubuntu 26.04, Linux Mint 27 y Arch Linux, de 64 bits (x86). No se tocó nada."; }
+  declare -F "con_$familia" > /dev/null || { parecido >&2; terminar "Por ahora Horyzon se instala en Ubuntu 26.04 y 24.04, Linux Mint 27 y 22, y Arch Linux, de 64 bits (x86). No se tocó nada."; }
   command -v sudo > /dev/null || terminar "Falta sudo. Instalalo entrando como root, y dale permiso a tu usuario."
   otro=$(readlink "$HOME/.local/bin/horyzon" || true)
   [[ -z $otro || $otro == "$destino"/* ]] || terminar "Horyzon ya está instalado desde ${otro%/bin/horyzon}. Para cambiarlo, primero: ${otro%/bin/horyzon}/instalar.sh sacar"
@@ -73,6 +75,7 @@ instalar() {
   else bajar; fi
 
   echo "3/4  Compilar (unos minutos)"
+  [ "$familia" != noble ] || "$destino/preparar-noble.sh" < /dev/null | grep -v '^LISTO$' || [ "${PIPESTATUS[0]}" = 0 ]
   "$destino/construir.sh" < /dev/null | grep -v '^LISTO$' || [ "${PIPESTATUS[0]}" = 0 ]
   antes= # desde acá el programa ya es el nuevo, y el código tiene que ser el mismo
 
@@ -107,10 +110,12 @@ bajar() {
   # Solo para adelante: quien ya tiene algo más nuevo que la última publicada se queda con eso.
   if [ -n "$tenia" ]; then en merge -q --ff-only 'FETCH_HEAD^{commit}'; else en reset -q --hard 'FETCH_HEAD^{commit}'; fi
   local lista=paquetes-$familia; [ "$familia" != ubuntu ] || lista=paquetes
+  [ -f "$destino/datos/$lista.txt" ] || terminar "La última versión publicada todavía no se instala en este sistema. Para probar lo nuevo: HORYZON_VERSION=main"
   # shellcheck disable=SC2046
   "con_$familia" $(grep -v '^#' "$destino/datos/$lista.txt")
   # Antes de compilar y de cambiar lo que ya anda. Una versión vieja de Horyzon no lo trae.
-  [ ! -x "$destino/revisar.sh" ] || "$destino/revisar.sh" || terminar "No se instaló nada de Horyzon."
+  # En noble niri y Quickshell se compilan después; ahí revisa instalar.sh.
+  [ "$familia" = noble ] || [ ! -x "$destino/revisar.sh" ] || "$destino/revisar.sh" || terminar "No se instaló nada de Horyzon."
   # Acá y no al final: la contraseña ya está puesta, y no se pide otra vez después de compilar.
   local entrada=$destino/datos/horyzon.desktop sesiones=/usr/share/wayland-sessions
   [ ! -f "$entrada" ] || cmp -s "$entrada" $sesiones/horyzon.desktop || sudo install -Dm644 "$entrada" $sesiones/horyzon.desktop < /dev/null

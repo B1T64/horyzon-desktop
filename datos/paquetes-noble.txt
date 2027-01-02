@@ -1,0 +1,15 @@
+# Lo que Horyzon necesita en los de base Ubuntu 24.04 (noble: Ubuntu 24.04 y Linux Mint 22), sin ningún PPA. Lo lee obtener.sh.
+# niri, xwayland-satellite y Quickshell se compilan (construir-motor.sh, construir-quickshell.sh).
+libegl1 libgles2 libgl1-mesa-dri libturbojpeg
+# Capturas: grabar la pantalla, copiar texto y leer códigos QR
+wf-recorder libtesseract5 tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng libzbar0t64
+# Programas que abre la interfaz
+xdg-utils xdg-user-dirs pipewire-bin zenity nautilus fonts-ubuntu upower yaru-theme-icon
+# Para niri y los programas X11
+xwayland libxcb-cursor0 libseat1 libinput10 libdisplay-info1 xdg-desktop-portal-gtk
+# Piezas de la barra hechas por otros: encerrarlas y bajarles sus datos (curl está más abajo)
+bubblewrap
+# Para compilar el motor
+build-essential cmake ninja-build git pkg-config libwayland-dev libwayland-bin wayland-protocols
+# Para compilar Quickshell
+curl g++-14 libcli11-dev libjemalloc-dev libpipewire-0.3-dev libpam0g-dev libpolkit-agent-1-dev libgbm-dev libdrm-dev libvulkan-dev spirv-tools libxcb1-dev libglib2.0-dev libgl-dev libegl-dev libxkbcommon-dev

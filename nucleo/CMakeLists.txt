@@ -140,11 +140,13 @@ elseif(HORYZON_PRUEBAS)
   add_executable(simulador pruebas/simulador.cpp ${GEN}/virtual-pointer.h ${GEN}/virtual-pointer.c)
   target_include_directories(simulador PRIVATE ${GEN} ${WL_INC})
   target_link_libraries(simulador PRIVATE nucleo ${WL_LIB})
-  # Para que Hyprland corra adentro del sway de las pruebas.
-  add_library(hyprland_en_sway MODULE pruebas/hyprland_en_sway.cpp)
-  target_include_directories(hyprland_en_sway SYSTEM PRIVATE ${WL_INC})
-  target_link_libraries(hyprland_en_sway PRIVATE ${WL_LIB})
-  set_target_properties(hyprland_en_sway PROPERTIES PREFIX "")
+  # Para que Hyprland corra adentro del sway de las pruebas. Usa funciones de Wayland 1.24; Ubuntu 24.04 trae 1.22.
+  if(HORYZON_SYSROOT OR WL_VERSION VERSION_GREATER_EQUAL 1.24)
+    add_library(hyprland_en_sway MODULE pruebas/hyprland_en_sway.cpp)
+    target_include_directories(hyprland_en_sway SYSTEM PRIVATE ${WL_INC})
+    target_link_libraries(hyprland_en_sway PRIVATE ${WL_LIB})
+    set_target_properties(hyprland_en_sway PROPERTIES PREFIX "")
+  endif()
   add_executable(encierro pruebas/encierro.cpp) # a mano: necesita el systemd de una sesión
   target_link_libraries(encierro PRIVATE nucleo)
   enable_testing()

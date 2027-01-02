@@ -11,7 +11,7 @@ quedo() { echo "código $(cat "$D/version" 2>/dev/null), programa $(cat "$D/bin/
 printf '#!/bin/sh\ncd "$(dirname "$0")"; [ ! -e roto ] || { echo no compila; echo ERROR; exit 1; }\nmkdir -p bin; cp version bin/horyzon; version > bin/version; echo LISTO\n' > "$O/construir.sh"
 sed -n '/^version()/,/^}/p' construir.sh | sed -i '1r /dev/stdin' "$O/construir.sh"; sed -i '1s/sh$/bash/' "$O/construir.sh" # la de verdad, que arma el número
 numero() { sed 's/ (.*//' "$D/bin/version"; }
-printf '#!/bin/sh\necho LISTO\n' > "$O/instalar.sh"; chmod +x "$O"/*.sh; echo nada > "$O/datos/paquetes.txt"; printf "# uno\ncosa otra\n" > "$O/datos/paquetes-arch.txt"; echo bin > "$O/.gitignore"; echo de fábrica > "$O/retocado"; cp obtener.sh "$O/"; cp datos/*.sources datos/horyzon.desktop "$O/datos/"; mkdir "$F/sesiones"; cp datos/horyzon.desktop "$F/sesiones/"
+printf '#!/bin/sh\necho LISTO\n' > "$O/instalar.sh"; printf '#!/bin/sh\necho LISTO\n' > "$O/preparar-noble.sh"; chmod +x "$O"/*.sh; echo nada > "$O/datos/paquetes.txt"; echo nada > "$O/datos/paquetes-noble.txt"; printf "# uno\ncosa otra\n" > "$O/datos/paquetes-arch.txt"; echo bin > "$O/.gitignore"; echo de fábrica > "$O/retocado"; cp obtener.sh "$O/"; cp datos/*.sources datos/horyzon.desktop "$O/datos/"; mkdir "$F/sesiones"; cp datos/horyzon.desktop "$F/sesiones/"
 g init -q -b main; publicar 1
 
 # El guion llega cortado en cualquier lado: no hace nada.
@@ -48,8 +48,8 @@ g tag v0.11.0; es "y la siguiente versión sí" "$(obtener obtener.sh) $(quedo) 
 # En qué sistemas se instala: por la base de Ubuntu, no por el nombre. El guion es el mismo, con otra ficha del sistema.
 en_sistema() { printf "$1" > "$F/sistema"; sed "s|/etc/os-release|$F/sistema|; s/segundosAviso=10/segundosAviso=0/; s|/usr/share/wayland-sessions|$F/sesiones|" obtener.sh > "$F/obtener-otro.sh"; obtener "$F/obtener-otro.sh"; }
 es "Mint 27 sí" "$(en_sistema 'ID=linuxmint\nVERSION_ID="27"\nUBUNTU_CODENAME=resolute\n')" LISTO
-es "Mint 22 no" "$(en_sistema 'ID=linuxmint\nVERSION_ID="22.1"\nUBUNTU_CODENAME=noble\n') $(grep -c 'en Ubuntu 26.04, Linux Mint 27 y Arch Linux' "$F/salida.txt")" "ERROR 1"
-es "Debian tampoco" "$(en_sistema 'ID=debian\nVERSION_ID="13"\n') $(grep -c 'en Ubuntu 26.04, Linux Mint 27 y Arch Linux' "$F/salida.txt")" "ERROR 1"
+es "Mint 22 también" "$(en_sistema 'ID=linuxmint\nVERSION_ID="22.1"\nUBUNTU_CODENAME=noble\n')" LISTO
+es "Debian tampoco" "$(en_sistema 'ID=debian\nVERSION_ID="13"\n') $(grep -c 'en Ubuntu 26.04 y 24.04, Linux Mint 27 y 22, y Arch Linux' "$F/salida.txt")" "ERROR 1"
 # Su nombre en la pantalla de ingreso: se agrega una vez, se saca solo si es el suyo y nunca frena lo demás.
 con_sesiones() { rm -f "$F/sudo.log"; sed "s|/usr/share/wayland-sessions|$F/sesiones|" obtener.sh > "$F/obtener-otro.sh"; obtener "$F/obtener-otro.sh"; }
 es "si la entrada ya está, no la repite" "$(con_sesiones) $(grep -c sesiones "$F/sudo.log")" "LISTO 0"

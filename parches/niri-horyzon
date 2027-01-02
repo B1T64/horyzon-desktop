@@ -7,6 +7,6 @@ propio=$aca/bin/niri
 if [ -x "$propio" ] && [ ! -e "$marca" ] && "$propio" --version >/dev/null 2>&1; then
   mkdir -p "${marca%/*}" && : > "$marca" # la borra "iniciar" cuando la barra ya está
   niri=$propio
-else niri=/usr/bin/niri; rm -f "$marca"; fi
+else niri=/usr/bin/niri; [ -x "$niri" ] || niri=/usr/local/bin/niri; rm -f "$marca"; fi # el de /usr/local es el de instalar-niri.sh
 otra=$("$aca/niri/configuracion" "$niri"); [ -z "$otra" ] || set -- "$@" -c "$otra"
 exec "$niri" "$@"

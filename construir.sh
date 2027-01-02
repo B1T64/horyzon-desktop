@@ -8,6 +8,8 @@ version() { # "0.2.0 (3cd2863, 2027-01-01)", "0.2.0 y 12 cambios más (…)" o "
   [ "$n" = 0 ] || v="$v y $n cambios más"
   [ -e .git ] && git log -1 --date=short --format="$v (%h, %ad)"
 }
+# En Ubuntu 24.04 y Linux Mint 22 el cmake y el g++ de siempre son viejos: construir-quickshell.sh deja un cmake nuevo y paquetes-noble.txt trae g++-14.
+if [ "$(. /etc/os-release && echo "${UBUNTU_CODENAME:-}")" = noble ]; then export PATH=$PWD/.trabajo/cmake/bin:$PATH CC=gcc-14 CXX=g++-14; fi
 raiz=(); pkg-config --exists wayland-client wayland-protocols 2>/dev/null || raiz=(-DHORYZON_SYSROOT="$PWD/.trabajo/sysroot")
 if cmake -S nucleo -B .trabajo/obra -G Ninja "${raiz[@]}" >.trabajo/construir.log 2>&1 &&
    nice -n 10 ninja -C .trabajo/obra -j4 >>.trabajo/construir.log 2>&1 &&

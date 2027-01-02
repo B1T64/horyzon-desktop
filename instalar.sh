@@ -8,7 +8,7 @@ enlazar() { # destino nombre
   mkdir -p "$(dirname "$2")" && ln -sfn "$1" "$2" || { echo ERROR; exit 1; }
 }
 if [ "$1" = sacar ]; then
-  for f in ~/.local/bin/horyzon ~/.local/bin/horyzon-escritorio ~/.local/bin/horyzon-x11 "$conf/systemd/user/niri.service.d/horyzon.conf" "$conf/niri/config.kdl"; do
+  for f in ~/.local/bin/horyzon ~/.local/bin/horyzon-escritorio ~/.local/bin/horyzon-x11 ~/.local/bin/ptyxis "$conf/systemd/user/niri.service.d/horyzon.conf" "$conf/niri/config.kdl"; do
     case $(readlink "$f") in "$aca"/*) rm "$f" && echo "Quité $f" ;; esac
   done
   entrada=/usr/share/wayland-sessions/horyzon.desktop segundosClave=60
@@ -28,6 +28,7 @@ fi
 enlazar "$aca/bin/horyzon" ~/.local/bin/horyzon
 enlazar "$aca/iniciar" ~/.local/bin/horyzon-escritorio
 enlazar "$aca/parches/satelite" ~/.local/bin/horyzon-x11
+command -v ptyxis >/dev/null || enlazar "$aca/datos/ptyxis" ~/.local/bin/ptyxis
 # niri con los arreglos de Horyzon, solo para este usuario; /usr/bin/niri queda como está.
 enlazar "$aca/.trabajo/niri.conf" "$conf/systemd/user/niri.service.d/horyzon.conf"
 mkdir -p "$aca/.trabajo"; printf '[Service]\nExecStart=\nExecStart="%s" --session\n' "$aca/parches/niri-horyzon" > "$aca/.trabajo/niri.conf"

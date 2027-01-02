@@ -12,7 +12,7 @@ Acomoda las ventanas y dibuja todo lo demás: barra, menús, avisos, bloqueo y f
 
 ## Instalar
 
-Para **Ubuntu 26.04**, **Linux Mint 27** o **Arch Linux**, de 64 bits. Abrí una terminal, pegá esto y apretá Enter:
+Para **Ubuntu 26.04** o **24.04**, **Linux Mint 27** o **22**, o **Arch Linux**, de 64 bits. Abrí una terminal, pegá esto y apretá Enter:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/B1T64/horyzon-desktop/main/obtener.sh | bash
@@ -24,11 +24,12 @@ Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **H
 - Si ya lo usabas, la PC sigue entrando por Niri hasta que elijas **Horyzon** una vez. Es el mismo escritorio: cambia el nombre de la lista.
 - Si la versión nueva no compila, queda la que andaba. Para volver a la anterior, sin internet: `~/.local/share/horyzon-desktop/obtener.sh volver`. Vuelve el código de Horyzon y se compila de nuevo; niri, Quickshell y los demás paquetes no cambian de versión.
 - Para probar lo que todavía no se publicó: bajá `obtener.sh` y corrélo con `HORYZON_VERSION=main`. Las `-rc` tampoco le llegan a nadie solas.
-- **Qué se probó de verdad:** en Ubuntu se usa todos los días. En Mint y en Arch nadie lo usó todavía con una pantalla: cada cambio se prueba solo, en GitHub, en un sistema recién creado. En Arch se instala, se abre el escritorio, se actualiza y se saca; en Mint, lo mismo sin abrirlo. Mint 22 no: su base no tiene Qt ni niri nuevos.
+- **Qué se probó de verdad:** en Ubuntu se usa todos los días. En Mint y en Arch nadie lo usó todavía con una pantalla: cada cambio se prueba solo, en GitHub, en un sistema recién creado. En Arch se instala, se abre el escritorio, se actualiza y se saca; en Mint, lo mismo sin abrirlo. En Ubuntu 24.04 se instala, se abre el escritorio, se actualiza y se saca.
 - **En Arch**, si falta algún programa se actualiza el sistema entero (`pacman -Syu`), porque agregar uno solo con la lista nueva puede romperlo. Lo avisa y espera 10 segundos antes de empezar. Si no falta nada, no lo toca. Todo sale de los repositorios oficiales. Los íconos son los de GNOME, porque Yaru no está. Ahí, tres contraseñas mal puestas traban la cuenta 10 minutos, también en la pantalla bloqueada, que lo dice. No instala nada para la red ni el sonido de los programas: usa lo que ya tengas (NetworkManager y PipeWire).
+- **En Ubuntu 24.04 y Linux Mint 22** no hay paquetes de niri ni de Quickshell, y el Qt del sistema es viejo. En vez de agregar el PPA, baja Qt, CMake y Quickshell en [versiones fijas](datos/descargas-noble.txt) cuyas sumas comprueba, compila Quickshell y niri en la carpeta de Horyzon e instala la sesión de niri en el sistema (`instalar-niri.sh sacar` la quita). La primera vez baja unos 2 GB y puede tardar más de una hora. La terminal es la del sistema, porque no está Ptyxis.
 - Los que se basan en Arch (CachyOS, EndeavourOS, Manjaro) no están probados: el comando lo dice y no toca nada. SteamOS no se puede: su sistema es de solo lectura.
 - Nadie firma las versiones: se confía en GitHub y en el PPA. Git comprueba que lo bajado esté entero, y si la historia del repo fue reescrita, la actualización no la toma.
-- Qué hace: instala estos paquetes ([Ubuntu y Mint](datos/paquetes.txt), [Arch](datos/paquetes-arch.txt)) y compila Horyzon en tu carpeta. En Ubuntu y Mint agrega además el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell. El guion entero está en [obtener.sh](obtener.sh).
+- Qué hace: instala estos paquetes ([Ubuntu 26.04 y Mint 27](datos/paquetes.txt), [base 24.04](datos/paquetes-noble.txt), [Arch](datos/paquetes-arch.txt)) y compila Horyzon en tu carpeta. En Ubuntu 26.04 y Mint 27 agrega además el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell. El guion entero está en [obtener.sh](obtener.sh).
 - Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de Horyzon (`motor/`), por ahora solo en Ubuntu y Mint. Sin eso anda, pero no se puede acercar ni elegir la espiral, una ventana que no acepta ser chica empuja a las otras afuera de la pantalla, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor. Se usa desde la próxima vez que entres, y hay que repetirlo después de actualizar.
 - Es nuevo y lo usa poca gente: lo que falta probar está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
 

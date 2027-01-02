@@ -58,12 +58,14 @@ jobs:
   limpia:
     name: instalar en ${{ matrix.donde }} limpio
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ matrix.minutos || 45 }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - { donde: Ubuntu, imagen: "ubuntu:26.04", permisos: --privileged }
+          # La base de Linux Mint 22: compila además Quickshell y niri.
+          - { donde: Ubuntu 24.04, imagen: "ubuntu:24.04", permisos: --privileged, minutos: 120 }
           # La oficial, siempre la de hoy: Arch no tiene versiones, y así se ve enseguida si un programa nuevo rompe algo.
           - { donde: Arch, imagen: "archlinux:latest", permisos: --privileged }
           # La del proyecto Mint, la misma con la que compila Cinnamon. Solo instalar, actualizar y sacar: sin abrir el escritorio no hace falta --privileged.

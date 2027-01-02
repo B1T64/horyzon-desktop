@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Horyzon abre la terminal como "ptyxis". Donde no está, esto abre la terminal del sistema: sin nada, o con "-- programa argumentos".
+[ "$1" = --new-window ] && shift
+if [ "$1" = -- ]; then shift; exec x-terminal-emulator -e "$@"; fi
+exec x-terminal-emulator
