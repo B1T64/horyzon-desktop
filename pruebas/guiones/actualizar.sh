@@ -94,4 +94,9 @@ es "lo que cambiaste a mano sigue después de todo eso" "$(cat "$D/retocado")" m
 g tag -d $(g tag) > /dev/null
 g checkout -q --orphan otra; publicar 9; g branch -qM otra main; es "si el origen ya no es el mismo, no lo toma" "$(obtener obtener.sh) $(quedo)" "ERROR código 8, programa 8"
 git clone -q --depth 1 "file://$O" "$F/corto"; rm -rf "$D"; O=$F/corto; es "desde una copia recortada, como en la CI" "$(obtener obtener.sh) $(quedo)" "LISTO código 9, programa 9"
+# Con un Quickshell viejo no entra la versión nueva, y queda la que andaba.
+con_quickshell() { printf '#!/bin/sh\necho "quickshell %s, revision abc"\n' "$1" > "$F/bin/quickshell"; chmod +x "$F/bin/quickshell"; obtener obtener.sh; }
+cp revisar.sh "$O/"; publicar 10
+es "con un Quickshell viejo no se instala" "$(con_quickshell 0.2.1) $(quedo) $(grep -c 'Hay Quickshell 0.2.1' "$F/salida.txt")" "ERROR código 9, programa 9 1"
+es "con uno que alcanza, sí" "$(con_quickshell 0.3.0) $(quedo)" "LISTO código 10, programa 10"
 echo "fallas: $FALLAS"
