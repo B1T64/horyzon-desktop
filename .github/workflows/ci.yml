@@ -95,7 +95,7 @@ jobs:
         id: cache
         with:
           path: bin
-          key: motor-ubuntu2604-${{ hashFiles('motor/**', 'construir-motor.sh') }}
+          key: motor-ubuntu2604-${{ hashFiles('motor/**', 'nucleo/src/reparto/**', 'construir-motor.sh') }}
       # Cambió algo nuestro: lo demás (el compilador y unas 400 bibliotecas) no cambia mientras sea la misma versión de niri,
       # y es casi todo el tiempo. Se guarda aparte y cargo recompila solo niri. Lo que se usa sigue saliendo del código de ahora.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
