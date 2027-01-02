@@ -69,6 +69,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
+      - name: Bajar la imagen # el sitio de Docker a veces contesta mal: se prueba tres veces
+        run: for i in 1 2 3; do docker pull -q ${{ matrix.imagen }} && exit 0; sleep 20; done; exit 1
       - run: docker run --rm ${{ matrix.permisos }} -v "$PWD:/repo" ${{ matrix.imagen }} /repo/.github/ci/limpia.sh
 
   motor:
