@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Las ventanas se achican para entrar todas; el doble clic de la rueda acerca y aleja, Ctrl+Súper con el mouse solo mueve, y los clics caen donde se ve.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 sleep .5
 ventana a A; quedo "una sola: todo el ancho" "A:1.1/1896 "

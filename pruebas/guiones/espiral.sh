@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # La espiral, para quien la elige: cada ventana nueva se queda con la mitad de otra, hasta que no se lee; doble clic de la rueda acerca y se lee.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 # Dónde se ve cada una: "A:12,64 942x942".
 lugares() { python3 -c "

@@ -1,3 +1,4 @@
+. pruebas/encerrado.sh || exit 1
 simulador copiar "primer texto copiado" & sleep .4; simulador copiar "clave-secreta" secreto & sleep .4; simulador copiar "segundo texto copiado" & sleep .4
 horyzon mostrar buscador "12*12"; sleep .7; foto g2-cuenta; wtype -k Return; sleep .4
 horyzon mostrar copiado; sleep .7; foto h-copiado; wtype -k Escape

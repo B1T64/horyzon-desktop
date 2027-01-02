@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Salud y fechas: que avisen una vez, que entiendan lo que se escribe y que las cuentas den bien.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/piezas.sh
 HOY=$(date +%F)

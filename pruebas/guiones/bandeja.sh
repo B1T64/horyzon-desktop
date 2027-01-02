@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"; python3 -c "import json; f='$T/ajustes.json'; a=json.load(open(f)); a['barra']['derecha'].remove('sistema'); json.dump(a,open(f,'w'))"
 # Íconos en la bandeja: aparecen, responden a los tres botones, abren su menú y se van cuando se cierra el programa.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 si() { if [ "$2" = "$3" ]; then echo "bien  $1"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 llego() { local i; for i in $(seq 30); do [ -s "$T/bandeja.txt" ] && break; sleep .15; done; si "$1" "$(tail -1 "$T/bandeja.txt")" "$2"; : > "$T/bandeja.txt"; }

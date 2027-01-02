@@ -2,6 +2,7 @@
 # antes: for i in $(seq 10 49); do printf '[Desktop Entry]\nType=Application\nName=Medio %s\nIcon=calculator\nExec=foot -a medio%s -T N sleep 90\n' $i $i > "$T/datos/applications/medio$i.desktop"; done
 # antes: for p in 'aaprimero ÁAA primero' 'zzultimo zzz último'; do printf '[Desktop Entry]\nType=Application\nName=%s\nIcon=calculator\nExec=foot -a %s -T N sleep 90\n' "${p#* }" "${p%% *}" > "$T/datos/applications/${p%% *}.desktop"; done
 # El botón Todos del buscador: la lista entera de la A a la Z, con mouse y con teclado. Cada programa abre una ventana con su nombre: así se sabe cuál era.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 abre() { local d; for i in $(seq 30); do d=$(niri msg -j windows | python3 -c "import json,sys; print(' '.join(w['app_id'] for w in json.load(sys.stdin)) or 'nada')"); [ "$d" = "$2" ] && break; sleep .15; done
   if [ "$d" = "$2" ]; then echo "bien  $1: $d"; else echo "MAL   $1: «$d» (esperaba «$2»)"; FALLAS=$((FALLAS+1)); fi; for i in $(niri msg -j windows | grep -oE '"id":[0-9]+' | cut -d: -f2); do niri msg action close-window --id "$i"; done; sleep .4; }

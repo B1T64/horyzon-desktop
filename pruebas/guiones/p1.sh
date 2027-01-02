@@ -1,3 +1,4 @@
+. pruebas/encerrado.sh || exit 1
 foto 1-vacio
 ventana brave-browser "Pestaña nueva"; ventana org.gnome.Nautilus "Carpeta personal"; sleep 1.2; foto 2-ventanas
 horyzon mostrar buscador; sleep .8; foto 3-buscador

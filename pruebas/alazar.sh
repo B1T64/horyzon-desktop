@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Lo que haría alguien apurado: clics, teclas, arrastres, paneles y avisos al azar. Lo usan azar y caos. Con la misma RANDOM, lo mismo.
+. pruebas/encerrado.sh || exit 1
 PANELES=(buscador copiado avisos control notas ajustes sesion musica sistema marcar captura editar atajos tiempo sonido acomodar catalogo "captura texto" "buscador 2+2" nada bloqueo grabar)
 ORDENES=(ordenar deshacer guardar reabrir seguir minimizar "acomodar grilla" "acomodar lado" "acomodar principal" "acomodar pestanas" "cajon discord" "cajon terminal" vista)
 TECLAS=(Escape Return Tab Left Right Up Down Delete BackSpace space Home End)

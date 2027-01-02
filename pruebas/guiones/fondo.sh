@@ -1,5 +1,6 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Clic derecho en el fondo y el reloj, también con la vista abierta.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 capas() { niri msg layers | grep -c "$1"; }
 hay() { if [ $(capas "$2") = $3 ]; then echo "bien  $1"; else echo "MAL   $1: $(capas "$2")"; FALLAS=$((FALLAS+1)); fi; }

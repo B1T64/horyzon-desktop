@@ -7,6 +7,7 @@
 # Recién prendida o recién despierta: el clima llega aunque al entrar todavía no haya red, y la hora no se queda en la de antes de dormir.
 # Para no dormir la PC de verdad: se cambia la zona horaria por debajo (el reloj queda viejo, igual que al despertar) y se le dice a la interfaz lo
 # mismo que le dice el motor cuando la hora salta.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 es() { if [[ $2 == $3 ]]; then echo "bien  $1: $2"; else echo "MAL   $1: $2 (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }
 iguales() { python3 -c "

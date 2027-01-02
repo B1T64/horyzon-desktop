@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Al cerrar un juego a pantalla completa, Brave, que estaba tapado y con una página quieta, se ve enseguida. El 1-1-2027 quedó vacío medio minuto; nunca se pudo repetir.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 vivo() { python3 pruebas/quieta.py "$T/$2.png" "$1" "${@:3}" || FALLAS=$((FALLAS+1)); }
 # Como ese día: una que no acepta achicarse (Modrinth), otra agrandada, Brave agrandado y el juego encima.

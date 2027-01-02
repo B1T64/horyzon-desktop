@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Un Brave de verdad en otro escritorio deja de dibujarse, pero sigue sonando. Lo usan los guiones congelar*, con tipo=x11 o wayland.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 D=$(grep -oE 'X11 socket: :[0-9]+' "$T/niri.log" | grep -oE ':[0-9]+$')
 titulo() { niri msg -j windows | python3 -c "import json,sys,re; print(next((m[0] for w in json.load(sys.stdin) if (m:=re.match(r'\d+ \d+ \d+',w['title'] or ''))),'0 0 0'))"; }

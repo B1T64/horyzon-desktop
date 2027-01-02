@@ -1,6 +1,7 @@
 # antes: export HORYZON_PACIENCIA=$((3 * ${HORYZON_LENTO:-1}))
 # SPDX-License-Identifier: GPL-3.0-only
 # Rompe cada parte a propósito: lo demás tiene que seguir, y la rota tiene que volver sola.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/volver.sh
 ventana a A; espero "la primera" "A:1\* | 1 *"; ventana b B; espero "dos ventanas" "A:1 B:1\* | 1 | de 2, vista false"

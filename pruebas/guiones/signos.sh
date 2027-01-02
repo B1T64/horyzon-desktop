@@ -5,6 +5,7 @@
 # antes: import json,sys; from PIL import Image; d='$T/$RARO/'; f='$T/ajustes.json'; a=json.load(open(f))
 # antes: for n,c,m in (('rojo #2 100%.png',(200,30,40),(1920,1080)),('verde?.png',(30,180,60),(400,400)),('celeste #3.png',(20,160,230),(96,96))): Image.new('RGB',m,c).save(d+n)
 # antes: a.update(fondo=d+'rojo #2 100%.png',sueltas=[{'id':'foto','x':.1,'y':.2,'ruta':d+'verde?.png'}]); json.dump(a,open(f,'w'))"
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 # Cuántos puntos de ese color hay en la foto, en miles.
 miles() { python3 -c "

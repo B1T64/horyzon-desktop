@@ -1,6 +1,7 @@
 # antes: mkdir -p "$T/config/horyzon"; echo 'output "winit" { scale 1.25; }' > "$T/config/horyzon/pc.kdl"; sleep .5
 # SPDX-License-Identifier: GPL-3.0-only
 # Cambiar la pantalla sin quedarse a oscuras: se prueba, vuelve sola y recién al aceptar se guarda. La pantalla de mentira tiene una sola resolución: acá se cambia el tamaño de las cosas; las resoluciones están en las pruebas del motor.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 es() { if [[ $2 == "$3" ]]; then echo "bien  $1: $2"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 escala() { niri msg -j outputs | python3 -c 'import json,sys; print(next(iter(json.load(sys.stdin).values()))["logical"]["scale"])'; }

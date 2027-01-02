@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Un sonido de mentira, solo para la prueba: dos parlantes y un micrófono que no existen, y un programa que suena en silencio. No toca la placa de sonido.
+. pruebas/encerrado.sh || exit 1
 unset PULSE_SERVER; rm -rf "$T/estado/wireplumber"; mkdir -p "$T/pw/wireplumber/wireplumber.conf.d"
 cat > "$T/pw/wireplumber/wireplumber.conf.d/sin-placas.conf" <<'C'
 wireplumber.profiles = { main = { monitor.alsa = disabled, monitor.alsa-midi = disabled, monitor.bluez = disabled, monitor.bluez-midi = disabled, monitor.v4l2 = disabled, monitor.libcamera = disabled } }

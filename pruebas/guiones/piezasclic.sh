@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Después de escribir en una pieza, el primer clic en otra (o en la barra) tiene que andar, y el teclado vuelve a la ventana.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/piezas.sh
 poner "{\"sueltas\":[{\"id\":\"habitos\",\"x\":0.02,\"y\":0.6},{\"id\":\"agua\",\"x\":0.6,\"y\":0.7}]}"

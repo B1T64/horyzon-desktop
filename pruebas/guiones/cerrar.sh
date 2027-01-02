@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # El botón Cerrar del monitor, con un programa de mentira que gasta tres núcleos: con dos, en una máquina sin placa de video empataba con niri y cambiaban de lugar.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0; es() { if [ "$2" = "$3" ]; then echo "bien  $1: $2"; else echo "MAL   $1: $2 (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }
 vive() { kill -0 $G 2>/dev/null && echo vivo || echo cerrado; }
 # Procesos a la vista que no nacieron de esta prueba. Con uno solo no se hace ningún clic: Cerrar podría caerle a él.

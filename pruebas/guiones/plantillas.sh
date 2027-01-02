@@ -1,5 +1,6 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # El panel de acomodar: anchos, plantillas para todo el grupo y pestañas, con clics.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 sleep .6; ventana org.gnome.Nautilus A; sleep .4; ventana code B; sleep .4; ventana brave-browser C; sleep .4; ventana steam D; sleep 1
 abrir() { pulsa $(($(boton 3 4 0)+40)) 26; sleep .45; }

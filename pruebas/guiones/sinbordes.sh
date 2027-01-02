@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Un grupo sin bordes: se prende y se apaga sin perder nada, la vista se mueve y se aleja con el mouse, y arrastrar nunca acerca ni aleja.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 shopt -s extglob
 # La cámara y dónde está cada ventana en el plano, preguntado directo: el "niri msg" instalado puede no saber de planos.

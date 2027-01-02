@@ -2,6 +2,7 @@
 # antes: python3 -I pruebas/login_falso.py "$R/horyzon-bloqueado-$N" > "$T/login.log" 2>&1 & LO=$!; export XDG_SESSION_ID=7; sleep .5
 # SPDX-License-Identifier: GPL-3.0-only
 # Bloquear cuando Hyprland no puede dibujar (acá se congela la pantalla de mentira): a los 5 s lo rechaza. Cuando vuelve a dibujar tiene que estar nuestra pantalla de bloqueo, no su cartel de error sin dónde poner la contraseña.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 es() { if [[ $2 == "$3" ]]; then echo "bien  $1: $2"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 avisado() { sed -n 's/^auto: //p' "$T/login.log" | tail -1; }

@@ -2,6 +2,7 @@
 # niri: pruebas/monitores/lanzar
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"; export HORYZON_EXTENSION=3200x1080
 # Dos monitores de mentira, de distinto tamaño y escala: cada uno con lo suyo, llevar ventanas de uno a otro, y desenchufar y volver a enchufar.
+. pruebas/encerrado.sh || exit 1
 . pruebas/monitores/comun.sh
 hasta "barra en los dos" "capa horyzon-barra" "1 2"; si "dock en los dos" "$(capa horyzon-dock)" "1 2"; si "fondo en los dos" "$(capa horyzon-fondo)" "1 2"
 niri msg action focus-monitor headless-1; for v in A B C D; do ventana p$v $v; sleep .25; done; hasta "cuatro ventanas en el primero, enteras y sin pisarse" reparto "1:ABCD 2:"

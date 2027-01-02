@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Las teclas que le llegan a un programa aunque esté atrás las presta niri, y solo al portal: es el que le pregunta a la persona.
 # El niri de las pruebas arranca sin esos servicios, así que va otro adentro, con la misma configuración.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 { cat "$T/niri.kdl"; printf 'debug {\n dbus-interfaces-in-non-session-instances\n}\n'; } > "$T/servicios.kdl"
 "$(readlink /proc/$NI/exe)" -c "$T/servicios.kdl" > "$T/servicios.log" 2>&1 & OTRO=$!

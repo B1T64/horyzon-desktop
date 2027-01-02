@@ -2,6 +2,7 @@
 # antes: python3 -c "import json; f='$T/ajustes.json'; a=json.load(open(f)); a['fijadas']=[]; json.dump(a,open(f,'w'))"
 # Treinta ventanas del mismo programa, en pantalla grande y chica: el menú y las vistas del dock entran enteros y se pueden usar.
 # Sin nada fijado, el dock tiene un solo ícono y está justo al medio.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 es() { if [[ $2 == $3 ]]; then echo "bien  $1: $2"; else echo "MAL   $1: $2 (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }
 abiertas() { niri msg -j windows | grep -o '"app_id":"muchas"' | wc -l; }

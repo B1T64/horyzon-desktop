@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Al cambiar la resolución (o enchufar otro monitor) el dock y el reloj del escritorio quedan como si se hubiera prendido así.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/volver.sh
 # Lo que ocupan los íconos del dock y el reloj: se comparan dos fotos con unos píxeles de margen.

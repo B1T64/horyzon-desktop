@@ -1,4 +1,5 @@
 # captura -> marcar -> copiar, guardar, fijar; y leer un QR
+. pruebas/encerrado.sh || exit 1
 ventana code "Código"; sleep .8
 niri msg action screenshot-screen --path "$T/cap.png"; sleep 1.2; clic 1610 122; sleep .8
 simulador arrastrar 600 400 900 600; clic 404 90; simulador arrastrar 1000 300 1300 500; clic 684 90; simulador arrastrar 1350 300 1600 450; clic 543 90; clic 1050 700; sleep .2; wtype "mirá esto"; sleep .3; foto 0-dibujado

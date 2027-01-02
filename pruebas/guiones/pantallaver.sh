@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: M=$T/motor; rm -rf "$M" "$T/muchas"; mkdir -p "$M"; printf '#!/bin/bash\nif [ "$1" = motor ]; then exec "%s" "$@" > >(exec python3 -u pruebas/muchaspantallas.py "%s/muchas"); fi\nexec "%s" "$@"\n' "$HORYZON_MOTOR" "$T" "$HORYZON_MOTOR" > "$M/horyzon"; ln -s "$HORYZON_MOTOR-fondo" "$M/horyzon-fondo"; chmod +x "$M/horyzon"; export HORYZON_MOTOR=$M/horyzon
 # La parte de Ajustes: lo que se toca queda a prueba, Escape lo vuelve atrás sin cerrar el panel, y "Dejarla así" lo guarda.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 es() { local d; for i in $(seq 40); do d=$(eval "$2"); [ "$d" = "$3" ] && break; sleep .1; done; if [ "$d" = "$3" ]; then echo "bien  $1: $d"; else echo "MAL   $1: «$d» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 escala() { niri msg -j outputs | python3 -c 'import json,sys; print(next(iter(json.load(sys.stdin).values()))["logical"]["scale"])'; }

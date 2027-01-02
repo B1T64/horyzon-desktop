@@ -5,6 +5,7 @@
 # antes: python3 -c "import json; f='$T/ajustes.json'; a=json.load(open(f)); a['rayas']=True; a['barra']={'borde':'arriba','lejos':8,'izquierda':[],'medio':['hora'],'derecha':['otro:espectro']}; json.dump(a,open(f,'w'))"
 # antes: eval "$(sed -n 's/^# antes: //p' pruebas/guiones/rayas.sh)"
 # Lo que dibuja la barra con los números de una pieza: barras, línea, medidor y espectro. El último, con sonido de mentira.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh; . pruebas/otras.sh
 oye() { pgrep -fc 'node.name=horyzon-rayas'; }
 colores() { python3 - "$T/$1.png" "$2" <<'P'

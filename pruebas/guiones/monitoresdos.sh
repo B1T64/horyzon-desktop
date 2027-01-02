@@ -2,6 +2,7 @@
 # niri: pruebas/monitores/lanzar
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"; export HORYZON_EXTENSION=3200x1080
 # Dos monitores de mentira, segunda parte: paneles, dock, un juego en cada uno y el bloqueo.
+. pruebas/encerrado.sh || exit 1
 . pruebas/monitores/comun.sh
 # Lo que se ve en el primero donde va el dock.
 abajo() { local d; d=$(timeout 5 grim -g "760,1000 400x60" -t ppm - | md5sum | cut -c1-8); [ "$d" = d41d8cd9 ] && echo "sin foto" || echo "$d"; }

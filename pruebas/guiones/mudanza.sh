@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Llevarme mi escritorio: con los botones de Ajustes, guardarlo en un archivo, ponerlo encima de otro y volver al de antes.
 # antes: mkdir -p "$T/falsos"; rm -rf "$T/zenity.log" "$T/estado/horyzon/escritorio-anterior.json"; printf '#!/bin/sh\necho "$*" >> "%s/zenity.log"; cat "%s/elige"\n' "$T" "$T" > "$T/falsos/zenity"; chmod +x "$T/falsos/zenity"; export PATH=$T/falsos:$PATH
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/piezas.sh
 A=$T/mio.horyzon NOTAS=$XDG_DATA_HOME/horyzon/notas.txt; mkdir -p "$(dirname "$NOTAS")"

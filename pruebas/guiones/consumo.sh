@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # a mano: mide, no dice si está bien
 # Milisegundos de procesador en 10 s quieto, con el panel abierto y con un juego a pantalla completa; y memoria propia (Pss).
+. pruebas/encerrado.sh || exit 1
 gasto() { M=$(pgrep -P $QS -x horyzon); for p in $M $QS $NI; do a=$(awk '{print $14+$15}' /proc/$p/stat); eval "a$p=$a"; done; sleep 10
   echo "$1: $(for p in $M $QS $NI; do eval "a=\$a$p"; echo -n "$(cat /proc/$p/comm) $(( ($(awk '{print $14+$15}' /proc/$p/stat) - a) * 10 )) ms  "; done)"; }
 sleep 6; gasto quieto

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: export HORYZON_FONDO_CADA=7000
 # El fondo propio: se elige en Ajustes, lo dibuja la placa, y si no hay queda la foto de esa hora. Tocarlo de nuevo da otro lugar.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 hechas() { ls "$XDG_RUNTIME_DIR/horyzon-fondo" 2>/dev/null | grep 'jpg$'; }
 elegir() { horyzon mostrar ajustes; sleep 1.5; mover 960 224; for i in 1 2 3 4; do simulador rueda -10; done; sleep .6; foto $1; clic 700 224; }

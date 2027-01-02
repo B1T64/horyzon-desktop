@@ -1,3 +1,4 @@
+. pruebas/encerrado.sh || exit 1
 ventana secreta "documento privado"; sleep .8
 horyzon mostrar bloqueo; sleep 1.5; foto 1-bloqueado
 wtype "EQUIVOCADA"; sleep .3; foto 2-escribiendo; wtype -k Return; sleep 1; foto 3-mal; echo "tras contraseña mala: $([ -e $R/horyzon-bloqueado-$N ] && echo sigue bloqueado || echo ABIERTO)"

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Lo guardado que no se puede leer: ni se pierde, ni deja sin escritorio, ni pasa sin que se sepa.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 es() { if [[ $2 == $3 ]]; then echo "bien  $1"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 C=$XDG_CONFIG_HOME/horyzon P=$C/ajustes.json S=$XDG_STATE_HOME/horyzon; mkdir -p "$S"

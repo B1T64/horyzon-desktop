@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Una tecla apretada apenas aparece un panel, con la PC ocupada, no se pierde. La interfaz avanza de a pasitos hasta que niri le da el teclado
 # (la ventana de atrás lo pierde): ahí se aprieta, y el aviso de que tiene el teclado y la tecla le llegan juntos.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/volver.sh
 encima() { capas | grep -cwE 'buscador|copiado|sonido|control|sistema|sesion'; }

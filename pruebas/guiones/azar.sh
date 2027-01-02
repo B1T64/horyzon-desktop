@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Fuzzing de la interfaz: clics, teclas, arrastres y órdenes al azar durante SEGUNDOS. No se tiene que caer ni tirar errores.
 # La misma SEMILLA repite las mismas acciones. Encerrado: ve la PC en solo lectura y no llega a ningún programa de verdad.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 SEMILLA=${SEMILLA:-1}; RANDOM=$SEMILLA; echo "semilla $SEMILLA"
 [ -e "$HOME/.azar-prueba" ] || { : > "$HOME/.azar-prueba"; } 2>/dev/null && { echo "MAL   no está encerrado: no sigo"; rm -f "$HOME/.azar-prueba"; echo "fallas: 1"; return; }

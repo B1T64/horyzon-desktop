@@ -5,6 +5,7 @@
 # antes: python3 -c "import json; f='$T/datos/horyzon/complementos/caidas/pieza.json'; j=json.load(open(f)); j['internet']=['https://prueba.invalid/Discord.json','https://prueba.invalid/GitHub.json']; json.dump(j,open(f,'w'))"
 # antes: python3 -c "import json; f='$T/ajustes.json'; a=json.load(open(f)); a['barra']={'borde':'arriba','lejos':8,'izquierda':[],'medio':['hora'],'derecha':[]}; json.dump(a,open(f,'w'))"
 # Las piezas de ejemplo que bajan algo, con sitios de mentira: cada una sola, y después en la barra.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh; . pruebas/otras.sh
 python3 pruebas/piezas_internet.py "$T/web" | sed 's/^/      /'; FALLAS=$((FALLAS+PIPESTATUS[0]))
 pedidos() { grep -c "GET /$1" "$T/web.log"; }

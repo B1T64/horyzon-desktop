@@ -2,6 +2,7 @@
 # antes: sed -i 's/, "bienvenida": false//' "$T/ajustes.json"; rm -rf "$T/estado"
 # La tarjeta de la primera vez: aparece, no se ve con el bloqueo ni en modo seguro, se va con un clic y no vuelve.
 # A quién le toca lo decide el motor: se prueba en unidades/pedidos.cpp. Acá no, porque a la tercera caída iniciar pasa a modo seguro y no saldría nunca.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 capa() { niri msg -j layers | grep -c "horyzon-$1"; }
 guardada() { python3 -c "import json; print(json.load(open('$T/config/horyzon/ajustes.json')).get('bienvenida'))"; }

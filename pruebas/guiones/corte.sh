@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: . pruebas/sonido.sh
 # Las rayas de la barra no cortan el sonido: suena una nota pareja en un parlante de mentira mientras las rayas se prenden y se apagan, y se busca cualquier salto en lo que salió.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 si() { if [[ $2 == $3 ]]; then echo "bien  $1: $2"; else echo "MAL   $1: $2 (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }
 python3 -c "

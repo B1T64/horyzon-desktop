@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: export HORYZON_INTERFAZ=$T/copia/interfaz; rm -rf "$T/copia"; mkdir -p "$T/copia"; cp -r interfaz "$T/copia/"; for d in fondo datos bin; do ln -sfn "$PWD/$d" "$T/copia/$d"; done
 # Con la pantalla bloqueada, una actualización no cambia nada a la vista. Se mira la pantalla, no solo la marca.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 igual() { python3 - "$T/$1.png" "$T/$2.png" <<'P'
 import sys

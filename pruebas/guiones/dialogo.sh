@@ -1,5 +1,6 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl";
 # Brave pide un archivo: el cuadro (el de Archivos, de verdad) tiene que flotar en el medio y, al cerrarlo, Brave tiene que volver a responder.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 mkdir -p "$T/casa"; HOME=$T/casa GDK_BACKEND=wayland nautilus --gapplication-service > "$T/archivos.log" 2>&1 & AR=$!
 python3 pruebas/portal_falso.py > "$T/portal.log" 2>&1 & PO=$!

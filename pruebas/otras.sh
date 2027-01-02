@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Para los guiones que usan piezas hechas por otros: antes de arrancar y en el guion.
 # Sin encierro: la prueba ya corre adentro de uno y no se puede armar otro. El de verdad lo prueba nucleo/pruebas/encierro.cpp.
+. pruebas/encerrado.sh || exit 1
 sin_encierro() { mkdir -p "$T/falsos"; printf '#!/bin/sh\nwhile [ $# -gt 1 ]; do [ "$2" = /pieza ] && [ "$1" != --chdir ] && d=$1; shift; done\ncd "${d:-/}"; exec env -i PATH=/usr/bin "$d${1#/pieza}"\n' > "$T/falsos/systemd-run"; chmod +x "$T/falsos/systemd-run"; export PATH=$T/falsos:$PATH; }
 limpias() { local d; for d in "$T"/estado/horyzon/complementos/*; do [ -d "$d" ] && chmod -R u+w "$d" && rm -rf "$d"; done; mkdir -p "$T/datos/horyzon/complementos"; }
 trae() { local d=$T/datos/horyzon/complementos/$1; case ${2:-} in "") cp -r ".trabajo/obra/complementos/$1" "$d";; *) cp -r "complementos/$1" "$d"; cp "complementos/complemento.$2" "$d/";; esac; } # las de ejemplo: trae dolar, trae euro lua

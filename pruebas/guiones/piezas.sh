@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Las piezas nuevas con algo adentro: que guarden lo que se toca, que las opciones del clic derecho cambien y que un valor roto no las rompa.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/piezas.sh
 HOY=$(date +%F); AYER=$(date -d yesterday +%F); ANTES=$(date -d '2 days ago' +%F)

@@ -1,5 +1,6 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Con un video o juego a pantalla completa: la vista, los clics y los atajos tienen que andar igual.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 sleep .6; ventana org.gnome.Nautilus A; sleep .5; niri msg action focus-workspace-down; sleep .3; foot -F -a brave-browser -T V sleep 90 >/dev/null 2>&1 & sleep 2; espero "a pantalla completa en el 2" "A:1 V:2\* | 2 *false"; foto 0
 super; espero "Súper abre la vista" "*| 2 *true"; sleep .7; foto 1-vista

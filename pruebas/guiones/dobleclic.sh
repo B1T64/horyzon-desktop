@@ -3,6 +3,7 @@
 # antes: mkdir -p "$T/falsos"; rm -f "$T/orden"; printf '#!/bin/sh\necho "$*" >> "%s/orden"\n' "$T" > "$T/falsos/systemctl"; chmod +x "$T/falsos/systemctl"; export PATH=$T/falsos:$PATH
 # antes: printf '#!/bin/sh\nexec %s "$@"\n' "$HORYZON_MOTOR" > "$T/motor"; printf '#!/bin/sh\necho "$1" >> %s/dibujados; sleep 1; cp %s/fondo/noche.jpg "$1"\n' "$T" "$PWD" > "$T/motor-fondo"; : > "$T/dibujados"; chmod +x "$T"/motor*; export HORYZON_MOTOR=$T/motor
 # Mucha gente hace doble clic en todo. Donde va uno, el segundo no puede apagar la PC, cerrar otra ventana ni cerrar lo que recién se abrió.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 [ "$(command -v systemctl)" = "$T/falsos/systemctl" ] || { echo "MAL   el systemctl es el de verdad: no sigo"; return; }
 capa() { niri msg -j layers | grep -c "\"horyzon-$1\""; }

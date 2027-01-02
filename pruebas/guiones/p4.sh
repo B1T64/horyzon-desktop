@@ -1,3 +1,4 @@
+. pruebas/encerrado.sh || exit 1
 for v in 1 2 3; do for x in 690 750 810 870 930 990 1050 1110 1170 1220; do mover $x 1035; done; done
 for x in 1508 1547 1585; do clic $x 26; sleep .25; clic $x 26; done; sleep .5
 for v in 1 2 3 4; do clic 1842 26; sleep .2; clic 960 26; sleep .2; clic 34 26; sleep .3; clic 34 26; done; wtype -k Escape

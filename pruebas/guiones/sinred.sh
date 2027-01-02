@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Textos que vienen de afuera con una imagen de internet adentro: el escritorio no la tiene que bajar.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 python3 -I -u -c "
 import http.server

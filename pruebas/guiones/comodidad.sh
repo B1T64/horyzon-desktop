@@ -1,4 +1,5 @@
 # vistas del dock, ventana que sigue, buscar desde la vista, monitor, capturas, QR
+. pruebas/encerrado.sh || exit 1
 ventana brave-browser "Una página"; sleep .4; ventana brave-browser "Otra página"; sleep .4; ventana org.gnome.Nautilus "Pantalla en pantalla"; sleep 1.2
 estado() { niri msg -j windows | python3 -c "import json,sys; print([(w['title'],w['workspace_id'],w['is_floating']) for w in json.load(sys.stdin) if w['title']==sys.argv[1]])" "$1"; }
 echo "video antes: $(estado 'Pantalla en pantalla')"; niri msg action focus-workspace-down; sleep .8; echo "video después: $(estado 'Pantalla en pantalla')"; foto 0-sigue; niri msg action focus-workspace-up; sleep .8

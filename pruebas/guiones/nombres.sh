@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Ponerle nombre a un grupo con clic derecho en la barra: se ve, no corre la barra, sigue al reiniciar la interfaz y vuelve al entrar de nuevo.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 nombres() { niri msg -j workspaces | python3 -c "import json,sys; print(*[w['name'] for w in sorted(json.load(sys.stdin),key=lambda w:w['idx']) if w['name'] and w['name']!='cajon'],sep=',')"; }
 hasta() { local d; for i in $(seq 40); do d=$(eval "$2"); [ "$d" = "$3" ] && break; sleep .15; done; if [ "$d" = "$3" ]; then echo "bien  $1"; else echo "MAL   $1: «$d» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Las herramientas y los adornos del editor: que calculen bien, que guarden y que lo escrito quede.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/piezas.sh
 CL='"clima":{"nombre":"Buenos Aires","lat":-34.6,"lon":-58.4}'

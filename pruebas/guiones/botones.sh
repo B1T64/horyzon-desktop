@@ -1,5 +1,6 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Botones de la ventana en la barra, y el panel de acomodar.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 sleep .6; ventana org.gnome.Nautilus A; sleep .5; ventana code B; sleep .5; ventana brave-browser C; sleep .5; ventana steam D; sleep 1
 B1="$(boton 1 4 0) 26" B2="$(boton 2 4 0) 26" B3="$(boton 3 4 0) 26"

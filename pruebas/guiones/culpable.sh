@@ -1,6 +1,7 @@
 # antes: export HORYZON_PACIENCIA=$((3 * ${HORYZON_LENTO:-1}))
 # SPDX-License-Identifier: GPL-3.0-only
 # Que se deje afuera solo lo que falla, y que alguien note si se congela todo junto.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/volver.sh
 ventana a A; espero "una ventana" "A:1\* | 1 *"

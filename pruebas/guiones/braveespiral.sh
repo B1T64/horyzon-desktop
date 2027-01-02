@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Un Brave de verdad en la espiral: chiquito, de cerca, los clics caen donde se ve, se arrastra por la barra y se agranda del borde.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 lugar() { python3 -c "
 import json,subprocess as s

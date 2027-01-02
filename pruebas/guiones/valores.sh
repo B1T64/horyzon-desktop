@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Ajustes escritos a mano con valores que no van: nada se queja, y la pieza del escritorio sigue entera y adentro de la pantalla.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/volver.sh
 P=$XDG_CONFIG_HOME/horyzon/ajustes.json

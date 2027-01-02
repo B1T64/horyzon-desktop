@@ -1,5 +1,6 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Guardar y traer: el escritorio oculto solo existe mientras hay algo guardado, y nunca queda en el medio.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 sleep .6; ventana brave-browser A; sleep .4; ventana org.gnome.Nautilus B; sleep .5; espero "empieza sin escritorio oculto" "A:1 B:1\* | 1 | de 2, vista false"
 super -k g; espero "Súper+G guarda" "A:1\* B:g | 1 | de 3, vista false"; sleep .3; foto 0-guardada

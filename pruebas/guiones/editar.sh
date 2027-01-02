@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # El modo de edición, con el mouse: mover íconos, sacar partes de un menú, mover la barra, agregar del catálogo, quitar y deshacer.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 guardado() { python3 - "$T/config/horyzon/ajustes.json" <<'P'
 import json,sys

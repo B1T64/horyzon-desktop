@@ -2,6 +2,7 @@
 # La captura: estirar de las puntas, mover el recuadro, y que salga exactamente lo que se marcó. Ventana, texto y color.
 # La carpeta de imágenes sale de la configuración de la persona, como en una PC de verdad.
 # antes: unset HORYZON_IMAGENES; echo "XDG_PICTURES_DIR=\"$T/imagenes\"" > "$XDG_CONFIG_HOME/user-dirs.dirs"
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 mira() { python3 - "$T" "$@" <<'P'
 import glob,os,sys

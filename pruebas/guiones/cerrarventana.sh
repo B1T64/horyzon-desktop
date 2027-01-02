@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"; printf '[Desktop Entry]\nType=Application\nName=Quetzal\nIcon=calculator\nExec=foot -a quetzal -T N sleep 90\n' > "$T/datos/applications/quetzal.desktop"
 # Cerrar una ventana con el mouse: desde el panel del clic derecho, con el clic del medio, desde el buscador, a la fuerza si no responde y con un juego a pantalla completa.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 hay() { niri msg -j windows | python3 -c "import json,sys; print(*sorted(w['title'] for w in json.load(sys.stdin)))"; }
 hasta() { local d; for i in $(seq 30); do d=$(eval "$2"); [ "$d" = "$3" ] && break; sleep .15; done; if [ "$d" = "$3" ]; then echo "bien  $1"; else echo "MAL   $1: «$d» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }

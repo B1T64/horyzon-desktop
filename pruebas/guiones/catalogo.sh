@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Todas las piezas del catálogo a la vez: sueltas en el escritorio y puestas en la barra. Si alguna no carga, la interfaz lo dice al final.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 poner() { python3 - "$T/config/horyzon/ajustes.json" "$1" "$2" <<'P'
 import json,os,re,sys

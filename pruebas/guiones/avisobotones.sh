@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Un aviso con varios botones, o con uno de texto larguísimo: entran todos y el último se puede tocar.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 es() { if [[ $2 == $3 ]]; then echo "bien  $1: $2"; else echo "MAL   $1: $2 (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }
 : > "$T/tocados.txt"; stdbuf -oL gdbus monitor --session --dest org.freedesktop.Notifications >> "$T/tocados.txt" 2>&1 & G=$!

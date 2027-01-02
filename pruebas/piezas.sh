@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Para los guiones de piezas: ponerlas por el motor, sin el editor, y mirar qué quedó guardado.
+. pruebas/encerrado.sh || exit 1
 J="$T/config/horyzon/ajustes.json"
 pide() { python3 -c "import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect('$R/horyzon-$N.sock'); s.sendall(sys.argv[1].encode()+b'\n')" "$1"; }
 poner() { pide "{\"hace\":\"ajustar\",\"parche\":{\"piezas\":null}}"; pide "{\"hace\":\"ajustar\",\"parche\":$1}"; sleep 1.5; }

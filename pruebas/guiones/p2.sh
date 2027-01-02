@@ -1,3 +1,4 @@
+. pruebas/encerrado.sh || exit 1
 clic 700 1035; sleep 1.2; echo "abrió con el dock: $(niri msg windows | grep 'App ID')"; foto b-tras-clic
 mover 960 600; sleep .8; foto c-escondido
 mover 960 1079; sleep .9; foto d-asoma; clic 700 1035 der; sleep .8; foto d2-menu; wtype -k Escape; sleep .2

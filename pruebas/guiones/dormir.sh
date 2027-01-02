@@ -1,6 +1,7 @@
 # antes: python3 -I pruebas/login_falso.py "$R/horyzon-bloqueado-$N" > "$T/login.log" 2>&1 & LO=$!; sleep .5
 # SPDX-License-Identifier: GPL-3.0-only
 # Dormir la PC sin pasar por el menú (botón de encendido, tapa, systemctl suspend): tiene que quedar bloqueada antes.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 es() { if [[ $2 == $3 ]]; then echo "bien  $1: $2"; else echo "MAL   $1: $2 (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }
 bloqueada() { [ -e "$R/horyzon-bloqueado-$N" ] && echo si || echo no; }

@@ -4,6 +4,7 @@
 # antes: mkdir -p "$T/falsos"; rm -f "$T/abierto"; printf '#!/bin/sh\necho "$1" > "%s/abierto"\n' "$T" > "$T/falsos/xdg-open"; chmod +x "$T/falsos/xdg-open"; export PATH=$T/falsos:$PATH; echo 'XDG_DESKTOP_DIR="$HOME/Mi escritorio"' > "$T/config/user-dirs.dirs"
 # Lo que se encuentra con el mouse sin saber un atajo: fijar un programa cerrado desde el buscador, ver que los avisos están callados,
 # la carpeta Escritorio, y el menú del fondo desde lo vacío de la barra. La barra lleva tres piezas: así se sabe dónde está cada una.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 capa() { niri msg -j layers | grep -c "\"horyzon-$1\""; }
 hasta() { local d; for i in $(seq 30); do d=$(eval "$2"); [ "$d" = "$3" ] && break; sleep .15; done; if [ "$d" = "$3" ]; then echo "bien  $1"; else echo "MAL   $1: «$d» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }

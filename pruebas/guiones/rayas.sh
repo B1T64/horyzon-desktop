@@ -1,5 +1,6 @@
 # antes: sonido_propio() { mkdir -p "$T/config/wireplumber/wireplumber.conf.d" "$T/config/pipewire/pipewire.conf.d"; printf 'wireplumber.profiles = { main = { hardware.audio = disabled, hardware.bluetooth = disabled, hardware.video-capture = disabled } }\n' > "$T/config/wireplumber/wireplumber.conf.d/90.conf"; printf 'context.objects = [ { factory = adapter args = { factory.name = support.null-audio-sink node.name = mudo media.class = Audio/Sink object.linger = true audio.position = [ FL FR ] monitor.channel-volumes = true } } ]\n' > "$T/config/pipewire/pipewire.conf.d/90.conf"; unset PULSE_SERVER; pipewire > "$T/pw.log" 2>&1 & sleep .6; wireplumber > "$T/wp.log" 2>&1 & sleep 1.2; }; sonido_propio
 # Sonido de mentira en un PipeWire propio, que termina en un parlante que no existe.
+. pruebas/encerrado.sh || exit 1
 python3 -c "
 import wave,struct,math,random
 f=wave.open('$T/tono.wav','wb'); f.setnchannels(1); f.setsampwidth(2); f.setframerate(48000); random.seed(1)

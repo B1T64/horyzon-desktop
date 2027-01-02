@@ -1,5 +1,6 @@
 # motor: hyprland
 # Lo que necesita que Hyprland dibuje: cómo se ven los paneles, copiar texto y color, el video que te sigue y el bloqueo.
+. pruebas/encerrado.sh || exit 1
 . pruebas/hyprland.sh
 # necesita TESSDATA_PREFIX y los programas de .trabajo/extra si no están instalados
 for e in .trabajo/extra ../extra; do [ -d $e ] && { export TESSDATA_PREFIX=$PWD/$e/usr/share/tesseract-ocr/5/tessdata PATH=$PATH:$PWD/$e/usr/bin; break; }; done

@@ -1,4 +1,5 @@
 # antes: . pruebas/sonido.sh
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 # SPDX-License-Identifier: GPL-3.0-only
 # Un parlante y un micrófono que aparecen y desaparecen de golpe (enchufar, desenchufar, reiniciar el servicio): la barra tiene que seguir viva.

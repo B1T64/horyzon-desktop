@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Instalar y actualizar con obtener.sh cuando algo sale mal: cortes, una versión que no compila, otro contenido en el origen. Con un proyecto y un sudo de mentira: no instala nada.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 es() { if [[ $2 == "$3" ]]; then echo "bien  $1: $2"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 F=$T/obtener; rm -rf "$F"; mkdir -p "$F/bin" "$F/casa" "$F/origen/datos"; O=$F/origen D=$F/casa/.local/share/horyzon-desktop

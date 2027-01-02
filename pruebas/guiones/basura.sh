@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Pedidos rotos al socket del motor: tiene que ignorarlos y seguir vivo. No manda los que apagan, cierran o lanzan cosas.
+. pruebas/encerrado.sh || exit 1
 A=$(motor); echo "motor: $A"
 python3 - "$R/horyzon-$N.sock" <<'P'
 import glob,json,random,socket,sys,time

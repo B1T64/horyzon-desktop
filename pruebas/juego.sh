@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Un juego de mentira a pantalla completa (Wayland y X11): nada aparece encima ni le saca el teclado, los avisos se guardan, la pantalla no se bloquea sola y al salir vuelve todo.
 # Para no esperar, los minutos de bloqueo se cuentan como segundos.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 si() { if [[ $2 == $3 ]]; then echo "bien  $1"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 hasta() { local i d; for i in $(seq 40); do d=$(eval "$2"); [[ $d == $3 ]] && break; sleep .15; done; si "$1" "$d" "$3"; }

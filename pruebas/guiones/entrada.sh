@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: mkdir -p "$T/config/horyzon"; echo 'input { keyboard { xkb { layout "de"; }; }; }' > "$T/config/horyzon/pc.kdl"
 # Mouse y teclado desde Ajustes. Qué teclado quedó lo dice niri; del mouse se mira lo escrito y que niri lo acepte: en la pantalla de mentira no hay uno de verdad.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 es() { local d; for i in $(seq 40); do d=$(eval "$2"); [[ $d == "$3" ]] && break; sleep .15; done; if [[ $d == "$3" ]]; then echo "bien  $1: $d"; else echo "MAL   $1: «$d» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 teclado() { niri msg -j keyboard-layouts | python3 -c 'import json,sys; k=json.load(sys.stdin); print(k["names"][k["current_idx"]])'; }

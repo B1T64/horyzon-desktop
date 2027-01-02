@@ -1,5 +1,6 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Llevar ventanas de un grupo a otro arrastrando íconos en la barra, ordenar por tipo, deshacer, y volver a abrir lo cerrado.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 sleep .6; ventana brave-browser N; sleep .4; ventana steam J; sleep .4; ventana com.anthropic.Claude P; sleep .4; ventana org.gnome.Ptyxis T; sleep 1
 lleva $(icono 1 2 4 0) 26 $(($(icono 1 4 4 0)+30)) 26; espero "arrastrar un ícono al vacío: grupo nuevo" "J:2 N:1 P:1 T:1\* | 1 *"; sleep .5; foto 1-dos

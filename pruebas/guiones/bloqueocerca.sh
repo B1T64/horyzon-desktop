@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Con la pantalla bloqueada la cámara no se acerca, no se mueve ni deja ver nada, aunque ya estuviera cerca o a medio arrastrar.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 S() { WAYLAND_DISPLAY=$H simulador "$@"; }
 con_ctrl_super() { wtype -s 60 -M ctrl -P Control_L -M logo -P Super_L -s $(($1 + 400)) -m logo -p Super_L -m ctrl -p Control_L & local w=$!; sleep .5 ${HORYZON_LENTO:+.5}; shift; "$@"; wait $w; }

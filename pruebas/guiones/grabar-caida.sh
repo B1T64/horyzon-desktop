@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Si la interfaz muere grabando, la grabación se corta y el archivo queda sano.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 command -v wf-recorder > /dev/null || { echo "SALTEADO: falta wf-recorder"; exit 77; }
 si() { [ "$2" = "$3" ] && echo "bien  $1" || { echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); }; }

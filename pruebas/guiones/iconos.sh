@@ -1,6 +1,7 @@
 # antes: . pruebas/sonido.sh
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Cada ícono de la barra abre lo suyo, y ninguno te manda a otro panel.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 panel() { niri msg -j layers | python3 -c "
 import json,sys; print(' '.join(sorted(c['namespace'].removeprefix('horyzon-') for c in json.load(sys.stdin) if c['layer']=='Overlay' and c['namespace'].startswith('horyzon-'))))"; }

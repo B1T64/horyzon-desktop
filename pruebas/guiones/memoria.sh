@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # a mano: necesita el grupo de memoria que le da pruebas/memoria.sh
 # Aviso de poca memoria. La presión es de verdad, pero de un grupo propio con tope de 300 MB: la PC no se entera. Cuánta queda es de mentira.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 [ -n "$HORYZON_PRESION" ] || { echo "salteado: va con pruebas/memoria.sh"; echo "fallas: 0"; return; }
 python3 -c "import ctypes,time; ctypes.CDLL(None).prctl(15,b'gordo'); b=bytearray(b'x')*(150<<20); time.sleep(70)" & G=$!

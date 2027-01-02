@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Chaos testing: mientras alguien usa el escritorio, se rompen cosas al azar durante SEGUNDOS, también varias a la vez. Mientras dura puede fallar
 # lo que sea menos perder las ventanas o la sesión; al parar, todo tiene que volver solo. La misma SEMILLA repite las elecciones, no los tiempos.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/alazar.sh
 SEMILLA=${SEMILLA:-1}; RANDOM=$SEMILLA; echo "semilla $SEMILLA"; L=${HORYZON_LENTO:-1}

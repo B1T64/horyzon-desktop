@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"; rm -rf "$T/rapida"; mkdir -p "$T/rapida"; cp -r interfaz "$T/rapida/"; for d in fondo datos bin; do ln -sfn "$PWD/$d" "$T/rapida/$d"; done; sed -i 's/msQueda: 6000/msQueda: 2500/' "$T/rapida/interfaz/pantalla/Salida.qml"; export HORYZON_INTERFAZ=$T/rapida/interfaz
 # La primera vez en pantalla completa se dice cómo salir; después, nunca más. Y la tecla que dice tiene que servir.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 capa() { niri msg -j layers | grep -c "horyzon-salida"; }
 hasta() { local d; for i in $(seq 40); do d=$($2); [ "$d" = "$3" ] && break; sleep .15; done; if [ "$d" = "$3" ]; then echo "bien  $1"; else echo "MAL   $1: $d (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }

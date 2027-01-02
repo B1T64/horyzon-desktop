@@ -3,6 +3,7 @@
 # antes: export HORYZON_LIBRE=600
 # SPDX-License-Identifier: GPL-3.0-only
 # Con el disco lleno nada de lo guardado se rompe, y lo que no se pudo guardar se dice: notas, ajustes, videos y capturas.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 export PATH=$PATH:$PWD/.trabajo/extra/usr/bin
 es() { if [[ $2 == $3 ]]; then echo "bien  $1"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }

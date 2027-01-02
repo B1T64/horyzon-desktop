@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Los avisos no se pierden si se cae la interfaz: quedan en la carpeta de la sesión, solo para el usuario, hasta 50, y "Vaciar" los borra de ahí también.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 es() { if [[ $2 == "$3" ]]; then echo "bien  $1: $2"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 A=$R/horyzon-avisos-$N

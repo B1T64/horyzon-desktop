@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"; python3 pruebas/red_falsa.py > "$T/red.txt" 2>&1 & python3 pruebas/bluetooth_falso.py > "$T/azul.txt" 2>&1 & sleep .8
 # Wifi y bluetooth de mentira desde el panel de control: ver redes, conectar, equivocarse de clave, apagar y prender, buscar y vincular.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 # Espera a que al servicio de mentira le llegue un pedido nuevo: pidio "qué se prueba" archivo "renglón".
 declare -A vistos

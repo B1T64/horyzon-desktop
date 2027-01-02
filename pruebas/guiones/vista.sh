@@ -1,5 +1,6 @@
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # La vista de escritorios y las ventanas, con el mouse y el teclado, como se usan.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 sleep .6; ventana brave-browser A; sleep .4; ventana org.gnome.Nautilus B; sleep .4; espero "dos ventanas" "A:1 B:1\* | 1 | de 2, vista false"
 super; espero "Súper abre la vista" "*vista true"; sleep .7; foto 0-vista

@@ -192,14 +192,14 @@ jobs:
           - { grupo: 1, guiones: p1 bateria reabrir vista nombres programas bienvenida angosta muchas }
           - { grupo: 2, guiones: p2 mismaapp juegow bloqueocerca bloqueocambia bloqueolanzado romper pantalla avisobotones }
           - { grupo: 3, guiones: p3 p7 herramientas basura minimo horizonte avisabloqueo clicderecho valores signos }
-          - { grupo: 4, guiones: p4 p6 permiso sincaida monitoresdos haylento rotos }
+          - { grupo: 4, guiones: p4 p6 permiso sincaida monitoresdos haylento rotos teclas salida }
           - { grupo: 5, guiones: p5 bloqueo comodidad captura cerrar azar dobleclic arrepentirse despertar }
           - { grupo: 6, guiones: ajustes extras novedades completa plantillas hondo culpable complementos }
           - { grupo: 7, guiones: clima grupos espiral catalogo corte juegox todos }
           - { grupo: 8, guiones: rayas iconos fondo escritorios inactiva sinred caos bloqueomonitores lleno teclaya }
           - { grupo: 9, guiones: musica botones acercar editar dormir actualizar avisos noresponde dibujos internet resolucion }
           - { grupo: 10, hilo: basic, guiones: guardar aparatos bandeja monitores cerrarventana solo partes pantallaver entrada tactil }
-          - { grupo: 11, guiones: piezas piezas2 piezas3 piezasclic piezasver }
+          - { grupo: 11, guiones: piezas piezas2 piezas3 piezasclic piezasver sinbordes mudanza }
           - { grupo: instalado, guiones: instalado gasto }
           - { grupo: hyprland, vkms: "1", guiones: hypr hyprvista avisabloqueohypr, permisos: "--device /dev/dri -v /run/udev:/run/udev:ro --cap-add SYS_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined" }
     steps:

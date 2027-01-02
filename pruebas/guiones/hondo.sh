@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Pedidos con miles de niveles, uno adentro del otro: el motor los saltea y sigue.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0; antes=$(motor)
 python3 -I - "$R/horyzon-$N.sock" <<'P'
 import socket, sys, time

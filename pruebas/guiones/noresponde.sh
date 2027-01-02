@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Ventanas que no se cierran: a los 5 segundos sale un aviso con Forzar y Esperar, solo si el programa está colgado.
 # Uno que pregunta si guardar no cuenta. Nada se fuerza solo, y en X11 se cierra el programa de esa ventana y ningún otro.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 hay() { niri msg -j windows | python3 -c "import json,sys; print(*sorted(w['title'] for w in json.load(sys.stdin)))"; }
 id() { niri msg -j windows | python3 -c "import json,sys; print(next((w['id'] for w in json.load(sys.stdin) if w['title']==sys.argv[1]),''))" "$1"; }

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # El catálogo muestra cada pieza antes de ponerla. Mirarlas no guarda nada, y al cerrarlo no queda ninguna.
 # antes: PUERTO=$((18000+$$%2000)); export HORYZON_RED=http://127.0.0.1:$PUERTO; echo $PUERTO > "$T/puerto"
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 . pruebas/piezas.sh
 poner '{"clima":{"nombre":"Buenos Aires","lat":-34.6,"lon":-58.4},"sueltas":[{"id":"agua","x":0.9,"y":0.9}]}'

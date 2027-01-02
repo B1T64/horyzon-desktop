@@ -1,4 +1,5 @@
 # texto, color, imágenes copiadas y grabación
+. pruebas/encerrado.sh || exit 1
 python3 -c "
 from PIL import Image, ImageDraw, ImageFont
 i=Image.new('RGB',(900,300),'#1e1e2e'); d=ImageDraw.Draw(i); f=ImageFont.truetype('/usr/share/fonts/truetype/ubuntu/UbuntuSans[wdth,wght].ttf',22)

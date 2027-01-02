@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Para los guiones de dos monitores: uno de 1920x1080 y a su derecha otro de 1920x1280 al 150 % (se ve de 1280x853).
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 simulador quieto > /dev/null 2>&1 & # acá el mouse y el teclado entran directo: uno queda siempre conectado, y al irse el otro no suelta las teclas
 si() { if [[ $2 == $3 ]]; then echo "bien  $1"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }

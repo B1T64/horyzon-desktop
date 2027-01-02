@@ -2,6 +2,7 @@
 # niri: pruebas/monitores/lanzar
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"; export HORYZON_EXTENSION=3200x1080; python3 -I pruebas/login_falso.py "$R/horyzon-bloqueado-$N" > "$T/login.log" 2>&1 & LO=$!; sleep .5
 # La pantalla bloqueada, al enchufar y sacar monitores, dormir sin ninguno y cerrarse la interfaz: no se ve nada de atrás y siempre hay dónde poner la contraseña.
+. pruebas/encerrado.sh || exit 1
 . pruebas/monitores/comun.sh
 # Magenta puro: solo lo tiene la ventana. Cuántos puntos se ven de ese color en cada monitor.
 cuenta() { python3 -I -c "

@@ -5,6 +5,7 @@
 # antes: limpias; trae dolar; trae euro lua; trae brecha py
 # antes: python3 -c "import json; f='$T/ajustes.json'; a=json.load(open(f)); a['barra']={'borde':'arriba','lejos':8,'izquierda':[],'medio':['hora'],'derecha':['otro:dolar']}; json.dump(a,open(f,'w'))"
 # Piezas de la barra hechas por otros: el permiso, el dólar de ejemplo, y las que se cuelgan, se caen, inundan y mandan HTML.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh; . pruebas/otras.sh
 quien() { pgrep -fx "(/bin/sh )?$T/estado/horyzon/complementos/$1/$1" | head -1; }
 pieza() { local d=$T/datos/horyzon/complementos/$1; mkdir -p "$d"; printf '{"api":1,"nombre":"%s","icono":"%s","programa":"%s"}' "$2" "$3" "$1" > "$d/pieza.json"; { echo '#!/bin/sh'; cat; } > "$d/$1"; chmod +x "$d/$1"; }

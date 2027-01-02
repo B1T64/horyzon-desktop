@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Arrastrar y arrepentirse: Escape con algo en la mano, soltar afuera, soltar donde estaba. Nada tiene que moverse ni quedar colgado.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 capa() { niri msg -j layers | grep -c "\"horyzon-$1\""; }
 guardado() { python3 -c "

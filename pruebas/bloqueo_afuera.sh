@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Lo usan avisabloqueo y avisabloqueohypr, con el logind de mentira.
+. pruebas/encerrado.sh || exit 1
 FALLAS=0
 es() { if [[ $2 == "$3" ]]; then echo "bien  $1: $2"; else echo "MAL   $1: «$2» (esperaba «$3»)"; FALLAS=$((FALLAS+1)); fi; }
 # Lo mismo que pide "loginctl lock-session", que en un contenedor sin systemd se niega a andar.

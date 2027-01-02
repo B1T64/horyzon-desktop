@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"; for p in uno:calculator dos:text-editor lento:web-browser; do n=${p%:*}; printf '[Desktop Entry]\nType=Application\nName=%s\nIcon=%s\nExec=sh -c "[ %s = lento ] \&\& sleep 2; exec foot -a %s -T %s sleep 90"\n' $n ${p#*:} $n $n $n > "$T/datos/applications/$n.desktop"; done
 # Los programas de un grupo con nombre: recordarlos, abrir los que faltan sin repetir, y que lleguen al grupo aunque estés en otro.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 # Lo abierto en cada espacio: "Proyecto:dos,uno 2:otro"
 hay() { python3 -c "

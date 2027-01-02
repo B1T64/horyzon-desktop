@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # antes: sed -i '0,/^input {/s//input {\n mod-key-nested "Super"\n/' "$T/niri.kdl"
 # Una ventana que no acepta ser chica, como Modrinth: entra igual, dibujada achicada, y no empuja a las otras.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 printf 'import QtQuick\nimport Quickshell\nFloatingWindow { title: "M"; color: "#c06030"; minimumSize: Qt.size(1100, 700); Rectangle { anchors { right: parent.right; bottom: parent.bottom } width: 60; height: 60; color: "#40c040" } }\n' > "$T/minima.qml"
 # Con el mismo Quickshell que la barra, esté instalado o en .trabajo.

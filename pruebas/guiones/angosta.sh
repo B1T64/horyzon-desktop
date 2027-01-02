@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # En una pantalla de 800 de ancho (o un televisor agrandado al doble) los paneles anchos y el cartel de la edición entran enteros.
+. pruebas/encerrado.sh || exit 1
 . pruebas/comun.sh
 es() { if [[ $2 == $3 ]]; then echo "bien  $1"; else echo "MAL   $1: $2 (esperaba $3)"; FALLAS=$((FALLAS+1)); fi; }
 # De qué a qué columna cambió la foto $2 contra la $1, entre las filas $3 y $4.
