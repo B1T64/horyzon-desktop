@@ -15,7 +15,9 @@ Panel {
         property int elegido: 0
         readonly property var resultados: Moneda.sumar(entrada.text, Motor.resultados)
         padding: 10
-        spacing: 6
+        readonly property int renglon: 48
+        readonly property int letra: 18 // lo que se escribe: es lo que hay que ver
+        spacing: Tema.juntas
         focus: true
         function usar(i: int): void {
             const r = resultados[i];
@@ -38,10 +40,10 @@ Panel {
         onConTecladoChanged: if (conTeclado) Motor.esperando = false
         Component.onDestruction: Motor.esperando = false
         Rectangle {
-            width: raiz.width - 20
-            height: 48
-            radius: 11
-            color: Qt.alpha(Tema.superficie, 0.8)
+            width: raiz.width - 2 * raiz.padding
+            height: raiz.renglon
+            radius: Tema.radioCampo
+            color: Tema.campo
             Simbolo { id: lupa; nombre: "system-search-symbolic"; tinta: Tema.acento; x: 15; anchors.verticalCenter: parent.verticalCenter }
             TextInput {
                 id: entrada
@@ -49,12 +51,12 @@ Panel {
                 color: Tema.texto
                 selectionColor: Tema.acento
                 clip: true
-                font { family: Tema.letra; pixelSize: 18 }
+                font { family: Tema.letra; pixelSize: raiz.letra }
                 onTextChanged: { raiz.elegido = 0; Motor.pedir("buscar", { texto: text }); if (Moneda.entender(text)) Moneda.pedir(); }
                 onAccepted: raiz.usar(raiz.elegido)
                 Keys.onDownPressed: raiz.elegido = Math.min(raiz.elegido + 1, raiz.resultados.length - 1)
                 Keys.onUpPressed: raiz.elegido = Math.max(raiz.elegido - 1, 0)
-                Letra { visible: !entrada.text; text: "Programas, archivos, cuentas, dólares…"; color: Tema.tenue; tamano: 18 }
+                Letra { visible: !entrada.text; text: "Programas, archivos, cuentas, dólares…"; color: Tema.tenue; tamano: raiz.letra }
             }
         }
         Repeater {
@@ -63,15 +65,15 @@ Panel {
                 id: fila
                 required property int index
                 readonly property var modelData: raiz.resultados[index] ?? ({})
-                width: raiz.width - 20
-                height: 48
-                radius: 11
+                width: raiz.width - 2 * raiz.padding
+                height: raiz.renglon
+                radius: Tema.radioCampo
                 color: index === raiz.elegido ? Qt.alpha(Tema.acento, 0.24) : "transparent"
                 Icono { id: dibujo; nombre: fila.modelData.icono; implicitSize: 34; x: 8; anchors.verticalCenter: parent.verticalCenter }
                 Column {
                     anchors { left: dibujo.right; right: parent.right; margins: 12; verticalCenter: parent.verticalCenter }
                     Text { width: parent.width; elide: Text.ElideRight; text: fila.modelData.nombre; textFormat: Text.PlainText; color: fila.modelData.cuenta ? Tema.segundo : Tema.texto; font { family: Tema.letra; pixelSize: fila.modelData.cuenta ? 19 : 15; weight: Font.Medium } }
-                    Text { width: parent.width; elide: Text.ElideRight; visible: text; text: fila.modelData.detalle; textFormat: Text.PlainText; color: Tema.tenue; font { family: Tema.letra; pixelSize: 12 } }
+                    Text { width: parent.width; elide: Text.ElideRight; visible: text; text: fila.modelData.detalle; textFormat: Text.PlainText; color: Tema.tenue; font { family: Tema.letra; pixelSize: Tema.letraChica } }
                 }
                 MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton; onPositionChanged: raiz.elegido = fila.index; onClicked: e => { if (e.button === Qt.LeftButton || !raiz.masCosas(fila.modelData, mapToItem(null, e.x, e.y), fila.QsWindow.window.screen)) raiz.usar(fila.index); } }
             }

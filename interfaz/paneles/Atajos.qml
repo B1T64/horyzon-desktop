@@ -35,7 +35,7 @@ Panel {
             grupos = r.filter(g => g.l.length).map(g => { const c = altos.indexOf(Math.min(...altos)); altos[c] += g.l.length + 2; return Object.assign({ c }, g); });
         }
         FileView { path: Quickshell.shellPath(Motor.niri ? "../niri/horyzon.kdl" : "../hyprland/horyzon.conf"); onLoaded: todo.leer(text()) }
-        Letra { x: 24; y: 24; text: "Atajos"; tamano: 20; fuerte: true }
+        Letra { x: 24; y: 24; text: "Atajos"; tamano: Tema.letraPanel; fuerte: true }
         Campo { id: campo; anchors { right: parent.right; top: parent.top; margins: 18 } width: 320; vacio: "Buscar un atajo"; Component.onCompleted: entrada.forceActiveFocus() }
         Flickable {
             anchors { fill: parent; topMargin: 76; leftMargin: 24; rightMargin: 24; bottomMargin: 16 }
@@ -58,7 +58,7 @@ Panel {
                                 readonly property var lista: modelData.l.filter(a => !todo.busca || Catalogo.llano(a.t + " " + a.k.join(" ")).includes(todo.busca))
                                 visible: lista.length > 0
                                 spacing: 3
-                                Letra { text: grupo.modelData.n.toUpperCase(); tamano: 12; fuerte: true; color: Tema.acento; bottomPadding: 6 }
+                                Seccion { text: grupo.modelData.n.toUpperCase(); bottomPadding: 6 }
                                 Repeater {
                                     model: grupo.lista
                                     Item {
@@ -72,7 +72,7 @@ Panel {
                                             spacing: 4
                                             Repeater {
                                                 model: uno.modelData.k
-                                                Rectangle { required property string modelData; width: Math.max(26, letra.implicitWidth + 14); height: 24; radius: 6; color: Tema.superficie; border { width: 1; color: Tema.borde } Letra { id: letra; anchors.centerIn: parent; text: parent.modelData; tamano: 12 } }
+                                                Rectangle { required property string modelData; width: Math.max(26, letra.implicitWidth + 14); height: 24; radius: 6; color: Tema.superficie; border { width: 1; color: Tema.borde } Letra { id: letra; anchors.centerIn: parent; text: parent.modelData; tamano: Tema.letraChica } }
                                             }
                                         }
                                     }

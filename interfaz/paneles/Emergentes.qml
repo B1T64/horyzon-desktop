@@ -9,7 +9,7 @@ LazyLoader {
     active: Avisos.emergentes.length > 0
     PanelWindow {
         anchors { top: true; right: true }
-        margins { top: 8; right: 12 }
+        margins { top: 8; right: Diseno.margen }
         implicitWidth: 380
         implicitHeight: columna.implicitHeight
         color: "transparent"
@@ -31,7 +31,7 @@ LazyLoader {
                     width: columna.width
                     onCerrado: modelData.dismiss()
                     Mover on x { from: 120; to: 0; tipo: "abrir" }
-                    Timer { interval: globo.modelData.expireTimeout > 0 ? globo.modelData.expireTimeout : 6000; running: !globo.encima && globo.modelData.urgency !== 2; onTriggered: Avisos.sacar(globo.modelData) }
+                    Timer { interval: globo.modelData.expireTimeout > 0 ? globo.modelData.expireTimeout : Avisos.msComun; running: !globo.encima && globo.modelData.urgency !== 2; onTriggered: Avisos.sacar(globo.modelData) }
                 }
             }
         }
