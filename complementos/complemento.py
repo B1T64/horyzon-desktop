@@ -26,6 +26,39 @@ def probar(hacer, *con):
         return {"listo": True}
 
 
+def corto(texto, letras=24):
+    """Para que un nombre largo no empuje a las demás piezas."""
+    return texto if len(texto) <= letras else texto[: letras - 1].rstrip() + "…"
+
+
+def recorrer(leer, ver, vacio):
+    """Para mostrar una lista de a una cosa: un clic o la rueda pasa a la que sigue.
+
+    leer(direccion, texto) da la lista, ver(cosa) una muestra, y vacio es la muestra de cuando no hay ninguna.
+    """
+    cosas, cual = [], 0
+
+    def mostrar():
+        if not cosas:
+            return vacio
+        m = ver(cosas[cual])
+        if len(cosas) > 1:
+            m["mostrar"]["ayuda"] += f" ({cual + 1} de {len(cosas)})"
+        return m
+
+    def dato(direccion, texto):
+        nonlocal cosas, cual
+        cosas, cual = leer(direccion, texto), 0
+        return mostrar()
+
+    def clic(boton):
+        nonlocal cual
+        cual = (cual + (-1 if boton == "arriba" else 1)) % max(len(cosas), 1)
+        return mostrar()
+
+    correr(dato, clic)
+
+
 def correr(dato=None, clic=None, rato=None, sonido=None):
     """Atiende hasta que Horyzon la cierra; entre un pedido y otro duerme.
 

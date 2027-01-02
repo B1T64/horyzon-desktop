@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "nombre": "Precio de un juego",
+  "icono": "applications-games-symbolic",
+  "programa": "precio.py",
+  "internet": [
+    "https://www.cheapshark.com/api/1.0/deals?storeID=1&steamAppID=413150"
+  ],
+  "cadaMinutos": 360
+}

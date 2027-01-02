@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "nombre": "Plazo fijo",
+  "icono": "money-symbolic",
+  "programa": "plazofijo.py",
+  "internet": [
+    "https://api.argentinadatos.com/v1/finanzas/tasas/plazoFijo"
+  ],
+  "cadaMinutos": 720
+}

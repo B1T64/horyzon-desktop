@@ -67,6 +67,16 @@ Las que miran algo en internet, todas en Python. No piden cuenta ni clave, y cad
 | `gratis/` | qué juego de PC regalan en Epic o Steam; con la rueda, los demás | gamerpower.com |
 | `bitcoin/` | el precio y la línea de la semana | coingecko.com |
 | `caidas/` | si se cae Discord, Epic, GitHub o Claude | la página de estado de cada uno. Sirve cualquiera hecha con Statuspage |
+| `temblores/` | los del último día en Argentina y Chile | earthquake.usgs.gov, dominio público. Solo los que registra Estados Unidos: los chicos no están |
+| `ofertas/` | juegos de Steam buenos y rebajados | cheapshark.com, con precios de Estados Unidos |
+| `precio/` | cuánto sale un juego en Steam, con color si bajó | lo mismo. Cambiá `steamAppID` en `pieza.json` por el número del tuyo |
+| `cohetes/` | cuánto falta para el próximo lanzamiento | thespacedevs.com |
+| `uv/` | cuánto quema el sol ahora y a qué hora cuidarse | open-meteo.com, gratis si no es para vender. Viene con Buenos Aires |
+| `titulares/` | noticias del mundo en castellano | es.globalvoices.org, con licencia CC BY |
+| `plazofijo/` | qué banco paga más, sin ser cliente | argentinadatos.com, con datos del Banco Central |
+| `solar/` | si hay tormenta solar, para radioaficionados y auroras | swpc.noaa.gov, dominio público |
+
+Con un clic o la rueda se pasa al que sigue, en las que tienen varios. Antes de sumar un sitio, fijate que permita usarlo desde un programa: muchos diarios no dejan, y por eso no están.
 
 Encerrada, una pieza no sabe en qué zona horaria está la PC: ve la hora UTC, tres más que en Argentina.
 
