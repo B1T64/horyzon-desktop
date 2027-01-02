@@ -23,4 +23,7 @@ niri msg action focus-workspace Trabajo; panel; foto 5-vacio; pulsa 100 100; sle
 niri msg action unset-workspace-name Trabajo; sleep .6; hasta "sin nombre, lo recordado queda guardado" guardado "Trabajo:dos,lento,uno"; niri msg action set-workspace-name Trabajo
 mv "$T/datos/applications/dos.desktop" "$T/dos.desktop"; kill $(interfaz); for i in $(seq 50); do [ -n "$(interfaz)" ] && break; sleep .1; done; sleep 2
 panel; pulsa 100 180; sleep .8; foto 6-desinstalado; hasta "el que falta instalar no traba a los demás" hay "Trabajo:lento,uno 2:otro"; hasta "y se saca de la lista" guardado "Trabajo:lento,uno"
+# Un nombre que JavaScript ya usa para otra cosa: se recuerda igual que cualquiera.
+niri msg action unset-workspace-name Trabajo; niri msg action set-workspace-name constructor; sleep .6; panel; foto 7-constructor; pulsa 100 427; hasta "un grupo que se llama constructor" guardado "Trabajo:lento,uno constructor:lento,uno"; wtype -k Escape
+hasta "sin errores en la interfaz" "grep -c 'TypeError\|ReferenceError' '$T/interfaz.log'" 0
 echo "fallas: $FALLAS"

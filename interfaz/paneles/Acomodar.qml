@@ -95,7 +95,7 @@ Panel {
             id: suyos
             readonly property var faltan: Nombres.faltan(nombre.grupo)
             readonly property var hay: Nombres.actuales(nombre.grupo)
-            readonly property bool distintos: hay.length > 0 && JSON.stringify(hay.map(x => x.id).sort()) !== JSON.stringify((Nombres.programas[nombre.grupo?.nombre] ?? []).map(x => x.id).sort())
+            readonly property bool distintos: hay.length > 0 && JSON.stringify(hay.map(x => x.id).sort()) !== JSON.stringify(Nombres.suyos(nombre.grupo?.nombre ?? "").map(x => x.id).sort())
             component Programas: Boton {
                 property string rotulo
                 property var lista

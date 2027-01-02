@@ -12,6 +12,7 @@ Singleton {
     property var probado: null
     property var antes: ({}) // espacio -> nombre, para que al cambiarlo los programas vayan con él
     readonly property var programas: Motor.ajustes.programas ?? ({}) // nombre -> [{ id, icono }]
+    function suyos(nombre: string): var { const l = programas[nombre]; return Array.isArray(l) ? l : []; } // un grupo llamado "constructor" daría una función
     function suyas(grupo: var): var { // un programa minimizado también cuenta como abierto
         return Motor.ventanas.filter(v => v.aplicacion && (v.escritorio === grupo?.id || v.escondida)).sort((a, b) => a.orden - b.orden);
     }
@@ -20,7 +21,7 @@ Singleton {
         for (const v of suyas(grupo)) if (!v.escondida && !v.pegada && !r.some(x => x.id === v.aplicacion)) r.push({ id: v.aplicacion, icono: v.icono });
         return r;
     }
-    function faltan(grupo: var): var { const hay = suyas(grupo); return (programas[grupo?.nombre] ?? []).filter(x => !hay.some(v => v.aplicacion === x.id)); }
+    function faltan(grupo: var): var { const hay = suyas(grupo); return suyos(grupo?.nombre ?? "").filter(x => !hay.some(v => v.aplicacion === x.id)); }
     function recordar(grupo: var): void { Motor.ajustar({ programas: { [grupo.nombre]: actuales(grupo) } }); }
     function abrir(grupo: var): void { Motor.pedir("abrirGrupo", { id: grupo.id, programas: faltan(grupo).map(x => x.id) }); }
     function poner(id: int, nombre: string): void { repuestos = true; Motor.pedir("nombrar", { id, nombre: nombre.trim() }); }
@@ -37,7 +38,7 @@ Singleton {
         for (const e of Motor.escritorios) {
             const de = antes[e.id];
             ahora[e.id] = e.nombre;
-            if (de && e.nombre && de !== e.nombre && programas[de]) { mudar[de] = null; mudar[e.nombre] = programas[de]; } // sin nombre quedan guardados, por si vuelve
+            if (de && e.nombre && de !== e.nombre && suyos(de).length) { mudar[de] = null; mudar[e.nombre] = suyos(de); } // sin nombre quedan guardados, por si vuelve
         }
         antes = ahora;
         if (Object.keys(mudar).length) Motor.ajustar({ programas: mudar });
