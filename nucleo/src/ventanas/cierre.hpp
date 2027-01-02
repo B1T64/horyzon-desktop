@@ -34,14 +34,15 @@ public:
     bool forzar(int proceso);               // uno que se avisó; false si ya contesta o terminó
     bool forzarVentana(Id v);               // sin aviso previo, el programa de esa ventana; false si no se puede
     // Va por título: el traductor solo habla de las que se pidió cerrar, así que otra con el mismo título se confunde únicamente si se pide cerrarla en ese instante.
-    void esperarX11(std::string titulo, Reloj::time_point ahora); // esa ventana se va a cerrar: cuando el traductor diga de qué proceso es, se lo fuerza
+    void esperarX11(const Ventana &v, Reloj::time_point ahora); // esa ventana se va a cerrar: cuando el traductor diga de qué proceso es, se lo fuerza
     std::optional<Reloj::time_point> pendiente() const;
-    bool seVencio(Reloj::time_point ahora); // el traductor no dijo nada: es el del sistema, sin los arreglos
+    // El traductor no dijo nada (es el del sistema, sin los arreglos) y la ventana sigue ahí. Si se cerró, no hay nada que avisar.
+    bool seVencio(Reloj::time_point ahora);
 private:
     Forzable *ficha(int proceso);
     void olvidar(); // los que terminaron; va antes de anotar otro, que puede heredar el número
     void colgada(int proceso, const std::string &titulo, const std::string &app);
-    struct Espera { std::string titulo; Reloj::time_point hasta; };
+    struct Espera { Id ventana; std::string titulo; Reloj::time_point hasta; };
     Estado &estado_;
     NoContesta noContesta_;
     // La ficha se toma al ver la ventana o al pedirle el cierre, no al forzar: un número puede pasar a otro programa en el medio.

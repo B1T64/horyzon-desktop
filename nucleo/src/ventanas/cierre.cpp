@@ -109,11 +109,12 @@ bool Cierre::forzarVentana(Id v) {
     return f != programas_.end() && f->second.forzar();
 }
 
-void Cierre::esperarX11(std::string titulo, Reloj::time_point ahora) { espera_ = Espera{std::move(titulo), ahora + esperaTraductor}; }
+void Cierre::esperarX11(const Ventana &v, Reloj::time_point ahora) { espera_ = Espera{v.id, v.titulo, ahora + esperaTraductor}; }
 std::optional<Cierre::Reloj::time_point> Cierre::pendiente() const { return espera_ ? std::optional(espera_->hasta) : std::nullopt; }
 bool Cierre::seVencio(Reloj::time_point ahora) {
     if (!espera_ || ahora < espera_->hasta) return false;
+    const Id ventana = espera_->ventana;
     espera_.reset();
-    return true;
+    return estado_.ventanas.contains(ventana);
 }
 }

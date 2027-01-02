@@ -90,16 +90,20 @@ TEST_CASE("cierre: en X11 se fuerza solo el programa de esa ventana") {
     CHECK(esTraductor(traductor.p)); CHECK_FALSE(esTraductor(a.p));
     SECTION("sin pedirlo, que se cierre una no fuerza nada") { m.x11("closing", a.p, "Uno"); CHECK_FALSE(a.termino()); }
     SECTION("la pedida, y una sola vez") {
-        m.c.esperarX11("Dos con espacios", m.ahora);
+        m.c.esperarX11(m.e.ventanas.at(2), m.ahora);
         m.x11("closing", a.p, "Uno"); CHECK_FALSE(a.termino());
         m.x11("closing", b.p, "Dos con espacios"); CHECK(b.termino());
         m.x11("closing", a.p, "Dos con espacios"); CHECK_FALSE(a.termino());
         CHECK_FALSE(m.c.pendiente());
     }
     SECTION("si el traductor no dice nada, se avisa y se deja de esperar") {
-        m.c.esperarX11("Uno", m.ahora); CHECK_FALSE(m.c.seVencio(m.ahora));
+        m.c.esperarX11(m.e.ventanas.at(1), m.ahora); CHECK_FALSE(m.c.seVencio(m.ahora));
         m.ahora += 2s; m.x11("closing", a.p, "Uno"); CHECK_FALSE(a.termino());
         CHECK(m.c.seVencio(m.ahora)); CHECK_FALSE(m.c.seVencio(m.ahora));
+    }
+    SECTION("si el traductor no dice nada pero la ventana se cerró, no se avisa") { // las que no aceptan el pedido se cierran sin decir de quién son
+        m.c.esperarX11(m.e.ventanas.at(1), m.ahora); m.e.ventanas.erase(1);
+        m.ahora += 2s; CHECK_FALSE(m.c.seVencio(m.ahora)); CHECK_FALSE(m.c.pendiente());
     }
     SECTION("la que no contesta") {
         m.x11("closing", a.p, "Uno"); m.x11("unresponsive", a.p, "Uno");

@@ -125,7 +125,7 @@ void Motor::forzar(const json &p) { // por ventana, o por el proceso que se avis
     if (i == estado_.ventanas.end()) return;
     if (!esTraductor(i->second.proceso)) { if (!cierre_.forzarVentana(i->first)) noSePuedeForzar(); return; }
     // Las ventanas X11 figuran todas con el proceso del traductor. El verdadero lo dice él cuando se le pide cerrar esa.
-    cierre_.esperarX11(i->second.titulo, Reloj::now());
+    cierre_.esperarX11(i->second, Reloj::now());
     ordenar(ordenes::cerrar(i->first));
 }
 void Motor::noSePuedeForzar() { decir({{"tipo", "nota"}, {"titulo", "No se puede forzar"}, {"texto", "No se sabe de qué programa es la ventana, o es parte del escritorio"}, {"icono", "dialog-warning"}}); }
