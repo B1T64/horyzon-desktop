@@ -63,7 +63,9 @@ hasta "la que cambió no corre sin preguntar" "corre html" 0; hasta "las demás 
 hasta "al arrancar no vuelve a pedir un permiso ya dado" "capa complemento" 0
 
 # Un sitio de nombre larguísimo se tiene que ver entero: el dueño de verdad es lo último.
-pieza larga Larga list-add-symbolic <<< 'read x'
+pieza larga Larga list-add-symbolic <<'P'
+read x; echo '{"hola":1}'; read x
+P
 python3 -c "import json,sys; f=sys.argv[1]; j=json.load(open(f)); j['internet']=['https://dolarapi.com.'+'a'*60+'.'+'b'*40+'.otro.com/v1']; json.dump(j,open(f,'w'))" "$T/datos/horyzon/complementos/larga/pieza.json"
 barra '"otro:larga"'; hasta "pregunta por la del sitio largo" "capa complemento" 1; sleep .5; foto 10-largo
 permite; hasta "y era la tarjeta de esa" "corre larga" 1
