@@ -18,9 +18,10 @@ Para **Ubuntu 26.04**, **Linux Mint 27** o **Arch Linux**, de 64 bits. Abrí una
 curl -fsSL https://raw.githubusercontent.com/B1T64/horyzon-desktop/main/obtener.sh | bash
 ```
 
-Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Niri**: en Ubuntu, con la rueda de abajo a la derecha; en Mint, con el ícono a la derecha de tu nombre; en Arch depende de tu pantalla de ingreso, y si no tenés ninguna, escribí `niri-session` en la consola. Tu escritorio de siempre queda en esa misma lista.
+Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Horyzon**: en Ubuntu, con la rueda de abajo a la derecha; en Mint, con el ícono a la derecha de tu nombre; en Arch depende de tu pantalla de ingreso, y si no tenés ninguna, escribí `niri-session` en la consola. Tu escritorio de siempre queda en esa misma lista, y también **Niri**, que abre lo mismo y sirve de salida si algo falla.
 
-- El mismo comando lo actualiza a la última versión publicada; lo nuevo se ve al volver a entrar. `horyzon version` dice cuál tenés, y [CAMBIOS.md](CAMBIOS.md) qué trajo cada una. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
+- El mismo comando lo actualiza a la última versión publicada; lo nuevo se ve al volver a entrar. `horyzon version` dice cuál tenés, y [CAMBIOS.md](CAMBIOS.md) qué trajo cada una. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan; pide la contraseña solo para sacar «Horyzon» de la pantalla de ingreso, y si no la ponés te dice qué falta).
+- Si ya lo usabas, la PC sigue entrando por Niri hasta que elijas **Horyzon** una vez. Es el mismo escritorio: cambia el nombre de la lista.
 - Si la versión nueva no compila, queda la que andaba. Para volver a la anterior, sin internet: `~/.local/share/horyzon-desktop/obtener.sh volver`. Vuelve el código de Horyzon y se compila de nuevo; niri, Quickshell y los demás paquetes no cambian de versión.
 - Para probar lo que todavía no se publicó: bajá `obtener.sh` y corrélo con `HORYZON_VERSION=main`. Las `-rc` tampoco le llegan a nadie solas.
 - **Qué se probó de verdad:** en Ubuntu se usa todos los días. En Mint y en Arch nadie lo usó todavía con una pantalla: cada cambio se prueba solo, en GitHub, en un sistema recién creado. En Arch se instala, se abre el escritorio, se actualiza y se saca; en Mint, lo mismo sin abrirlo. Mint 22 no: su base no tiene Qt ni niri nuevos.

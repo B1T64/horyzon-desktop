@@ -5,7 +5,7 @@
 # Baja la última versión publicada (la etiqueta vN.N más alta); si no hay ninguna, lo último de main. Otra, para probar: HORYZON_VERSION=main
 # Instala los programas que faltan (datos/paquetes*.txt; en Ubuntu y Mint agrega el PPA de niri y Quickshell), baja el código a ~/.local/share/horyzon-desktop y lo compila.
 # Si la versión nueva no compila, queda la que andaba. Para volver a la anterior, sin internet: ~/.local/share/horyzon-desktop/obtener.sh volver
-# No saca ni cambia el escritorio que ya uses: se elige al iniciar sesión. Dice LISTO o ERROR.
+# No saca ni cambia el escritorio que ya uses: se elige al iniciar sesión, donde agrega «Horyzon». Dice LISTO o ERROR.
 set -euo pipefail
 terminar() { echo "$*" >&2; exit 1; }
 en() { git -C "$destino" "$@" < /dev/null; }
@@ -85,7 +85,7 @@ instalar() {
   [ -z "$tenia" ] || [ "$tenia" = "$(en rev-parse HEAD)" ] || [ "${1:-}" = volver ] || awk '/^## /{n++} n==1' "$destino/CAMBIOS.md" 2> /dev/null || true
   if [ "$familia" = arch ] && [ ! -d "/usr/lib/modules/$(uname -r)" ]; then echo "Se actualizó el núcleo de Linux: reiniciá la PC antes de usarlo."; fi
   if [ -e /etc/systemd/system/display-manager.service ]; then
-    echo "Cerrá sesión y, antes de poner la contraseña, elegí «Niri»: en Ubuntu, con la rueda de abajo a la derecha; en Mint, con el ícono a la derecha de tu nombre."
+    echo "Cerrá sesión y, antes de poner la contraseña, elegí «Horyzon»: en Ubuntu, con la rueda de abajo a la derecha; en Mint, con el ícono a la derecha de tu nombre. Si algo falla, «Niri» sigue en esa lista."
   else echo "Esta PC no tiene pantalla de ingreso: entrá con tu usuario en la consola y escribí niri-session"; fi
   ! en rev-parse -q --verify $anterior > /dev/null || echo "Para volver a la versión anterior: $destino/obtener.sh volver"
   echo "Para sacarlo: $destino/instalar.sh sacar"
@@ -109,5 +109,8 @@ bajar() {
   local lista=paquetes-$familia; [ "$familia" != ubuntu ] || lista=paquetes
   # shellcheck disable=SC2046
   "con_$familia" $(grep -v '^#' "$destino/datos/$lista.txt")
+  # Acá y no al final: la contraseña ya está puesta, y no se pide otra vez después de compilar.
+  local entrada=$destino/datos/horyzon.desktop sesiones=/usr/share/wayland-sessions
+  [ ! -f "$entrada" ] || cmp -s "$entrada" $sesiones/horyzon.desktop || sudo install -Dm644 "$entrada" $sesiones/horyzon.desktop < /dev/null
 }
 instalar "$@"; exit # todo en un renglón: al actualizarse, este archivo cambia mientras corre

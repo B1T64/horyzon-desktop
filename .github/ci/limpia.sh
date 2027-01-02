@@ -25,6 +25,10 @@ if [ -z "${SOLO_INSTALAR:-}" ]; then
   grep -q 'motor de ventanas si, interfaz si' /tmp/salida.txt
   if grep -E 'is not installed|^MAL' /tmp/salida.txt; then exit 1; fi
 fi
+echo "== la entrada en la pantalla de ingreso"; entrada=/usr/share/wayland-sessions/horyzon.desktop
+[ "$(stat -c '%U %a' $entrada)" = "root 644" ]; cmp $entrada "$d/datos/horyzon.desktop"
+# El control no conoce DesktopNames, que es de las pantallas de ingreso: la de niri también la lleva.
+[ -z "$(desktop-file-validate $entrada | grep -v '"DesktopNames"')" ]; command -v "$(sed -n 's/^Exec=//p' $entrada)"
 echo "== la contraseña, con las reglas de este sistema"
 echo persona:prueba | chpasswd; u=$(id -u persona); install -d -m 700 -o persona -g persona "/run/user/$u"
 # Los errores se cuentan acá. Sin systemd no está: se deja como queda después de entrar por primera vez.
@@ -35,4 +39,5 @@ claves "mala prueba"; grep -q 'mala: no entra' /tmp/claves.txt; grep -q 'prueba:
 [ -z "${trabada:-}" ] || { claves "mala mala mala prueba"; grep -q "prueba: no entra .*$trabada" /tmp/claves.txt; }
 echo "== otra vez, para actualizar"; como bash < "$repo/obtener.sh" | tail -1 | grep -qx LISTO
 echo "== sacar"; como "$d/instalar.sh" sacar; [ ! -e /home/persona/.local/bin/horyzon-escritorio ]
+[ ! -e $entrada ]; [ -e "${entrada%/*}/niri.desktop" ]
 echo LISTO
