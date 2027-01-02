@@ -79,7 +79,7 @@ while :; do
   vigilar $p & v=$!
   wait $p; c=$?; callar
   g=$XDG_RUNTIME_DIR/horyzon-grabando-$WAYLAND_DISPLAY; [ -e "$g" ] && kill "$(cat "$g")" 2>/dev/null
-  [ $c = 0 ] && exit 0
+  [ $c = 0 ] && [ ! -e "$marca" ] && exit 0 # con la pantalla bloqueada vuelve siempre: es donde se pone la contraseña
   # ¿Terminó la sesión? Solo si contesta que no hay motor de ventanas (1). Si tarda o no puede contestar, se mira su puerta: irse con la pantalla bloqueada la deja sin dónde poner la contraseña.
   timeout $segundosOrden "${HORYZON_MOTOR:-horyzon}" hay; hay=$?
   [ $hay = 0 ] || { [ $hay != 1 ] && [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; } || exit 0
