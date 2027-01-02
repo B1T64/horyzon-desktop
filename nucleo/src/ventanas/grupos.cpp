@@ -212,12 +212,12 @@ void Grupos::llevar(Id v, std::optional<Id> e) {
     if (e && estado_.ventanas.at(v).escritorio != *e) pedir_(ordenes::mover(v, *e, false));
 }
 
-Grupos::Lista Grupos::comoEstan(const std::set<Id> &quietas) const {
-    const auto *f = estado_.enfocado();
+Grupos::Lista Grupos::comoEstan(const Estado &e, const std::set<Id> &quietas) {
+    const auto *f = e.enfocado();
     std::map<int, std::vector<const Ventana *>> por;
-    for (const auto &[k, v] : estado_.ventanas) {
-        const auto e = estado_.escritorios.find(v.escritorio);
-        if (f && e != estado_.escritorios.end() && e->second.salida == f->salida && e->second.nombre != Estado::cajon && !quietas.contains(k)) por[e->second.indice].push_back(&v);
+    for (const auto &[k, v] : e.ventanas) {
+        const auto en = e.escritorios.find(v.escritorio);
+        if (f && en != e.escritorios.end() && en->second.salida == f->salida && en->second.nombre != Estado::cajon && !quietas.contains(k)) por[en->second.indice].push_back(&v);
     }
     Lista l;
     for (auto &[i, vs] : por) {
@@ -228,22 +228,22 @@ Grupos::Lista Grupos::comoEstan(const std::set<Id> &quietas) const {
     return l;
 }
 
-int Grupos::repartir(const Lista &l) {
+int Grupos::repartir(const Estado &e, const Lista &l) {
     // A cada grupo le toca el escritorio donde ya tiene más ventanas; si no queda ninguno, uno nuevo.
     std::set<Id> tomados;
     std::vector<std::optional<Id>> casa(l.size());
     for (size_t i = 0; i < l.size(); ++i) {
         std::map<Id, int> votos;
-        for (const Id v : l[i]) if (const Id e = estado_.ventanas.at(v).escritorio; !tomados.contains(e)) ++votos[e];
+        for (const Id v : l[i]) if (const Id en = e.ventanas.at(v).escritorio; !tomados.contains(en)) ++votos[en];
         if (const auto m = std::ranges::max_element(votos, {}, [](const auto &x) { return x.second; }); m != votos.end()) tomados.insert(*(casa[i] = m->first));
     }
-    const auto *foco = estado_.ventanaEnfocada();
+    const auto *foco = e.ventanaEnfocada();
     int movidas = 0;
     // NOLINTBEGIN(bugprone-unchecked-optional-access): el return de abajo asegura que todas tienen casa
     for (size_t i = 0; i < l.size(); ++i) {
         if (!casa[i]) casa[i] = vacio();
         if (!casa[i]) return movidas;
-        for (const Id v : l[i]) if (estado_.ventanas.at(v).escritorio != *casa[i]) { pedir_(ordenes::mover(v, *casa[i], false)); ++movidas; }
+        for (const Id v : l[i]) if (e.ventanas.at(v).escritorio != *casa[i]) { pedir_(ordenes::mover(v, *casa[i], false)); ++movidas; }
     }
     for (size_t i = 0; i < l.size(); ++i) pedir_(ordenes::accion("MoveWorkspaceToIndex", {{"index", i + 1}, {"reference", {{"Id", *casa[i]}}}}));
     // NOLINTEND(bugprone-unchecked-optional-access)
@@ -252,22 +252,24 @@ int Grupos::repartir(const Lista &l) {
 }
 
 int Grupos::porTipo(const std::vector<std::string> &orden, const std::function<std::string(const Ventana &)> &tipo, const std::set<Id> &quietas) {
-    const Lista ahora = comoEstan(quietas);
+    const Estado e = ahora();
+    const Lista antes = comoEstan(e, quietas);
     Lista l(orden.size());
-    for (const auto &g : ahora) for (const Id v : g) {
-        const auto i = std::ranges::find(orden, tipo(estado_.ventanas.at(v)));
+    for (const auto &g : antes) for (const Id v : g) {
+        const auto i = std::ranges::find(orden, tipo(e.ventanas.at(v)));
         l[i == orden.end() ? orden.size() - 1 : size_t(i - orden.begin())].push_back(v);
     }
     std::erase_if(l, [](const auto &g) { return g.empty(); });
-    const int n = repartir(l);
-    if (n) antes_ = ahora;
+    const int n = repartir(e, l);
+    if (n) antes_ = antes;
     return n;
 }
 
 bool Grupos::deshacer() {
+    const Estado e = ahora(); // con muchas ventanas, los avisos de lo recién ordenado todavía no llegaron: parecía que no había nada que volver
     Lista l = std::exchange(antes_, {});
-    for (auto &g : l) std::erase_if(g, [&](Id v) { return !estado_.ventanas.contains(v) || estado_.escondida(estado_.ventanas.at(v)); });
+    for (auto &g : l) std::erase_if(g, [&](Id v) { return !e.ventanas.contains(v) || e.escondida(e.ventanas.at(v)); });
     std::erase_if(l, [](const auto &g) { return g.empty(); });
-    return !l.empty() && (repartir(l), true);
+    return !l.empty() && (repartir(e, l), true);
 }
 }

@@ -10,7 +10,7 @@ Row {
     Letra { visible: Cuenta.falta > 0; leftPadding: 6; anchors.verticalCenter: parent.verticalCenter; text: "Faltan " + Cuenta.texto; fuerte: true }
     Repeater {
         model: Cuenta.falta > 0 ? [5] : [5, 15, 25, 60]
-        Boton { required property int modelData; onTocado: Cuenta.sumar(modelData); Letra { text: (Cuenta.falta > 0 ? "+" : "") + parent.parent.modelData + " min" } }
+        Boton { required property int modelData; seguido: true; onTocado: Cuenta.sumar(modelData); Letra { text: (Cuenta.falta > 0 ? "+" : "") + parent.parent.modelData + " min" } }
     }
     Boton { visible: Cuenta.falta > 0; onTocado: Cuenta.parar(); Letra { text: "Parar"; color: Tema.tenue } }
 }

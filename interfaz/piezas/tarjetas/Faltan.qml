@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Cuánto falta para una fecha. Se escribe "20/3 Cumple"; si ya pasó este año, cuenta para el que viene.
 import QtQuick
-import Quickshell
 import qs.componentes
 import qs.servicios
 
@@ -19,7 +18,7 @@ Column {
     readonly property int msDia: 24 * 3600 * 1000
     width: 220
     spacing: 4
-    SystemClock { id: reloj; precision: SystemClock.Hours }
+    Reloj { id: reloj }
     Letra { width: parent.width; text: raiz.dias ? (raiz.dias === 1 ? "Falta 1 día" : "Faltan " + raiz.dias + " días") : "¡Es hoy!"; tamano: 24; fuerte: true; color: Tema.acento }
     Boton { visible: !raiz.escribiendo; onTocado: { raiz.escribiendo = true; campo.entrada.forceActiveFocus(); } Row { spacing: 8; Letra { text: raiz.puesto.que + " · " + raiz.puesto.dia + "/" + raiz.puesto.mes } Simbolo { nombre: "document-edit-symbolic"; implicitSize: 13; tinta: Tema.tenue } } }
     Campo {

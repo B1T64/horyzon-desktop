@@ -20,7 +20,7 @@ accion() { # número de acción
     10) a=(ventana "v$n" "V$n");;
     *) a=(simulador mouse "$(x)" "$(y)" izq);;
   esac
-  echo "${a[*]}" >> "$T/acciones.txt"
+  echo "$(date -u +%T.%3N) ${a[*]}" >> "$T/acciones.txt" # con la hora: para buscarla en niri.log
   if [ "${a[1]}" = arrastrar ] || [ "${a[1]}" = mouse ] || [ "${a[1]}" = rueda ]; then WAYLAND_DISPLAY=$H "${a[@]}"; else "${a[@]}"; fi > /dev/null 2>&1
 }
 # Se bloqueó: se entra con la contraseña de mentira

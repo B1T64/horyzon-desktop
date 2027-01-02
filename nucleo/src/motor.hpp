@@ -12,6 +12,7 @@
 #include "equipo/aparatos.hpp"
 #include "equipo/copiado.hpp"
 #include "ventanas/grupos.hpp"
+#include "equipo/hora.hpp"
 #include "equipo/luz.hpp"
 #include "equipo/memoria.hpp"
 #include "ventanas/miniaturas.hpp"
@@ -135,6 +136,7 @@ private:
     Reabrir reabrir_;
     std::unique_ptr<Oido> oido_;
     std::unique_ptr<Retratista> retratista_;
+    SaltoDeHora salto_;
     std::unique_ptr<Apuro> apuro_; // solo mientras corre correr()
     bool cambio_ = false, cambioCopiado_ = false;
     Copiado copiado_;

@@ -6,6 +6,7 @@
 #include <memory>
 
 namespace horyzon {
+constexpr int esperaRespuesta = 5'000; // ms: lo que se espera a que conteste antes de abrir la charla de nuevo
 class Compositor {
 public:
     using AlLlegar = std::function<void(const json &)>;
@@ -16,7 +17,7 @@ public:
     virtual bool atender(const AlLlegar &f) = 0; // false = se cerró
     virtual json ordenar(const json &o) = 0;
     virtual bool acomodar(const std::string &, Id) { return false; } // true = lo hace él; si no, lo arma Grupos con órdenes de niri
-    static std::unique_ptr<Compositor> elegir(); // según la sesión; nullptr si no hay ninguno conocido
+    static std::unique_ptr<Compositor> elegir(int espera = esperaRespuesta); // según la sesión; nullptr si no hay ninguno conocido
 };
 
 namespace hyprland {

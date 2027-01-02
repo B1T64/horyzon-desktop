@@ -24,7 +24,8 @@ PanelWindow {
     readonly property int borde: 8 // lo menos que queda entre las vistas y el costado de la pantalla
     readonly property int puntos: 4 // cuántos como mucho, uno por ventana
     readonly property int avisosMaximo: 9
-    readonly property int vistasMaximo: 5
+    readonly property int vistasMaximo: Math.max(1, Math.min(5, Math.floor((width - 2 * dock.borde - vistas.margen) / (vistas.ancho + tiras.spacing)))) // las que entren
+    readonly property int libre: (screen?.height ?? 0) - sube - Diseno.dockIcono - sobreElDock - dock.borde // lo que puede medir de alto el menú
     readonly property int nombreMaximo: 40 // letras
     Timer { id: soltar; interval: dock.msCruzar; onTriggered: dock.retenido = false }
     readonly property var lista: {
@@ -85,12 +86,16 @@ PanelWindow {
         WlrLayershell.namespace: "horyzon-borde"
         Item { anchors.fill: parent; HoverHandler { id: borde } }
     }
+    Redibujo { mira: dock.width }
     Vidrio {
         id: fondo
+        visible: dock.lista.length > 0 // sin nada fijado ni abierto quedaba una tirita vacía
         HoverHandler { id: zona }
         radius: Diseno.dockRadio
         width: fila.width + Diseno.dockLados
         height: Diseno.dockAlto
+        scale: Math.min(1, (dock.width - 2 * dock.borde) / width) // con muchos programas abiertos se achica, para que entren todos
+        transformOrigin: Item.Bottom
         onWidthChanged: dock.avisarTamano()
         anchors.horizontalCenter: parent.horizontalCenter
         y: dock.visto ? dock.height - height - Diseno.dockLejos : dock.height + 6
@@ -140,6 +145,7 @@ PanelWindow {
                         onContainsMouseChanged: if (containsMouse && item.modelData.ventanas.length) vistas.pedir(item.modelData, item.mapToItem(null, item.width / 2, 0).x); else vistas.espera.stop()
                         onWheel: e => { const n = Muesca.sumar(e.angleDelta.y); if (n) dock.rodar(item.modelData, n > 0 ? -1 : 1); }
                         onClicked: e => dock.tocar(item.modelData, e.button, item.mapToItem(null, item.width / 2, 0).x)
+                        onDoubleClicked: {} // uno solo, ver Boton: si no, abría el programa dos veces
                     }
                     Vidrio {
                         visible: raton.containsMouse && !opciones.visible && !vistas.visible
@@ -164,6 +170,7 @@ PanelWindow {
         anchor { window: dock; gravity: Edges.Top; rect.x: opciones.centro; rect.y: dock.height - Diseno.dockIcono - dock.sobreElDock }
         implicitWidth: 260
         implicitHeight: columna.height + 2 * columna.anchors.margins
+        readonly property int alMenos: 3 * Tema.altoBoton // renglones de ventanas que siempre se ven
         color: "transparent"
         // Se cierra solo al alejar el mouse del dock y del menú.
         Timer { interval: dock.msMenu; running: opciones.visible && !zona.hovered && !encimaMenu.hovered; onTriggered: opciones.visible = false }
@@ -174,24 +181,32 @@ PanelWindow {
             Column {
                 id: columna
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
-                Repeater {
+                component Opcion: Boton {
+                    required property var modelData
+                    width: columna.width
+                    height: Tema.altoBoton
+                    radius: 9
+                    onTocado: { modelData.f(); opciones.visible = false; }
+                    Text { width: columna.width - 20; elide: Text.ElideRight; text: parent.parent.modelData.t; textFormat: Text.PlainText; color: parent.parent.modelData.peligro ? Tema.alerta : Tema.texto; font { family: Tema.letra; pixelSize: Tema.letraNormal } }
+                }
+                // Las ventanas se pueden bajar con la rueda; lo que se hace con ellas queda siempre a la vista. Con veinte abiertas, "Cerrar" caía fuera de la pantalla.
+                Flickable {
+                    width: parent.width
+                    height: Math.min(contentHeight, Math.max(opciones.alMenos, dock.libre - acciones.height - 2 * columna.anchors.margins))
+                    contentHeight: abiertas.height
+                    clip: true
+                    Column { id: abiertas; Repeater { model: (opciones.app?.ventanas ?? []).map(v => ({ t: v.titulo, f: () => Motor.pedir("enfocar", { id: v.id }) })); Opcion {} } }
+                }
+                Column { id: acciones; Repeater {
                     model: opciones.app ? [
-                        ...opciones.app.ventanas.map(v => ({ t: v.titulo, f: () => Motor.pedir("enfocar", { id: v.id }) })),
                         ...(opciones.app.id ? [{ t: "Ventana nueva", f: () => Motor.pedir("abrir", { id: opciones.app.id }) },
                             Diseno.opcionFijar(opciones.app.id),
                             { t: (Motor.ajustes.cajon ?? []).some(g => g.apps.includes(opciones.app.id)) ? "Sacar del cajón" : "Poner en el cajón", f: () => dock.encajonar(opciones.app) }] : []),
                         ...(opciones.app.ventanas.length ? [
                             ...Ventanas.opciones(opciones.app.ventanas)] : [])
                     ] : []
-                    Boton {
-                        required property var modelData
-                        width: columna.width
-                        height: Tema.altoBoton
-                        radius: 9
-                        onTocado: { modelData.f(); opciones.visible = false; }
-                        Text { width: columna.width - 20; elide: Text.ElideRight; text: parent.parent.modelData.t; textFormat: Text.PlainText; color: parent.parent.modelData.peligro ? Tema.alerta : Tema.texto; font { family: Tema.letra; pixelSize: Tema.letraNormal } }
-                    }
-                }
+                    Opcion {}
+                } }
             }
         }
     }
@@ -222,6 +237,7 @@ PanelWindow {
         onVisibleChanged: if (!visible) Motor.pedir("miniaturas", { ids: [] })
         anchor { window: dock; gravity: Edges.Top; rect.x: vistas.centro; rect.y: dock.height - Diseno.dockIcono - dock.sobreElDock }
         readonly property int margen: 10
+        readonly property int ancho: 256 // de cada una
         implicitWidth: tiras.width + 2 * margen
         implicitHeight: tiras.height + 2 * margen
         color: "transparent"
@@ -240,12 +256,12 @@ PanelWindow {
                         id: tira
                         required property var modelData
                         readonly property var foto: Motor.miniaturas[modelData.id] ?? null
-                        width: 256; height: 192; radius: Tema.radioCuadro
+                        width: vistas.ancho; height: 192; radius: Tema.radioCuadro
                         color: modelData.foco ? Qt.alpha(Tema.acento, 0.22) : sobre.containsMouse ? Tema.sobre : Qt.alpha(Tema.superficie, 0.6)
                         Letra { x: 10; y: 8; width: parent.width - 44; text: tira.modelData.titulo }
                         Item {
                             anchors { fill: parent; topMargin: 32; margins: 8 }
-                            Image { anchors.centerIn: parent; visible: tira.foto !== null; source: tira.foto ? "file://" + tira.foto.ruta : ""; width: tira.foto?.ancho ?? 0; height: tira.foto?.alto ?? 0; cache: false }
+                            Image { anchors.centerIn: parent; visible: tira.foto !== null; source: Motor.direccion(tira.foto?.ruta ?? ""); width: tira.foto?.ancho ?? 0; height: tira.foto?.alto ?? 0; cache: false }
                             Icono { anchors.centerIn: parent; visible: tira.foto === null; nombre: tira.modelData.icono; implicitSize: 56 }
                         }
                         MouseArea { id: sobre; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.MiddleButton; onClicked: e => { Motor.pedir(e.button === Qt.MiddleButton ? "cerrar" : "enfocar", { id: tira.modelData.id }); if (e.button === Qt.LeftButton) vistas.visible = false; } }

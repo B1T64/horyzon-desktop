@@ -23,14 +23,15 @@ Vidrio {
         spacing: 3
         Text { width: parent.width - 22 /* la cruz */; elide: Text.ElideRight; text: raiz.aviso?.summary ?? ""; textFormat: Text.PlainText; color: Tema.texto; font { family: Tema.letra; pixelSize: Tema.letraMedia; weight: Font.DemiBold } }
         Text { width: parent.width; visible: text; text: Avisos.sinImagenes(raiz.aviso?.body ?? ""); textFormat: Text.StyledText; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; color: Tema.tenue; font { family: Tema.letra; pixelSize: Tema.letraNormal } }
-        Row {
+        Flow { // los que no entran pasan abajo: antes se salían del aviso y no se podían tocar
+            width: parent.width
             visible: acciones.count > 0
             spacing: Tema.juntas
             topPadding: 4
             Repeater {
                 id: acciones
                 model: (raiz.aviso?.actions ?? []).filter(a => a.identifier !== "default" && a.text)
-                Boton { required property var modelData; activo: true; onTocado: { modelData.invoke(); raiz.cerrado(); } Text { text: parent.parent.modelData.text; textFormat: Text.PlainText; color: Tema.texto; font { family: Tema.letra; pixelSize: Tema.letraNormal } } }
+                Boton { required property var modelData; activo: true; onTocado: { modelData.invoke(); if (typeof raiz !== "undefined") raiz.cerrado(); /* si no es de los que se quedan, ya se borró solo */ } Text { width: Math.min(implicitWidth, columna.width - 2 * parent.parent.aire); elide: Text.ElideRight; text: parent.parent.modelData.text; textFormat: Text.PlainText; color: Tema.texto; font { family: Tema.letra; pixelSize: Tema.letraNormal } } }
             }
         }
     }

@@ -54,7 +54,8 @@ TEST_CASE("grupos: ordenar por tipo no pierde ventanas y se deshace") {
         // El motor lee el estado de antes mientras ordena, porque los eventos llegan después: por eso va una copia.
         Estado viejo = e;
         Grupos g(viejo, [&](const json &o) -> json {
-            if (o == "Workspaces") { json l = json::array(); for (auto &[k, x] : e.escritorios) l.push_back({{"id", k}, {"idx", x.indice}, {"output", "A"}}); return {{"Ok", {{"Workspaces", l}}}}; }
+            if (o == "Workspaces") { json l = json::array(); for (auto &[k, x] : e.escritorios) l.push_back({{"id", k}, {"idx", x.indice}, {"name", nullptr}, {"output", "A"}, {"is_urgent", false}, {"is_active", x.foco}, {"is_focused", x.foco}, {"active_window_id", nullptr}}); return {{"Ok", {{"Workspaces", l}}}}; }
+            if (o == "Windows") { json l = json::array(); for (auto &[k, v] : e.ventanas) l.push_back({{"id", k}, {"title", ""}, {"app_id", ""}, {"pid", 1}, {"workspace_id", v.escritorio}, {"is_focused", false}, {"is_floating", false}, {"is_urgent", false}, {"layout", {{"pos_in_scrolling_layout", {v.columna, v.fila}}, {"tile_size", {9, 9}}, {"window_size", {9, 9}}, {"tile_pos_in_workspace_view", nullptr}, {"window_offset_in_tile", {0, 0}}}}}); return {{"Ok", {{"Windows", l}}}}; }
             const auto &a = o["Action"].begin();
             if (a.key() == "MoveWindowToWorkspace") {
                 const Id d = a.value()["reference"]["Id"];
@@ -68,7 +69,7 @@ TEST_CASE("grupos: ordenar por tipo no pierde ventanas y se deshace") {
         const auto antes = grupos(e);
         const int movidas = g.porTipo({"a", "b", "c", "otros"}, [&](const Ventana &v) { return tipo[v.id]; }, {});
         for (auto &[k, v] : e.ventanas) for (auto &[k2, v2] : e.ventanas) RC_ASSERT((v.escritorio == v2.escritorio) == (tipo[k] == tipo[k2]));
-        viejo = e;
+        if (*rc::gen::arbitrary<bool>()) viejo = e; // deshacer en el momento: los avisos de lo ordenado todavía no llegaron
         if (movidas) { RC_ASSERT(g.deshacer()); RC_ASSERT(grupos(e) == antes); }
         RC_ASSERT(!g.deshacer());
     }));

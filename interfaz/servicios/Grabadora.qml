@@ -14,13 +14,14 @@ Singleton {
     readonly property string texto: Catalogo.reloj(segundos, false)
     property string archivo: ""
     readonly property int terminar: 15 // SIGTERM: grabar.sh cierra bien el archivo
+    readonly property int sinLugar: 3 // con esto sale grabar.sh
     readonly property int ladoMinimo: 16 // píxeles: con menos, las placas no comprimen
     property var zona: null // el pedazo de pantalla que se graba; null = entera
     function alternar(): void { if (grabando) proceso.signal(terminar); else empezar(null); }
     function empezar(recorte: var): void {
         if (grabando) return;
         if (!existe) { Avisos.nota("Falta wf-recorder", "Volvé a correr el comando de instalación", "dialog-warning", false); return; }
-        segundos = 0;
+        segundos = 0; archivo = "";
         const sonido = Pipewire.defaultAudioSink?.name ?? "";
         const carpeta = Quickshell.env("HORYZON_VIDEOS") ?? "";
         // Los videos llevan medidas pares.
@@ -32,7 +33,8 @@ Singleton {
         id: proceso
         stdout: SplitParser { onRead: l => raiz.archivo = l }
         onExited: codigo => {
-            if (raiz.segundos < 1 && codigo !== 0) Avisos.nota("No se pudo grabar", "wf-recorder terminó con error " + codigo, "dialog-error", false);
+            if (codigo === raiz.sinLugar) Avisos.nota(raiz.archivo ? "Corté la grabación" : "No hay lugar para grabar", "Casi no queda espacio en el disco." + (raiz.archivo ? " Quedó guardada en " + raiz.archivo.replace(Quickshell.env("HOME"), "~") : ""), "dialog-warning-symbolic", true);
+            else if (raiz.segundos < 1 && codigo !== 0) Avisos.nota("No se pudo grabar", "wf-recorder terminó con error " + codigo, "dialog-error", false);
             else Avisos.nota("Video guardado", raiz.archivo.replace(Quickshell.env("HOME"), "~"), "video-x-generic", false, () => Quickshell.execDetached(["xdg-open", raiz.archivo]));
         }
     }

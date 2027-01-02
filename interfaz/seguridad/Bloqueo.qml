@@ -45,7 +45,7 @@ Scope {
         IdleMonitor { required property int modelData; enabled: !Motor.bloqueado && !Motor.juego && !Motor.cafe; timeout: modelData * 60 /* minutos */; respectInhibitors: true; onIsIdleChanged: if (isIdle) Motor.bloqueado = true }
     }
     IdleMonitor { enabled: Motor.bloqueado; timeout: raiz.seApaga; respectInhibitors: false; onIsIdleChanged: if (isIdle) Motor.pedir("apagarPantallas") }
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
 
     // El botón de encendido, la tapa o "systemctl suspend" duermen la PC sin pasar por el menú: se los demora hasta que la pantalla esté tapada.
     // Y "loginctl lock-session" la bloquea. "unlock-session" no la abre: lo puede pedir cualquier programa, y sería saltear la contraseña.

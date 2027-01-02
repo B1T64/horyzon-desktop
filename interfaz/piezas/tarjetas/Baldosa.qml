@@ -21,5 +21,5 @@ Rectangle {
         Simbolo { anchors.horizontalCenter: parent.horizontalCenter; nombre: raiz.c?.icono?.() ?? raiz.c?.i ?? ""; implicitSize: 19; tinta: raiz.c?.activa?.() ? Tema.alerta : Tema.texto }
         Letra { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(implicitWidth, raiz.width - 6); text: raiz.seguro ? "¿Seguro?" : raiz.c?.t?.() ?? raiz.c?.n ?? ""; tamano: Tema.letraMini }
     }
-    MouseArea { id: toque; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { if (raiz.c.pregunta && !raiz.seguro) { raiz.seguro = true; olvidar.restart(); return; } raiz.seguro = false; Catalogo.usar(raiz.pid); } }
+    MouseArea { id: toque; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { if (raiz.c.pregunta && !raiz.seguro) { raiz.seguro = true; olvidar.restart(); return; } raiz.seguro = false; Catalogo.usar(raiz.pid); } onDoubleClicked: {} /* uno solo, ver Boton */ }
 }

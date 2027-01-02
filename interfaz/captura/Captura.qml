@@ -234,7 +234,7 @@ LazyLoader {
                                     radius: 14
                                     color: una.esta ? Qt.alpha(Tema.acento, 0.3) : toca.containsMouse ? Tema.sobre : "transparent"
                                     border { width: una.esta ? 3 : 0; color: Tema.acento }
-                                    Image { visible: una.foto !== null; anchors { fill: parent; margins: 12 } fillMode: Image.PreserveAspectFit; source: una.foto ? "file://" + una.foto.ruta : ""; cache: false; asynchronous: true }
+                                    Image { visible: una.foto !== null; anchors { fill: parent; margins: 12 } fillMode: Image.PreserveAspectFit; source: Motor.direccion(una.foto?.ruta ?? ""); cache: false; asynchronous: true }
                                     Icono { visible: una.foto === null; anchors.centerIn: parent; nombre: Motor.icono(una.modelData.app); implicitSize: 72 }
                                 }
                                 Letra { anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } width: Math.min(implicitWidth, parent.width); text: una.modelData.titulo }
@@ -324,7 +324,7 @@ LazyLoader {
                 hoja.grabToImage(r => {
                     const bien = r.saveToFile(ruta);
                     Motor.panel = "";
-                    if (!bien) Avisos.nota("No se pudo guardar la captura", ruta, "dialog-warning", false);
+                    if (!bien) { Quickshell.execDetached(["rm", "-f", ruta]); Avisos.nota("No se pudo guardar la captura", ruta, "dialog-warning", false); } // queda empezada: sin lugar, vacía
                     else if (que === "texto") Quickshell.execDetached(["horyzon", "texto", ruta]);
                     else { Motor.pedir("copiarImagen", { ruta }); Motor.capturada(ruta, luego); }
                 }, hoja.textureSize);

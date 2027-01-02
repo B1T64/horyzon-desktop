@@ -37,6 +37,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: ["cuaderno", "tareas", "nota", "faltan"].includes(pid.split(":")[0]) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     BackgroundEffect.blurRegion: Region { item: pieza.vidrio ? vuelta : null; radius: Tema.radio }
     Item { id: vuelta; anchors.fill: parent }
+    Redibujo { mira: ventana.caja }
     // Clic derecho en una parte que no lo use para otra cosa.
     MouseArea {
         anchors.fill: parent

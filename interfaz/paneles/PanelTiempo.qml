@@ -51,7 +51,7 @@ Panel {
             spacing: 8
             Boton { visible: !todo.corre; implicitWidth: 180; implicitHeight: Tema.altoGrande; activo: true; onTocado: Cuenta.sumar(todo.minutos); Letra { text: "Empezar"; fuerte: true } }
             Boton { visible: todo.corre; implicitWidth: 120; implicitHeight: Tema.altoGrande; activo: true; onTocado: Cuenta.pausar(); Letra { text: Cuenta.pausada ? "Seguir" : "Pausa"; fuerte: true } }
-            Boton { visible: todo.corre; implicitWidth: 80; implicitHeight: Tema.altoGrande; relleno: true; onTocado: Cuenta.sumar(5); Letra { text: "+5 min" } }
+            Boton { visible: todo.corre; implicitWidth: 80; implicitHeight: Tema.altoGrande; relleno: true; seguido: true; onTocado: Cuenta.sumar(5); Letra { text: "+5 min" } }
             Boton { visible: todo.corre; implicitWidth: 72; implicitHeight: Tema.altoGrande; relleno: true; onTocado: Cuenta.parar(); Letra { text: "Parar" } }
         }
     }

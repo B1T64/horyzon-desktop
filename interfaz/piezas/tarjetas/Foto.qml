@@ -15,7 +15,7 @@ Rectangle {
     implicitHeight: lista ? Math.round((implicitWidth - 2 * marco) * imagen.implicitHeight / Math.max(1, imagen.implicitWidth)) + 2 * marco : 180
     radius: 10
     color: Tema.vidrio
-    Image { id: imagen; anchors { fill: parent; margins: raiz.marco } source: raiz.ruta ? "file://" + raiz.ruta : ""; asynchronous: true; fillMode: Image.PreserveAspectFit; sourceSize.width: 2 * raiz.implicitWidth; mipmap: true }
+    Image { id: imagen; anchors { fill: parent; margins: raiz.marco } source: Motor.direccion(raiz.ruta); asynchronous: true; fillMode: Image.PreserveAspectFit; sourceSize.width: 2 * raiz.implicitWidth; mipmap: true }
     Letra { visible: !raiz.lista; anchors.centerIn: parent; text: elegir.running ? "Eligiendo…" : raiz.ruta ? "No encuentro la foto" : "Tocá para elegir una foto"; color: Tema.tenue }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: elegir.running = true }
     Process {

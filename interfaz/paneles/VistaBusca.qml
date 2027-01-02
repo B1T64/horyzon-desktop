@@ -3,6 +3,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.componentes
 import qs.servicios
 
 LazyLoader {
@@ -16,6 +17,7 @@ LazyLoader {
         WlrLayershell.namespace: "horyzon-vista"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        Foco {}
         Item {
             focus: true
             anchors.fill: parent

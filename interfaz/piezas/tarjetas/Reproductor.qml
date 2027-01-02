@@ -25,8 +25,8 @@ Item {
         id: controles
         visible: raiz.m !== null
         anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-        Boton { visible: raiz.m?.canGoPrevious ?? false; onTocado: raiz.m.previous(); Simbolo { nombre: "media-skip-backward-symbolic" } }
+        Boton { visible: raiz.m?.canGoPrevious ?? false; seguido: true; onTocado: raiz.m.previous(); Simbolo { nombre: "media-skip-backward-symbolic" } }
         Boton { onTocado: raiz.m.togglePlaying(); Simbolo { nombre: raiz.m?.isPlaying ? "media-playback-pause-symbolic" : "media-playback-start-symbolic" } }
-        Boton { visible: raiz.m?.canGoNext ?? false; onTocado: raiz.m.next(); Simbolo { nombre: "media-skip-forward-symbolic" } }
+        Boton { visible: raiz.m?.canGoNext ?? false; seguido: true; onTocado: raiz.m.next(); Simbolo { nombre: "media-skip-forward-symbolic" } }
     }
 }

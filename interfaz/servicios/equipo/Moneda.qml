@@ -9,8 +9,11 @@ Singleton {
     property var tasas: null // por dólar
     property var blue: null  // pesos por dólar: { compra, venta }
     property real cuando: 0
+    property real cuandoBlue: 0
     property bool pidiendo: false
+    property bool pidiendoBlue: false
     readonly property int msTabla: 6 * 3600 * 1000 // la oficial cambia una vez por día
+    readonly property int msBlue: 10 * 60 * 1000 // el blue, a cada rato
     readonly property int sinCentavos: 1000 // desde acá los centavos molestan
     readonly property var nombres: ({ usd: "USD", dolar: "USD", dolares: "USD", ars: "ARS", peso: "ARS", pesos: "ARS", eur: "EUR", euro: "EUR", euros: "EUR", brl: "BRL", real: "BRL", reales: "BRL", clp: "CLP", uyu: "UYU", mxn: "MXN", cop: "COP", pen: "PEN", gbp: "GBP", jpy: "JPY", yen: "JPY", yenes: "JPY", cny: "CNY", cad: "CAD", aud: "AUD", chf: "CHF" })
 
@@ -28,10 +31,15 @@ Singleton {
     }
     function escribir(n: real): string { return n.toLocaleString(Qt.locale("es_AR"), "f", n >= sinCentavos ? 0 : 2); }
     function pedir(): void {
-        if (pidiendo || (tasas && Date.now() - cuando < msTabla)) return;
-        pidiendo = true;
-        Red.pedir("https://open.er-api.com/v6/latest/USD", r => { pidiendo = false; tasas = r.rates ?? null; cuando = Date.now(); }, () => { pidiendo = false; });
-        Red.pedir("https://dolarapi.com/v1/dolares/blue", r => { blue = r.venta ? { compra: r.compra, venta: r.venta } : null; }, () => { blue = null; });
+        const ya = Date.now();
+        if (!pidiendo && (!tasas || ya - cuando >= msTabla)) {
+            pidiendo = true;
+            Red.pedir("https://open.er-api.com/v6/latest/USD", r => { pidiendo = false; tasas = r.rates ?? null; cuando = ya; }, () => { pidiendo = false; });
+        }
+        if (!pidiendoBlue && (!blue || ya - cuandoBlue >= msBlue)) {
+            pidiendoBlue = true;
+            Red.pedir("https://dolarapi.com/v1/dolares/blue", r => { pidiendoBlue = false; blue = r.venta ? { compra: r.compra, venta: r.venta } : null; cuandoBlue = ya; }, () => { pidiendoBlue = false; blue = null; });
+        }
     }
     function sumar(texto: string, lista: var): var {
         const q = entender(texto);

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Reloj sobre el fondo, con lo que suena dibujado abajo. IDEA de los widgets de KDE y de Caelestia y end-4.
 import QtQuick
-import Quickshell
 import qs.componentes
 import qs.servicios
 import qs.servicios.equipo
@@ -9,7 +8,7 @@ import qs.servicios.equipo
 Item {
     implicitWidth: 420
     implicitHeight: 230
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     component Sobre: Letra { anchors.right: parent.right; style: Text.Raised; styleColor: Qt.alpha("black", 0.45) }
     Column {
         anchors { right: parent.right; bottom: parent.bottom }

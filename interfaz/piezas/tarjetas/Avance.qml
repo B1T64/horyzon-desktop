@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
-import Quickshell
 import qs.componentes
 import qs.servicios
 
@@ -8,7 +7,7 @@ Column {
     id: raiz
     width: 260
     spacing: 10
-    SystemClock { id: reloj; precision: SystemClock.Minutes }
+    Reloj { id: reloj }
     readonly property date d: reloj.date
     readonly property int delMes: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
     readonly property int minutosDelDia: 24 * 60
