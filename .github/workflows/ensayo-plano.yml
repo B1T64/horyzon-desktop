@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: ensayo plano (no unir)
+on: { push: { branches: [plano-ensayo] } }
+permissions: { contents: read }
+concurrency: { group: ensayo-plano, cancel-in-progress: true }
+jobs:
+  motor:
+    name: ${{ matrix.que }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: { image: "ubuntu:26.04" }
+    strategy: { fail-fast: false, matrix: { que: [pruebas, niri] } }
+    steps:
+      - run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -yq build-essential git ca-certificates pkg-config zstd xwayland libegl1 libgles2 libgl1-mesa-dri
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            .trabajo/rust
+            .trabajo/fuentes/*/target
+          key: bibliotecas-ubuntu2604-nada
+          restore-keys: bibliotecas-ubuntu2604-
+      - run: export XDG_RUNTIME_DIR=/run/x; mkdir -p -m700 /run/x; ./construir-motor.sh ${{ matrix.que }}
+        env: { HORYZON_PRUEBAS: 1, RUN_SLOW_TESTS: 1, PROPTEST_CASES: "256", FILTRO: "" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.que == 'niri'
+        with: { name: motor, path: bin, retention-days: 3 }

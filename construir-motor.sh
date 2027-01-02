@@ -50,8 +50,8 @@ if [ "${1:-}" = pruebas ]; then
   # Las de ellos y las nuestras. Quedan afuera las de window_opening, que comparan con 5.280 resultados guardados que no se copiaron.
   # Necesitan Mesa y Xwayland.
   tope+=(timeout 30m) # una prueba que se cuelga no puede dejar la terminal esperando
-  con_cargo niri test --lib -- --skip tests::window_opening::
-  con_cargo xwayland-satellite test
+  con_cargo niri test --lib -- ${FILTRO:-} --skip tests::window_opening::
+  [ -n "${FILTRO:-}" ] || con_cargo xwayland-satellite test
   exit
 fi
 [ "${1:-}" = niri ] || compilar xwayland-satellite
