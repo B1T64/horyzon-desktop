@@ -10,6 +10,8 @@ Singleton {
     property var blue: null  // pesos por dólar: { compra, venta }
     property real cuando: 0
     property bool pidiendo: false
+    readonly property int msTabla: 6 * 3600 * 1000 // la oficial cambia una vez por día
+    readonly property int sinCentavos: 1000 // desde acá los centavos molestan
     readonly property var nombres: ({ usd: "USD", dolar: "USD", dolares: "USD", ars: "ARS", peso: "ARS", pesos: "ARS", eur: "EUR", euro: "EUR", euros: "EUR", brl: "BRL", real: "BRL", reales: "BRL", clp: "CLP", uyu: "UYU", mxn: "MXN", cop: "COP", pen: "PEN", gbp: "GBP", jpy: "JPY", yen: "JPY", yenes: "JPY", cny: "CNY", cad: "CAD", aud: "AUD", chf: "CHF" })
 
     function numero(t: string): real {
@@ -24,9 +26,9 @@ Singleton {
         const de = nombres[m[2]], a = m[3] ? nombres[m[3]] : de === "ARS" ? "USD" : "ARS", n = numero(m[1]);
         return de && a && de !== a && isFinite(n) ? { n, de, a } : null;
     }
-    function escribir(n: real): string { return n.toLocaleString(Qt.locale("es_AR"), "f", n >= 1000 ? 0 : 2); }
+    function escribir(n: real): string { return n.toLocaleString(Qt.locale("es_AR"), "f", n >= sinCentavos ? 0 : 2); }
     function pedir(): void {
-        if (pidiendo || (tasas && Date.now() - cuando < 6 * 3600000)) return;
+        if (pidiendo || (tasas && Date.now() - cuando < msTabla)) return;
         pidiendo = true;
         Red.pedir("https://open.er-api.com/v6/latest/USD", r => { pidiendo = false; tasas = r.rates ?? null; cuando = Date.now(); }, () => { pidiendo = false; });
         Red.pedir("https://dolarapi.com/v1/dolares/blue", r => { blue = r.venta ? { compra: r.compra, venta: r.venta } : null; }, () => { blue = null; });

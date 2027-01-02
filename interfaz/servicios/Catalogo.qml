@@ -28,9 +28,20 @@ Singleton {
         { c: "sesion", n: "Apagar y salir", i: "system-lock-screen-symbolic" },
         { c: "adornos", n: "Adornos", i: "applications-graphics-symbolic" }
     ]
+    // Segundos como en un reloj: 4:05. Con horas, 1:02:05; sin ellas los minutos siguen de largo, 62:05.
+    function reloj(s: real, conHoras: bool): string {
+        const dos = n => String(n).padStart(2, "0"), m = Math.floor(s / 60), h = conHoras ? Math.floor(m / 60) : 0;
+        return (h ? h + ":" + dos(m % 60) : m) + ":" + dos(Math.floor(s % 60));
+    }
     function pc(x: var): string { return Math.round((x ?? 0) * 100) + "%"; }
+    // Desde cuándo un número de la PC se pone en rojo.
+    readonly property int caliente: 80 // °C: todavía anda, pero ya sopla fuerte
+    readonly property real memoriaLlena: 0.85
+    readonly property real discoLleno: 0.9
+    readonly property int kb: 1024 // bytes
+    readonly property int mb: 1024 * kb
     function grados(x: var): string { return x ? Math.round(x) + "°" : ""; }
-    function veloz(b: real): string { return b >= 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB/s" : b >= 1024 ? Math.round(b / 1024) + " KB/s" : "0"; }
+    function veloz(b: real): string { return b >= mb ? (b / mb).toFixed(1).replace(".", ",") + " MB/s" : b >= kb ? Math.round(b / kb) + " KB/s" : "0"; }
 
     readonly property var cable: Networking.devices.values.find(d => d.type === DeviceType.Wired && d.connected) ?? null
     readonly property var wifi: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null

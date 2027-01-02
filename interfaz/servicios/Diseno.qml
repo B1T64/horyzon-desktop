@@ -8,19 +8,37 @@ import Quickshell
 Singleton {
     id: raiz
     readonly property var zonas: ["izquierda", "medio", "derecha"]
-    readonly property var barra: Object.assign({ borde: "arriba", lejos: 8, izquierda: [], medio: [], derecha: [] }, (Motor.basico ? { izquierda: ["vista", "grupos", "botones", "titulo"], medio: ["hora"], derecha: ["buscador", "bateria", "sesion"] } : Motor.ajustes.barra) ?? {})
+    readonly property var barra: Object.assign({ borde: "arriba", lejos: pegada, izquierda: [], medio: [], derecha: [] }, (Motor.basico ? { izquierda: ["vista", "grupos", "botones", "titulo"], medio: ["hora"], derecha: ["buscador", "bateria", "sesion"] } : Motor.ajustes.barra) ?? {})
     readonly property var sueltas: Motor.basico ? [] : Motor.ajustes.sueltas ?? []
     readonly property var dock: Motor.ajustes.fijadas ?? []
     readonly property int alto: 38
-    readonly property int margen: 12
+    readonly property int margen: 12 // entre el borde de la pantalla y lo que se apoya en él
+    readonly property int pegada: 8 // a cuánto queda del borde la barra cuando se la lleva arriba o abajo de todo
+    readonly property int reservaHasta: 160 // más lejos que esto del borde, la barra ya está en el medio
+    readonly property int maximoPasado: 30 // cuántos cambios se pueden deshacer
+    readonly property real escalaMinima: 0.6 // más chica que esto una pieza no se lee
+    readonly property real escalaMaxima: 2.4
+    readonly property real pasoEscala: 0.1 // cada muesca de la rueda
+    readonly property int msGuardar: 600 // cuánto se espera sin escribir para guardar una nota
+    readonly property int msSegundoToque: 4000 // cuánto espera lo que se toca dos veces (apagar, cerrar un programa) antes de olvidarse
+
+    // Medidas del dock. Lo dibujan Dock.qml y, en el modo de edición, Edicion.qml: tienen que salir iguales.
+    readonly property int dockIcono: Motor.ajustes.dockIcono ?? 42
+    readonly property int dockAlto: dockIcono + 24
+    readonly property int dockLados: 20 // lo que sobra a los costados de los íconos, entre los dos
+    readonly property int dockLugarAncho: dockIcono + 10 // cada ícono con su aire
+    readonly property int dockLugarAlto: dockIcono + 12
+    readonly property int dockSubeIcono: 4 // del techo de su lugar: abajo van los puntitos
+    readonly property int dockLejos: 10 // del borde de la pantalla
+    readonly property int dockRadio: Tema.radio + 4
     // Cerca del borde las ventanas le hacen lugar; en el medio de la pantalla queda encima de ellas.
-    readonly property bool reserva: barra.lejos <= 160
+    readonly property bool reserva: barra.lejos <= reservaHasta
     readonly property bool abajo: barra.borde === "abajo"
     readonly property bool editando: Motor.panel === "editar"
 
     property var pasado: []
-    function foto(): var { return { barra, sueltas, fijadas: dock, dockIcono: Motor.ajustes.dockIcono ?? 42, dockSiempre: Motor.ajustes.dockSiempre ?? false }; }
-    function cambiar(parche: var): void { pasado = [...pasado.slice(-29), foto()]; Motor.ajustar(parche); }
+    function foto(): var { return { barra, sueltas, fijadas: dock, dockIcono, dockSiempre: Motor.ajustes.dockSiempre ?? false }; }
+    function cambiar(parche: var): void { pasado = [...pasado.slice(1 - maximoPasado), foto()]; Motor.ajustar(parche); }
     function deshacer(): void { if (!pasado.length) return; const p = pasado[pasado.length - 1]; pasado = pasado.slice(0, -1); Motor.ajustar(p); }
     function restaurar(): void { cambiar({ barra: null, sueltas: null }); }
 
@@ -57,7 +75,7 @@ Singleton {
 
     // Dónde tiene que abrirse un menú: al lado de la pieza que lo abre.
     function duena(panel: string): string { return panel.startsWith("pieza:") ? panel.slice(6) : [...barra.izquierda, ...barra.medio, ...barra.derecha, ...sueltas.map(s => s.id)].find(x => Catalogo.de(x)?.panel === panel) ?? ""; }
-    function agrandar(id: string, n: int): void { retocar(id, { escala: Math.max(0.6, Math.min(2.4, Math.round(((suelta(id)?.escala ?? 1) + n * 0.1) * 10) / 10)) }); }
+    function agrandar(id: string, n: int): void { retocar(id, { escala: Math.max(escalaMinima, Math.min(escalaMaxima, Math.round(((suelta(id)?.escala ?? 1) + n * pasoEscala) * 10) / 10)) }); }
     function lugar(panel: string): string { return zona(duena(panel)); }
     property var cajas: ({}) // dónde quedó cada suelta en la pantalla; lo anota Suelta.qml
     function caja(panel: string): var { return cajas[duena(panel)] ?? null; }

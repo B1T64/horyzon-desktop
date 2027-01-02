@@ -17,6 +17,8 @@ Singleton {
         const mal = () => { error = "No pude leer el clima"; };
         Red.pedir(url, r => { try { f(r); error = ""; } catch (e) { mal(); } }, mal);
     }
+    // Códigos del tiempo de la OMM, como los manda Open-Meteo (open-meteo.com/en/docs): 45 y 48 niebla, 51 a 67 lluvia, 71 a 77 nieve,
+    // 80 a 82 chaparrones, 85 y 86 chaparrones de nieve, 95 a 99 tormenta.
     function codigo(c: int): var {
         if (c === 0) return ["weather-clear", "Despejado"];
         if (c <= 2) return ["weather-few-clouds", "Algo nublado"];
@@ -42,5 +44,5 @@ Singleton {
     }
     onLugarChanged: actualizar()
     // Jugando no se conecta.
-    Timer { interval: 1800000; repeat: true; running: raiz.lugar !== null && !Motor.juego; onTriggered: raiz.actualizar() }
+    Timer { interval: Red.msRenovar; repeat: true; running: raiz.lugar !== null && !Motor.juego; onTriggered: raiz.actualizar() }
 }
