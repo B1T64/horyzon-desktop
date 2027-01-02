@@ -36,24 +36,24 @@ abrir_catalogo, hasta_la_barra = sys.argv[6:8]
 mal = 0
 
 
-def despertares(pid):
-    total = 0
+def hilos(pid):
+    """De cada hilo: cuántas veces despertó y sus milisegundos de procesador. Por hilo, porque el que termina se lleva su cuenta."""
+    cuenta = {}
     for hilo in pathlib.Path(f"/proc/{pid}/task").iterdir():
         try:
-            total += int(re.search(r"^voluntary_ctxt_switches:\s+(\d+)", (hilo / "status").read_text(), re.M)[1])
-        except FileNotFoundError:
+            veces = int(re.search(r"^voluntary_ctxt_switches:\s+(\d+)", (hilo / "status").read_text(), re.M)[1])
+            cuenta[hilo.name] = (veces, int((hilo / "schedstat").read_text().split()[0]) / 1e6)
+        except (FileNotFoundError, ProcessLookupError):
             pass  # el hilo terminó
-    return total
+    return cuenta
+
+
+def entre(antes, ahora):  # lo que sumaron, los dos números; un hilo nuevo cuenta desde cero
+    return [sum(v[i] - antes.get(h, (0, 0))[i] for h, v in ahora.items()) for i in range(2)]
 
 
 def procesador(pid):  # en milisegundos
-    total = 0
-    for hilo in pathlib.Path(f"/proc/{pid}/task").iterdir():
-        try:
-            total += int((hilo / "schedstat").read_text().split()[0])
-        except FileNotFoundError:
-            pass
-    return total / 1e6
+    return sum(ms for _, ms in hilos(pid).values())
 
 
 def memoria(pid):  # en MB, lo propio más su parte de lo compartido
@@ -65,13 +65,13 @@ def medir(segundos):
     y si justo aparece un archivo en una carpeta de las de arriba, Quickshell relee todos los programas y eso no es lo que se mide."""
     todos = (interfaz, motor, niri)
     ventanas = []
-    antes = [(despertares(p), procesador(p)) for p in todos]
+    antes = [hilos(p) for p in todos]
     for _ in range(segundos // VENTANA):
         desde = time.monotonic()
         time.sleep(VENTANA)
         va = time.monotonic() - desde
-        ahora = [(despertares(p), procesador(p)) for p in todos]
-        ventanas.append([((d - x) / va, (m - y) / va) for (d, m), (x, y) in zip(ahora, antes)])
+        ahora = [hilos(p) for p in todos]
+        ventanas.append([[n / va for n in entre(x, y)] for x, y in zip(antes, ahora)])
         antes = ahora
     return [tuple(min(v[i][j] for v in ventanas) for j in range(2)) for i in range(len(todos))]
 
