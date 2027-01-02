@@ -10,10 +10,10 @@ namespace horyzon {
 // De muestras de sonido a diez rayas (graves a agudos, de 0 a 1). Sin relojes ni archivos, para poder probarlo.
 class Rayas {
 public:
-    static constexpr int cuantas = 10, ritmo = 24000, ventana = 2048, paso = ritmo / 30;
+    static constexpr int cuantas = 10, ritmo = 24000, ventana = 2048, porSegundo = 30, paso = ritmo / porSegundo;
     using Valores = std::array<float, cuantas>;
     Rayas();
-    const Valores &sumar(std::span<const float> muestras); // un paso: 800 muestras, 30 veces por segundo
+    const Valores &sumar(std::span<const float> muestras); // un paso: "paso" muestras, "porSegundo" veces
 private:
     std::vector<float> cola_, forma_;
     std::array<int, cuantas + 1> cortes_{};

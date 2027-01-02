@@ -8,13 +8,17 @@
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
+#include <libintl.h>
 #include <sstream>
 #include <unordered_set>
 
 namespace fs = std::filesystem;
 namespace horyzon {
 namespace {
-constexpr double mediaVida = 14 * 86400.;
+constexpr double dia = 86400, mediaVida = 14 * dia; // en segundos
+constexpr double puntosDeGnome = 30; // lo que recibe la más usada en GNOME: en pocos días manda el uso nuevo
+constexpr double casiNada = 1e-9;    // para no dividir por cero si no se usó ninguna
+constexpr size_t letrasDelNucleo = 15, letrasParaAdivinar = 4; // Linux corta ahí el nombre de un proceso; con menos de 4, muchas empiezan igual
 double envejecer(double puntos, long long cuando, long long ahora) { return puntos * std::exp2(-double(std::max(0LL, ahora - cuando)) / mediaVida); }
 std::string sinFinal(std::string s, std::string_view f) { if (s.ends_with(f)) s.resize(s.size() - f.size()); return s; }
 
@@ -132,7 +136,22 @@ struct Lanzador { // un .desktop: de cada dato repetido vale el último; esconde
         datos[std::move(k)] = std::move(v);
     }
     std::string dato(const std::string &k) const { const auto i = datos.find(k); return i == datos.end() ? "" : i->second; }
-    std::string traducido(const std::string &k) const { const auto v = dato(k + idioma); return v.empty() ? dato(k) : v; }
+    // Vacío si no hay. Los programas de Ubuntu traen el texto solo en inglés y dicen en qué catálogo de gettext está el resto:
+    // IDEA de GLib (gkeyfile.c, LGPL-2.1-or-later), que mira estas mismas tres claves y también prefiere lo que diga el archivo.
+    std::string traduccion(const std::string &k) const {
+        if (auto v = dato(k + idioma); !v.empty()) return v;
+        const std::string original = dato(k);
+        if (original.empty()) return ""; // al texto vacío, gettext contesta con los datos del catálogo
+        for (const char *clave : {"X-GNOME-Gettext-Domain", "X-Ubuntu-Gettext-Domain", "X-Debian-Gettext-Domain"}) {
+            const std::string catalogo = dato(clave);
+            if (catalogo.empty()) continue;
+            bind_textdomain_codeset(catalogo.c_str(), "UTF-8");
+            const char *v = dgettext(catalogo.c_str(), original.c_str());
+            return v == original ? "" : v;
+        }
+        return "";
+    }
+    std::string traducido(const std::string &k) const { const auto v = traduccion(k); return v.empty() ? dato(k) : v; }
 };
 }
 
@@ -140,10 +159,11 @@ void Aplicaciones::leer(const fs::path &archivo, const std::string &id) {
     const Lanzador l(archivo, idioma_);
     Aplicacion a;
     a.id = id;
-    a.nombre = l.traducido("Name");
     a.icono = l.dato("Icon");
     const std::string exec = l.dato("Exec");
-    if (l.dato("Type") != "Application" || l.escondido || a.nombre.empty() || exec.empty()) return;
+    if (l.dato("Type") != "Application" || l.escondido || exec.empty()) return; // antes de traducir: de los escondidos no hace falta abrir el catálogo
+    a.nombre = l.traducido("Name");
+    if (a.nombre.empty()) return;
     a.comando = separarExec(exec, a.nombre, a.icono);
     if (a.comando.empty()) return;
     a.clase = l.dato("StartupWMClass");
@@ -154,7 +174,7 @@ void Aplicaciones::leer(const fs::path &archivo, const std::string &id) {
     a.detalle = !generico.empty() && generico != a.nombre ? generico : l.traducido("Comment");
     a.ficha.nombre = Texto(a.nombre);
     a.ficha.generico = Texto(generico);
-    a.ficha.claves = Texto(l.dato("Keywords" + l.idioma) + ";" + l.dato("Keywords") + (nombre != a.nombre ? ";" + nombre : "")); // también por el nombre en inglés
+    a.ficha.claves = Texto(l.traduccion("Keywords") + ";" + l.dato("Keywords") + (nombre != a.nombre ? ";" + nombre : "")); // también por el nombre en inglés
     a.ficha.id = Texto(id);
     apps_.push_back(std::move(a));
 }
@@ -171,7 +191,7 @@ std::string tipoDe(const std::string &categorias) {
 
 void Aplicaciones::pesar() {
     const long long ahora = std::time(nullptr);
-    double mayor = 1e-9;
+    double mayor = casiNada;
     for (auto &a : apps_) {
         const auto u = usos_.find(a.id);
         a.ficha.uso = u == usos_.end() ? 0 : std::log1p(envejecer(u->second.puntos, u->second.cuando, ahora));
@@ -202,7 +222,7 @@ void Aplicaciones::importarGnome(const fs::path &estado) {
         const double p = std::strtod(atributo(l, "score").c_str(), nullptr);
         if (!id.empty() && p > 0) { usos_[id] = {p, std::time(nullptr)}; mayor = std::max(mayor, p); }
     }
-    for (auto &[k, u] : usos_) u.puntos *= 30 / mayor; // que en pocos días mande el uso nuevo
+    for (auto &[k, u] : usos_) u.puntos *= puntosDeGnome / mayor;
     pesar();
     if (!usos_.empty()) guardar();
 }
@@ -227,13 +247,13 @@ const Aplicacion *Aplicaciones::porVentana(const std::string &appId) const {
 // El núcleo de Linux corta los nombres en 15 letras, y a veces el comando agrega algo: "brave" es brave-browser-stable.
 const Aplicacion *Aplicaciones::porProceso(const std::string &nombre) const {
     if (const auto *a = porVentana(nombre)) return a;
-    if (nombre.size() < 4) return nullptr;
+    if (nombre.size() < letrasParaAdivinar) return nullptr;
     const Aplicacion *parecida = nullptr;
     for (const auto &a : apps_) {
         if (a.comando.empty()) continue;
         const std::string c = std::filesystem::path(a.comando[0]).filename().string();
         if (c == nombre) return &a;
-        if (!parecida && c.starts_with(nombre) && (nombre.size() >= 15 || c[nombre.size()] == '-')) parecida = &a;
+        if (!parecida && c.starts_with(nombre) && (nombre.size() >= letrasDelNucleo || c[nombre.size()] == '-')) parecida = &a;
     }
     return parecida;
 }

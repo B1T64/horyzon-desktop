@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Mismo aviso que usan systemd-oomd y Android para cerrar programas; acá solo se pregunta, y mucho antes que ellos.
 #include "equipo/memoria.hpp"
+#include "base/unidades.hpp"
 #include <fcntl.h>
 #include <fstream>
 #include <poll.h>
@@ -21,7 +22,7 @@ bool Apuro::atender() {
 }
 
 std::optional<double> Apuro::poca(Reloj::time_point ahora) {
-    if (dicho_ && ahora < *dicho_ + std::chrono::minutes(5)) return {};
+    if (dicho_ && ahora < *dicho_ + sinInsistir) return {};
     double total = 0, libre = 0, kb = 0;
     std::ifstream f(cuenta_);
     for (std::string k, resto; f >> k >> kb; std::getline(f, resto)) {
@@ -30,6 +31,6 @@ std::optional<double> Apuro::poca(Reloj::time_point ahora) {
     }
     if (!esPoca(libre, total)) return {};
     dicho_ = ahora;
-    return libre / 1048576;
+    return libre / mebi;
 }
 }

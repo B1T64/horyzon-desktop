@@ -13,6 +13,11 @@
 namespace horyzon {
 namespace {
 struct Error {};
+constexpr size_t largoMaximo = 300;     // nadie escribe una cuenta más larga en el buscador
+constexpr int hondoMaximo = 200;        // paréntesis y signos uno adentro de otro: cada uno es una llamada más
+constexpr double factorialMaximo = 170; // el de 171 no entra en un double
+constexpr double casiCero = 1e-12;      // lo que sobra por redondeo: sen(180) no da 0 justo
+constexpr size_t cifrasPorGrupo = 3, cifrasJuntas = 4; // 12 345 va separado; 1234 no
 bool esCifra(char c) { return std::isdigit(static_cast<unsigned char>(c)); }
 
 class Lector {
@@ -36,7 +41,7 @@ private:
     }
     struct Hondo {
         int &n;
-        explicit Hondo(int &x) : n(x) { if (++n > 200) { --n; throw Error{}; } }
+        explicit Hondo(int &x) : n(x) { if (++n > hondoMaximo) { --n; throw Error{}; } }
         ~Hondo() { --n; }
     };
     double suma() {
@@ -76,7 +81,7 @@ private:
         for (;;) {
             if (come("%")) { v /= 100; ultimoPorciento_ = true; huboOperacion = true; }
             else if (come("!")) {
-                if (v < 0 || v != std::floor(v) || v > 170) throw Error{};
+                if (v < 0 || v != std::floor(v) || v > factorialMaximo) throw Error{};
                 v = std::round(std::tgamma(v + 1)); huboOperacion = true;
             } else break;
         }
@@ -111,14 +116,14 @@ private:
         huboOperacion = true;
         if (n == "pi") return std::numbers::pi;
         if (n == "e") return std::numbers::e;
-        static constexpr double g = std::numbers::pi / 180;
+        static constexpr double grado = std::numbers::pi / 180;
         const std::array<std::pair<std::string_view, double (*)(double)>, 13> f{{
             {"raiz", [](double x) { return std::sqrt(x); }}, {"sqrt", [](double x) { return std::sqrt(x); }},
             {"abs", [](double x) { return std::abs(x); }}, {"ln", [](double x) { return std::log(x); }},
             {"log", [](double x) { return std::log10(x); }},
-            {"exp", [](double x) { return std::exp(x); }}, {"sen", [](double x) { return std::sin(x * g); }},
-            {"sin", [](double x) { return std::sin(x * g); }}, {"cos", [](double x) { return std::cos(x * g); }},
-            {"tan", [](double x) { return std::tan(x * g); }}, {"redondear", [](double x) { return std::round(x); }},
+            {"exp", [](double x) { return std::exp(x); }}, {"sen", [](double x) { return std::sin(x * grado); }},
+            {"sin", [](double x) { return std::sin(x * grado); }}, {"cos", [](double x) { return std::cos(x * grado); }},
+            {"tan", [](double x) { return std::tan(x * grado); }}, {"redondear", [](double x) { return std::round(x); }},
             {"piso", [](double x) { return std::floor(x); }}, {"techo", [](double x) { return std::ceil(x); }}}};
         for (const auto &[k, fn] : f) if (k == n) { if (!come("(")) throw Error{}; return fn(entreParentesis()); }
         throw Error{};
@@ -135,6 +140,7 @@ private:
 };
 
 struct Unidad { std::string_view nombres; char tipo; double factor; std::string_view muestra; };
+constexpr double celsius = 1, fahrenheit = 2, kelvin = 3; // las temperaturas no se pasan con un factor: ahí va cuál es
 // Factor a la unidad base de cada tipo. Los nombres van separados por espacios.
 constexpr Unidad unidades[] = {
     {"mm milimetro milimetros", 'l', .001, "mm"}, {"cm centimetro centimetros", 'l', .01, "cm"}, {"m metro metros", 'l', 1, "m"},
@@ -148,7 +154,7 @@ constexpr Unidad unidades[] = {
     {"tb", 'd', 1e12, "TB"}, {"kib", 'd', 1024, "KiB"}, {"mib", 'd', 1048576, "MiB"}, {"gib", 'd', 1073741824, "GiB"},
     {"ml mililitro mililitros", 'v', .001, "ml"}, {"l litro litros", 'v', 1, "l"}, {"gal galon galones", 'v', 3.785411784, "galones"},
     {"km/h kmh kph", 'k', 1 / 3.6, "km/h"}, {"m/s", 'k', 1, "m/s"}, {"mph", 'k', .44704, "mph"},
-    {"c celsius", 'g', 1, "°C"}, {"f fahrenheit", 'g', 2, "°F"}, {"k kelvin", 'g', 3, "K"}};
+    {"c celsius", 'g', celsius, "°C"}, {"f fahrenheit", 'g', fahrenheit, "°F"}, {"k kelvin", 'g', kelvin, "K"}};
 
 const Unidad *unidad(std::string_view n) {
     for (const auto &u : unidades)
@@ -161,20 +167,21 @@ const Unidad *unidad(std::string_view n) {
 }
 
 double grados(double v, double de, double a) {
-    const double c = de == 1 ? v : de == 2 ? (v - 32) / 1.8 : v - 273.15;
-    return a == 1 ? c : a == 2 ? c * 1.8 + 32 : c + 273.15;
+    constexpr double hielo = 32, porGrado = 1.8, ceroAbsoluto = 273.15; // el agua se congela a 32 °F; cada °C son 1,8 °F; 0 K son -273,15 °C
+    const double c = de == celsius ? v : de == fahrenheit ? (v - hielo) / porGrado : v - ceroAbsoluto;
+    return a == celsius ? c : a == fahrenheit ? c * porGrado + hielo : c + ceroAbsoluto;
 }
 
 std::string mostrar(double v) {
     if (!std::isfinite(v)) throw Error{};
-    if (std::abs(v) < 1e-12) v = 0;
+    if (std::abs(v) < casiCero) v = 0;
     std::string s = std::format("{:.12g}", v);
     const size_t coma = s.find('.');
     if (coma != std::string::npos) s[coma] = ',';
     if (s.find('e') == std::string::npos) { // separa miles con espacio fino a partir de 5 cifras
         size_t fin = coma == std::string::npos ? s.size() : coma;
         const size_t ini = s[0] == '-';
-        if (fin - ini > 4) for (size_t k = fin; k > ini + 3;) s.insert(k -= 3, "\u202F");
+        if (fin - ini > cifrasJuntas) for (size_t k = fin; k > ini + cifrasPorGrupo;) s.insert(k -= cifrasPorGrupo, "\u202F");
     }
     return s;
 }
@@ -187,7 +194,7 @@ void numeros(std::string &s) {
         if (s[i] == '.') {
             size_t j = i + 1;
             while (j < s.size() && esCifra(s[j])) ++j;
-            if (j - i == 4 && j < s.size() && (s[j] == ',' || s[j] == '.')) continue;
+            if (j - i == 1 + cifrasPorGrupo && j < s.size() && (s[j] == ',' || s[j] == '.')) continue;
         }
         r += s[i] == ',' ? '.' : s[i];
     }
@@ -240,7 +247,7 @@ std::optional<Cuenta> convertir(const std::string &s) {
 }
 
 std::optional<Cuenta> calcular(std::string_view texto) {
-    if (texto.size() < 2 || texto.size() > 300) return {};
+    if (texto.size() < 2 || texto.size() > largoMaximo) return {};
     std::string s = limpiar(texto);
     if (s.empty()) return {};
     for (size_t i = 1; i + 1 < s.size(); ++i) if (s[i] == 'x' && esPor(s, i)) s[i] = '*';

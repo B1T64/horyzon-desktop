@@ -7,6 +7,11 @@
 
 namespace horyzon {
 using namespace std::chrono_literals;
+namespace {
+constexpr size_t programasMaximos = 20; // los que se reabren al entrar: un archivo roto no tiene que lanzar cientos
+constexpr auto esperaAbrir = 60s;       // una ventana que llega después ya no es la que se pidió
+constexpr auto quieto = 10s;            // al apagar, las ventanas se cierran de a una, y eso no tiene que quedar guardado
+}
 
 bool Pegadas::alternar(Id v) {
     vistas_.insert(v);
@@ -63,13 +68,13 @@ Reabrir::Lista Reabrir::mirar(const Estado &e, const Aplicaciones &apps, const P
 Reabrir::Lista Reabrir::empezar(Reloj::time_point ahora) {
     std::ifstream f(ruta_);
     const json j = json::parse(f, nullptr, false);
-    if (j.is_array()) for (const auto &x : j) if (x.is_array() && x.size() == 2 && x[0].is_string() && x[1].is_number_integer() && esperando_.size() < 20) esperando_.emplace_back(x[0], x[1]);
-    hasta_ = ahora + 60s;
+    if (j.is_array()) for (const auto &x : j) if (x.is_array() && x.size() == 2 && x[0].is_string() && x[1].is_number_integer() && esperando_.size() < programasMaximos) esperando_.emplace_back(x[0], x[1]);
+    hasta_ = ahora + esperaAbrir;
     return esperando_;
 }
 bool Reabrir::pedir(const std::string &programa, Id espacio, Reloj::time_point ahora) {
     if (ahora > hastaPedidos_) pedidos_.clear();
-    hastaPedidos_ = ahora + 60s;
+    hastaPedidos_ = ahora + esperaAbrir;
     if (std::ranges::contains(pedidos_, std::pair(programa, espacio))) return false; // otro clic mientras abre
     pedidos_.emplace_back(programa, espacio);
     return true;
@@ -85,12 +90,12 @@ json Reabrir::alAbrir(const std::string &programa) {
     const json r = sacar(pedidos_, hastaPedidos_, "Id");
     return r.is_null() ? sacar(esperando_, hasta_, "Index") : r;
 }
-// Se guarda lo que estuvo quieto diez segundos: al apagar, las ventanas se cierran de a una y eso no tiene que quedar.
+// Se guarda solo lo que estuvo quieto un rato.
 void Reabrir::anotar(Lista l, Reloj::time_point ahora) {
     if (l == nueva_) return;
     nueva_ = std::move(l);
     falta_ = nueva_ != guardada_;
-    guardar_ = ahora + 10s;
+    guardar_ = ahora + quieto;
 }
 std::optional<Reabrir::Reloj::time_point> Reabrir::pendiente() const { return falta_ ? std::optional(std::max(guardar_, esperando_.empty() ? guardar_ : hasta_)) : std::nullopt; }
 void Reabrir::tic(Reloj::time_point ahora) {
