@@ -105,7 +105,7 @@ clic() { simulador mouse $1 $2 ${3:-izq}; }
 mover() { simulador mouse $1 $2; }
 avisar() { gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify "$1" 0 "$2" "$3" "$4" "${5:-[]}" '{}' 6000 >/dev/null; }
 a_la_vista() { niri msg -j windows | python3 -c "import json,sys,subprocess as s; g=[w['id'] for w in json.loads(s.check_output(['niri','msg','-j','workspaces'])) if w['name']]; print(sum(w['workspace_id'] not in g for w in json.load(sys.stdin)))"; }
-ventana() { foot -a "$1" -T "$2" sleep 90 >/dev/null 2>&1 & }
+ventana() { foot -a "$1" -T "$2" sleep $((90 * ${HORYZON_LENTO:-1})) >/dev/null 2>&1 & }
 motor() { for p in $(pgrep -f "^[^ ]*horyzon motor "); do grep -qz "^XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR$" /proc/$p/environ 2>/dev/null && echo $p; done; }
 eval "$(sed -n 's/^# antes: //p' "$1")"
 [ -z "$INST" ] && { ./iniciar > "$T/interfaz.log" 2>&1 & INI=$!; }
