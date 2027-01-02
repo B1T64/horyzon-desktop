@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "nombre": "Próximo feriado",
+  "icono": "x-office-calendar-symbolic",
+  "programa": "feriado.py",
+  "internet": ["https://date.nager.at/api/v3/NextPublicHolidays/AR"],
+  "cadaMinutos": 1440,
+  "cadaSegundos": 3600
+}

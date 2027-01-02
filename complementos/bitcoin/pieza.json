@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "nombre": "Bitcoin",
+  "icono": "money-symbolic",
+  "programa": "bitcoin.py",
+  "internet": ["https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=7"],
+  "cadaMinutos": 30
+}

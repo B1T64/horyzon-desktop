@@ -59,4 +59,15 @@ Cada uno usa una ayuda que se encarga de los renglones. Va copiada al lado del p
 
 Y uno de cada dibujo: `inflacion/` (barras, Python), `procesador/` (línea, C++), `memoria/` (medidor, Lua) y `espectro/` (C++). Con música, el espectro gasta un 0,2% de un núcleo, y dibujarlo, casi lo mismo que las rayas que trae Horyzon (3,2% contra 2,9).
 
+Las que miran algo en internet, todas en Python. No piden cuenta ni clave, y cada una gasta 8 MB:
+
+| | Qué muestra | De dónde |
+|---|---|---|
+| `feriado/` | cuánto falta para el próximo; con un clic, la fecha | date.nager.at. Para otro país, cambiá `AR` en `pieza.json` y la hora en `feriado.py`. No trae los puentes turísticos |
+| `gratis/` | qué juego de PC regalan en Epic o Steam; con la rueda, los demás | gamerpower.com |
+| `bitcoin/` | el precio y la línea de la semana | coingecko.com |
+| `caidas/` | si se cae Discord, Epic, GitHub o Claude | la página de estado de cada uno. Sirve cualquiera hecha con Statuspage |
+
+Encerrada, una pieza no sabe en qué zona horaria está la PC: ve la hora UTC, tres más que en Argentina.
+
 Medido en un Ryzen 7 5700G con esos topes. En Python lo que más tarda son los `import`: una docena de los pesados llega a 2 segundos y 22 MB, y el máximo para abrir es 10 segundos. Solo están las bibliotecas instaladas en el sistema, no las de tu carpeta personal. Lua hay que instalarlo aparte; si falta, la tarjeta lo dice.

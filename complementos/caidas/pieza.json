@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "nombre": "Qué está caído",
+  "icono": "network-server-symbolic",
+  "programa": "caidas.py",
+  "internet": [
+    "https://discordstatus.com/api/v2/status.json",
+    "https://status.epicgames.com/api/v2/status.json",
+    "https://www.githubstatus.com/api/v2/status.json",
+    "https://status.claude.com/api/v2/status.json"
+  ],
+  "cadaMinutos": 10
+}
