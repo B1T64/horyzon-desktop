@@ -90,7 +90,7 @@ TEST_CASE("pedidos: las órdenes que van derecho al motor de ventanas") {
 TEST_CASE("pedidos: lo que no se entiende se ignora y no rompe nada") {
     Escena e;
     for (const char *p : {"", "{", "[]", "7", "null", "{}", R"({"hace":7})", R"({"hace":null})", R"({"hace":""})", R"({"hace":"inventado"})", R"({"hace":"cerrar"})", R"({"hace":"escritorio"})", R"({"hace":"enfocar","id":"a"})", R"({"hace":"ancho","id":2,"dato":"x"})",
-        R"({"hace":"buscar"})", R"({"hace":"fichas","ids":7})", R"({"hace":"captura","id":2})", R"({"hace":"mostrar"})", R"({"hace":"terminar","nombre":"x"})", R"({"hace":"dock","ancho":"x"})", R"({"hace":"fijar","id":99})", R"({"hace":"seguir","id":99})", R"({"hace":"forzar","id":2})", R"({"hace":"copiarImagen","ruta":"/dev/zero"})"}) { CAPTURE(p); CHECK(e.pedir(p).empty()); }
+        R"({"hace":"buscar"})", R"({"hace":"fichas","ids":7})", R"({"hace":"captura","id":2})", R"({"hace":"mostrar"})", R"({"hace":"terminar","nombre":"x"})", R"({"hace":"dock","ancho":"x"})", R"({"hace":"fijar","id":99})", R"({"hace":"seguir","id":99})", R"({"hace":"forzar","id":99})", R"({"hace":"copiarImagen","ruta":"/dev/zero"})"}) { CAPTURE(p); CHECK(e.pedir(p).empty()); }
     CHECK(e.pedir(R"({"hace":"vista"})").size() == 1);
 }
 
@@ -195,7 +195,13 @@ TEST_CASE("la primera vez: la tarjeta es solo para quien nunca usó Horyzon, y q
     limpia(); CHECK(arranca(cerrada).is_null());     // de fábrica no va: las demás pruebas
 }
 
-TEST_CASE("forzar: mata al programa, pero nunca al traductor de X11, que es de todas") {
+TEST_CASE("forzar: si no se sabe de qué programa es la ventana, lo dice y no le manda nada") {
+    Escena e;
+    const auto r = e.pedir(R"({"hace":"forzar","id":2})");
+    REQUIRE(r.size() == 1); CHECK(json::parse(r.front())["titulo"] == "No se puede forzar");
+}
+
+TEST_CASE("forzar: mata al programa, pero nunca al traductor de X11, que es de todas las ventanas X11") {
     Escena e;
     for (const bool x11 : {false, true}) {
         const pid_t h = fork();
@@ -207,7 +213,7 @@ TEST_CASE("forzar: mata al programa, pero nunca al traductor de X11, que es de t
         int s = 0;
         const bool murio = waitpid(h, &s, WNOHANG) == h;
         if (!murio) { kill(h, SIGKILL); waitpid(h, &s, 0); }
-        CHECK(murio == !x11); REQUIRE(r.size() == (x11 ? 2 : 0));
+        CHECK(murio == !x11); REQUIRE(r.size() == (x11 ? 1 : 0)); // de cuál es, lo dice después el traductor: cierre.cpp
         if (x11) CHECK(r.front() == R"(CloseWindow {"id":8})");
     }
 }

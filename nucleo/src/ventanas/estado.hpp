@@ -14,6 +14,7 @@ struct Ventana {
     Id id = 0, escritorio = 0;
     std::string app, titulo;
     bool foco = false, flotante = false, urgente = false;
+    bool contesta = true; // false: se le pidió cerrarse y no contesta el saludo de niri
     int columna = 0, fila = 0, proceso = 0;
     double x = 0, y = 0, ancho = 0, alto = 0; // x,y solo en flotantes
 };

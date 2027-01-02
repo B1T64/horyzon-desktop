@@ -1,8 +1,8 @@
 diff --git a/src/lib.rs b/src/lib.rs
-index d3bf003..a15b732 100644
+index d3bf003..b426f6c 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -18,7 +18,7 @@ pub trait XConnection: Sized + 'static {
+@@ -18,10 +18,10 @@ pub trait XConnection: Sized + 'static {
      type X11Selection: X11Selection;
  
      fn set_window_dims(&mut self, window: x::Window, dims: PendingSurfaceState) -> bool;
@@ -10,7 +10,11 @@ index d3bf003..a15b732 100644
 +    fn set_fullscreen(&mut self, window: x::Window, fullscreen: bool, maximized: bool, hidden: bool);
      fn focus_window(&mut self, window: x::Window, output_name: Option<String>);
      fn send_take_focus(&mut self, window: x::Window);
-     fn close_window(&mut self, window: x::Window);
+-    fn close_window(&mut self, window: x::Window);
++    fn close_window(&mut self, window: x::Window, title: &str);
+     fn unmap_window(&mut self, window: x::Window);
+     fn raise_to_top(&mut self, window: x::Window);
+ }
 diff --git a/src/server/event.rs b/src/server/event.rs
 index acf51d9..588c266 100644
 --- a/src/server/event.rs
@@ -47,7 +51,7 @@ index acf51d9..588c266 100644
                              decorations.handle_fullscreen(toplevel.fullscreen);
                          }
 diff --git a/src/server/mod.rs b/src/server/mod.rs
-index a436331..78b2ebd 100644
+index a436331..a929527 100644
 --- a/src/server/mod.rs
 +++ b/src/server/mod.rs
 @@ -112,6 +112,8 @@ struct WindowAttributes {
@@ -68,6 +72,15 @@ index a436331..78b2ebd 100644
      decoration: decoration::DecorationsData,
  }
  
+@@ -427,7 +431,7 @@ impl<S: X11Selection> XConnection for NoConnection<S> {
+     fn send_take_focus(&mut self, _: x::Window) {
+         debug!("could not send take focus without XWayland initialized");
+     }
+-    fn close_window(&mut self, _: x::Window) {
++    fn close_window(&mut self, _: x::Window, _: &str) {
+         debug!("could not close window without XWayland initialized");
+     }
+     fn unmap_window(&mut self, _: x::Window) {
 @@ -436,7 +440,7 @@ impl<S: X11Selection> XConnection for NoConnection<S> {
      fn raise_to_top(&mut self, _: x::Window) {
          debug!("could not raise window to top without XWayland initialized");
@@ -77,7 +90,25 @@ index a436331..78b2ebd 100644
          debug!("could not toggle fullscreen without XWayland initialized");
      }
      fn set_window_dims(&mut self, _: x::Window, _: crate::server::PendingSurfaceState) -> bool {
-@@ -1180,6 +1184,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -807,7 +811,16 @@ impl<C: XConnection> ServerState<C> {
+ 
+     fn close_x_window(&mut self, window: x::Window) {
+         debug!("sending close request to {window:?}");
+-        self.connection.close_window(window);
++        let title = self
++            .windows
++            .get(&window)
++            .and_then(|id| self.world.entity(*id).ok())
++            .and_then(|data| {
++                let win = data.get::<&WindowData>()?;
++                Some(win.attrs.title.as_ref()?.name().to_string())
++            });
++        self.connection
++            .close_window(window, title.as_deref().unwrap_or_default());
+         if self.last_focused_toplevel == Some(window) {
+             self.last_focused_toplevel.take();
+         }
+@@ -1180,6 +1193,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
                  self.last_hovered.take();
              }
              win.mapped = false;
@@ -85,7 +116,7 @@ index a436331..78b2ebd 100644
          }
  
          if let Ok(mut role) = self.world.remove_one::<SurfaceRole>(entity.unwrap()) {
-@@ -1205,7 +1210,12 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1205,7 +1219,12 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
          };
  
          let Some(role) = data.get::<&SurfaceRole>() else {
@@ -99,7 +130,7 @@ index a436331..78b2ebd 100644
              return;
          };
  
-@@ -1228,6 +1238,53 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1228,6 +1247,53 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
          }
      }
  
@@ -153,7 +184,7 @@ index a436331..78b2ebd 100644
      pub fn set_transient_for(&mut self, window: x::Window, parent: x::Window) {
          let Some(mut win) = self
              .windows
-@@ -1401,7 +1458,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1401,7 +1467,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
      fn create_role_window(&mut self, window: x::Window, entity: Entity) -> bool {
          let xdg_surface;
          let mut popup_for = None;
@@ -162,7 +193,7 @@ index a436331..78b2ebd 100644
          let splash;
  
          {
-@@ -1417,6 +1474,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1417,6 +1483,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
                  popup_for = self.last_hovered.or(self.last_focused_toplevel);
              }
              splash = window_data.attrs.role == WindowRole::Splash;
@@ -170,7 +201,7 @@ index a436331..78b2ebd 100644
  
              let (width, height) = (window_data.attrs.dims.width, window_data.attrs.dims.height);
              for (_, dimensions) in self.world.query::<&OutputDimensions>().iter() {
-@@ -1589,6 +1647,8 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1589,6 +1656,8 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
              },
              toplevel,
              fullscreen: false,
@@ -180,10 +211,17 @@ index a436331..78b2ebd 100644
                  wl: wl_decoration,
                  satellite: sat_decoration,
 diff --git a/src/server/tests.rs b/src/server/tests.rs
-index fa70c7d..eb75f94 100644
+index fa70c7d..9cae354 100644
 --- a/src/server/tests.rs
 +++ b/src/server/tests.rs
-@@ -210,7 +210,7 @@ impl super::XConnection for FakeXConnection {
+@@ -204,13 +204,13 @@ impl crate::X11Selection for Vec<testwl::PasteData> {
+ impl super::XConnection for FakeXConnection {
+     type X11Selection = FakeX11Selection;
+     #[track_caller]
+-    fn close_window(&mut self, window: Window) {
++    fn close_window(&mut self, window: Window, _: &str) {
+         log::debug!("closing window {window:?}");
+         self.window_mut(window).mapped = false;
      }
  
      #[track_caller]
@@ -193,11 +231,21 @@ index fa70c7d..eb75f94 100644
      }
  
 diff --git a/src/xstate/mod.rs b/src/xstate/mod.rs
-index 6f08eb9..a8b8afa 100644
+index 6f08eb9..008aa7e 100644
 --- a/src/xstate/mod.rs
 +++ b/src/xstate/mod.rs
-@@ -293,6 +293,9 @@ impl XState {
+@@ -1,4 +1,6 @@
++mod closing;
+ mod settings;
++use closing::Closing;
+ use settings::Settings;
+ mod selection;
+ use selection::{Selection, SelectionState};
+@@ -291,8 +293,12 @@ impl XState {
+             &[
+                 self.atoms.active_win,
                  self.atoms.motif_wm_hints,
++                self.atoms.net_wm_ping,
                  self.atoms.net_wm_state,
                  self.atoms.wm_fullscreen,
 +                self.atoms.wm_maximized_vert,
@@ -206,7 +254,25 @@ index 6f08eb9..a8b8afa 100644
                  self.atoms.moveresize,
              ],
          );
-@@ -463,6 +466,13 @@ impl XState {
+@@ -356,7 +362,7 @@ impl XState {
+                         e.window(),
+                         e.override_redirect(),
+                         (&e).into(),
+-                        self.get_pid(e.window()),
++                        get_pid(&self.connection, e.window()),
+                     );
+                 }
+                 xcb::Event::X(x::Event::ReparentNotify(e)) => {
+@@ -383,7 +389,7 @@ impl XState {
+                                 width: geometry.width(),
+                                 height: geometry.height(),
+                             },
+-                            self.get_pid(e.window()),
++                            get_pid(&self.connection, e.window()),
+                         );
+                     } else {
+                         debug!("destroying window since its parent is no longer root!");
+@@ -463,9 +469,17 @@ impl XState {
                              data: &[WmState::Withdrawn as u32, x::Window::none().resource_id()],
                          }
                      ));
@@ -220,7 +286,27 @@ index 6f08eb9..a8b8afa 100644
                  }
                  xcb::Event::X(x::Event::DestroyNotify(e)) => {
                      debug!("destroying window {:?}", e.window());
-@@ -559,6 +569,19 @@ impl XState {
++                    server_state.connection.closing.remove(&e.window());
+                     server_state.destroy_window(e.window());
+                 }
+                 xcb::Event::X(x::Event::PropertyNotify(e)) => {
+@@ -538,6 +552,15 @@ impl XState {
+                 };
+                 server_state.set_window_serial(e.window(), [data[0], data[1]]);
+             }
++            x if x == self.atoms.wm_protocols => {
++                let x::ClientMessageData::Data32(data) = e.data() else {
++                    return;
++                };
++                if data[0] == self.atoms.net_wm_ping.resource_id() {
++                    let window = x::Window::new(data[2]);
++                    server_state.connection.closing.remove(&window);
++                }
++            }
+             x if x == self.atoms.net_wm_state => {
+                 let x::ClientMessageData::Data32(data) = e.data() else {
+                     unreachable!();
+@@ -559,6 +582,19 @@ impl XState {
                          _ => {}
                      }
                  }
@@ -240,7 +326,7 @@ index 6f08eb9..a8b8afa 100644
              }
              x if x == self.atoms.active_win => {
                  server_state.activate_window(e.window());
-@@ -576,7 +599,8 @@ impl XState {
+@@ -576,7 +612,8 @@ impl XState {
                  let button = data[3];
                  // XXX: This can technically be driven by keyboard events and other mouse buttons as well,
                  // but I haven't found an application that does this yet. We'll cross that bridge when we get to it.
@@ -250,7 +336,7 @@ index 6f08eb9..a8b8afa 100644
                      warn!(
                          "Attempted move/resize of {:?} with non left click button ({button})",
                          e.window()
-@@ -677,6 +701,13 @@ impl XState {
+@@ -677,6 +714,13 @@ impl XState {
              );
          }
          server_state.set_window_role(window, role);
@@ -264,7 +350,7 @@ index 6f08eb9..a8b8afa 100644
          if let Some(parent) = transient_for.and_then(|t| (!role.is_popup()).then_some(t)) {
              server_state.set_transient_for(window, parent);
          }
-@@ -801,6 +832,12 @@ impl XState {
+@@ -801,6 +845,12 @@ impl XState {
          PropertyCookieWrapper::new(&self.connection, cookie).resolve(resolver)
      }
  
@@ -277,7 +363,40 @@ index 6f08eb9..a8b8afa 100644
      fn get_override_redirect(&self, window: x::Window) -> XResult<bool> {
          self.connection
              .wait_for_reply(
-@@ -905,6 +942,10 @@ xcb::atoms_struct! {
+@@ -811,24 +861,6 @@ impl XState {
+             .map_err(MaybeBadWindow::from)
+     }
+ 
+-    fn get_pid(&self, window: x::Window) -> Option<u32> {
+-        let Some(pid) = self
+-            .connection
+-            .wait_for_reply(self.connection.send_request(&xcb::res::QueryClientIds {
+-                specs: &[xcb::res::ClientIdSpec {
+-                    client: window.resource_id(),
+-                    mask: xcb::res::ClientIdMask::LOCAL_CLIENT_PID,
+-                }],
+-            }))
+-            .ok()
+-            .and_then(|reply| Some(*reply.ids().next()?.value().first()?))
+-        else {
+-            warn!("Failed to get pid of window: {window:?}");
+-            return None;
+-        };
+-        Some(pid)
+-    }
+-
+     fn handle_property_change(
+         &mut self,
+         event: x::PropertyNotifyEvent,
+@@ -896,6 +928,7 @@ xcb::atoms_struct! {
+         wm_protocols => b"WM_PROTOCOLS" only_if_exists = false,
+         wm_take_focus => b"WM_TAKE_FOCUS" only_if_exists = false,
+         wm_delete_window => b"WM_DELETE_WINDOW" only_if_exists = false,
++        net_wm_ping => b"_NET_WM_PING" only_if_exists = false,
+         wm_transient_for => b"WM_TRANSIENT_FOR" only_if_exists = false,
+         wm_state => b"WM_STATE" only_if_exists = false,
+         wm_s0 => b"WM_S0" only_if_exists = false,
+@@ -905,6 +938,10 @@ xcb::atoms_struct! {
          wm_pid => b"_NET_WM_PID" only_if_exists = false,
          net_wm_state => b"_NET_WM_STATE" only_if_exists = false,
          wm_fullscreen => b"_NET_WM_STATE_FULLSCREEN" only_if_exists = false,
@@ -288,7 +407,45 @@ index 6f08eb9..a8b8afa 100644
          active_win => b"_NET_ACTIVE_WINDOW" only_if_exists = false,
          client_list => b"_NET_CLIENT_LIST" only_if_exists = false,
          supported => b"_NET_SUPPORTED" only_if_exists = false,
-@@ -1357,12 +1398,23 @@ impl XConnection for RealConnection {
+@@ -1272,11 +1309,29 @@ pub enum MoveResizeDirection {
+     Cancel,
+ }
+ 
++fn get_pid(connection: &xcb::Connection, window: x::Window) -> Option<u32> {
++    let Some(pid) = connection
++        .wait_for_reply(connection.send_request(&xcb::res::QueryClientIds {
++            specs: &[xcb::res::ClientIdSpec {
++                client: window.resource_id(),
++                mask: xcb::res::ClientIdMask::LOCAL_CLIENT_PID,
++            }],
++        }))
++        .ok()
++        .and_then(|reply| Some(*reply.ids().next()?.value().first()?))
++    else {
++        warn!("Failed to get pid of window: {window:?}");
++        return None;
++    };
++    Some(pid)
++}
++
+ pub struct RealConnection {
+     atoms: Atoms,
+     connection: Rc<xcb::Connection>,
+     outputs: HashMap<String, xcb::randr::Output>,
+     primary_output: xcb::randr::Output,
++    closing: HashMap<x::Window, Closing>,
+ }
+ 
+ impl RealConnection {
+@@ -1286,6 +1341,7 @@ impl RealConnection {
+             connection,
+             outputs: Default::default(),
+             primary_output: Xid::none(),
++            closing: Default::default(),
+         }
+     }
+ 
+@@ -1357,12 +1413,23 @@ impl XConnection for RealConnection {
          true
      }
  
@@ -318,7 +475,7 @@ index 6f08eb9..a8b8afa 100644
  
          if let Err(e) = self
              .connection
-@@ -1371,7 +1423,7 @@ impl XConnection for RealConnection {
+@@ -1371,7 +1438,7 @@ impl XConnection for RealConnection {
                  window,
                  property: self.atoms.net_wm_state,
                  r#type: x::ATOM_ATOM,
@@ -327,6 +484,73 @@ index 6f08eb9..a8b8afa 100644
              })
          {
              warn!("Failed to set fullscreen state on {window:?} ({e})");
+@@ -1453,7 +1520,7 @@ impl XConnection for RealConnection {
+         }));
+     }
+ 
+-    fn close_window(&mut self, window: x::Window) {
++    fn close_window(&mut self, window: x::Window, title: &str) {
+         let cookie = self.connection.send_request(&x::GetProperty {
+             window,
+             delete: false,
+@@ -1463,28 +1530,39 @@ impl XConnection for RealConnection {
+             long_length: 10,
+         });
+         let reply = unwrap_or_skip_bad_window_ret!(self.connection.wait_for_reply(cookie));
++        let protocols = reply.value::<x::Atom>();
+ 
+-        if reply
+-            .value::<x::Atom>()
+-            .contains(&self.atoms.wm_delete_window)
+-        {
+-            let data = [self.atoms.wm_delete_window.resource_id(), 0, 0, 0, 0];
+-            let event = &x::ClientMessageEvent::new(
+-                window,
+-                self.atoms.wm_protocols,
+-                x::ClientMessageData::Data32(data),
+-            );
+-
+-            unwrap_or_skip_bad_window_ret!(self.connection.send_and_check_request(&x::SendEvent {
++        if !protocols.contains(&self.atoms.wm_delete_window) {
++            unwrap_or_skip_bad_window_ret!(self.connection.send_and_check_request(&x::KillClient {
++                resource: window.resource_id()
++            }));
++            return;
++        }
++        let send = |protocol: x::Atom, window_arg: u32| {
++            let data = [protocol.resource_id(), x::CURRENT_TIME, window_arg, 0, 0];
++            self.connection.send_and_check_request(&x::SendEvent {
+                 destination: x::SendEventDest::Window(window),
+                 propagate: false,
+                 event_mask: x::EventMask::empty(),
+-                event,
+-            }));
+-        } else {
+-            unwrap_or_skip_bad_window_ret!(self.connection.send_and_check_request(&x::KillClient {
+-                resource: window.resource_id()
+-            }))
++                event: &x::ClientMessageEvent::new(
++                    window,
++                    self.atoms.wm_protocols,
++                    x::ClientMessageData::Data32(data),
++                ),
++            })
++        };
++        unwrap_or_skip_bad_window_ret!(send(self.atoms.wm_delete_window, 0));
++
++        let pinged = protocols.contains(&self.atoms.net_wm_ping);
++        if pinged {
++            unwrap_or_skip_bad_window_ret!(send(self.atoms.net_wm_ping, window.resource_id()));
++        }
++        if let Some(closing) = self.closing.get(&window) {
++            closing.again();
++        } else if let Some(closing) = get_pid(&self.connection, window)
++            .and_then(|pid| Closing::new(pid, title.to_string(), pinged))
++        {
++            self.closing.insert(window, closing);
+         }
+     }
+ 
 diff --git a/tests/integration.rs b/tests/integration.rs
 index d35a065..7143940 100644
 --- a/tests/integration.rs

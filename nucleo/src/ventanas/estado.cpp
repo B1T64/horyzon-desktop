@@ -24,6 +24,7 @@ Ventana ventana(const json &j) {
     v.id = j.at("id"); v.escritorio = numero(j, "workspace_id").value_or(0);
     v.proceso = j.contains("pid") && j["pid"].is_number_integer() ? j["pid"].get<int>() : 0; v.app = texto(j, "app_id"); v.titulo = texto(j, "title");
     v.foco = j.value("is_focused", false); v.flotante = j.value("is_floating", false); v.urgente = j.value("is_urgent", false);
+    v.contesta = !j.value("is_unresponsive", false); // lo agrega parches/niri.patch
     lugar(v, j.at("layout"));
     return v;
 }

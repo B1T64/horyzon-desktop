@@ -33,10 +33,12 @@ bool leerProceso(int pid, Proceso &p, bool memoria) {
     if (memoria) { double t, todo = 0, junto = 0; std::ifstream m(c + "/statm"); m >> t >> todo >> junto; p.mb = std::max(0., todo - junto) * double(sysconf(_SC_PAGESIZE)) / 1048576; }
     return true;
 }
-bool propio(const std::string &n) { // del escritorio: cerrarlo sería cerrar todo
+}
+bool propio(const std::string &n) {
     static const std::set<std::string> propios{"niri", "Hyprland", "horyzon", "quickshell", ".quickshell-wra", "systemd", "pipewire", "pipewire-pulse", "wireplumber", "dbus-daemon", "dbus-broker", "Xwayland", "xwayland-satell", "gnome-shell", "bash", "iniciar"};
     return propios.contains(n);
 }
+namespace {
 double ocupa(int pid) { // MB que se liberan al cerrarlo, también lo que ya fue a parar al disco
     std::ifstream f("/proc/" + std::to_string(pid) + "/status");
     double kb = 0;
