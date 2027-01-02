@@ -129,6 +129,7 @@ LazyLoader {
                              ...(Catalogo.de(pid)?.soloSuelta ? [] : [{ t: "Pasar a la barra", i: "go-up-symbolic", f: () => Diseno.enBarra(pid, "derecha", null) }])] : []),
                     ...(!s && de !== "dock" && !Catalogo.de(pid)?.soloBarra ? [{ t: "Soltar en el escritorio", i: "go-down-symbolic", f: () => Diseno.enFondo(pid, 0.5, 0.4) }] : []),
                     ...(de !== "suelta" && de !== "dock" ? [{ t: "Agregar al lado…", i: "list-add-symbolic", f: () => abrirCatalogo(x, y, de, pid) }] : []),
+                    ...(de === "dock" ? [] : Piezas.menu(pid, ventana.screen, x, y)),
                     { t: "Quitar", i: "list-remove-symbolic", f: () => quitar(pid, de) }] };
             }
             function rodar(pid: string, de: string, n: int): void {

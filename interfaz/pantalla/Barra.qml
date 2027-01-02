@@ -17,6 +17,9 @@ PanelWindow {
     exclusiveZone: Diseno.reserva ? Diseno.alto : 0
     color: "transparent"
     WlrLayershell.namespace: "horyzon-barra"
+    WlrLayershell.keyboardFocus: teclado.foco
+    Teclado { id: teclado; encima: mouse.hovered }
+    HoverHandler { id: mouse }
     BackgroundEffect.blurRegion: Region { item: fondo; radius: fondo.radius }
     IdleInhibitor { window: barra; enabled: Motor.cafe || Motor.juego }
 
