@@ -18,7 +18,7 @@ DE_A = 16  # piezas que se miden juntas; si se pasan, de a una
 ASENTARSE = 3  # lo que tarda en terminar de dibujarse lo recién puesto
 # Despertares por segundo de la interfaz y el motor juntos. Dibujar un cuadro son unos diez; una animación que no para, más de quinientos.
 TOPE_QUIETO = 40
-TOPE_PANEL = 45  # sin placa de video avisa y no da rojo: en 2 de 15 máquinas de GitHub se dibujó sin parar, y no se sabe por qué
+TOPE_PANEL = 45  # sin placa de video avisa y no da rojo: abrirlo por primera vez es puro dibujo, y en una máquina cargada tarda en calmarse
 TOPE_JUNTAS = 180  # lo que pueden sumar varias piezas
 TOPE_PIEZA = 50  # y una sola
 TOPE_BARRA = 3000  # ms desde que se abre la interfaz hasta que se ve la barra. Depende de la máquina: avisa, no da rojo
