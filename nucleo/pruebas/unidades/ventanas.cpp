@@ -286,19 +286,30 @@ TEST_CASE("reabrir: guarda lo estable, no lo que queda al apagar") {
     std::filesystem::remove_all(dir);
 }
 
-TEST_CASE("niri: un pedido que no contesta no traba al motor") {
+namespace {
+struct NiriDeMentira { // solo el enchufe: lo que contesta lo pone cada prueba
     Carpeta c;
-    const std::string ruta = c.r / "niri.sock";
-    const int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    sockaddr_un d{};
-    d.sun_family = AF_UNIX;
-    ruta.copy(d.sun_path, sizeof d.sun_path - 1);
-    REQUIRE(bind(s, reinterpret_cast<sockaddr *>(&d), sizeof d) == 0);
-    REQUIRE(listen(s, 8) == 0);
-    setenv("NIRI_SOCKET", ruta.c_str(), 1);
-    const auto niri = Compositor::elegir(50);
-    unsetenv("NIRI_SOCKET");
-    REQUIRE(niri);
+    int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    std::unique_ptr<Compositor> niri;
+    explicit NiriDeMentira(int espera) {
+        const std::string ruta = c.r / "niri.sock";
+        sockaddr_un d{};
+        d.sun_family = AF_UNIX;
+        ruta.copy(d.sun_path, sizeof d.sun_path - 1);
+        REQUIRE(bind(s, reinterpret_cast<sockaddr *>(&d), sizeof d) == 0);
+        REQUIRE(listen(s, 8) == 0);
+        setenv("NIRI_SOCKET", ruta.c_str(), 1);
+        niri = Compositor::elegir(espera);
+        unsetenv("NIRI_SOCKET");
+        REQUIRE(niri);
+    }
+    ~NiriDeMentira() { close(s); }
+};
+}
+
+TEST_CASE("niri: un pedido que no contesta no traba al motor") {
+    NiriDeMentira m(50);
+    const auto &[c, s, niri] = m;
     const int ordenes = accept(s, nullptr, nullptr), eventos = accept(s, nullptr, nullptr); // en la primera charla no contesta nunca
     std::string llego;
     std::thread otra([&] {
@@ -311,5 +322,21 @@ TEST_CASE("niri: un pedido que no contesta no traba al motor") {
     CHECK(niri->ordenar({{"Action", "x"}}).is_null()); // la orden no: quizás la hizo
     otra.join();
     CHECK(llego == "\"Windows\"{\"Action\":\"x\"}");
-    for (const int f : {ordenes, eventos, s}) close(f);
+    for (const int f : {ordenes, eventos}) close(f);
+}
+
+TEST_CASE("niri: varias órdenes viajan en un solo pedido, y uno que no sabe no las hace dos veces") {
+    const bool sabe = GENERATE(true, false);
+    NiriDeMentira m(5000);
+    const int ordenes = accept(m.s, nullptr, nullptr), eventos = accept(m.s, nullptr, nullptr);
+    std::string llego;
+    std::thread otra([&] { Lineas l; while (l.leer(ordenes, [&](std::string_view x) { llego += x; escribir(ordenes, sabe ? "{\"Ok\":\"Handled\"}\n" : "{\"Err\":\"error parsing request\"}\n"); })) {} });
+    const json dos = json::array({{{"Action", "a"}}, {{"Action", "b"}}});
+    CHECK(m.niri->juntas(dos) == sabe);
+    CHECK(m.niri->juntas(dos) == sabe);
+    m.niri.reset(); // cierra, y el otro hilo termina
+    otra.join();
+    const std::string una = "{\"Actions\":[\"a\",\"b\"]}";
+    CHECK(llego == (sabe ? una + una : una)); // al que no sabe se le pregunta una sola vez
+    for (const int f : {ordenes, eventos}) close(f);
 }

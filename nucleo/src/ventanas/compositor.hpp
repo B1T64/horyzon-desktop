@@ -16,6 +16,7 @@ public:
     virtual void empezar(const AlLlegar &) {}
     virtual bool atender(const AlLlegar &f) = 0; // false = se cerró
     virtual json ordenar(const json &o) = 0;
+    virtual bool juntas(const json &) { return false; } // varias órdenes en un solo cuadro; false = no sabe, y no hizo ninguna
     virtual bool acomodar(const std::string &, Id) { return false; } // true = lo hace él; si no, lo arma Grupos con órdenes de niri
     static std::unique_ptr<Compositor> elegir(int espera = esperaRespuesta); // según la sesión; nullptr si no hay ninguno conocido
 };

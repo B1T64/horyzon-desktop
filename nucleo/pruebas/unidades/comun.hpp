@@ -30,3 +30,12 @@ struct Carpeta { // vacía y propia de la prueba
     void escribir(const std::string &n, const std::string &t) const { std::filesystem::create_directories((r / n).parent_path()); std::ofstream(r / n) << t; }
     std::string leer(const std::string &n) const { std::ifstream f(r / n); return {std::istreambuf_iterator<char>(f), {}}; }
 };
+
+// Grupos manda sus órdenes en listas: a un niri de mentira le llegan de a una, como las haría el de verdad.
+template <class F> auto deAUna(F f) {
+    return [f](const auto &o) -> std::decay_t<decltype(o)> {
+        if (!o.is_array()) return f(o);
+        for (const auto &una : o) f(una);
+        return {};
+    };
+}

@@ -106,12 +106,12 @@ TEST_CASE("grupos: los pasos para juntar, para separar y para repartir") {
     Estado e;
     e.escritorios[1] = {.id = 1, .indice = 1, .salida = "A", .activo = true, .foco = true};
     std::string pasos;
-    Grupos g(e, [&](const json &o) -> json {
+    Grupos g(e, deAUna([&](const json &o) -> json {
         if (o.is_string()) return {};
         const auto a = o["Action"].begin(); const json &d = a.value();
         pasos += a.key(); for (const char *k : {"id", "window_id", "index", "display", "reference", "change"}) if (d.contains(k)) pasos += " " + d[k].dump();
         pasos += "\n"; return {{"Ok", "Handled"}};
-    });
+    }));
     const auto pone = [&](Id id, int columna, int fila, Id donde = 1) { e.ventanas[id] = {.id = id, .escritorio = donde, .columna = columna, .fila = fila}; };
     SECTION("juntar: la agrandada se achica y la que está en otra pila sale primero") {
         g.verFormas(); pone(5, 1, 1); pone(6, 2, 1); pone(7, 2, 2); pasos.clear(); g.revisar();
