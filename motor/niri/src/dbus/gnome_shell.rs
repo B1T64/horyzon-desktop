@@ -13,7 +13,7 @@ use zbus::blocking::object_server::InterfaceRef;
 use zbus::fdo::{self};
 use zbus::interface;
 use zbus::message::Header;
-use zbus::names::{BusName, OwnedUniqueName, UniqueName};
+use zbus::names::{BusName, OwnedUniqueName, UniqueName, WellKnownName};
 use zbus::object_server::SignalEmitter;
 use zbus::zvariant::{NoneValue as _, SerializeDict, Type, Value};
 
@@ -28,6 +28,10 @@ pub type ActionId = u32;
 // - https://gitlab.gnome.org/GNOME/gnome-shell/-/blob/7904014f5b1a104c003aa481d1e4d0b9c7fe7f79/js/ui/shellDBus.js#L321
 // - https://gitlab.gnome.org/GNOME/mutter/-/blob/b48811767189fb5446bd1b831e98271a21866e09/src/meta/prefs.h#L325
 const INVALID_ACTION: ActionId = 0;
+
+/// Horyzon: the only one that can grab keys. It has the user's approval for each of them.
+const PORTAL: WellKnownName<'static> =
+    WellKnownName::from_static_str_unchecked("org.freedesktop.impl.portal.desktop.gnome");
 
 #[derive(Clone)]
 pub struct GlobalShortcutsPortalBinds {
@@ -228,6 +232,7 @@ pub struct ActivationParameters {
 impl Shell {
     async fn grab_accelerators(
         &self,
+        #[zbus(connection)] conn: &zbus::Connection,
         #[zbus(header)] hdr: Header<'_>,
         accelerators: Vec<AcceleratorGrab>,
     ) -> fdo::Result<Vec<ActionId>> {
@@ -235,6 +240,7 @@ impl Shell {
             return Err(fdo::Error::Failed("no sender".to_owned()));
         };
         let sender = OwnedUniqueName::from(sender.to_owned());
+        ensure_portal(conn, &sender).await?;
 
         // We want to avoid the following race:
         // - We call GrabAccelerators
@@ -457,6 +463,16 @@ impl Shell {
             }
         });
     }
+}
+
+/// Horyzon: like GNOME Shell, which also has a list of who can grab keys.
+async fn ensure_portal(conn: &zbus::Connection, sender: &OwnedUniqueName) -> fdo::Result<()> {
+    let owner = fdo::DBusProxy::new(conn).await?.get_name_owner(PORTAL.into()).await;
+    if owner.is_ok_and(|owner| owner == *sender) {
+        return Ok(());
+    }
+    warn!("refusing to grab accelerators for {sender}: it isn't the portal");
+    Err(fdo::Error::AccessDenied("only the portal can grab accelerators".to_owned()))
 }
 
 async fn monitor_disappeared_clients(conn: &zbus::Connection, shell: Shell) -> anyhow::Result<()> {

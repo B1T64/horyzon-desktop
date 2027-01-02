@@ -2855,8 +2855,11 @@ impl Niri {
 
         // We don't have any user consent dialog for xx-hotkey-v1 for now, so don't let sandboxed
         // clients access it. Otherwise they can overwrite a lot of commonly used keys like Ctrl+X.
-        let xx_hotkey_state =
-            XxHotkeyManagerState::new::<State, _>(&display_handle, client_is_unrestricted);
+        //
+        // Horyzon: nobody can, until there is a dialog. Only its tests keep using it.
+        let xx_hotkey_state = XxHotkeyManagerState::new::<State, _>(&display_handle, |client| {
+            cfg!(test) && client_is_unrestricted(client)
+        });
 
         #[cfg(test)]
         let single_pixel_buffer_state = SinglePixelBufferState::new::<State>(&display_handle);
