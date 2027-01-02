@@ -10,7 +10,9 @@ case $(. /etc/os-release; echo "$ID") in
 esac
 programas sudo
 useradd -m -s /bin/bash persona; echo 'persona ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/persona
-como() { runuser -u persona -- env HOME=/home/persona HORYZON_ORIGEN="$repo" HORYZON_VERSION=HEAD LIBGL_ALWAYS_SOFTWARE=1 HORYZON_LENTO="${HORYZON_LENTO:-2}" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' "$@"; }
+# El repo es de otro usuario. En un archivo y no en GIT_CONFIG_*: el git de 24.04 no le pasa esas variables a la otra punta.
+printf '[safe]\n\tdirectory = *\n' >> /etc/gitconfig
+como() { runuser -u persona -- env HOME=/home/persona HORYZON_ORIGEN="$repo" HORYZON_VERSION=HEAD LIBGL_ALWAYS_SOFTWARE=1 HORYZON_LENTO="${HORYZON_LENTO:-2}" "$@"; }
 # Como en una PC usada, que ya tiene programas de snap y de flatpak en el menú: una prueba que no los esperaba cortaba la instalación.
 # Se llama igual que uno de los de mentira de las pruebas, para que moleste.
 for d in /var/lib/snapd/desktop/applications /var/lib/flatpak/exports/share/applications; do
@@ -38,7 +40,8 @@ echo "== la contraseña, con las reglas de este sistema"
 echo persona:prueba | chpasswd; u=$(id -u persona); install -d -m 700 -o persona -g persona "/run/user/$u"
 # Los errores se cuentan acá. Sin systemd no está: se deja como queda después de entrar por primera vez.
 install -d /run/faillock; install -m 600 -o persona /dev/null /run/faillock/persona
-claves() { como env XDG_RUNTIME_DIR="/run/user/$u" QT_QPA_PLATFORM=offscreen HORYZON_CLAVES="$1" timeout 120 quickshell --no-color -p "$d/pruebas/contrasena.qml" 2>&1 | tee /tmp/claves.txt; }
+# En base 24.04 Quickshell no está en el sistema: es el que compiló la instalación.
+claves() { como env PATH="$PATH:$d/.trabajo/quickshell/usr/bin" XDG_RUNTIME_DIR="/run/user/$u" QT_QPA_PLATFORM=offscreen HORYZON_CLAVES="$1" timeout 120 quickshell --no-color -p "$d/pruebas/contrasena.qml" 2>&1 | tee /tmp/claves.txt; }
 claves "mala prueba"; grep -q 'mala: no entra' /tmp/claves.txt; grep -q 'prueba: entra' /tmp/claves.txt
 # Donde los errores traban la cuenta, la pantalla bloqueada lo tiene que poder decir.
 [ -z "${trabada:-}" ] || { claves "mala mala mala prueba"; grep -q "prueba: no entra .*$trabada" /tmp/claves.txt; }

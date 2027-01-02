@@ -63,7 +63,8 @@ TEST_CASE("pantalla: lo guardado entra en la configuración de niri, y lo raro n
     json todo = bien;
     todo.update({{"x", -1920}, {"y", 0}, {"giro", "90"}, {"vrr", true}});
     CHECK(pantallasNiri({{"A", todo}}).contains("position x=-1920 y=0; transform \"90\"; variable-refresh-rate; }"));
-    for (const auto &[k, v] : json{{"ancho", "1920\" }"}, {"alto", 0}, {"mhz", -1}, {"escala", 50}, {"x", 1e9}}.items()) {
+    const json raros{{"ancho", "1920\" }"}, {"alto", 0}, {"mhz", -1}, {"escala", 50}, {"x", 1e9}}; // con nombre: g++ 14 destruye el temporal antes del bucle
+    for (const auto &[k, v] : raros.items()) {
         json mal = todo; mal[k] = v;
         CHECK(pantallasNiri({{"A", mal}}).empty());
     }

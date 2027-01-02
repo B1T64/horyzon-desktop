@@ -10,6 +10,7 @@ La primera con número.
 - **Si tu niri o tu Quickshell son muy viejos, el instalador te lo dice** y no cambia nada de Horyzon. Hacen falta niri 26.12 y Quickshell 0.3.0, o más nuevos.
 - **La pantalla bloqueada aguanta más.** La PC no se duerme sin bloquear, y si algo se cae mientras está bloqueada, vuelve para que puedas poner la contraseña.
 - **En la pantalla de ingreso ahora dice «Horyzon».** Si ya lo usabas, sigue abriendo «Niri» hasta que elijas «Horyzon» una vez; es el mismo escritorio.
+- **También en Ubuntu 24.04 y Linux Mint 22.** Ahí la primera instalación tarda mucho más, porque compila Quickshell y niri.
 - **También en Arch Linux y Linux Mint 27**, con el mismo comando de instalación. Ahí falta que alguien lo use con una pantalla de verdad.
 - **Las ventanas se acomodan en cuadros** parejos, y arrastrás una al lugar donde la soltás.
 - **Grupos con nombre:** clic derecho en un grupo de la barra. También recuerda sus programas y los abre juntos cuando se lo pedís.

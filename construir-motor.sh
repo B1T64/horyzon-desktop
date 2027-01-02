@@ -9,7 +9,9 @@ cd "$(dirname "$(readlink -f "$0")")"
 trap '[ $? = 0 ] && echo LISTO || echo ERROR' EXIT
 command -v apt-get dpkg > /dev/null || { echo "Por ahora niri con los arreglos se compila solo en Ubuntu y Mint. Horyzon anda igual con el del sistema; qué se pierde está al principio de este archivo."; exit 1; }
 r=$PWD/.trabajo/rust; export TMPDIR=$PWD/.trabajo/tmp; mkdir -p "$r/deb" "$r/raiz" "$TMPDIR" bin
-paquetes="cargo rustc libclang-dev libxcb-cursor-dev libudev-dev libgbm-dev libxkbcommon-dev libegl-dev libwayland-dev libinput-dev libdbus-1-dev libsystemd-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev libdisplay-info-dev"
+# niri pide Rust 1.88 o más. Ubuntu 24.04 (y Linux Mint 22) dan 1.75 como "rustc"; el nuevo está con el número en el nombre.
+v=; [ "$(. /etc/os-release && echo "${UBUNTU_CODENAME:-}")" = noble ] && v=-1.91
+paquetes="cargo$v rustc$v libclang-dev libxcb-cursor-dev libudev-dev libgbm-dev libxkbcommon-dev libegl-dev libwayland-dev libinput-dev libdbus-1-dev libsystemd-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev libdisplay-info-dev"
 u=$r/raiz/usr; l=$u/lib/x86_64-linux-gnu
 if [ "$(cat "$r/paquetes" 2>/dev/null)" != "$paquetes" ]; then
   lista=$(apt-get install -s $paquetes | awk '/^Inst/{print $2}')
@@ -21,10 +23,11 @@ if [ "$(cat "$r/paquetes" 2>/dev/null)" != "$paquetes" ]; then
   # Los .so sueltos de los paquetes -dev apuntan a bibliotecas que ya tiene el sistema.
   find "$l" -maxdepth 1 -xtype l -name '*.so' | while read -r e; do [ -e "/usr/lib/x86_64-linux-gnu/$(readlink "$e")" ] && ln -sfn "/usr/lib/x86_64-linux-gnu/$(readlink "$e")" "$e"; done
   rm -f "$l"/libxcb-cursor.a
-  sed -i "s|=/usr|=$u|" "$l"/pkgconfig/*.pc "$u"/share/pkgconfig/*.pc
+  # Con los -dev ya instalados en el sistema, alguna de las dos carpetas puede no existir.
+  for p in "$l"/pkgconfig/*.pc "$u"/share/pkgconfig/*.pc; do if [ -e "$p" ]; then sed -i "s|=/usr|=$u|" "$p"; fi; done
   echo "$paquetes" > "$r/paquetes"
 fi
-export PATH=$u/bin:$PATH CARGO_HOME=$r/cargo LD_LIBRARY_PATH=$l${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} RUSTFLAGS="-L $l"
+export PATH=${v:+$u/lib/rust$v/bin:}$u/bin:$PATH CARGO_HOME=$r/cargo LD_LIBRARY_PATH=$l${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} RUSTFLAGS="-L $l"
 export PKG_CONFIG_PATH=$l/pkgconfig:$u/share/pkgconfig PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1
 # Los encabezados propios de clang van solo si el sistema no los tiene: con las dos copias se tapan entre sí.
 clang=; ls -d /usr/lib/llvm-*/lib/clang/*/include >/dev/null 2>&1 || clang=" -I$(echo "$u"/lib/llvm-*/lib/clang/*/include)"

@@ -9,4 +9,5 @@ if [ -x "$propio" ] && [ ! -e "$marca" ] && "$propio" --version >/dev/null 2>&1;
   exec "$propio" "$@"
 fi
 rm -f "$marca"
-exec /usr/bin/niri "$@"
+[ -x /usr/bin/niri ] && exec /usr/bin/niri "$@"
+exec /usr/local/bin/niri "$@" # el de instalar-niri.sh
