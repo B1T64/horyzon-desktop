@@ -14,7 +14,10 @@
 namespace fs = std::filesystem;
 namespace horyzon {
 namespace {
-constexpr double mediaVida = 14 * 86400.;
+constexpr double dia = 86400, mediaVida = 14 * dia; // en segundos
+constexpr double puntosDeGnome = 30; // lo que recibe la más usada en GNOME: en pocos días manda el uso nuevo
+constexpr double casiNada = 1e-9;    // para no dividir por cero si no se usó ninguna
+constexpr size_t letrasDelNucleo = 15, letrasParaAdivinar = 4; // Linux corta ahí el nombre de un proceso; con menos de 4, muchas empiezan igual
 double envejecer(double puntos, long long cuando, long long ahora) { return puntos * std::exp2(-double(std::max(0LL, ahora - cuando)) / mediaVida); }
 std::string sinFinal(std::string s, std::string_view f) { if (s.ends_with(f)) s.resize(s.size() - f.size()); return s; }
 
@@ -171,7 +174,7 @@ std::string tipoDe(const std::string &categorias) {
 
 void Aplicaciones::pesar() {
     const long long ahora = std::time(nullptr);
-    double mayor = 1e-9;
+    double mayor = casiNada;
     for (auto &a : apps_) {
         const auto u = usos_.find(a.id);
         a.ficha.uso = u == usos_.end() ? 0 : std::log1p(envejecer(u->second.puntos, u->second.cuando, ahora));
@@ -202,7 +205,7 @@ void Aplicaciones::importarGnome(const fs::path &estado) {
         const double p = std::strtod(atributo(l, "score").c_str(), nullptr);
         if (!id.empty() && p > 0) { usos_[id] = {p, std::time(nullptr)}; mayor = std::max(mayor, p); }
     }
-    for (auto &[k, u] : usos_) u.puntos *= 30 / mayor; // que en pocos días mande el uso nuevo
+    for (auto &[k, u] : usos_) u.puntos *= puntosDeGnome / mayor;
     pesar();
     if (!usos_.empty()) guardar();
 }
@@ -227,13 +230,13 @@ const Aplicacion *Aplicaciones::porVentana(const std::string &appId) const {
 // El núcleo de Linux corta los nombres en 15 letras, y a veces el comando agrega algo: "brave" es brave-browser-stable.
 const Aplicacion *Aplicaciones::porProceso(const std::string &nombre) const {
     if (const auto *a = porVentana(nombre)) return a;
-    if (nombre.size() < 4) return nullptr;
+    if (nombre.size() < letrasParaAdivinar) return nullptr;
     const Aplicacion *parecida = nullptr;
     for (const auto &a : apps_) {
         if (a.comando.empty()) continue;
         const std::string c = std::filesystem::path(a.comando[0]).filename().string();
         if (c == nombre) return &a;
-        if (!parecida && c.starts_with(nombre) && (nombre.size() >= 15 || c[nombre.size()] == '-')) parecida = &a;
+        if (!parecida && c.starts_with(nombre) && (nombre.size() >= letrasDelNucleo || c[nombre.size()] == '-')) parecida = &a;
     }
     return parecida;
 }
