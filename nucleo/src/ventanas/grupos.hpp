@@ -46,8 +46,8 @@ private:
     void con(const char *que, Id id) const; // una orden sobre una ventana
     void mostrar(const char *como) const; // cómo muestra niri la columna enfocada
     std::optional<Id> vacio();
-    Lista comoEstan(const std::set<Id> &quietas) const;
-    int repartir(const Lista &l);
+    static Lista comoEstan(const Estado &e, const std::set<Id> &quietas);
+    int repartir(const Estado &e, const Lista &l);
     const Estado &estado_;
     Pedir pedir_;
     Lista antes_;
