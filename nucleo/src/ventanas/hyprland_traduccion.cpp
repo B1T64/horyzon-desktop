@@ -3,11 +3,11 @@
 #include "ventanas/compositor.hpp"
 #include "ventanas/grupos.hpp"
 #include <algorithm>
-#include <cstdio>
+#include <format>
 #include <unordered_map>
 
 namespace horyzon::hyprland {
-std::string dir(Id v) { char b[32]; std::snprintf(b, sizeof b, "address:0x%llx", static_cast<unsigned long long>(v)); return b; }
+std::string dir(Id v) { return std::format("address:0x{:x}", v); }
 
 namespace {
 std::string comillas(const std::string &s) { std::string r = "'"; for (char c : s) if (c == '\'') r += "'\\''"; else r += c; return r + "'"; }
@@ -57,7 +57,7 @@ json ventana(const json &v, const json &ventanas, const Monitores &ms, const std
     const double x0 = i == ms.end() ? 0 : i->second.x, y0 = i == ms.end() ? 0 : i->second.y;
     const std::string d = v.at("address");
     const bool guardada = v.at("workspace").at("name").get<std::string>().starts_with("special"), flota = v.value("floating", false);
-    return {{"id", std::stoull(d, nullptr, 16)}, {"title", v.value("title", "")}, {"app_id", v.value("class", "")}, {"pid", v.value("pid", 0)},
+    return {{"id", std::stoull(d, nullptr, hexadecimal)}, {"title", v.value("title", "")}, {"app_id", v.value("class", "")}, {"pid", v.value("pid", 0)},
         {"workspace_id", guardada ? idCajon : static_cast<Id>(v.at("workspace").at("id").get<std::int64_t>())}, {"is_focused", d == foco}, {"is_floating", flota}, {"is_urgent", v.value("urgent", false)},
         {"layout", {{"pos_in_scrolling_layout", flota ? json() : lugar(v, ventanas)}, {"tile_pos_in_workspace_view", {v.at("at").at(0).get<double>() - x0, v.at("at").at(1).get<double>() - y0}}, {"window_size", v.at("size")}}}};
 }
@@ -123,22 +123,21 @@ Ordenes Traductor::ordenes(const json &o) {
 
 std::vector<double> partes(const std::string &forma, int ventanas) {
     const auto cs = Grupos::columnas(forma.empty() ? "grilla" : forma, ventanas);
-    if (forma == "principal" && cs.size() == 2) return {.6, .4};
+    if (forma == "principal" && cs.size() == 2) return {Grupos::grande, 1 - Grupos::grande};
     return std::vector(cs.size(), 1. / double(std::max<size_t>(1, cs.size())));
 }
 
 namespace {
 void hacer(Ordenes &r, std::string que) { r.push_back("dispatch " + std::move(que)); }
 void hacer(Ordenes &r, const char *que, Id v) { hacer(r, que + (' ' + dir(v))); }
+constexpr double minimo = .1, maximo = 1.9; // los límites de "splitratio" en Hyprland; 1 es la mitad
 // Mete una ventana de ese lado de otra; parte es cuánto se queda la que estaba.
 void sumar(Ordenes &r, Id antes, Id nueva, const char *lado, double parte) {
     hacer(r, "focuswindow", antes);
     hacer(r, std::string("layoutmsg preselect ") + lado);
     hacer(r, "settiled", nueva);
     hacer(r, "focuswindow", antes);
-    char b[48];
-    std::snprintf(b, sizeof b, "splitratio exact %.4f", std::clamp(2 * parte, .1, 1.9)); // para Hyprland, 1 es la mitad
-    hacer(r, b);
+    hacer(r, std::format("splitratio exact {:.4f}", std::clamp(2 * parte, minimo, maximo)));
 }
 void enPestanas(Ordenes &r, const std::vector<Id> &vs) {
     hacer(r, "focuswindow", vs[0]);
