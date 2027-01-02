@@ -11,8 +11,11 @@ r=$PWD/.trabajo/rust; export TMPDIR=$PWD/.trabajo/tmp; mkdir -p "$r/deb" "$r/rai
 paquetes="cargo rustc libclang-dev libxcb-cursor-dev libudev-dev libgbm-dev libxkbcommon-dev libegl-dev libwayland-dev libinput-dev libdbus-1-dev libsystemd-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev libdisplay-info-dev"
 u=$r/raiz/usr; l=$u/lib/x86_64-linux-gnu
 if [ "$(cat "$r/paquetes" 2>/dev/null)" != "$paquetes" ]; then
-  for p in $(apt-get install -s $paquetes | awk '/^Inst/{print $2}'); do
-    ls "$r/deb/${p}_"*.deb >/dev/null 2>&1 || (cd "$r/deb"; apt-get download -q "$p")
+  lista=$(apt-get install -s $paquetes | awk '/^Inst/{print $2}')
+  # apt-get deja el archivo a medias con su nombre final: se baja aparte y se mueve entero.
+  rm -rf "$r/bajando"; mkdir "$r/bajando"
+  for p in $lista; do
+    ls "$r/deb/${p}_"*.deb >/dev/null 2>&1 || { (cd "$r/bajando" && apt-get download -q "$p") && mv "$r/bajando"/*.deb "$r/deb/"; }
   done
   for d in "$r"/deb/*.deb; do dpkg -x "$d" "$r/raiz"; done
   # Los .so sueltos de los paquetes -dev apuntan a bibliotecas que ya tiene el sistema.

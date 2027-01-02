@@ -39,6 +39,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -yq build-essential cmake ninja-build git ca-certificates pkg-config \
             libwayland-dev wayland-protocols libwayland-bin ${{ matrix.extra }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
       - name: Configurar
         run: cmake -S nucleo -B build -G Ninja
       - name: Compilar y probar (Release)
@@ -60,6 +61,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
       - run: docker run --rm --privileged -v "$PWD:/repo" ubuntu:26.04 /repo/.github/ci/limpia.sh
 
   motor:
@@ -74,6 +76,7 @@ jobs:
           apt-get update -q
           DEBIAN_FRONTEND=noninteractive apt-get install -yq build-essential git ca-certificates pkg-config
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: cache
         with:
@@ -121,11 +124,12 @@ jobs:
           - { grupo: ventanas, guiones: comodidad captura reabrir cerrar vista guardar }
           - { grupo: grupos, guiones: completa botones plantillas grupos fondo basura acercar minimo mismaapp espiral escritorios editar catalogo horizonte }
           - { grupo: simulados, guiones: aparatos bandeja corte juegow juegox inactiva monitores monitoresdos }
-          - { grupo: seguridad, guiones: dormir hondo bloqueocerca bloqueocambia avisabloqueo sinred nombres cerrarventana programas bienvenida }
+          - { grupo: seguridad, guiones: dormir hondo bloqueocerca bloqueocambia haylento actualizar avisabloqueo sinred nombres cerrarventana programas bienvenida }
           - { grupo: fallas, guiones: romper culpable solo partes azar caos }
           - { grupo: instalado, guiones: instalado }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false } # lo que corre después no necesita la llave de GitHub
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: motor

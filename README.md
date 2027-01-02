@@ -21,6 +21,8 @@ curl -fsSL https://raw.githubusercontent.com/B1T64/horyzon-desktop/main/obtener.
 Cuando diga `LISTO`, cerrá sesión y, antes de poner la contraseña, elegí **Niri** con la rueda de abajo a la derecha. Tu escritorio de siempre queda en esa misma lista.
 
 - El mismo comando lo actualiza; lo nuevo se ve al volver a entrar. Para sacarlo: `~/.local/share/horyzon-desktop/instalar.sh sacar` (tus ajustes y los programas instalados quedan).
+- Si la versión nueva no compila, queda la que andaba. Para volver a la anterior, sin internet: `~/.local/share/horyzon-desktop/obtener.sh volver`. Vuelve el código de Horyzon y se compila de nuevo; niri, Quickshell y los demás paquetes no cambian de versión.
+- Nadie firma las versiones: se confía en GitHub y en el PPA. Git comprueba que lo bajado esté entero, y si la historia del repo fue reescrita, la actualización no la toma.
 - Qué hace: instala [estos paquetes](datos/paquetes.txt), agrega el PPA [duxlabs/dux-repo](https://launchpad.net/~duxlabs/+archive/ubuntu/dux-repo), de donde salen niri y Quickshell, y compila Horyzon en tu carpeta. El guion entero está en [obtener.sh](obtener.sh).
 - Opcional: `~/.local/share/horyzon-desktop/construir-motor.sh` compila niri con los arreglos de `parches/`. Sin eso anda, pero no se puede acercar ni elegir la espiral, una ventana que no acepta ser chica empuja a las otras afuera de la pantalla, y arrastrar ventanas de programas X11 y algunos cuadros de guardar funcionan peor. Se usa desde la próxima vez que entres, y hay que repetirlo después de actualizar.
 - Es nuevo y lo usa poca gente: lo que falta probar está en los [issues](https://github.com/B1T64/horyzon-desktop/issues).
@@ -151,7 +153,7 @@ Son cuatro programas separados: el motor de ventanas (niri), el motor de Horyzon
 | La interfaz se cae tres veces seguidas sin un culpable claro | Deja lo básico (ventanas, dock, buscador, sesión, permisos y bloqueo) y a los 5 minutos prueba todo de nuevo, solo. Si se cae otra vez, espera el doble |
 | Un panel o una pieza no abre | Falta esa parte y avisa; lo demás anda. Si es el bloqueo, no finge que bloqueó |
 | El fondo no se puede dibujar | Queda una foto |
-| niri se cae | **Se cierra la sesión con todo lo abierto.** En Wayland las ventanas viven en él; pasa igual en GNOME, KDE e Hyprland. La próxima vez arranca el niri del sistema si el propio no llegó a mostrar la barra |
+| niri se cae | **Se cierra la sesión con todo lo abierto.** En Wayland las ventanas viven en él. KDE está mejor en esto: el suyo se levanta solo y parte de los programas sobrevive. La próxima vez arranca el niri del sistema si el propio no llegó a mostrar la barra |
 
 ## CI
 
@@ -175,6 +177,9 @@ bash pruebas/todas.sh
 
 ## Aprendido
 
+- `apt-get download` cortado deja el archivo incompleto con su nombre final: se baja aparte y se mueve entero.
+- `git pull` desde una copia recortada (la de la CI) se rechaza sin `--update-shallow`.
+- `iniciar` no puede tomar "no contestó a tiempo" por "terminó la sesión": con la PC cargada y la pantalla bloqueada se iba, y no quedaba dónde poner la contraseña.
 - El motor y la interfaz se vigilan con un "vivo" cada 5 s. Se cuentan avisos sin respuesta y no la hora, porque al volver de suspender la hora salta y parecería congelado. El motor solo cierra a la interfaz si sigue siendo su padre: si ya murió, el padre pasa a ser systemd.
 - Un valor de otro tipo en `ajustes.json` tiraba al motor en cada arranque; ahora se saltea ese valor. Lo encontró el fuzzing, igual que dos órdenes que en Hyprland se cortaban a la mitad.
 - `Qt.createComponent` necesita un padre: sin él, el recolector se lo puede llevar. Con una parte escrita directo en `shell.qml`, un solo archivo que no carga dejaba el escritorio entero sin interfaz.
