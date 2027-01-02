@@ -57,6 +57,6 @@ Cada uno usa una ayuda que se encarga de los renglones. Va copiada al lado del p
 | `euro/`, Lua | `complemento.lua` | `#!/usr/bin/env lua` | 0,2 s | 4 MB |
 | `brecha/`, Python | `complemento.py` | `#!/usr/bin/env python3` | 0,6 s | 8 MB |
 
-Y uno de cada dibujo: `inflacion/` (barras, Python), `procesador/` (línea, C++), `memoria/` (medidor, Lua) y `espectro/` (C++). Con música, el espectro gasta un 0,2% de un núcleo, y dibujarlo, lo mismo que las rayas que trae Horyzon.
+Y uno de cada dibujo: `inflacion/` (barras, Python), `procesador/` (línea, C++), `memoria/` (medidor, Lua) y `espectro/` (C++). Con música, el espectro gasta un 0,2% de un núcleo, y dibujarlo, casi lo mismo que las rayas que trae Horyzon (3,2% contra 2,9).
 
 Medido en un Ryzen 7 5700G con esos topes. En Python lo que más tarda son los `import`: una docena de los pesados llega a 2 segundos y 22 MB, y el máximo para abrir es 10 segundos. Solo están las bibliotecas instaladas en el sistema, no las de tu carpeta personal. Lua hay que instalarlo aparte; si falta, la tarjeta lo dice.
