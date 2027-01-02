@@ -4,6 +4,7 @@
 #include "base/version.hpp"
 #include "equipo/herramientas.hpp"
 #include "motor.hpp"
+#include <clocale>
 #include <csignal>
 #include <cstdio>
 #include <fstream>
@@ -14,6 +15,7 @@ namespace {
 int falla(const std::string &que) { std::fprintf(stderr, "horyzon: %s\n", que.c_str()); return 1; }
 
 int motor(const char *fabrica) {
+    std::setlocale(LC_MESSAGES, ""); // sin esto gettext no traduce el nombre de los programas; los números siguen con punto
     json a = json::object();
     if (fabrica) { std::ifstream f(fabrica); a = json::parse(f, nullptr, false, true); if (a.is_discarded()) return falla(std::string(fabrica) + " no es JSON válido"); }
     auto c = Compositor::elegir();
