@@ -28,7 +28,8 @@ int falta(std::chrono::steady_clock::time_point t) { return std::max(0, int(std:
 }
 
 Motor::Motor(json fabrica, std::unique_ptr<Compositor> ventanas)
-    : config_(entorno("XDG_CONFIG_HOME", entorno("HOME") + "/.config") + "/horyzon"), ajustes_(std::move(fabrica), config_ / "ajustes.json"), ventanas_(std::move(ventanas)), archivos_(entorno("HOME")),
+    : config_(entorno("XDG_CONFIG_HOME", entorno("HOME") + "/.config") + "/horyzon"), ajustes_(std::move(fabrica), config_ / "ajustes.json"), ventanas_(std::move(ventanas)),
+      prueba_(fs::path(entorno("XDG_RUNTIME_DIR")) / ("horyzon-pantalla-" + entorno("WAYLAND_DISPLAY", "0")), [this](const json &o) { return ordenar(o); }), archivos_(entorno("HOME")),
       apps_(Aplicaciones::carpetasDelSistema(), fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon/uso", entorno("LANG", "es").substr(0, 2)),
       cajon_(estado_, [this](const json &o) { ordenar(o); }), pegadas_(estado_, [this](const json &o) { ordenar(o); }), cuadros_(estado_, [this](const json &o) { ordenar(o); }), grupos_(estado_, [this](const json &o) { return ordenar(o); }), reabrir_(fs::path(entorno("XDG_STATE_HOME", entorno("HOME") + "/.local/state")) / "horyzon/sesion.json"), copiado_([this] { cambioCopiado_ = true; }) {
     std::error_code e;
@@ -72,6 +73,7 @@ int Motor::espera() const { // hasta lo próximo que hay que hacer a una hora; -
     hasta(cajon_.pendiente());
     hasta(reabrir_.pendiente());
     if (buscando_) hasta(buscado_ + olvidarArchivos);
+    hasta(prueba_.pendiente());
     if (latido_) hasta(*latido_ + paciencia());
     return ms;
 }
@@ -146,6 +148,7 @@ int Motor::correr() {
     apuro_ = std::make_unique<Apuro>(entorno("HORYZON_PRESION", "/proc/pressure/memory"), entorno("HORYZON_MEMINFO", "/proc/meminfo")); // las pruebas ponen los suyos
     decirAjustes();
     sinCaerse([&] { ventanas_->empezar([this](const json &e) { evento(e); }); avisar(); });
+    sinCaerse([&] { prueba_.volver(); }); // la que quedó a medias si el motor anterior se cayó
     while (!cerrada_) {
         const auto quienes = avisos(puerta);
         std::vector<pollfd> p;
@@ -157,10 +160,12 @@ int Motor::correr() {
         sinCaerse([&] {
             cajon_.tic(Cajon::Reloj::now());
             reabrir_.tic(Cajon::Reloj::now());
+            if (prueba_.tic(Reloj::now())) decirPantallas();
             for (size_t i = 0; i < p.size(); ++i) if (p[i].revents) quienes[i].atender();
             avisar();
         });
     }
+    sinCaerse([&] { prueba_.volver(); }); // sin interfaz no hay quien diga que se ve bien
     unlink(ruta.c_str());
     // Congelada: se la cierra e "iniciar" levanta otra. Las ventanas no se enteran. Si ya se fue, el padre es otro y no se toca.
     if (callada() && getppid() == interfaz) kill(interfaz, SIGKILL);

@@ -7,6 +7,7 @@
 #include "buscar/archivos.hpp"
 #include "ventanas/cajon.hpp"
 #include "ventanas/compositor.hpp"
+#include "equipo/aparatos.hpp"
 #include "equipo/copiado.hpp"
 #include "ventanas/grupos.hpp"
 #include "equipo/luz.hpp"
@@ -74,6 +75,9 @@ private:
     void medir(const json &p);
     void luz(const json &p);
     void ajustar(const json &p);
+    void probarPantalla(const json &p);
+    void dejarPantalla(const json &p);
+    void decirPantallas();
     void forzar(const json &p);
     void nombrar(const json &p);
     void abrirGrupo(const json &p);
@@ -109,6 +113,7 @@ private:
     json busqueda_; // el último pedido de buscar: se repite cuando llega la lista de archivos
     bool conocidas_ = false, buscando_ = false;
     std::unique_ptr<Luz> luz_;
+    PruebaPantalla prueba_;
     Archivos archivos_;
     Estado estado_;
     Aplicaciones apps_;
