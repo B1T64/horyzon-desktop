@@ -242,7 +242,7 @@ const Motor::Pedidos &Motor::pedidos() {
         {"pantallas", [](M &m, J &) { m.decirPantallas(); }}, {"probarPantalla", &M::probarPantalla}, {"dejarPantalla", &M::dejarPantalla},
         {"volverPantalla", [](M &m, J &) { m.prueba_.volver(); m.decirPantallas(); }},
         {"terminar", [](M &m, J &p) { m.decir({{"tipo", "terminado"}, {"nombre", p.at("nombre")}, {"cuantos", Sistema::cerrar(p.at("nombre"), p.at("procesos"), p.value("fuerza", false))}}); }},
-        {"oir", [](M &m, J &p) { if (p.at("dato") != "si") m.oido_.reset(); else if (!m.oido_) m.oido_ = std::make_unique<Oido>(); }},
+        {"oir", [](M &m, J &p) { if (p.at("dato") != "si") m.dejarDeOir(); else if (!m.oido_) m.oido_ = std::make_unique<Oido>(); }},
         {"apagarPantallas", [](M &m, J &) { m.ordenar(ordenes::accion("PowerOffMonitors")); }},
         {"salir", [](M &m, J &) { m.ordenar(ordenes::accion("Quit", {{"skip_confirmation", true}})); }},
         // Las piezas hechas por otros

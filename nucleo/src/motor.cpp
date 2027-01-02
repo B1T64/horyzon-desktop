@@ -114,13 +114,23 @@ void Motor::llegaronArchivos() { // se repite lo último buscado
     for (char b; read(archivos_.aviso(), &b, 1) > 0;) {} // un byte por aviso, y casi siempre hay uno solo
     if (const json p = busqueda_; !p.is_null()) hacer(p);
 }
+void Motor::contarSonido(const std::array<int, Rayas::cuantas> &r) {
+    decir({{"tipo", "rayas"}, {"v", r}});
+    std::vector<int> cien(r.begin(), r.end());
+    for (int &x : cien) x = x * 100 / Rayas::alturas;
+    complementos_.sonar(cien, Reloj::now());
+}
+void Motor::dejarDeOir() {
+    if (!std::exchange(oido_, nullptr)) return;
+    contarSonido({}); // silencio: si no, quedaría dibujado lo último
+}
 void Motor::llegaronRayas() {
     if (!oido_) return;
     std::array<int, Rayas::cuantas> r;
     bool cambio = false;
     const bool vive = oido_->leer(r, cambio);
-    if (cambio) decir({{"tipo", "rayas"}, {"v", r}});
-    if (!vive) oido_.reset();
+    if (cambio) contarSonido(r);
+    if (!vive) dejarDeOir();
 }
 void Motor::llegaronMiniaturas() {
     const auto l = retratista_ ? retratista_->buscar() : std::nullopt;

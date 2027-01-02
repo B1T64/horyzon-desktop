@@ -5,8 +5,12 @@ import sys
 import traceback
 
 
-def muestra(icono, texto, color="texto", ayuda=""):
-    return {"mostrar": {"icono": icono, "texto": texto, "color": color, "ayuda": ayuda}}
+def muestra(icono="", texto="", color="texto", ayuda="", forma=None, valores=()):
+    """forma: barras, linea, medidor o espectro. valores: los números que dibuja, de 0 a 100."""
+    m = {"icono": icono, "texto": texto, "color": color, "ayuda": ayuda}
+    if forma:
+        m["dibujo"] = {"forma": forma, "valores": list(valores)}
+    return {"mostrar": m}
 
 
 def decir(que):
@@ -22,13 +26,20 @@ def probar(hacer, *con):
         return {"listo": True}
 
 
-def correr(dato=None, clic=None):
-    """Atiende hasta que Horyzon la cierra; entre un pedido y otro duerme. dato(direccion, texto) y clic(cual) devuelven una muestra."""
+def correr(dato=None, clic=None, rato=None, sonido=None):
+    """Atiende hasta que Horyzon la cierra; entre un pedido y otro duerme.
+
+    Todas devuelven una muestra: dato(direccion, texto), clic(cual), rato() y sonido(bandas).
+    """
     for renglon in sys.stdin:
         j = json.loads(renglon)
         if "hola" in j:
             decir({"hola": 1})
-        elif "dato" in j and dato:
+        elif j.get("dato") == "rato" and rato:
+            decir(probar(rato))
+        elif j.get("dato") == "sonido" and sonido:
+            decir(probar(sonido, j["bandas"]))
+        elif j.get("dato") == "internet" and dato:
             decir(probar(dato, j["direccion"], j["texto"]))
         elif "clic" in j and clic:
             decir(probar(clic, j["clic"]))

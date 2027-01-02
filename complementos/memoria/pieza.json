@@ -1,0 +1,7 @@
+{
+  "api": 1,
+  "nombre": "Memoria",
+  "icono": "media-flash-symbolic",
+  "programa": "memoria.lua",
+  "cadaSegundos": 5
+}

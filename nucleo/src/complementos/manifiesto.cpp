@@ -16,7 +16,7 @@ constexpr size_t letrasSitio = 253; // lo más largo que puede ser un nombre de 
 constexpr std::uintmax_t masManifiesto = 16 * kibi, masPieza = 20 * mebi;
 constexpr size_t bytesDeLetra = 4; // lo más que ocupa una en UTF-8
 constexpr size_t primerRenglon = 256; // Linux tampoco lee más que eso para saber con qué se abre
-constexpr int minutosMenos = 5, minutosMas = 24 * 60;
+constexpr int minutosMenos = 5, minutosMas = 24 * 60, segundosMas = 60 * 60;
 
 bool solo(std::string_view t, std::string_view demas, size_t tope, bool mayusculas = false) { // letras comunes, números y lo que se diga
     return !t.empty() && t.size() <= tope && std::ranges::all_of(t, [&](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (mayusculas && c >= 'A' && c <= 'Z') || demas.contains(c); });
@@ -25,13 +25,15 @@ bool seEjecuta(const fs::path &r) { return (fs::status(r).permissions() & fs::pe
 
 // "#!/usr/bin/env lua" -> "lua", si no está instalado. Adentro del encierro solo hay lo de /usr.
 std::string leFalta(const fs::path &programa) {
-    std::string renglon(primerRenglon, 0), quien, otro;
+    std::string renglon(primerRenglon, 0), quien;
     std::ifstream f(programa, std::ios::binary);
     f.read(renglon.data(), primerRenglon);
     renglon.resize(f.gcount());
     if (!renglon.starts_with("#!")) return "";
-    std::istringstream(renglon.substr(2, renglon.find('\n') - 2)) >> quien >> otro;
-    const auto nombre = fs::path(quien.ends_with("/env") ? otro : quien).filename();
+    std::istringstream palabras(renglon.substr(2, renglon.find('\n') - 2));
+    palabras >> quien;
+    if (quien.ends_with("/env")) while (palabras >> quien && (quien.starts_with('-') || quien.contains('='))) {} // "env -S A=1 python3 -u"
+    const auto nombre = fs::path(quien).filename();
     return fs::exists("/usr/bin" / nombre) ? "" : limpio(nombre.string(), letrasNombre);
 }
 
@@ -58,14 +60,15 @@ Manifiesto entender(const json &j, const std::string &id) { // tira el motivo si
     const auto no = [](const std::string &m) { throw std::runtime_error(m); };
     if (!j.is_object()) no("pieza.json no se entiende");
     if (j.value("api", 0) != Manifiesto::api) no("Está hecha para otra versión de Horyzon");
-    static constexpr std::string_view conocidos[] = {"api", "nombre", "icono", "programa", "internet", "cadaMinutos"};
+    static constexpr std::string_view conocidos[] = {"api", "nombre", "icono", "programa", "internet", "cadaMinutos", "cadaSegundos", "sonido"};
     for (const auto &[k, v] : j.items()) if (!std::ranges::contains(conocidos, k)) no("pieza.json pide algo que no conozco: " + limpio(k, letrasNombre));
-    Manifiesto f{id, limpio(j.at("nombre").get<std::string>(), letrasNombre), j.at("icono"), j.at("programa"), j.value("internet", std::vector<std::string>{}), j.value("cadaMinutos", Manifiesto{}.cadaMinutos)};
+    Manifiesto f{id, limpio(j.at("nombre").get<std::string>(), letrasNombre), j.at("icono"), j.at("programa"), j.value("internet", std::vector<std::string>{}), j.value("cadaMinutos", Manifiesto{}.cadaMinutos), j.value("cadaSegundos", 0), j.value("sonido", false)};
     if (f.nombre.empty()) no("No tiene nombre");
     if (!nombreDeIcono(f.icono)) no("El ícono va por su nombre");
     if (!solo(f.programa, "-_.", letrasNombre, true) || f.programa.starts_with('.')) no("El programa tiene que estar en su carpeta");
     if (f.internet.size() > masDirecciones || !std::ranges::all_of(f.internet, direccionBuena)) no("Pide una dirección de internet que no se acepta");
     f.cadaMinutos = std::clamp(f.cadaMinutos, minutosMenos, minutosMas);
+    f.cadaSegundos = std::clamp(f.cadaSegundos, 0, segundosMas);
     return f;
 }
 }

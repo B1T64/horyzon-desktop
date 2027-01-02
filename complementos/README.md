@@ -1,6 +1,6 @@
 # Piezas para la barra
 
-Una pieza es un programa aparte que le dice a Horyzon qué ícono y qué texto mostrar. Puede estar en cualquier lenguaje que escriba renglones. Si se cuelga o se cae, la barra sigue.
+Una pieza es un programa aparte que le dice a Horyzon qué ícono, qué texto y qué dibujo mostrar. Puede estar en cualquier lenguaje que escriba renglones. Si se cuelga o se cae, la barra sigue.
 
 ## La carpeta
 Va en `~/.local/share/horyzon/complementos/<nombre>/`, en minúsculas y sin espacios, con el programa y un `pieza.json`:
@@ -13,6 +13,8 @@ Va en `~/.local/share/horyzon/complementos/<nombre>/`, en minúsculas y sin espa
 | `programa` | el archivo que se abre, adentro de la misma carpeta y con permiso de ejecución |
 | `internet` | hasta cuatro direcciones `https://`, exactas. Las baja Horyzon y le pasa el texto, hasta 64 KB |
 | `cadaMinutos` | cada cuánto se bajan: 30 si no se dice, 5 como poco |
+| `cadaSegundos` | cada cuánto despertarla para que mire algo, hasta 3600. Si no se dice, nunca |
+| `sonido` | `true` para recibir cuán fuerte suena cada tono. La tarjeta del permiso lo dice |
 
 Después aparece en el catálogo, en "Hechos por otros". La primera vez, y cada vez que cambia un archivo, se pregunta antes de dejarla correr.
 
@@ -23,9 +25,25 @@ Un JSON por renglón, de hasta 4 KB. La pieza contesta cada uno en menos de dos 
 |---|---|
 | `{"hola":1}` | `{"hola":1}` |
 | `{"dato":"internet","direccion":0,"texto":"…"}` | `{"mostrar":{"icono":"…","texto":"…","color":"…","ayuda":"…"}}` |
+| `{"dato":"rato"}`, cada `cadaSegundos` | lo mismo |
+| `{"dato":"sonido","bandas":[…]}`, hasta 30 por segundo | lo mismo |
 | `{"clic":"izquierdo"}`, `medio`, `arriba` o `abajo` | `mostrar`, o `{"listo":true}` si no cambia nada |
 
 `texto` llega a 40 letras y `ayuda`, lo que sale al dejar el mouse encima, a 200. `color` es `texto`, `tenue`, `acento`, `segundo` o `alerta`. También puede mandar `mostrar` sin que le pregunten, hasta diez por segundo.
+
+## Los dibujos
+Adentro de `mostrar` puede ir `"dibujo":{"forma":"…","valores":[…]}`. La pieza manda números de 0 a 100 y la barra dibuja, con los colores del tema.
+
+| `forma` | Valores | |
+|---|---|---|
+| `barras` | 1 a 32 | una al lado de otra, desde abajo |
+| `linea` | 2 a 60 | el último es el de la derecha |
+| `medidor` | 1 | un círculo que se llena |
+| `espectro` | 1 a 32 | barras desde el medio, de un color al otro |
+
+Con dibujo, el ícono sale solo si la pieza lo manda.
+
+El sonido son diez bandas, de grave a agudo, también de 0 a 100. Llegan solo cuando cambian, así que en silencio la pieza duerme. Si tarda en contestar, se saltean las del medio y le llega la última. No llegan si en los ajustes está apagado "Dibujar el sonido".
 
 ## Lo que no puede
 Corre encerrada: no ve archivos, ventanas, internet ni otros programas. Tiene 64 MB de memoria y un 5% de un núcleo. Si falla tres veces en cinco minutos queda apagada hasta que toques "Probar de nuevo". Con un juego o la pantalla bloqueada se cierra, y después vuelve.
@@ -38,5 +56,7 @@ Cada uno usa una ayuda que se encarga de los renglones. Va copiada al lado del p
 | `dolar/`, C++ | `complemento.hpp` | | 0,1 s | 3 MB |
 | `euro/`, Lua | `complemento.lua` | `#!/usr/bin/env lua` | 0,2 s | 4 MB |
 | `brecha/`, Python | `complemento.py` | `#!/usr/bin/env python3` | 0,6 s | 8 MB |
+
+Y uno de cada dibujo: `inflacion/` (barras, Python), `procesador/` (línea, C++), `memoria/` (medidor, Lua) y `espectro/` (C++). Con música, el espectro gasta un 0,2% de un núcleo, y dibujarlo, casi lo mismo que las rayas que trae Horyzon (3,2% contra 2,9).
 
 Medido en un Ryzen 7 5700G con esos topes. En Python lo que más tarda son los `import`: una docena de los pesados llega a 2 segundos y 22 MB, y el máximo para abrir es 10 segundos. Solo están las bibliotecas instaladas en el sistema, no las de tu carpeta personal. Lua hay que instalarlo aparte; si falta, la tarjeta lo dice.

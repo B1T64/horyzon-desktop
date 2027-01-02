@@ -22,7 +22,8 @@ Boton {
     onRueda: n => { if (muestra) Complementos.hacer(cual, n > 0 ? "arriba" : "abajo"); }
     Row {
         spacing: Tema.juntas
-        Simbolo { anchors.verticalCenter: parent.verticalCenter; nombre: raiz.muestra?.icono || (raiz.c?.i ?? ""); tinta: raiz.muestra ? dato.color : raiz.error ? Tema.alerta : Tema.tenue }
+        Simbolo { visible: !dibujo.forma || !!raiz.muestra?.icono; anchors.verticalCenter: parent.verticalCenter; nombre: raiz.muestra?.icono || (raiz.c?.i ?? ""); tinta: raiz.muestra ? dato.color : raiz.error ? Tema.alerta : Tema.tenue }
+        Dibujo { id: dibujo; visible: forma; anchors.verticalCenter: parent.verticalCenter; forma: raiz.muestra?.dibujo?.forma ?? ""; valores: raiz.muestra?.dibujo?.valores ?? []; tinta: dato.color }
         Letra { id: dato; visible: text; anchors.verticalCenter: parent.verticalCenter; text: raiz.muestra?.texto ?? ""; color: Tema[raiz.muestra?.color ?? "texto"] }
     }
     Timer { id: quieto; interval: raiz.msGlobo; running: raiz.encima && !raiz.activo }

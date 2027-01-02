@@ -75,8 +75,10 @@ end
 local function comillas(t)
     return '"' .. tostring(t):gsub('[%c"\\]', function(x) return ("\\u%04x"):format(x:byte()) end) .. '"'
 end
+-- m.forma: barras, linea, medidor o espectro. m.valores: los números que dibuja, de 0 a 100.
 function c.muestra(m)
-    return ('{"mostrar":{"icono":%s,"texto":%s,"color":%s,"ayuda":%s}}'):format(comillas(m.icono), comillas(m.texto), comillas(m.color or "texto"), comillas(m.ayuda or ""))
+    local dibujo = m.forma and (',"dibujo":{"forma":%s,"valores":[%s]}'):format(comillas(m.forma), table.concat(m.valores, ",")) or ""
+    return ('{"mostrar":{"icono":%s,"texto":%s,"color":%s,"ayuda":%s%s}}'):format(comillas(m.icono or ""), comillas(m.texto or ""), comillas(m.color or "texto"), comillas(m.ayuda or ""), dibujo)
 end
 function c.decir(t) io.write(t, "\n"); io.flush() end
 
@@ -88,12 +90,15 @@ local function probar(hacer, ...)
     return '{"listo":true}'
 end
 
--- Atiende hasta que Horyzon la cierra; entre un pedido y otro duerme. p.dato(direccion, texto) y p.clic(cual) devuelven una muestra.
+-- Atiende hasta que Horyzon la cierra; entre un pedido y otro duerme. Todas devuelven una muestra:
+-- p.dato(direccion, texto), p.clic(cual), p.rato() y p.sonido(bandas).
 function c.correr(p)
     for renglon in io.lines() do
         local j = c.leer(renglon)
         if j.hola then c.decir('{"hola":1}')
-        elseif j.dato and p.dato then c.decir(probar(p.dato, j.direccion, j.texto))
+        elseif j.dato == "rato" and p.rato then c.decir(probar(p.rato))
+        elseif j.dato == "sonido" and p.sonido then c.decir(probar(p.sonido, j.bandas))
+        elseif j.dato == "internet" and p.dato then c.decir(probar(p.dato, j.direccion, j.texto))
         elseif j.clic and p.clic then c.decir(probar(p.clic, j.clic))
         else c.decir('{"listo":true}')
         end

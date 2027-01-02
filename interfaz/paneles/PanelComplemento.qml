@@ -33,7 +33,8 @@ Panel {
             }
         }
         Letra { visible: panel.error; width: todo.util; wrapMode: Text.Wrap; text: panel.error; color: Tema.alerta }
-        Letra { visible: panel.pregunta; width: todo.util; wrapMode: Text.Wrap; text: "Va a poder mostrar un ícono y un texto en la barra, y enterarse cuando la tocás. No ve tus archivos, tus ventanas ni lo que escribís." }
+        Letra { visible: panel.pregunta; width: todo.util; wrapMode: Text.Wrap; text: "Va a poder mostrar un ícono, un texto y un dibujo en la barra, y enterarse cuando la tocás. No ve tus archivos, tus ventanas ni lo que escribís." }
+        Letra { visible: panel.pregunta && !!panel.pide?.sonido; width: todo.util; wrapMode: Text.Wrap; text: "Horyzon le va a decir cuán fuerte suena cada tono de lo que se escucha en la PC, de grave a agudo. No puede grabarlo ni usar el micrófono." }
         Column {
             visible: panel.pregunta && (panel.pide?.internet.length ?? 0) > 0
             spacing: Tema.juntas

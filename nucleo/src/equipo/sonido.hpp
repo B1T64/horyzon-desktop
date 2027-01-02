@@ -11,6 +11,7 @@ namespace horyzon {
 class Rayas {
 public:
     static constexpr int cuantas = 10, ritmo = 24000, ventana = 2048, porSegundo = 30, paso = ritmo / porSegundo;
+    static constexpr int alturas = 24; // más no se distingue
     using Valores = std::array<float, cuantas>;
     Rayas();
     const Valores &sumar(std::span<const float> muestras); // un paso: "paso" muestras, "porSegundo" veces
